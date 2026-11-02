@@ -33,9 +33,14 @@ using UnityEditor;
 //      up, the first repair's card off: at most 24 (the aim is 15); again at last orders;
 //   S3 HIDDEN: the phone face up (its screws are on its back): "[R] Flip it over", the whole device breathing; then Grace's
 //      camera's swap (fault 1), any target out of sight drawn dashed;
-//   S4 FINISHED: the camera's clean done ("Fixed!" up, the card folded to "[E] Take it to ..."): at most 24;
-//   S5 HELD: Tab held (with Unity in front): the full controls card, every control, no budget; the press showed what's left;
+//   S4 FINISHED: the camera's clean done ("Fixed!" up, the card folded to "[E] Pick it up for ...", the box "[E] Pick it up"): at most 24;
+//   S5 HELD: Tab held (with Unity in front): the full controls card, every control, no budget; the press lit the step's things;
 //   S6 AN ALERT: Grace frustrated while Ace works: the bench's impatience card alone at most 12, in the stage's zone U6.
+//
+// 2 NOV 2026 (his decision D5; N037, N086 "What's left? ... What is the help button? ... Why did it just move?"): the help key
+// has ONE NAME, "Help", on the corner pill, the first repair's box and the held card (S1, S5); a target drawn dashed is only
+// ever one that lies underneath, and then "Underneath: flip it" stands beside it (S3b); the press lights the current step's
+// things, not every spot (S5).
 //
 // In each state, at every quarter turn and turned over (as Bench 5 does): no text or card over the device's projected box,
 // the mat's compartments (BenchStage's cups, pads, wells and scrap slots) or the tools in their stand; the cards in their
@@ -232,6 +237,11 @@ public sealed class BenchWordsCheck : PlayLab
                     "S1, mouse: the controls card carries the mouse's use, step-back and help keys through ControlHints");
             }
             Check(!rich.Contains("[") && !rich.Contains("]"), $"S1, {input}: no bracket round a key (icons need none)");
+            // 2 Nov 2026: one name for the help key, on the box and on the held card alike (it was "What's left" there, "Help" on the pill).
+            string plainBox = BenchCards.Plain(rich), plainHeld = BenchCards.Plain(BenchCards.HeldControlsText ?? "");
+            Check(plainBox.Contains(BenchCards.HelpName) && !plainBox.Contains("What's left") && plainHeld.Contains(BenchCards.HelpName) && !plainHeld.Contains("What's left")
+                  && BenchCards.Plain(BenchCards.HintWords()).Trim() == BenchCards.HelpName,
+                $"S1, {input}: the help key is called \"{BenchCards.HelpName}\" everywhere (the box: \"{plainBox}\"; the held card ends \"...{plainHeld.Substring(Mathf.Max(0, plainHeld.Length - 24))}\")");
             Measure($"S1 first repair, {input}", WordBudget.BenchFirstRepair, camera, !hovered);
             yield return Photo($"S1-first-repair-{input}");
         }
@@ -348,13 +358,26 @@ public sealed class BenchWordsCheck : PlayLab
         if (!inspector.IsHoldingItem) yield break;
         yield return Seconds(.6f);
         RepairChecklist.Step now = BenchCards.CurrentStep;
-        int hidden = 0;
+        int hidden = 0, underneath = 0;
+        Vector3 middle = DeviceBounds.Centre(camera.gameObject);
         if (now != null && now.targets != null)
-            foreach (Component t in now.targets) if (t != null && !inspector.IsSeen(t.transform)) hidden++;
-        Note($"S3b: \"{swap}\", the step \"{BenchCards.CurrentVerb}\", {(now != null && now.targets != null ? now.targets.Count : 0)} targets, {hidden} out of sight");
-        if (hidden > 0)
-            Check(BenchGlow.DashedCount > 0, $"S3b: a target out of sight glows dashed ({BenchGlow.DashedCount} dashed)");
-        else Note("S3b: nothing the step wants is out of sight from this framing: the dashed glow isn't seen here (the hand in Bench 8 meets it)");
+            foreach (Component t in now.targets)
+            {
+                if (t == null || inspector.IsSeen(t.transform)) continue;
+                hidden++;
+                // 2 Nov 2026: underneath is past the device's middle, away from the camera (BenchGlow's own rule).
+                Vector3 at = DeviceBounds.TryGet(t.gameObject, out Bounds tb) ? tb.center : BenchInteractable.BoundsCentre(t.transform);
+                if (Camera.main != null && Vector3.Dot(at - middle, Camera.main.transform.forward) > .004f) underneath++;
+            }
+        Note($"S3b: \"{swap}\", the step \"{BenchCards.CurrentVerb}\", {(now != null && now.targets != null ? now.targets.Count : 0)} targets, {hidden} out of sight, {underneath} underneath");
+        // 2 Nov 2026 (N132-N133: dotted lines on the glass that meant nothing): dashed only underneath, and then with the words.
+        if (underneath > 0)
+            Check(BenchGlow.DashedCount > 0 && BenchGlow.UnderneathShowing, $"S3b: a target underneath glows dashed, with \"{BenchGlow.UnderneathWords}\" beside it ({BenchGlow.DashedCount} dashed, the words {(BenchGlow.UnderneathShowing ? "up" : "MISSING")})");
+        else
+        {
+            Check(BenchGlow.DashedCount == 0 && !BenchGlow.UnderneathShowing, $"S3b: nothing underneath, so nothing is dashed and no \"Underneath\" words ({BenchGlow.DashedCount} dashed{(hidden > 0 ? $"; {hidden} behind the tool or a wall, drawn whole" : "")})");
+            if (hidden == 0) Note("S3b: nothing the step wants is out of sight from this framing: the dashed glow isn't seen here (the hand in Bench 8 meets it)");
+        }
         Measure("S3b Grace's swap, mouse", WordBudget.BenchSteady, camera, true);
         yield return Photo("S3b-swap");
         yield return Close(camera);
@@ -382,8 +405,12 @@ public sealed class BenchWordsCheck : PlayLab
             yield break;
         }
         yield return Seconds(1.2f);   // the checks hold 0.6 s, then the row folds
-        Check(BenchCards.FinishedShowing && BenchCards.FinishedRich.Contains(ControlHints.TakeFromBench) && BenchCards.FinishedText.Contains("Take it to"),
+        // 1 Nov 2026: the row says what the key does ("Pick it up for Grace"; it read "Take it to", the walk after), and the
+        // controls box says the key too while the job is done (it shrank to "Help": he left a finished camera on the bench).
+        Check(BenchCards.FinishedShowing && BenchCards.FinishedRich.Contains(ControlHints.TakeFromBench) && BenchCards.FinishedText.Contains(BenchCards.FinishedVerb + " for"),
             $"S4: the card folds into its way out, its key an icon: \"{BenchCards.FinishedText}\"");
+        Check(BenchCards.ControlsShowing && BenchCards.ControlsText.Contains(ControlHints.TakeFromBench) && BenchCards.Plain(BenchCards.ControlsText).Contains(BenchCards.FinishedVerb),
+            $"S4: the controls box says what the pick-up key does: \"{BenchCards.Plain(BenchCards.ControlsText)}\"");
         Check(BenchGlow.Count == 0, $"S4: nothing glows at \"Fixed!\" ({BenchGlow.Count})");
         Measure("S4 finished, mouse", WordBudget.BenchSteady, camera, true);
         yield return Photo("S4-finished");
@@ -408,9 +435,16 @@ public sealed class BenchWordsCheck : PlayLab
         if (!inspector.IsHoldingItem) yield break;
         yield return Seconds(.5f);
         SetPad(false);
+        int popsBefore = BenchGlow.RingsShowing;
         InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(Key.Tab));
         yield return Frames(2);
-        Check(BenchGlow.Flashing, "S5: the press shows what's left at once (before the hold)");
+        Check(BenchGlow.Flashing, "S5: the press lights the step's things at once (before the hold)");
+        // 2 Nov 2026: the press lights the current step's things only, and pulses the step's mark (HelpPulseAt).
+        RepairChecklist.Step pressed = BenchCards.CurrentStep;
+        int stepThings = pressed != null && pressed.targets != null ? pressed.targets.Count : 0;
+        Check(pressed == null || BenchGlow.FlashCount <= stepThings, $"S5: it lights the current step's things, {BenchGlow.FlashCount} of its {stepThings}, never every spot of every step");
+        Check(UiClock.Now - BenchCards.HelpPulseAt < .5f, "S5: ...and the step's mark pulses on the press (BenchCards.HelpPulseAt)");
+        Note($"S5: {popsBefore} rings before the press, {BenchGlow.RingsShowing} with it");
         yield return Seconds(.6f);
         Check(BenchCards.ControlsHeld, $"S5: held 0.35 s, the full controls card: \"{BenchCards.Plain(BenchCards.ControlsText)}\"");
         Measure("S5 help held (no budget)", int.MaxValue, watch, true);

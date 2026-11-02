@@ -29,10 +29,23 @@ using UnityEngine.UI;
 // lifts out of the jar and glides to the thing bought, the digits turn plum-pink and count DOWN, the receipt prints "-$80"
 // in plum, the fill drops a step; no bell, a falling note. A café guest's $5 counts up quietly with no flight (playtest 4).
 //
-// One object everywhere (his answer h5): HudCorners' column by day (today's takings), its bench strip (small), and the
-// Arrange screen's till row at closing (the till's money). It is built under any RectTransform and stepped by its owner on
-// the owner's clock; the flights, ghosts and sparkles live on a full-screen layer the owner gives it, so a bill can travel
-// from anywhere on the screen.
+// THE RECEIPT FITS ITS WORDS (1 Nov 2026, his playtest, N080, 19:41: "She tipped us forty-nine"): Grace's receipt read "+$75 /
+// tip +$4", the last digit cut off by the paper's edge (F1157). The paper was a fixed 104 px and "tip +$49" in the bold face is
+// about 99 px of letters plus its 20 px of margins. It is 124 px now, and wider whenever a line needs it (FitReceipt).
+//
+// One object everywhere (his answer h5): HudCorners' column by day, its bench strip (small), and the Arrange screen's till row
+// at closing. It is built under any RectTransform and stepped by its owner on the owner's clock; the flights, ghosts and
+// sparkles live on a full-screen layer the owner gives it, so a bill can travel from anywhere on the screen.
+//
+// ONE MONEY OBJECT, ONE MEANING (2 Nov 2026, Round 2; the plan's Theme 6, accepted on his decision page of 1 Nov). The jar read
+// $201 at night and $0 the next morning (F0858 on the Arrange screen at closing, F1060 at 9 AM on Day 2): by day it showed today's
+// takings, at closing the till, one object with two meanings. Now the figure, and the jar's fill with it, is always the till
+// (ShopEconomy.Money), and by day "today +$X" sits small under it, on a band at the board's foot (ShowToday: the HUD's column
+// asks for it, so its board is TodayRoom taller; the Arrange screen's board doesn't and stays as it was). The line is worked out
+// from the figure itself (what it shows less the till at the day's start), so it counts up with the figure as a bill lands,
+// never before it. At the bench the band folds away with the board, and the figure stays: it had faded with the board (its
+// CanvasGroup) and sat past the screen's right edge in the strip (F1447: the small jar alone at the bench), so only the board's
+// face fades now and the figure slides into the strip beside the small jar.
 //
 // THE SPEC, IN MS FROM THE PAY POP'S APPEARANCE (t0; without a pop, the landing happens at once):
 //   180-660  the bill flies (a quadratic Bezier lifted 95 px; u = 0.2 OutQuad + 0.8 InQuad: it leaves gently and arrives
@@ -54,9 +67,15 @@ public sealed class HudMoney
 {
     public const float BoardW = 246f, BoardH = 64f, JarW = 48f, JarH = 60f, JarX = 10f, JarTop = -14f;
     public const float FigureSize = 40f, SmallFigureSize = 30f, FigureRight = 14f, FigureLeft = 66f;
-    public const float ReceiptW = 104f, ReceiptX = 70f, ReceiptLine = 28f, ReceiptPad = 6f, ReceiptSize = 24f;
+    public const float ReceiptW = 124f, ReceiptX = 70f, ReceiptLine = 28f, ReceiptPad = 6f, ReceiptSize = 24f;   // 1 Nov 2026: 104 to 124 (N080)
+    const float ReceiptMargin = 10f;   // the words' margin each side of the paper
     public const int DollarsPerStep = 24, Steps = 10;
     const float ContentsH = 44f;   // the jar's body, where the money piles up (of its 60)
+    /// <summary>2 Nov 2026: the band "today +$X" takes at the board's foot (ShowToday), and its words' size (the HUD's 22 px floor).</summary>
+    public const float TodayRoom = 20f, TodaySize = 22f;
+    // With the band: the figure's middle and the line's middle, down from the board's top (the 84 px board's gilt line is 4 px in:
+    // the figure's "$" spans about 12-46, the line about 54-75).
+    const float FigureMidWithToday = 29f, TodayMid = 64f;
 
     public static readonly Color Gilt = HudArt.Hex(0xF4D58D), PlumPink = HudArt.Hex(0xF2C9CF), Plum = HudArt.Hex(0x7D3A44), DeepGold = HudArt.Hex(0x8C5008);
     static readonly Color Green = HudArt.Hex(0x1D4F3A), GreenLit = HudArt.Hex(0x2C6A4E), GreenDark = HudArt.Hex(0x143829);
@@ -64,8 +83,31 @@ public sealed class HudMoney
     // ------------------------------------------------------------------ what the owner and the labs read
 
     public RectTransform Root { get; private set; }
-    /// <summary>The figure as it reads now, plain ("$142").</summary>
+    /// <summary>The figure as it reads now, plain ("$142"): the till (2 Nov 2026: by day too, not today's takings).</summary>
     public string Figure => "$" + shown;
+    /// <summary>2 Nov 2026: the board's height now (BoardH; TodayRoom more once its owner shows today's line).</summary>
+    public float Height => todayOn ? BoardH + TodayRoom : BoardH;
+    /// <summary>2 Nov 2026: today's line as it reads ("today +$12"), or "" on a board without it (the Arrange screen's).</summary>
+    public string TodayText => todayOn && today != null ? today.text : "";
+    /// <summary>2 Nov 2026: today's line is on the screen (the café's form; it folds away at the bench).</summary>
+    public bool TodayShowing => todayOn && today != null && today.gameObject.activeInHierarchy && today.alpha > .5f;
+    /// <summary>2 Nov 2026: the figure's words are drawn (at the bench too: they used to fade with the board's face).</summary>
+    public bool FigureShowing => figure != null && figure.gameObject.activeInHierarchy && figure.alpha > .5f && (boardGroup == null || boardGroup.alpha > .5f);
+    /// <summary>The figure's drawn words on the screen (pixels from the bottom left; its textBounds), for the labs: in the strip at the bench.</summary>
+    public Rect FigureOnScreen
+    {
+        get
+        {
+            if (figure == null || !figure.gameObject.activeInHierarchy) return Rect.zero;
+            Bounds b = figure.textBounds;
+            if (b.size.x <= 1e-4f || b.size.y <= 1e-4f) return Rect.zero;
+            Vector3 lo = figureRect.TransformPoint(new Vector3(b.min.x, b.min.y, 0f)), hi = figureRect.TransformPoint(new Vector3(b.max.x, b.max.y, 0f));
+            return Rect.MinMaxRect(Mathf.Min(lo.x, hi.x), Mathf.Min(lo.y, hi.y), Mathf.Max(lo.x, hi.x), Mathf.Max(lo.y, hi.y));
+        }
+    }
+
+    /// <summary>"today +$12": today's takings, as the money object says them under the till.</summary>
+    public static string TodayWords(int earned) => "today +$" + Mathf.Max(0, earned);
     public int Shown => shown;
     public int Target => target;
     /// <summary>The figure's size now (1 at rest; more during a kick).</summary>
@@ -77,6 +119,10 @@ public sealed class HudMoney
     /// <summary>True while a bill or a coin is in the air.</summary>
     public bool FlightUp => billFlying || coinFlying || spendFlying;
     public bool ReceiptShowing => receiptGroup != null && receiptGroup.alpha > .05f && receipt.gameObject.activeSelf;
+    /// <summary>1 Nov 2026 (N080): the receipt's paper is wide enough for its widest line, margins kept (the checks).</summary>
+    public bool ReceiptFits => line1 == null || ReceiptWordsWidth() + 2f * ReceiptMargin <= receiptWidth + .5f;
+    /// <summary>The receipt paper's width now (reference pixels).</summary>
+    public float ReceiptWidth => receiptWidth;
     /// <summary>The receipt's lines as they read ("+$12 | tip +$3"), or "".</summary>
     public string ReceiptText => ReceiptShowing ? (line1.text + (line2.gameObject.activeSelf && line2.text.Length > 0 ? " | " + line2.text : "")).Replace("−", "-") : "";
     /// <summary>The digits' colour now: cream, or plum-pink while spending.</summary>
@@ -87,9 +133,15 @@ public sealed class HudMoney
 
     RectTransform board, jar, jarWobble, contentsBox, contents, figureRect, receipt, receiptBody, flightLayer, glowRect;
     Image glow;
-    Image boardShadow;
+    Image boardShadow, boardFace;
     CanvasGroup boardGroup, receiptGroup;
     TextMeshProUGUI figure, line1, line2;
+    // 2 Nov 2026: "today +$12" on the band at the board's foot (the HUD's column only), and the till at the day's start it is
+    // worked out from (today = the figure less this).
+    TextMeshProUGUI today;
+    bool todayOn;
+    int todayFrom;
+    float compactWidth = BoardW;   // the strip's width at the bench (the owner's), for the figure to slide into
     readonly List<Sparkle> sparkles = new List<Sparkle>();
     Image bill, ghost1, ghost2, coin, spendBill;
 
@@ -108,6 +160,8 @@ public sealed class HudMoney
     float receiptPrintAt = -10f, receiptLine2At = -10f, receiptTearAt = -10f;
     int receiptLines;
     bool receiptPlum;
+    float receiptWidth = ReceiptW;   // 1 Nov 2026: the paper's width for the words on it now (FitReceipt)
+    RectTransform receiptFoot;
     float compact;
     float jostle;
 
@@ -125,8 +179,8 @@ public sealed class HudMoney
         boardGroup = board.gameObject.AddComponent<CanvasGroup>();
         boardGroup.blocksRaycasts = false; boardGroup.interactable = false;
         boardShadow = UiSkin.DropShadow(board, 9f, 5f, .4f);
-        Image boardFace = board.gameObject.AddComponent<Image>();
-        boardFace.sprite = BoardSprite();
+        boardFace = board.gameObject.AddComponent<Image>();
+        boardFace.sprite = BoardSprite(BoardH);
         boardFace.raycastTarget = false;
 
         // The receipt hangs from the board's foot, under the figure's start; it prints downward inside its clip.
@@ -138,16 +192,16 @@ public sealed class HudMoney
         Image receiptPaper = receiptBody.gameObject.AddComponent<Image>();
         receiptPaper.color = UiSkin.Paper;
         receiptPaper.raycastTarget = false;
-        RectTransform foot = HudWindow.Box("Torn foot", receiptBody, new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, new Vector2(ReceiptW, 10f));
-        Image receiptFoot = foot.gameObject.AddComponent<Image>();
-        receiptFoot.sprite = HudArt.TornFoot();
-        receiptFoot.type = Image.Type.Tiled;
-        receiptFoot.color = UiSkin.Paper;
-        receiptFoot.raycastTarget = false;
+        receiptFoot = HudWindow.Box("Torn foot", receiptBody, new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, new Vector2(ReceiptW, 10f));
+        Image footImage = receiptFoot.gameObject.AddComponent<Image>();
+        footImage.sprite = HudArt.TornFoot();
+        footImage.type = Image.Type.Tiled;
+        footImage.color = UiSkin.Paper;
+        footImage.raycastTarget = false;
         line1 = UiSkin.Text("Line 1", receiptBody, ReceiptSize, UiSkin.BrandDeep, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
-        HudWindow.Place(line1.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(10f, -2f), new Vector2(ReceiptW - 20f, ReceiptLine));
+        HudWindow.Place(line1.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(ReceiptMargin, -2f), new Vector2(ReceiptW - 2f * ReceiptMargin, ReceiptLine));
         line2 = UiSkin.Text("Line 2", receiptBody, ReceiptSize, DeepGold, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
-        HudWindow.Place(line2.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(10f, -2f - ReceiptLine), new Vector2(ReceiptW - 20f, ReceiptLine));
+        HudWindow.Place(line2.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(ReceiptMargin, -2f - ReceiptLine), new Vector2(ReceiptW - 2f * ReceiptMargin, ReceiptLine));
         line2.gameObject.SetActive(false);
         receipt.gameObject.SetActive(false);
 
@@ -169,9 +223,14 @@ public sealed class HudMoney
         Picture("Jar front", jarWobble, HudArt.JarFront());
 
         // The figure: cream digits with a gilt "$", pivoted at its right middle, so a kick grows it out from the board's edge.
+        // (Placed from the board's top since 2 Nov 2026: Arrange puts it by the band and the bench's strip; Arrange runs below.)
         figure = UiSkin.Text("Figure", board, FigureSize, UiSkin.Paper, TextAlignmentOptions.MidlineRight, FontStyles.Bold);
         figureRect = figure.rectTransform;
-        HudWindow.Place(figureRect, new Vector2(1f, .5f), new Vector2(1f, .5f), new Vector2(-FigureRight, 0f), new Vector2(BoardW - FigureLeft - FigureRight, BoardH));
+        HudWindow.Place(figureRect, new Vector2(1f, 1f), new Vector2(1f, .5f), new Vector2(-FigureRight, -BoardH * .5f), new Vector2(BoardW - FigureLeft - FigureRight, BoardH));
+        // 2 Nov 2026: today's line, gilt on the board's green (about 7:1), 22 px semibold (the HUD's floor); off until asked for.
+        today = UiSkin.Text("Today", board, TodaySize, Gilt, TextAlignmentOptions.MidlineRight, UiSkin.SemiBold);
+        HudWindow.Place(today.rectTransform, new Vector2(1f, 1f), new Vector2(1f, .5f), new Vector2(-FigureRight, -TodayMid), new Vector2(BoardW - FigureLeft - FigureRight, TodaySize + 6f));
+        today.gameObject.SetActive(false);
 
         // The flights: a bill, its two ghosts, a coin, and the bill that leaves when spending; sparkles made as needed.
         ghost2 = Flyer("Bill ghost 2", HudArt.Bill(), new Vector2(58f, 28f) * .72f, .16f);
@@ -203,22 +262,23 @@ public sealed class HudMoney
     }
 
     // The board: deep green with notched corners (the sign's, in miniature), a gilt line inset, a lit lip top-left, a dark edge
-    // bottom-right, a slot at its foot where the receipt comes out.
-    static Sprite BoardSprite() => HudArt.Cached("Money board", () => HudArt.SpriteOf(HudArt.Draw("Money board", (int)BoardW, (int)BoardH, (x, y) =>
+    // bottom-right, a slot at its foot where the receipt comes out. <paramref name="h"/> tall (2 Nov 2026: BoardH, or BoardH and
+    // the today band), one drawing per height.
+    static Sprite BoardSprite(float h) => HudArt.Cached("Money board " + (int)h, () => HudArt.SpriteOf(HudArt.Draw("Money board " + (int)h, (int)BoardW, (int)h, (x, y) =>
     {
         const float notch = 7f;
-        float box = HudArt.RoundBox(x, y, BoardW * .5f, BoardH * .5f, BoardW * .5f - .5f, BoardH * .5f - .5f, 2f);
+        float box = HudArt.RoundBox(x, y, BoardW * .5f, h * .5f, BoardW * .5f - .5f, h * .5f - .5f, 2f);
         // The notches: the corners cut at 45°.
-        float cornerCut = Mathf.Min(Mathf.Min(x + y, (BoardW - x) + y), Mathf.Min(x + (BoardH - y), (BoardW - x) + (BoardH - y))) - notch;
+        float cornerCut = Mathf.Min(Mathf.Min(x + y, (BoardW - x) + y), Mathf.Min(x + (h - y), (BoardW - x) + (h - y))) - notch;
         float shape = Mathf.Max(box, -cornerCut);
         if (shape > 1f) return Color.clear;
         float a = HudArt.Inside(shape);
         Color c = HudArt.With(Green, a);
         float edge = Mathf.Clamp01(1f - (-shape) / 2f);
-        bool lit = y > BoardH * .5f || x < 12f;
+        bool lit = y > h * .5f || x < 12f;
         c = HudArt.Over(c, HudArt.With(lit ? GreenLit : GreenDark, .75f * edge));
         // The gilt line, 4 px in, following the notches.
-        float inner = Mathf.Max(HudArt.RoundBox(x, y, BoardW * .5f, BoardH * .5f, BoardW * .5f - 4.5f, BoardH * .5f - 4.5f, 1.5f), -(cornerCut - 4f * 1.414f));
+        float inner = Mathf.Max(HudArt.RoundBox(x, y, BoardW * .5f, h * .5f, BoardW * .5f - 4.5f, h * .5f - 4.5f, 1.5f), -(cornerCut - 4f * 1.414f));
         c = HudArt.Over(c, HudArt.With(Gilt, .9f * HudArt.Line(inner, .7f)));
         // The slot at the foot, under where the receipt hangs.
         float slot = HudArt.RoundBox(x, y, ReceiptX + ReceiptW * .5f, 3f, ReceiptW * .5f - 6f, 1f, 1f);
@@ -236,6 +296,38 @@ public sealed class HudMoney
         WriteFigure();
         SetFill(money, true);
     }
+
+    /// <summary>
+    /// 2 Nov 2026 (Round 2: one money object, one meaning): "today +$X" under the figure, on a band at the board's foot (the
+    /// board grows TodayRoom for it the first time). <paramref name="startOfDay"/> is the till at the day's start, the figure
+    /// less today's takings: the line is the figure less it, so it counts up with the figure as a bill lands. The HUD's column
+    /// asks for it; the Arrange screen's board never does and stays as it was.
+    /// </summary>
+    public void ShowToday(int startOfDay)
+    {
+        startOfDay = Mathf.Max(0, startOfDay);
+        if (!todayOn)
+        {
+            todayOn = true;
+            float h = Height;
+            if (Root != null) Root.sizeDelta = new Vector2(Root.sizeDelta.x, h);   // the owner's layout sets it too
+            board.sizeDelta = new Vector2(BoardW, h);
+            boardFace.sprite = BoardSprite(h);
+            UiSkin.Follow(boardShadow.rectTransform, board, 9f, 5f);
+            if (receiptPrintAt < -5f) receipt.anchoredPosition = new Vector2(ReceiptX, ReceiptTop);
+            today.gameObject.SetActive(true);
+            todayFrom = startOfDay;
+            Arrange();
+            WriteFigure();
+            return;
+        }
+        if (startOfDay == todayFrom) return;
+        todayFrom = startOfDay;
+        WriteFigure();
+    }
+
+    // Where the receipt hangs: just under the board's foot (its slot).
+    float ReceiptTop => -Height + 2f;
 
     /// <summary>A quiet rise (a café guest's coffee): counts up over 0.55 s, no beat, no flight (playtest 4).</summary>
     public void Quiet(int money, float now)
@@ -270,6 +362,7 @@ public sealed class HudMoney
             target = Mathf.Max(0, money);
             line1.text = "+$" + pendingAmount;
             line2.text = pendingTip > 0 ? "tip +$" + pendingTip : "";
+            FitReceipt();
             if (pendingTip > 0 && tipLandAt < -5f) { tipLandAt = landAt + .36f; receiptLine2At = landAt + .44f; receiptTearAt = landAt + 1.29f; }
             SetFill(money, false, landAt);
             return;
@@ -300,18 +393,40 @@ public sealed class HudMoney
         line1.color = UiSkin.BrandDeep;
         line2.text = tip > 0 ? "tip +$" + tip : "";
         line2.color = DeepGold;
+        FitReceipt();
         receiptPrintAt = t0 + .74f;
         receiptLine2At = tip > 0 ? t0 + 1.1f : -10f;
         receiptTearAt = t0 + (tip > 0 ? 1.95f : 1.6f);
         receiptGroup.alpha = 1f;
         receipt.localRotation = Quaternion.identity;
-        receipt.anchoredPosition = new Vector2(ReceiptX, -BoardH + 2f);
+        receipt.anchoredPosition = new Vector2(ReceiptX, ReceiptTop);
         SetFill(money, false, landAt);
     }
 
     int pendingAmount, pendingTip, pendingFrom;
     bool landed, tipLanded;
     float fillAt = -10f;
+
+    // 1 Nov 2026 (N080: "tip +$4", its 9 under the paper's edge): the paper as wide as its widest line and its margins, never
+    // narrower than ReceiptW (the slot on the board is drawn for that). The two lines' boxes follow it.
+    void FitReceipt()
+    {
+        receiptWidth = Mathf.Max(ReceiptW, Mathf.Ceil(ReceiptWordsWidth()) + 2f * ReceiptMargin + 2f);
+        receipt.sizeDelta = new Vector2(receiptWidth, receipt.sizeDelta.y);
+        receiptBody.sizeDelta = new Vector2(receiptWidth, receiptBody.sizeDelta.y);
+        if (receiptFoot != null) receiptFoot.sizeDelta = new Vector2(receiptWidth, receiptFoot.sizeDelta.y);
+        foreach (TextMeshProUGUI line in new[] { line1, line2 })
+            line.rectTransform.sizeDelta = new Vector2(receiptWidth - 2f * ReceiptMargin, line.rectTransform.sizeDelta.y);
+    }
+
+    // The widest of the receipt's two lines as its own face draws it (reference pixels).
+    float ReceiptWordsWidth()
+    {
+        float widest = 0f;
+        foreach (TextMeshProUGUI line in new[] { line1, line2 })
+            if (line != null && !string.IsNullOrEmpty(line.text)) widest = Mathf.Max(widest, line.GetPreferredValues(line.text).x);
+        return widest;
+    }
 
     /// <summary>Spending <paramref name="amount"/> (the figure goes to <paramref name="money"/>); the bill leaves for <paramref name="toScreen"/> if given.</summary>
     public void Spend(int money, int amount, Vector2? toScreen, float now)
@@ -334,30 +449,56 @@ public sealed class HudMoney
         line1.text = "−$" + amount;
         line1.color = Plum;
         line2.text = "";
+        FitReceipt();
         receiptPrintAt = now + .12f;
         receiptLine2At = -10f;
         receiptTearAt = now + 1.2f;
         receiptGroup.alpha = 1f;
         receipt.localRotation = Quaternion.identity;
-        receipt.anchoredPosition = new Vector2(ReceiptX, -BoardH + 2f);
+        receipt.anchoredPosition = new Vector2(ReceiptX, ReceiptTop);
         Sfx.Play2D("hud.money.spend");
         SetFill(money, false, now + .1f);
     }
 
-    /// <summary>The bench's small form (0: the board by day; 1: the jar at half size beside a 30 px figure, no board, no receipt).</summary>
-    public void SetCompact(float k)
+    /// <summary>
+    /// The bench's small form (0: the board by day; 1: the jar at half size beside a 30 px figure, no board, no band, no receipt).
+    /// <paramref name="width"/>: the strip's width the money has at the bench (the owner's), so the figure ends inside it.
+    /// </summary>
+    public void SetCompact(float k, float width = BoardW)
     {
         k = Mathf.Clamp01(k);
-        if (Mathf.Approximately(k, compact)) return;
+        width = Mathf.Clamp(width, JarW + 40f, BoardW);
+        if (Mathf.Approximately(k, compact) && Mathf.Approximately(width, compactWidth)) return;
         compact = k;
-        boardGroup.alpha = 1f - k;
+        compactWidth = width;
+        Arrange();
+    }
+
+    // Everything placed for the form it is in (compact) and whether the today band is on.
+    // 2 Nov 2026 (F1447: at the bench the strip showed the small jar alone): the board's FACE fades at the bench, not the board
+    // (the figure is the board's child, so its CanvasGroup took the figure with it); and the figure, whose box stayed at the
+    // 246 px board's right edge, about 100 px past the strip's (and past the screen's), slides left into the strip.
+    void Arrange()
+    {
+        float k = compact;
+        boardGroup.alpha = 1f;
+        boardFace.color = new Color(1f, 1f, 1f, 1f - k);
         boardShadow.color = new Color(0f, 0f, 0f, .4f * (1f - k));
         float js = Mathf.Lerp(1f, .5f, k);
         jar.localScale = new Vector3(js, js, 1f);
-        jar.anchoredPosition = Vector2.Lerp(new Vector2(JarX + JarW * .5f, JarTop - JarH), new Vector2(JarW * .25f + 2f, -BoardH * .5f - JarH * .25f), k);
+        // The jar's foot stays 10 px below the board's foot (it stands in front of it) when the band makes the board taller.
+        float drop = todayOn ? TodayRoom : 0f;
+        jar.anchoredPosition = Vector2.Lerp(new Vector2(JarX + JarW * .5f, JarTop - JarH - drop), new Vector2(JarW * .25f + 2f, -BoardH * .5f - JarH * .25f), k);
         figure.fontSize = Mathf.Lerp(FigureSize, SmallFigureSize, k);
-        figureRect.anchoredPosition = new Vector2(-FigureRight, 0f);
-        figureRect.sizeDelta = new Vector2(Mathf.Lerp(BoardW - FigureLeft - FigureRight, BoardW - JarW * .5f - 8f, k), BoardH);
+        float mid = Mathf.Lerp(todayOn ? FigureMidWithToday : BoardH * .5f, BoardH * .5f, k);
+        float slide = (BoardW - compactWidth) * k;
+        figureRect.anchoredPosition = new Vector2(-FigureRight - slide, -mid);
+        figureRect.sizeDelta = new Vector2(Mathf.Lerp(BoardW - FigureLeft - FigureRight, compactWidth - FigureRight - (JarW * .5f + 6f), k), BoardH);
+        if (today != null)
+        {
+            today.alpha = todayOn ? 1f - k : 0f;
+            today.rectTransform.anchoredPosition = new Vector2(-FigureRight, -TodayMid);
+        }
         if (k > .5f && receipt.gameObject.activeSelf) receipt.gameObject.SetActive(false);
     }
 
@@ -591,15 +732,15 @@ public sealed class HudMoney
         if (lines > 0f && !line2.gameObject.activeSelf) { line2.gameObject.SetActive(true); Sfx.Play2D("hud.money.print", .5f); }
         // The paper comes out of the slot top line first; its torn foot (10 px of teeth under the body) comes last.
         float height = ReceiptLine * Mathf.Min(1f, steps) + (lines > 0f ? ReceiptLine * (lines - 1f) : 0f) + ReceiptPad + 10f;
-        receipt.sizeDelta = new Vector2(ReceiptW, height);
-        receiptBody.sizeDelta = new Vector2(ReceiptW, (lines > 0f ? 2f : 1f) * ReceiptLine + ReceiptPad);
+        receipt.sizeDelta = new Vector2(receiptWidth, height);
+        receiptBody.sizeDelta = new Vector2(receiptWidth, (lines > 0f ? 2f : 1f) * ReceiptLine + ReceiptPad);
         receiptBody.anchoredPosition = Vector2.zero;
         // The tear.
         if (receiptTearAt > -5f && now >= receiptTearAt)
         {
             float t = Mathf.Clamp01((now - receiptTearAt) / .4f);
             receipt.localRotation = Quaternion.Euler(0f, 0f, -6f * UiTween.Eased(UiTween.Ease.OutQuad, Mathf.Clamp01(t / .6f)));
-            receipt.anchoredPosition = new Vector2(ReceiptX, -BoardH + 2f - 26f * UiTween.Eased(UiTween.Ease.InQuad, Mathf.Clamp01(t / .62f)));
+            receipt.anchoredPosition = new Vector2(ReceiptX, ReceiptTop - 26f * UiTween.Eased(UiTween.Ease.InQuad, Mathf.Clamp01(t / .62f)));
             receiptGroup.alpha = 1f - UiTween.Eased(UiTween.Ease.OutQuad, t);
             if (t <= 0f + 1e-4f) Sfx.Play2D("hud.money.tear", .5f);
             if (t >= 1f) { receiptPrintAt = -10f; receiptTearAt = -10f; receipt.gameObject.SetActive(false); }
@@ -655,6 +796,9 @@ public sealed class HudMoney
 
     void WriteFigure()
     {
-        figure.text = "<color=" + UiSkin.HexOf(Gilt) + ">$</color>" + Mathf.Max(0, shown);
+        int value = shown == int.MinValue ? 0 : Mathf.Max(0, shown);
+        figure.text = "<color=" + UiSkin.HexOf(Gilt) + ">$</color>" + value;
+        // 2 Nov 2026: today's line is the figure less the till at the day's start, so it counts with the figure.
+        if (todayOn && today != null) today.text = TodayWords(value - todayFrom);
     }
 }

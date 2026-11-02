@@ -14,15 +14,23 @@ using TMPro;
 //
 // So a ticket is a paper docket (cream, a torn foot, the customer's colour as tape over its top-left corner) that says WHO,
 // WHAT and HOW URGENT without a sentence:
-//   WHO         the face (or the initial) inside the PATIENCE RING: the ring empties clockwise from the top as patience goes,
+//   WHO         the face (their portrait; else their own picture, as the phone shows it, for Grace and the Officer: 1 Nov 2026,
+//               one person, one picture; else the initial) inside the PATIENCE RING: the ring empties clockwise from the top as patience goes,
 //               green, then gold, then red; under a quarter the ring and the face's rim turn red and the docket pulses once a
 //               second; the name beside it (24 px bold) or under it (22 px);
-//   WHAT        BIG BOLD ICONS of each item, 36 px: the device (a phone, a watch, a camera: NoteIcons.ForDevice, the icon
-//               sheet's item_*), then each drink (the cup: JobTicket.DrinkIconName, drink_*), and A CLOCK (item_clock) once
-//               patience is under half, red and pulsing under a quarter: "they've waited long enough". Without the sheet an
-//               icon is a dark chip with the item's initial;
+//   WHAT        BIG BOLD ICONS of each item, 44 px (32 on the bench's chip): the device (a phone, a watch, a camera:
+//               NoteIcons.ForDevice, the icon sheet's item_*), then each drink (JobTicket.DrinkIconName, drink_*: the drink's
+//               one picture, the same on its speech bubble and on its cap on the machine), and A CLOCK (item_clock) once
+//               patience is under half, red and pulsing under a quarter: "they've waited long enough" (on the narrow docket
+//               the clock sits on the docket's top corner, so the drink keeps its size). Without the sheet an icon is a dark
+//               chip with the item's initial;
+//               2 Nov 2026 (his playtest, N151, 35:49): "It's like one big white Priya icon and then it says just a small
+//               little coffee logo." The cup was 36 px drawn in about 29 x 16 of them; his pick (D3): "bigger ticket icons".
+//               Now 44 px, and the six drinks redrawn to fill their square (Tools/UI/drink_pictures.py): a cup about 42 px
+//               tall, its own shape and colour. Still one row of tickets (24 Oct), still the ring round the name;
 //   THE WORDS   the fault as a sentence ("Dirty lens and film path", 24 px since 26 Oct (Readability), two lines at most) only on the wide docket; the
-//               hover details carry the whole job in words on any form.
+//               hover details carry the whole job in words on any form. Once the repair is handed back, a drink still owed takes
+//               the words ("Latte" over "to make", as a drink's docket says it; 1 Nov 2026, Priya's blank docket).
 // Three forms, chosen by the rail (TicketRailUI): WIDE (236 x 144, up to three tickets), NARROW (96 x 144: the face and ring
 // over the name over the icons; from four tickets, every ticket the same, all visible, one row) and the CHIP at the bench
 // (160 x 44: the face in its ring, the icons, the tape, no words; a ringing support call keeps its icon and seconds). The
@@ -40,7 +48,13 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     // Sizes (reference pixels).
     public const float WideWidth = 236f, NarrowWidth = 96f, Height = 144f, FootHeight = 10f;
     public const float RingSize = 52f, RingStroke = 4.5f, FaceSize = 40f, ChipRingSize = 36f, ChipFaceSize = 28f;
-    public const float IconSize = 36f, IconGap = 6f, ChipIconSize = 28f, NameSize = 24f, NarrowNameSize = 22f, FaultSize = 24f;   // 26 Oct 2026 (Readability): the fault 22 to 24
+    public const float NameSize = 24f, NarrowNameSize = 22f, FaultSize = 24f;   // 26 Oct 2026 (Readability): the fault 22 to 24
+    // 2 Nov 2026 (N151, his D3 "bigger ticket icons"): 36 to 44 on the dockets, 28 to 32 on the bench's chip. The wide docket's
+    // row (from x 70, under the name) holds the device, the drink and the clock at 44 with 6 between (144 of its 158 px); the
+    // narrow docket's (88 px) the device and the drink at 42-44, the clock going to its corner (ClockBadge); the chip's (110 px
+    // beside its ring) three at 32. A row that would still run past its docket shrinks its icons to fit (RowIconSize).
+    public const float IconSize = 44f, IconGap = 6f, NarrowIconGap = 4f, ChipIconSize = 32f, ClockBadge = 24f;
+    public const float WideRowX = 70f, WideRowY = -34f, NarrowRowY = -90f;
     private static readonly Color Ink = UiSkin.Ink;
     private static readonly Color UrgentInk = UiSkin.Red;
     private static readonly Color UrgentInitial = new Color(.557f, .165f, .125f);   // #8E2A20: 6.3:1 on UiSkin.RedSoft (26 Oct 2026, Readability)
@@ -57,6 +71,7 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     private Image clockIcon;
     private TMP_Text clockInitial;
     private bool wasSupport, pointerOver, built, compactRinging;
+    private string pictureKey = "";   // 1 Nov 2026 (N104): the person's own picture (RecapPhone.PictureKeyOf), worked out once a binding
     private float cardWidth = WideWidth, cardHeight = Height, wordsShownAt = -10f;
     private Form form = Form.Wide, laidOut = (Form)(-1);
     private float laidOutWidth = -1f;
@@ -109,6 +124,7 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         Target = brain;
         wasSupport = false;
         pointerOver = false;
+        pictureKey = brain != null ? RecapPhone.PictureKeyOf(brain.CustomerName) : NoteSubjects.Someone;
         if (detailPanel != null) detailPanel.gameObject.SetActive(false);
         EnsureBuilt();
         ConfigureLayout();
@@ -166,11 +182,15 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
             if (callLine != null) callLine.gameObject.SetActive(false);
             if (compactRinging) { compactRinging = false; ConfigureLayout(); }
         }
-        // The words (the wide docket only): the fault as a sentence; nothing once the repair has been handed back.
+        // The words (the wide docket only): the fault as a sentence; once the repair has been handed back, what is still owed.
+        // Playtest 1 Nov (35:49, Priya): "It's like one big white Priya icon and then it says just a small little coffee logo."
+        // The repair's words went with the repair and left the docket's lower half blank under one small cup. A drink still
+        // owed now takes those words, as a drink's own docket says it ("Latte" over "to make"): who, what, and nothing blank.
         if (jobText != null)
         {
             bool delivered = Target.Record != null && Target.Record.kind == JobKind.Repair && Target.ActiveJob == null;
-            string words = form == Form.Wide && call == null ? (delivered || (wasSupport && Target.ActiveJob == null) ? "" : Lines()) : "";
+            bool repairDone = delivered || (wasSupport && Target.ActiveJob == null);
+            string words = form == Form.Wide && call == null ? (repairDone ? DrinkStillOwed() : Lines()) : "";
             if (jobText.text != words) jobText.text = words;
             if (wordsGroup != null) wordsGroup.alpha = form == Form.Wide ? Mathf.Clamp01((UiClock.Now - wordsShownAt) / .12f) : 0f;
         }
@@ -235,7 +255,7 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         portraitInitial.alignment = TextAlignmentOptions.Center;
         portraitInitial.fontStyle = FontStyles.Bold;
         // The icons row: three big bold pictures (the device, the drink, a second drink) and the clock.
-        iconsRow = RepairOverlayUI.Rect("Items", transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(70f, -36f), new Vector2(156f, IconSize));
+        iconsRow = RepairOverlayUI.Rect("Items", transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(WideRowX, WideRowY), new Vector2(158f, IconSize));
         for (int i = 0; i < itemIcons.Length; i++)
         {
             itemIcons[i] = RepairOverlayUI.Panel("Item " + (i + 1), iconsRow, new Vector2(i * (IconSize + IconGap), 0f), new Vector2(IconSize, IconSize), Color.white);
@@ -246,7 +266,9 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
             itemInitials[i].gameObject.SetActive(false);
             itemIcons[i].gameObject.SetActive(false);
         }
-        clockIcon = RepairOverlayUI.Panel("Clock", iconsRow, Vector2.zero, new Vector2(IconSize, IconSize), Color.white);
+        // The clock is the card's own child (2 Nov 2026), not the row's: in the row's place on the wide docket and the chip,
+        // on the narrow docket's top corner (RefreshItems places it).
+        clockIcon = RepairOverlayUI.Panel("Clock", transform, Vector2.zero, new Vector2(IconSize, IconSize), Color.white);
         clockIcon.preserveAspect = true;
         clockInitial = RepairOverlayUI.Text("Initial", clockIcon.transform, Vector2.zero, new Vector2(IconSize, IconSize), 22, UiSkin.Paper);
         clockInitial.alignment = TextAlignmentOptions.Center;
@@ -266,6 +288,7 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         foot.transform.SetAsFirstSibling();
         if (background != null) background.transform.SetAsFirstSibling();
         tape.transform.SetAsLastSibling();
+        clockIcon.transform.SetAsLastSibling();   // over the ring's edge where the narrow docket wears it (the tape is far left)
     }
 
     private static void Fill(RectTransform r)
@@ -280,6 +303,9 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         EnsureBuilt();
         var identity = Target.Identity;
         Sprite face = identity != null ? identity.PortraitAt(patience) : null;
+        // 1 Nov 2026 (N104: "Why does Grace have an icon and then on top Grace doesn't have an icon?"): one person, one picture.
+        // A person with a picture of their own (Grace, the Officer) wears it in the ring as on the phone; the initial is a walk-in's.
+        if (face == null && pictureKey != NoteSubjects.Someone) face = NotePhotos.Picture(pictureKey);
         portrait.sprite = face;
         portrait.enabled = face != null;
         portraitInitial.gameObject.SetActive(face == null);
@@ -297,20 +323,38 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     }
 
     // The items as icons: the device, then each drink; the clock once patience is under half (red and pulsing under a quarter).
+    // 2 Nov 2026 (N151): the row's icons are as big as the docket's row has room for, 44 px at most (32 on the chip); on the
+    // narrow docket the clock goes to its top corner instead of shrinking the device and the drink beside it (three in its
+    // 88 px row came to 26 px each, and at 36 px they ran 12 px past both of its edges).
     private void RefreshItems(float patience, bool onCall)
     {
         Job record = Target.Record;
-        int n = 0;
-        string device = record != null && record.kind == JobKind.Repair ? NoteIcons.ForDevice(record.deviceName) : "";
-        if (record != null && record.kind == JobKind.Repair && Target.ActiveJob != null && !string.IsNullOrEmpty(record.deviceName)) Item(n++, device.Length > 0 ? device : "item_" + record.deviceName, record.deviceName);
-        if (Target.HasDrinkOrder && Target.WantedDrink != null) Item(n++, DrinkIconName(Target.WantedDrink), Target.WantedDrink.drinkName);
-        for (int i = n; i < itemIcons.Length; i++) { itemIcons[i].gameObject.SetActive(false); itemNames[i] = ""; }
+        bool hasDevice = record != null && record.kind == JobKind.Repair && Target.ActiveJob != null && !string.IsNullOrEmpty(record.deviceName);
+        bool hasDrink = Target.HasDrinkOrder && Target.WantedDrink != null;
         bool clock = patience < .5f && !(form == Form.Narrow && onCall);
+        bool badge = clock && form == Form.Narrow;
+        int inRow = (hasDevice ? 1 : 0) + (hasDrink ? 1 : 0) + (clock && !badge ? 1 : 0);
+        float size = RowIconSize(form, inRow, cardWidth), gap = RowGap(form);
+        int n = 0;
+        if (hasDevice)
+        {
+            string device = NoteIcons.ForDevice(record.deviceName);
+            Item(n++, device.Length > 0 ? device : "item_" + record.deviceName, record.deviceName, size, gap);
+        }
+        if (hasDrink) Item(n++, DrinkIconName(Target.WantedDrink), Target.WantedDrink.drinkName, size, gap);
+        for (int i = n; i < itemIcons.Length; i++) { itemIcons[i].gameObject.SetActive(false); itemNames[i] = ""; }
+        // Narrow: the row is centred under the name.
+        float rowWidth = inRow * (size + gap) - gap;
+        if (form == Form.Narrow) iconsRow.anchoredPosition = new Vector2((cardWidth - Mathf.Max(0f, rowWidth)) * .5f, NarrowRowY);
         if (clockIcon.gameObject.activeSelf != clock) clockIcon.gameObject.SetActive(clock);
         if (clock)
         {
-            float size = form == Form.Chip ? ChipIconSize : IconSize;
-            clockIcon.rectTransform.anchoredPosition = new Vector2(n * (size + IconGap), 0f);
+            float side = badge ? ClockBadge : size;
+            // the narrow docket's top-right corner: clear of the ring (its fill runs clockwise from the top, so the arc
+            // still showing at under half is the right side's; the corner is outside it but for 2 px at one point)
+            Vector2 at = badge ? new Vector2(cardWidth - ClockBadge - 1f, -2f) : iconsRow.anchoredPosition + new Vector2(n * (size + gap), 0f);
+            Place(clockIcon.rectTransform, at, new Vector2(side, side));
+            Place(clockInitial.rectTransform, Vector2.zero, new Vector2(side, side));
             Sprite s = NoteIcons.SpriteOf(NoteIcons.ItemClock);
             clockIcon.sprite = s;
             bool urgent = patience <= .25f;
@@ -320,16 +364,44 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
             clockInitial.gameObject.SetActive(s == null);
             clockInitial.text = "!";
         }
-        float rowWidth = (n + (clock ? 1 : 0)) * ((form == Form.Chip ? ChipIconSize : IconSize) + IconGap) - IconGap;
-        // Narrow: the row is centred under the name.
-        if (form == Form.Narrow) iconsRow.anchoredPosition = new Vector2((cardWidth - Mathf.Max(0f, rowWidth)) * .5f, -90f);
     }
 
-    private void Item(int i, string icon, string label)
+    /// <summary>The gap between a row's icons on this form (2 Nov 2026).</summary>
+    public static float RowGap(Form form) => form == Form.Narrow ? NarrowIconGap : IconGap;
+
+    /// <summary>How wide a row of icons may run on this form of docket, this wide (2 Nov 2026): the wide docket's from x 70
+    /// to 8 px short of its edge; the narrow docket's 4 px in from each edge; the chip's from beside its ring to 4 px short.</summary>
+    public static float RowRoom(Form form, float cardWidth) =>
+        form == Form.Wide ? cardWidth - WideRowX - 8f : form == Form.Narrow ? cardWidth - 8f : cardWidth - (ChipRingSize + 10f) - 4f;
+
+    /// <summary>
+    /// The icons' size in a row of <paramref name="count"/> on this form (2 Nov 2026, N151): IconSize (ChipIconSize on the
+    /// chip), or as big as fits when that many wouldn't (never under 16).
+    /// </summary>
+    public static float RowIconSize(Form form, int count, float cardWidth)
+    {
+        float most = form == Form.Chip ? ChipIconSize : IconSize;
+        if (count <= 1) return Mathf.Min(most, Mathf.Max(16f, RowRoom(form, cardWidth)));
+        float fits = Mathf.Floor((RowRoom(form, cardWidth) - (count - 1) * RowGap(form)) / count);
+        return Mathf.Max(16f, Mathf.Min(most, fits));
+    }
+
+    /// <summary>The ticket's item icons as drawn now, in order (labs: their names and their rects, for size and overlap).</summary>
+    public int ItemIconsShown(Image[] into)
+    {
+        int k = 0;
+        for (int i = 0; i < itemIcons.Length && into != null && k < into.Length; i++)
+            if (itemIcons[i] != null && itemIcons[i].gameObject.activeSelf) into[k++] = itemIcons[i];
+        return k;
+    }
+
+    /// <summary>The fault's (or the owed drink's) words as drawn (labs: the icons never sit over them), or null.</summary>
+    public TMP_Text WordsText => jobText;
+
+    private void Item(int i, string icon, string label, float size, float gap)
     {
         Image image = itemIcons[i];
-        float size = form == Form.Chip ? ChipIconSize : IconSize;
-        image.rectTransform.anchoredPosition = new Vector2(i * (size + IconGap), 0f);
+        image.rectTransform.anchoredPosition = new Vector2(i * (size + gap), 0f);
         image.rectTransform.sizeDelta = new Vector2(size, size);
         itemInitials[i].rectTransform.sizeDelta = new Vector2(size, size);
         if (!image.gameObject.activeSelf) image.gameObject.SetActive(true);
@@ -352,6 +424,19 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
             itemInitials[i].text = string.IsNullOrEmpty(label) ? "?" : label.Trim().Substring(0, 1).ToUpperInvariant();
             itemInitials[i].gameObject.SetActive(true);
         }
+    }
+
+    /// <summary>The docket's words now (the fault, a drink still owed after a hand-back, or "" with none: the narrow docket, the chip).</summary>
+    public string Words => jobText != null ? jobText.text : "";
+
+    // After the repair has gone back: the drink they still wait for, in a drink docket's own words (Job.Subject over
+    // Job.Detail: "Latte" over "to make"), or "" when nothing more is owed.
+    private string DrinkStillOwed()
+    {
+        DrinkDefinition drink = Target != null && Target.HasDrinkOrder ? Target.WantedDrink : null;
+        if (drink == null || string.IsNullOrWhiteSpace(drink.drinkName)) return "";
+        var owed = new Job { kind = JobKind.Drink, drink = drink };
+        return owed.Subject + "\n" + owed.Detail;
     }
 
     // The tab's lines: the device and the fault as a sentence ("Dirty lens and film path"); a drink job's subject and detail
@@ -448,17 +533,17 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
             jobText.raycastTarget = false;
             Place(jobText.rectTransform, new Vector2(12f, -80f), new Vector2(cardWidth - 24f, 54f));
         }
-        // The icons row.
-        float iconSize = chip ? ChipIconSize : IconSize;
-        Place(iconsRow, chip ? new Vector2(ringSize + 10f, -(cardHeight - iconSize) * .5f) : wide ? new Vector2(70f, -36f) : new Vector2(4f, -90f), new Vector2(3f * (iconSize + IconGap), iconSize));
+        // The icons row (2 Nov 2026: 44 px under the name on the wide docket, from 34 px down, its foot 2 px over the words'
+        // box and 5 over their letters; the size each frame is RefreshItems', which also places the clock).
+        float iconSize = chip ? ChipIconSize : IconSize, gap = RowGap(form);
+        Place(iconsRow, chip ? new Vector2(ringSize + 10f, -(cardHeight - iconSize) * .5f) : wide ? new Vector2(WideRowX, WideRowY) : new Vector2(4f, NarrowRowY),
+            new Vector2(RowRoom(form, cardWidth), iconSize));
         for (int i = 0; i < itemIcons.Length; i++)
         {
-            Place(itemIcons[i].rectTransform, new Vector2(i * (iconSize + IconGap), 0f), new Vector2(iconSize, iconSize));
+            Place(itemIcons[i].rectTransform, new Vector2(i * (iconSize + gap), 0f), new Vector2(iconSize, iconSize));
             Place(itemInitials[i].rectTransform, Vector2.zero, new Vector2(iconSize, iconSize));
             itemInitials[i].fontSize = 22f;   // 26 Oct 2026 (Readability): was 16 on a chip, 20 on a docket (the HUD lab's floor is 21.5)
         }
-        Place(clockIcon.rectTransform, Vector2.zero, new Vector2(iconSize, iconSize));
-        Place(clockInitial.rectTransform, Vector2.zero, new Vector2(iconSize, iconSize));
         // The support call's band.
         if (callLine != null)
         {

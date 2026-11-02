@@ -49,6 +49,13 @@ using UnityEngine.UI;
 //     people for who they are to someone, a padlock for a secret of Ace's; a page of his (inherited) is the same mark on his
 //     paper with his rim, which was his square bullet's job. Without the icon sheet the bullets come back as they were.
 // A chip is a sprite tag in the line's text: no word (WordBudget skips tags), and the labs read the words with Words().
+//
+// 2 Nov 2026 (Round 2; his D10, "After Night 1 the addresses live only in the notebook; the Now line points at it"). From Night 2
+// the Now line names the errand and points here ("Grace's cups: see notes", the notebook's key as its icon: NightCycle), so this
+// page is the night's address book: tonight's thing first (its chip, "Grace's cups. Bring him a sleeve."), then its house, titled
+// with its address ("12 West Street", its polaroid and its street map; behind the press her hours). Tonight's first entry keeps
+// the thing's chip (NoteIcons.ForStage); the Now line wears the key that opens the page instead, so on such a night the two no
+// longer match by picture: the line says where to look, the page shows what.
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public sealed class NightNotebook : MonoBehaviour

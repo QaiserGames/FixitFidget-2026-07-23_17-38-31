@@ -24,12 +24,14 @@ using UnityEngine.UI;
 //     the sign         kept: the painted board with OPEN ("Come in"), LAST ORDERS on honey ("Closing at 8 PM", the
 //                      hud.lastorders chime, a quicker sway), CLOSED on plum ("See you tomorrow", the sign's flap, a bounce);
 //                      never red; a card with two faces dressed before it turns. It hangs on two brass chains now.
-//     the money        ACE'S JAR on its small painted board (HudMoney), hung from the sign on two rings: today's takings in
-//                      40 px cream with a gilt "$"; the jar fills a step for every $24; a payment flies in from the pay pop
-//                      over the customer and lands with a beat, a count and a receipt; spending is the same jar, quieter.
+//     the money        ACE'S JAR on its small painted board (HudMoney), hung from the sign on two rings: the till in 40 px
+//                      cream with a gilt "$" and "today +$X" small under it (2 Nov 2026, below); the jar fills a step for
+//                      every $24; a payment flies in from the pay pop over the customer and lands with a beat, a count and a
+//                      receipt; spending is the same jar, quieter.
 //     the stars        five pips, a dotted road and a tiny Ace's at its end (the goal with no words). A star lands with a
 //                      drop, a glint down the road and the café front jumping and lighting up; a toast says "New star! ·
-//                      4 more stars to franchise" for 4 s; on Day 1 a 6 s hint says "Five stars to franchise".
+//                      4 more for a second Ace's" for 4 s; on Day 1 a 6 s hint says "Five stars for a second Ace's"
+//                      (2 Nov 2026, below; both with the second café's chip first).
 //   STOCK CHIPS        bottom right, only when cups or beans run low (as since 19 Oct).
 // At night only the window shows (top centre), with the night's hour and "Monday night"; the night's old top-right clock is
 // gone (ShopUI). AT THE BENCH the column folds into a strip in zone U2 (24-110 px down): a small window, the time at 30 px
@@ -41,6 +43,27 @@ using UnityEngine.UI;
 // Material and light ("one level above", M2 §5): painted deep green with gilt lines and brass fittings for the café's own
 // pieces (the window, the money, the strip), enamel on a board for the sign, paper for the receipt, the ink band for words
 // over the world; the light from the top left, one soft shadow down and right; at rest only the sign and the window move.
+//
+// THE HUD KEEPS TO ITSELF (1 Nov 2026, his playtest). At the bench the strip's LAST ORDERS chip, one line of about 190 px,
+// ran over the time's first digit ("?:06 PM", Observers A and B, 08:18, 24:29, 35:32): the chip now takes the small window's
+// place exactly (its 130 x 61 px), the words on two lines when they need them. The receipt's width is its words' (MONEY,
+// HudMoney). And everything that puts words over the world near the top (a speech plate, Barks; a customer's own line,
+// WorldLinesOnScreen) keeps clear of the pieces here: TopPieces says where they are, and HudCorners makes the world lines'
+// keeper beside itself.
+//
+// ROUND 2 (2 Nov 2026; his decision page of 1 Nov, where he took every recommendation):
+//   * THE GOAL AS A PICTURE (his D11; N054 "What is franchising, as someone who doesn't know or is 12 or 13 or 14?"). The star
+//     toasts and Day 1's hint say the goal as the thing itself, a second Ace's, with its chip first (TheGoal: the same words
+//     as Day 1's first card): "New star!" over "4 more for a second Ace's"; the fifth, "Five stars!" over "Next: a second
+//     Ace's" (the phone says HQ is putting the offer together: nothing more is promised); Day 1's hint "Five stars for a second
+//     Ace's". The count is ReputationRules' own (MaxStars, the ledger's stars), never a number of this file's. The word
+//     "franchise" is gone from the HUD. Until the sheet carries the chip (builder P's, this round) the lines are words alone.
+//   * ONE MONEY OBJECT, ONE MEANING (the plan's Theme 6). The jar read $201 at night (the Arrange screen's till, F0858) and $0 the
+//     next morning (today's takings, F1060): one object, two meanings. Now the figure is the till always, as the Arrange screen's
+//     jar is, and "today +$X" sits small under it on a band at the board's foot (HudMoney.ShowToday); the jar's fill is the
+//     till's too. A payment is still told by today's takings (the bill flies for Ace's own pay), and lands on the till. The
+//     column is HudMoney.TodayRoom (20 px) taller for the band. At the bench the band folds away and the till's figure stays
+//     beside the small jar (it had faded with the board: the strip showed the jar alone, F1447).
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public sealed class HudCorners : MonoBehaviour
@@ -60,15 +83,18 @@ public sealed class HudCorners : MonoBehaviour
     const float SignBottom = StringLength + SignHeight;                   // 128: the sign's foot, from the column's top
     // The money board under it, on two rings.
     const float RingGap = 20f, BoardTop = SignBottom + RingGap;           // 148: the board's top (172 px down the screen)
-    // The stars' row under the board.
-    const float StarsTop = BoardTop + HudMoney.BoardH + 26f;              // 238 (262 down the screen)
+    // The stars' row under the board (2 Nov 2026: the board is TodayRoom taller for "today +$X").
+    const float StarsTop = BoardTop + HudMoney.BoardH + HudMoney.TodayRoom + 26f;   // 258 (282 down the screen)
     const float StarSize = 22f, StarGap = 4f, RoadGap = 8f, FrontW = 26f, FrontH = 24f;
-    const float ColumnBottom = StarsTop + FrontH + 4f;                    // 266: the column's bottom in the café (290 down the screen)
+    const float ColumnBottom = StarsTop + FrontH + 4f;                    // 286: the column's bottom in the café (310 down the screen)
     // The window, top centre.
     const float WindowTop = 4f;
     // The strip at the bench (zone U2: 18-110 px down, 324 wide from the right edge).
     const float StripHeight = 86f, StripPad = 8f, StripTimeSize = 30f, MiniWindowScale = .36f;
     const float ChipWordSize = 24f, ChipPadX = 12f, ChipRow = 34f;
+    // 1 Nov 2026: the state chip is the small window's size and place (130 x 61 px at the strip's top left), so it never
+    // reaches the time beside it; its words keep inside it, 22-24 px on up to two lines ("LAST" over "ORDERS").
+    const float MiniW = HudWindow.Width * MiniWindowScale, MiniH = HudWindow.Height * MiniWindowScale, ChipInnerPad = 8f;
     // The stock chips.
     // 26 Oct 2026 (Readability; the gather: "Refill from the back shelf" 20 px at 3.3:1, paper on the accent): the chip's words 24
     // and 22, bold, on Ember (paper on it 5.6:1); the chip a little taller for them. The state chip's word 22 to 24.
@@ -76,7 +102,13 @@ public sealed class HudCorners : MonoBehaviour
     static readonly Color Ember = new Color(.604f, .298f, .090f);       // #9A4C17: the stock chip's face (paper on it 5.6:1)
     const float LabNudge = 92f;   // the café lab's banner sits in the bottom right corner (labs only)
     // The toast under the column.
-    const float ToastTitleSize = 26f, ToastLineSize = 24f, ToastWidth = 300f, ToastSeconds = 4f, HintSeconds = 6f;   // 26 Oct 2026 (Readability): the toast 24/22 to 26/24
+    // 26 Oct 2026 (Readability): the toast 24/22 to 26/24. 2 Nov 2026: 300 to 400 px wide, so the goal would read on one line; it
+    // grows leftward under the column. Fix round 3 (2 Nov 2026; his Mac's first screen, day1-guide-01: "[chip] Five stars for a
+    // second" / "Ace's"): 400 px less the words' margins (ToastPadX) left 360 px, and the hint is about 382 px at 24 px bold, its
+    // chip and badge about 44 of them (Round 2 had guessed 350 in all). Now the box is as wide as its words on one line (Toast), up
+    // to ToastWidth: they wrap only past 480 px of words.
+    const float ToastTitleSize = 26f, ToastLineSize = 24f, ToastWidth = 520f, ToastSeconds = 4f, HintSeconds = 6f;
+    const float ToastPadX = 40f;   // the words' margins in the box: 24 px left of them (the gold edge's side), 16 right
 
     // ---- the sign's faces (never red: his words, 19 Oct) ----
     static readonly Color Honey = new Color(.941f, .710f, .298f);       // #F0B54C: the LAST ORDERS face
@@ -125,14 +157,16 @@ public sealed class HudCorners : MonoBehaviour
     RectTransform frontRect;
     int shownStars = -1;
     float starLandAt = -10f;
-    // The toast under the column: "New star! · 4 more stars to franchise", or Day 1's hint "Five stars to franchise".
+    // The toast under the column: "New star! · 4 more for a second Ace's", or Day 1's hint "Five stars for a second Ace's" (2 Nov
+    // 2026: TheGoal, with the second café's chip first).
     RectTransform toast;
     CanvasGroup toastGroup;
     TextMeshProUGUI toastText;
     float toastShownAt = -10f, toastLife;
     bool hintShown;
-    // Today's takings as the money object tracks them.
-    int targetMoney = int.MinValue, patronIncomeSeen, tipsSeen;
+    // The money object's figures as it tracks them (2 Nov 2026: the till, and today's takings, which tell a payment), and the
+    // day they belong to (a new day is a first look, whatever was or wasn't taken the day before).
+    int targetMoney = int.MinValue, targetEarned, cashDay = int.MinValue, patronIncomeSeen, tipsSeen;
     struct Pop { public Transform who; public int amount, tip; public float at; }
     readonly List<Pop> pops = new List<Pop>();
     // The clock.
@@ -184,9 +218,14 @@ public sealed class HudCorners : MonoBehaviour
     public bool ShowsNight => Showing && shownNight;
     /// <summary>Whether the bottom corner (the stock chips' group) is up: it steps aside for a conversation or the counter phone.</summary>
     public bool BottomShowing => Showing && bottom != null && bottom.alpha > .5f;
-    /// <summary>Today's takings as the figure reads now ("$142"), and what it's counting toward.</summary>
+    /// <summary>
+    /// The figure as it reads now ("$241"), and what it's counting toward: the till (2 Nov 2026, Round 2: by day too; it was
+    /// today's takings, and read $0 each morning after $201 at closing). The name is the old one, kept for the labs.
+    /// </summary>
     public string TakingsShown => money != null ? money.Figure : "";
     public int TakingsTarget => money != null ? money.Target : 0;
+    /// <summary>2 Nov 2026: today's line under the till as it reads ("today +$12"), or "" while it isn't up (at the bench).</summary>
+    public string TodayShown => money != null && money.TodayShowing ? money.TodayText : "";
     /// <summary>The figure's size now (1: at rest; more during a kick).</summary>
     public float TakingsPunch => money != null ? money.Punch : 1f;
     /// <summary>The jar's fill in steps (one for every $24 taken today, ten at most): what the old stack's edges counted.</summary>
@@ -217,8 +256,30 @@ public sealed class HudCorners : MonoBehaviour
     public float DialWarmth => window != null ? window.Warmth : 0f;
     /// <summary>The café's stars as the column draws them (0-5).</summary>
     public int StarsShown => Mathf.Max(0, shownStars);
-    /// <summary>The goal's words as the HUD says them now: the toast or Day 1's hint while one is up ("Five stars to franchise"), else "".</summary>
-    public string FranchiseLine => toastGroup != null && toastGroup.alpha > .5f ? toastText.text.Replace("\n", " · ") : "";
+    /// <summary>
+    /// The goal's words as the HUD says them now: the toast or Day 1's hint while one is up ("New star! · 4 more for a second
+    /// Ace's", "Five stars for a second Ace's"), its tags dropped (the title's size and colour, the chip), else "". The name is
+    /// the old one (2 Nov 2026: the word franchise is gone from the HUD).
+    /// </summary>
+    public string FranchiseLine => toastGroup != null && toastGroup.alpha > .5f ? WordsOf(toastText.text).Replace("\n", " · ") : "";
+    /// <summary>2 Nov 2026: the toast (or the hint) up now wears the second café's chip (TheGoal.Chip), first on its line.</summary>
+    public bool GoalChipShowing => toastGroup != null && toastGroup.alpha > .5f && NoteIcons.Tag(TheGoal.Chip).Length > 0
+                                   && toastText.text.Contains(NoteIcons.Tag(TheGoal.Chip));
+    /// <summary>
+    /// Fix round 3 (2 Nov 2026; his Mac's first screen broke the hint's "Ace's" onto a line of its own): the lines the toast's
+    /// words take as TextMesh Pro lays them out now (the hint 1; a star's 2, its title and the goal), or 0 while none is up.
+    /// </summary>
+    public int ToastLines
+    {
+        get
+        {
+            if (toastText == null || toastGroup == null || toastGroup.alpha <= .5f || !toastText.gameObject.activeInHierarchy) return 0;
+            toastText.ForceMeshUpdate();
+            return toastText.textInfo.lineCount;
+        }
+    }
+    /// <summary>Fix round 3: the toast's box as wide as it is now (reference pixels; at most ToastWidth).</summary>
+    public float ToastBoxWidth => toast != null ? toast.sizeDelta.x : 0f;
     /// <summary>True while the tiny café front sits at the end of the stars' road (the goal, with no words).</summary>
     public bool CafeFrontShowing => frontRect != null && frontRect.gameObject.activeInHierarchy && starsGroup != null && starsGroup.alpha > .5f;
     /// <summary>True while the column is folded into its strip at the bench.</summary>
@@ -240,9 +301,87 @@ public sealed class HudCorners : MonoBehaviour
     public string CityShown => window != null && window.City != null ? window.City.Name : "";
     /// <summary>
     /// The column's bottom edge in reference pixels from the top of the screen, as it stands now: the whole column in the
-    /// café (290), the strip at the bench (110). Whatever sits under the column (the bench's job card) starts below this.
+    /// café (310 since 2 Nov 2026: the money's today band; 290 before), the strip at the bench (110). Whatever sits under the
+    /// column (the bench's job card) starts below this.
     /// </summary>
     public float TopRightBottom => ColumnTop + Mathf.Lerp(ColumnBottom, StripHeight, Fold(1f - quietAlpha));
+    /// <summary>The bench strip's state chip (LAST ORDERS, CLOSED) and its time, as drawn (screen pixels; empty while not shown): side by side, never over each other (1 Nov 2026).</summary>
+    public Rect StripChipOnScreen => stateChipGroup != null && stateChipGroup.alpha > .5f ? ScreenRectOf(stateChip) : Rect.zero;
+    public Rect StripTimeOnScreen => stripTime != null && stripTime.alpha > .5f ? WordsOnScreen(stripTime) : Rect.zero;
+    /// <summary>The state chip's words fit inside it (no letter past its edge).</summary>
+    public bool StripChipWordsInside
+    {
+        get
+        {
+            if (stateChipText == null || stateChipGroup == null || stateChipGroup.alpha <= .5f) return true;
+            Rect chip = ScreenRectOf(stateChip), words = WordsOnScreen(stateChipText);
+            return words.width <= 0f || words.xMin >= chip.xMin - .5f && words.xMax <= chip.xMax + .5f && words.yMin >= chip.yMin - .5f && words.yMax <= chip.yMax + .5f;
+        }
+    }
+
+    // ------------------------------------------------------------------ what words over the world keep clear of (1 Nov 2026)
+
+    static TicketRailUI railFound;
+    static float railSearched = -10f;
+    static readonly Vector3[] cornersBuffer = new Vector3[4];
+
+    /// <summary>
+    /// 1 Nov 2026 (his playtest: speech plates over the window's sky and clock; customers' lines half off the top, under the
+    /// window): the screen rects (pixels from the bottom left) of the HUD's pieces across the top that are up now, for
+    /// whatever puts words over the world to keep clear of: the window, the column (the sign, the jar and the stars; at the
+    /// bench its strip), the goal's toast, and the tickets' rail. False, and nothing added, while the HUD is down.
+    /// </summary>
+    public static bool TopPieces(List<Rect> into)
+    {
+        HudCorners h = Instance;
+        if (into == null || h == null || h.canvas == null || !h.Showing) return false;
+        int before = into.Count;
+        if (h.window != null && h.windowGroup != null && h.windowGroup.alpha > .5f) into.Add(ScreenRectOf(h.window.Rect));
+        if (h.column != null && h.columnGroup != null && h.columnGroup.alpha > .5f)
+        {
+            // The column's box is the café's form; at the bench only its strip is up, so its depth is TopRightBottom's.
+            Rect c = ScreenRectOf(h.column);
+            float scale = h.canvas.scaleFactor > 0f ? h.canvas.scaleFactor : 1f;
+            float depth = (h.TopRightBottom - ColumnTop) * scale;
+            if (c.width > 0f) into.Add(Rect.MinMaxRect(c.xMin, c.yMax - depth, c.xMax, c.yMax));
+        }
+        if (h.toast != null && h.toast.gameObject.activeInHierarchy && h.toastGroup != null && h.toastGroup.alpha > .5f) into.Add(ScreenRectOf(h.toast));
+        if (TicketRailUI.BottomEdge > 0f)
+        {
+            if (railFound == null && Time.unscaledTime - railSearched > 2f)
+            {
+                railSearched = Time.unscaledTime;
+                railFound = FindAnyObjectByType<TicketRailUI>();
+            }
+            Rect rail = railFound != null ? railFound.OnScreen : Rect.zero;
+            if (rail.width > 0f) into.Add(rail);
+        }
+        for (int i = into.Count - 1; i >= before; i--) if (into[i].width <= 0f || into[i].height <= 0f) into.RemoveAt(i);
+        return into.Count > before;
+    }
+
+    /// <summary>A RectTransform on the screen, in pixels from the bottom left (its canvas's camera when it has one).</summary>
+    public static Rect ScreenRectOf(RectTransform rect)
+    {
+        if (rect == null || !rect.gameObject.activeInHierarchy) return Rect.zero;
+        Canvas c = rect.GetComponentInParent<Canvas>();
+        Canvas root = c != null ? c.rootCanvas : null;
+        Camera cam = root != null && root.renderMode != RenderMode.ScreenSpaceOverlay ? root.worldCamera : null;
+        rect.GetWorldCorners(cornersBuffer);
+        Vector2 a = RectTransformUtility.WorldToScreenPoint(cam, cornersBuffer[0]), b = RectTransformUtility.WorldToScreenPoint(cam, cornersBuffer[2]);
+        return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
+    }
+
+    // A text's drawn words (its textBounds, not its box), on the screen.
+    static Rect WordsOnScreen(TMP_Text text)
+    {
+        if (text == null || !text.gameObject.activeInHierarchy) return Rect.zero;
+        Bounds b = text.textBounds;
+        if (b.size.x <= 1e-4f || b.size.y <= 1e-4f) return Rect.zero;
+        RectTransform rt = text.rectTransform;
+        Vector3 lo = rt.TransformPoint(new Vector3(b.min.x, b.min.y, 0f)), hi = rt.TransformPoint(new Vector3(b.max.x, b.max.y, 0f));
+        return Rect.MinMaxRect(Mathf.Min(lo.x, hi.x), Mathf.Min(lo.y, hi.y), Mathf.Max(lo.x, hi.x), Mathf.Max(lo.y, hi.y));
+    }
 
     // ------------------------------------------------------------------ making it
 
@@ -251,6 +390,8 @@ public sealed class HudCorners : MonoBehaviour
         Instance = this;
         Build();
         Juice.Paid += OnPaid;
+        // 1 Nov 2026 (his playtest: customers' lines half off the top, under the window): the keeper of the world's lines.
+        if (GetComponent<WorldLinesOnScreen>() == null) gameObject.AddComponent<WorldLinesOnScreen>();
     }
 
     void OnDestroy()
@@ -381,6 +522,9 @@ public sealed class HudCorners : MonoBehaviour
         }
         money = new HudMoney();
         money.Build("The jar and the figure", hanger, new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, flights);
+        // 2 Nov 2026 (one money object, one meaning): the till, with "today +$X" under it on the board's band (UpdateCash keeps
+        // the day's start; Layout sizes the hanger for the taller board).
+        money.ShowToday(0);
     }
 
     // The café's stars: five pips, a dotted road, the tiny café front at its end; the glint that runs the road when a star lands.
@@ -469,10 +613,19 @@ public sealed class HudCorners : MonoBehaviour
         Place(stripTime.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-Pad, -StripPad), new Vector2(ColumnWidth - 2f * Pad - 130f, ChipRow));
         UiSkin.Shadowed(stripTime);
         stripTime.alpha = 0f;
-        stateChip = Box("State chip (the bench)", parent, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(StripPad + 2f, -StripPad - 16f), new Vector2(150f, ChipRow));
-        stateChipFace = UiSkin.Paint(stateChip, Honey, ChipRow * .5f);
+        // 1 Nov 2026 (his playtest: LAST ORDERS over the time's first digit, "?:06 PM"): in the small window's own place and size.
+        stateChip = Box("State chip (the bench)", parent, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(StripPad, -StripPad - 2f), new Vector2(MiniW, MiniH));
+        stateChipFace = UiSkin.Paint(stateChip, Honey, 12f);
         stateChipText = UiSkin.Text("Word", stateChip, ChipWordSize, UiSkin.Ink, TextAlignmentOptions.Center, FontStyles.Bold);
         StretchInside(stateChipText.rectTransform, 0f);
+        stateChipText.rectTransform.offsetMin = new Vector2(ChipInnerPad, 3f);
+        stateChipText.rectTransform.offsetMax = new Vector2(-ChipInnerPad, -3f);
+        stateChipText.textWrappingMode = TextWrappingModes.Normal;
+        stateChipText.overflowMode = TextOverflowModes.Overflow;
+        stateChipText.enableAutoSizing = true;
+        stateChipText.fontSizeMin = 22f;
+        stateChipText.fontSizeMax = ChipWordSize;
+        stateChipText.lineSpacing = -14f;
         stateChipGroup = Quiet(stateChip);
         stateChipGroup.alpha = 0f;
     }
@@ -596,11 +749,12 @@ public sealed class HudCorners : MonoBehaviour
         bool miniOn = e > .01f;
         if (miniWindowRect.gameObject.activeSelf != miniOn) miniWindowRect.gameObject.SetActive(miniOn);
         if (stateChip.gameObject.activeSelf != k > .01f) stateChip.gameObject.SetActive(k > .01f);
-        // The money: on its board under the sign in the café; small in the strip's second row at the bench.
-        money.SetCompact(e);
+        // The money: on its board under the sign in the café; small in the strip's second row at the bench (2 Nov 2026: the figure
+        // slides into the strip's width there, and the board's today band folds away to the strip's 64 px row).
+        money.SetCompact(e, ColumnWidth - 150f);
         RectTransform hanger = (RectTransform)money.Root.parent;
         float hangerWidth = Mathf.Lerp(HudMoney.BoardW, ColumnWidth - 150f, e);
-        hanger.sizeDelta = new Vector2(hangerWidth, HudMoney.BoardH);
+        hanger.sizeDelta = new Vector2(hangerWidth, Mathf.Lerp(money.Height, HudMoney.BoardH, e));
         hanger.anchoredPosition = new Vector2(-hangerWidth * .5f, -Mathf.Lerp(BoardTop, StripPad + ChipRow - 8f, e));
         money.Root.sizeDelta = hanger.sizeDelta;
         moneyGroup.alpha = 1f;
@@ -615,26 +769,35 @@ public sealed class HudCorners : MonoBehaviour
         if (pops.Count > 6) pops.RemoveAt(0);
     }
 
+    // 2 Nov 2026 (Round 2: one money object, one meaning; F0858's $201 at closing, F1060's $0 at 9 AM the next day): the figure is
+    // the till always (ShopEconomy.Money, what the Arrange screen's jar shows at closing), and "today +$X" under it is the
+    // figure less the till at the day's start (nothing is spent by day: the till less today's takings). A payment is still told
+    // by today's takings, as before: Ace's own pay flies in as a bill, a café guest's coffee counts up quietly; it lands on the
+    // till. The till moving with no takings (a lab's money; in play nothing spends by day) follows quietly, or counts down.
     void UpdateCash(DayClock clock, float now)
     {
         int earned = Mathf.Max(0, clock.Earned);
+        int till = ShopEconomy.Instance != null ? Mathf.Max(0, ShopEconomy.Instance.Money) : earned;   // a bare scene: today's
         int patrons = Mathf.Max(0, clock.PatronIncome);
         int tips = Mathf.Max(0, clock.Tips);
-        if (targetMoney == int.MinValue || earned < targetMoney)
+        money.ShowToday(till - earned);
+        if (targetMoney == int.MinValue || clock.Day != cashDay || earned < targetEarned)
         {
-            // The first look, or a new morning (the jar empties): as it is, no counting.
-            targetMoney = earned;
-            money.Show(earned);
+            // The first look, or a new morning (today's takings start again; the till is as the night left it): as it is, no counting.
+            targetMoney = till;
+            targetEarned = earned;
+            cashDay = clock.Day;
+            money.Show(till);
             patronIncomeSeen = patrons;
             tipsSeen = tips;
             pops.Clear();
         }
-        else if (earned > targetMoney)
+        else if (earned > targetEarned)
         {
             // Paid: the bill flies in from the pay pop over the customer and lands with a beat; a café guest's coffee
             // counts up quietly instead (playtest 4: "+$5" pops with nobody served).
-            int quiet = Mathf.Clamp(patrons - patronIncomeSeen, 0, earned - targetMoney);
-            int paid = earned - targetMoney - quiet;
+            int quiet = Mathf.Clamp(patrons - patronIncomeSeen, 0, earned - targetEarned);
+            int paid = earned - targetEarned - quiet;
             int tip = Mathf.Clamp(tips - tipsSeen, 0, paid);
             if (paid > 0)
             {
@@ -650,10 +813,18 @@ public sealed class HudCorners : MonoBehaviour
                     pops.RemoveAt(i);
                     break;
                 }
-                money.Pay(earned, paid - tip, tip, from, popAt, now);
+                money.Pay(till, paid - tip, tip, from, popAt, now);
             }
-            else money.Quiet(earned, now);
-            targetMoney = earned;
+            else money.Quiet(till, now);
+            targetMoney = till;
+            targetEarned = earned;
+        }
+        else if (till != targetMoney)
+        {
+            // The till moved with nothing taken today: no bill flies (it isn't anyone's pay).
+            if (till < targetMoney) money.Spend(till, targetMoney - till, null, now);
+            else money.Quiet(till, now);
+            targetMoney = till;
         }
         patronIncomeSeen = patrons;
         tipsSeen = tips;
@@ -693,9 +864,12 @@ public sealed class HudCorners : MonoBehaviour
             {
                 starLandAt = now;
                 Sfx.Play2D("hud.star.land");
+                // 2 Nov 2026 (Round 2, his D11 "the goal as a picture"): the goal as the thing itself, a second Ace's, its chip first
+                // (TheGoal; the words alone until the sheet carries it). "New star!" over "4 more for a second Ace's"; the fifth,
+                // "Five stars!" over "Next: a second Ace's". The count is the ledger's against ReputationRules.MaxStars.
                 int left = ReputationRules.MaxStars - earned;
-                Toast(now, "<color=" + UiSkin.HexOf(UiSkin.Gold) + "><size=" + ToastTitleSize + ">New star!</size></color>\n"
-                    + (left > 0 ? left + " more star" + (left == 1 ? "" : "s") + " to franchise" : "Five stars: the franchise offer is coming"), ToastSeconds, .75f);
+                Toast(now, "<color=" + UiSkin.HexOf(UiSkin.Gold) + "><size=" + ToastTitleSize + ">" + TheGoal.StarTitle(left) + "</size></color>\n"
+                    + TheGoal.Lead + TheGoal.StarsToGo(left), ToastSeconds, .75f);
             }
         }
         float t = now - starLandAt;
@@ -750,18 +924,24 @@ public sealed class HudCorners : MonoBehaviour
         toastText.text = words;
         toastShownAt = now + delay;
         toastLife = seconds;
-        Vector2 size = toastText.GetPreferredValues(words, ToastWidth - 40f, 0f);
-        toast.sizeDelta = new Vector2(Mathf.Min(ToastWidth, Mathf.Ceil(size.x) + 42f), Mathf.Max(46f, Mathf.Ceil(size.y) + 18f));
+        // Fix round 3 (2 Nov 2026): as wide as the words on one line (each line its own: a star's title and its goal), up to
+        // ToastWidth, with 2 px to spare so rounding never breaks a line; past that they wrap, and the box is as tall as they are.
+        // (It was the words wrapped at ToastWidth less the margins: the Day 1 hint broke "Ace's" onto a line of its own.)
+        float oneLine = toastText.GetPreferredValues(words).x;
+        float width = Mathf.Min(ToastWidth, Mathf.Ceil(oneLine) + ToastPadX + 2f);
+        Vector2 size = toastText.GetPreferredValues(words, width - ToastPadX, 0f);
+        toast.sizeDelta = new Vector2(width, Mathf.Max(46f, Mathf.Ceil(size.y) + 18f));
     }
 
     void UpdateToast(DayClock clock, float now)
     {
         // Day 1's hint, once: the goal said once, for 6 s, as the column first shows (his chosen set: Day 1's card, a 6 s
-        // hint, the star toasts, the phone).
+        // hint, the star toasts, the phone). 2 Nov 2026 (his D11): the same words and chip as Day 1's first card (TheGoal),
+        // under the stars' road and its tiny Ace's: "[second café] Five stars for a second Ace's".
         if (!hintShown && clock.Day == 1 && clock.IsOpen)
         {
             hintShown = true;
-            Toast(now, "Five stars to franchise", HintSeconds, .6f);
+            Toast(now, TheGoal.Lead + TheGoal.Words, HintSeconds, .6f);
         }
         if (toastShownAt < -5f) return;
         float t = now - toastShownAt;
@@ -866,9 +1046,9 @@ public sealed class HudCorners : MonoBehaviour
             stateChipText.text = WordOf(s);
             stateChipText.color = s == State.Closed ? UiSkin.Paper : UiSkin.Ink;
             stateChipFace.color = s == State.Closed ? Plum : Honey;
-            float width = Mathf.Ceil(stateChipText.GetPreferredValues(stateChipText.text, 999f, ChipRow).x) + 2f * ChipPadX;
-            stateChip.sizeDelta = new Vector2(width, ChipRow);
-            // Its coming and going is chipShown (LateUpdate), eased in Layout, so the small window makes way smoothly.
+            // 1 Nov 2026: the chip keeps the small window's size whatever its word (it was sized to the word: LAST ORDERS ran
+            // over the time). Its coming and going is chipShown (LateUpdate), eased in Layout, so the small window makes way smoothly.
+            stateChip.sizeDelta = new Vector2(MiniW, MiniH);
         }
     }
 
@@ -1058,6 +1238,9 @@ public sealed class HudCorners : MonoBehaviour
         if (shownStars > 0) shownStars--;
     }
 
+    /// <summary>The HUD lab (its save is a Day 2): Day 1's goal hint as Day 1 shows it, now (2 Nov 2026: TheGoal's words and chip).</summary>
+    public void LabGoalHint() => Toast(UiClock.Now, TheGoal.Lead + TheGoal.Words, HintSeconds, 0f);
+
     /// <summary>The HUD lab: the window's city swapped (San Francisco, Seattle: HudCity.CityName).</summary>
     public void LabCity(string city)
     {
@@ -1068,6 +1251,22 @@ public sealed class HudCorners : MonoBehaviour
     }
 
     // ------------------------------------------------------------------ boxes
+
+    // A text's words as read (the labs: FranchiseLine): its tags dropped (a size, a colour, the goal's chip) and the space a
+    // leading chip leaves at a line's start.
+    static string WordsOf(string rich)
+    {
+        if (string.IsNullOrEmpty(rich)) return "";
+        var words = new System.Text.StringBuilder(rich.Length);
+        bool inTag = false;
+        foreach (char c in rich)
+        {
+            if (inTag) { if (c == '>') inTag = false; continue; }
+            if (c == '<') { inTag = true; continue; }
+            words.Append(c);
+        }
+        return words.ToString().Replace("\n ", "\n").Trim();
+    }
 
     static RectTransform Box(string name, Transform parent, Vector2 anchor, Vector2 pivot, Vector2 position, Vector2 size)
     {

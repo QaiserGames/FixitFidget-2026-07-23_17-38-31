@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -46,6 +47,23 @@ using UnityEngine.UI;
 // answering, and one way to choose everywhere beats the rule. His to overrule. While Ace is choosing the notebook ignores
 // D-pad up (NightNotebook) and the overhead's wheel zoom should too (CafeViewMode).
 //
+// A LINE'S PICTURE, BESIDE ITS WORDS (1 Nov 2026, his playtest). Grace's order read `<sprite name="drink_latte"> A latte,
+// please. No sugar. Life p…` (N081, 19:44: "sprite name equals drink latte ... now I have no idea what drink she wants"), and
+// Saamin's and Priya's the same: the order line carried its drink's picture as a tag inside its words, Say had no way to
+// pass a picture, and the plate draws its words plain, so the tag showed as letters and ate the room the words needed (the
+// two-line cap then cut "Life p…"). And his gnome ask's chip, drawn inside the words since 26 Oct, stood taller than the line
+// and sat on "alley" in the line under it (N069, 16:38: "it looks like the icon is going over 'alley'"). So a line's picture
+// never goes inside its words now: Say, Play and the rest pass it as the line's icon (a name on the icon sheet: a note_*
+// chip, a drink_* cup), and the plate draws it as its own picture in its left margin, the words indented beside it on every
+// line (IconSide, IconGap). The words are always plain. A <sprite> tag that still arrives inside a line's words is lifted
+// out (the first becomes the line's picture when it has none), so a tag can never show as letters on a plate, whoever sent
+// it. The 26 Oct rule holds: a picture never costs the words a line (else the plate may widen to AskMaxWidth; else the
+// words go alone, as before).
+//
+// CLEAR OF THE HUD (1 Nov 2026, his playtest; Observer B counted plates over the window's sky and clock eight times): a
+// plate that would cover one of the HUD's pieces across the top (the window, the column with the sign and the jar, the
+// toast, the tickets: HudCorners.TopPieces) moves down under it, its arrow pointing to the speaker.
+//
 // Built in code on a screen canvas of its own (nothing in the scene changes). One object per Play session.
 // The pinning (head point, edge clamp, arrow) is what chunk C's mark ("?" over Grace) will use too.
 // ---------------------------------------------------------------------------
@@ -84,14 +102,15 @@ public sealed class Barks : MonoBehaviour
     // ---- the parts of one line on screen ----
     sealed class View
     {
-        public RectTransform root, bandRect, accentRect, textRect, tailRect, arrowRect;
+        public RectTransform root, bandRect, accentRect, textRect, tailRect, arrowRect, iconRect;
         public CanvasGroup group;
-        public Image band, accent, tail, arrow;
+        public Image band, accent, tail, arrow, iconImage;
         public TextMeshProUGUI text;
         public bool active, self, scene, answered, clamped, slotted, tailShown;
+        public bool iconShown;     // 1 Nov 2026: the picture is drawn in the plate's margin (it costs the words no line)
         public Transform speaker;
         public string speakerId = "", line = "";
-        public string icon = "";   // 26 Oct 2026 (Icons on notes): the note chip drawn before line (NoteIcons), or ""
+        public string icon = "";   // 26 Oct 2026 (Icons on notes): the line's picture (a NoteIcons chip, a drink's cup), or ""
         public float shownAt, holdUntil, alpha;
         public Vector2 size, anchor;
         public Rect placed;
@@ -164,12 +183,14 @@ public sealed class Barks : MonoBehaviour
 
     /// <summary>
     /// A line now, from <paramref name="speaker"/> (a reaction, a one-off): not throttled, but only heard within
-    /// Hearing of Ace. <paramref name="seconds"/> 0 means its reading time. False if nobody heard it.
+    /// Hearing of Ace. <paramref name="seconds"/> 0 means its reading time. <paramref name="icon"/> is the line's picture, a
+    /// name on the icon sheet ("drink_latte", "note_gnome"; "" for none): drawn beside the words, never inside them (1 Nov
+    /// 2026: a customer's order wears its drink this way). False if nobody heard it.
     /// </summary>
-    public static bool Say(Transform speaker, string speakerId, string text, float seconds = 0f)
+    public static bool Say(Transform speaker, string speakerId, string text, float seconds = 0f, string icon = "")
     {
         Barks b = Ensure();
-        return b != null && b.Show(speaker, speakerId, text, seconds, scene: false, self: false, needHearing: true);
+        return b != null && b.Show(speaker, speakerId, text, seconds, scene: false, self: false, needHearing: true, icon: icon);
     }
 
     /// <summary>An ambient line from the speaker's pool for <paramref name="situation"/> (Night lines), throttled.</summary>
@@ -343,11 +364,14 @@ public sealed class Barks : MonoBehaviour
             float s = Instance.canvas != null && Instance.canvas.scaleFactor > 0f ? Instance.canvas.scaleFactor : 1f;
             shown = new Shown
             {
-                text = v.line, icon = v.text != null && v.icon.Length > 0 && v.text.text != v.line ? v.icon : "", alpha = v.group.alpha, clamped = v.clamped, slotted = v.slotted, tail = v.tailShown,
+                text = v.line, icon = v.iconShown ? v.icon : "", alpha = v.group.alpha, clamped = v.clamped, slotted = v.slotted, tail = v.tailShown,
                 arrow = v.arrowRect.gameObject.activeSelf,
                 anchor = v.anchor * s,
                 band = new Rect(v.placed.x * s, v.placed.y * s, v.placed.width * s, v.placed.height * s),
                 tip = new Vector2(v.placed.center.x, v.placed.y - (v.tailShown ? TailHeight : 0f)) * s,
+                drawn = v.text != null ? v.text.text : "", richText = v.text != null && v.text.richText,
+                truncated = v.text != null && v.text.isTextTruncated,
+                words = ScreenRect(v.textRect), picture = v.iconShown ? ScreenRect(v.iconRect) : Rect.zero,
             };
             return true;
         }
@@ -357,7 +381,7 @@ public sealed class Barks : MonoBehaviour
     public struct Shown
     {
         public string text;
-        /// <summary>26 Oct 2026 (Icons on notes): the note chip drawn before text (a NoteIcons name), or "".</summary>
+        /// <summary>The line's picture as drawn beside its words (a NoteIcons name, a drink's "drink_latte"), or "" when none is drawn.</summary>
         public string icon;
         public float alpha;
         public bool clamped, slotted, tail, arrow;
@@ -366,6 +390,23 @@ public sealed class Barks : MonoBehaviour
         /// <summary>The band (screen pixels, from the bottom left) and the tail's tip under it.</summary>
         public Rect band;
         public Vector2 tip;
+        /// <summary>1 Nov 2026 (the order-line check): the plate's text exactly as TextMesh Pro was given it, and whether it reads
+        /// it as rich text (off: every "&lt;" in it is drawn as a letter).</summary>
+        public string drawn;
+        public bool richText;
+        /// <summary>The words ran past the plate's two lines and end in an ellipsis ("Life p…").</summary>
+        public bool truncated;
+        /// <summary>The words' box and the picture's (screen pixels; the picture's is empty without one): side by side, never over each other.</summary>
+        public Rect words, picture;
+    }
+
+    // A RectTransform on the barks' overlay canvas, in screen pixels from the bottom left.
+    static Rect ScreenRect(RectTransform rect)
+    {
+        if (rect == null || !rect.gameObject.activeInHierarchy) return Rect.zero;
+        var corners = new Vector3[4];
+        rect.GetWorldCorners(corners);
+        return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
     }
 
     /// <summary>The head point a line is pinned to (for the checks and chunk C's mark).</summary>
@@ -431,6 +472,7 @@ public sealed class Barks : MonoBehaviour
 
     bool Show(Transform speaker, string speakerId, string text, float seconds, bool scene, bool self, bool needHearing, string icon = "")
     {
+        text = LiftPicture(text, ref icon);   // 1 Nov 2026 (N081): never a tag inside the words (see the header)
         if (string.IsNullOrWhiteSpace(text) || speaker == null && !self) return false;
         if (needHearing && !Heard(speaker)) return false;
         if (self && speaker == null) speaker = transform;   // no Ace in this scene: the line still shows (bottom slot)
@@ -459,6 +501,27 @@ public sealed class Barks : MonoBehaviour
         Dress(v);
         Sfx.Play(Sound(speakerId), HeadPoint(speaker));
         return true;
+    }
+
+    // 1 Nov 2026 (his playtest, N081: `<sprite name="drink_latte"> A latte, please.` on Grace's plate). The plate draws its
+    // words plain, so a picture's tag inside them would be drawn as its letters. Every <sprite name="..."> is taken out of the
+    // words; the first becomes the line's picture when the caller gave it none. Lines without one are returned as they came.
+    static readonly Regex SpriteTag = new Regex("<sprite\\s+name\\s*=\\s*\"?([^\"<>\\s]+)\"?\\s*>\\s*",
+                                                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>The words of <paramref name="text"/> with every sprite tag taken out; the first tag's name becomes
+    /// <paramref name="icon"/> when that is empty (public for the checks).</summary>
+    public static string LiftPicture(string text, ref string icon)
+    {
+        if (string.IsNullOrEmpty(text) || text.IndexOf("<sprite", StringComparison.OrdinalIgnoreCase) < 0) return text;
+        string first = null;
+        string words = SpriteTag.Replace(text, m =>
+        {
+            if (first == null) first = m.Groups[1].Value;
+            return "";
+        });
+        if (string.IsNullOrEmpty(icon) && !string.IsNullOrEmpty(first)) icon = first;
+        return words.Trim();
     }
 
     string Sound(string speakerId)
@@ -730,6 +793,9 @@ public sealed class Barks : MonoBehaviour
 
     const float TailHeight = 10f, TailGap = 6f, PadLeft = 25f, PadRight = 18f, PadY = 7f, ChipGap = 14f;
     const float AskMaxWidth = 820f;   // the widest plate an ask may take to keep its chip (26 Oct 2026, Readability; see Dress)
+    // 1 Nov 2026 (N069, N081): a line's picture in the plate's left margin: about one and a half times the words' height, so a
+    // cup or a gnome reads at a glance without standing over the line under it; the words start this far to its right.
+    public const float IconSide = 46f, IconGap = 10f;
 
     // Runs just before the canvases are drawn, after every camera has moved this frame.
     void Place()
@@ -744,6 +810,14 @@ public sealed class Barks : MonoBehaviour
         Vector2 size = canvasRect.rect.size;
         var safe = new Rect(edgeMargin, bottomReserve, size.x - 2f * edgeMargin, size.y - bottomReserve - topReserve);
         bool firstPerson = viewMode != null && viewMode.WalkingFirstPerson;
+        // 1 Nov 2026 (Observer B: plates over the window's sky and clock): the HUD's pieces across the top, in this canvas's units.
+        keepOut.Clear();
+        if (HudCorners.TopPieces(keepOut))
+            for (int k = 0; k < keepOut.Count; k++)
+            {
+                Rect r = keepOut[k];
+                keepOut[k] = new Rect(r.x / scale, r.y / scale, r.width / scale, r.height / scale);
+            }
 
         for (int i = 0; i < n; i++)
         {
@@ -769,6 +843,7 @@ public sealed class Barks : MonoBehaviour
             bool inside = !behind && safe.Contains(anchor) && band.xMin >= safe.xMin && band.xMax <= safe.xMax && band.yMax <= safe.yMax;
             v.clamped = !v.slotted && !inside;
             if (!inside) band = Inside(band, safe);
+            if (!v.slotted && ClearOfHud(ref band, safe)) v.clamped = true;
             v.placed = band;
         }
 
@@ -789,6 +864,9 @@ public sealed class Barks : MonoBehaviour
                 if (v.placed.Overlaps(other)) v.placed.y = other.yMax + 6f;
             }
         }
+        // A line stacked up into the HUD goes back under it (two lines at the top at once: they may then share a little).
+        for (int i = 0; i < n; i++)
+            if (!order[i].slotted && ClearOfHud(ref order[i].placed, safe)) order[i].clamped = true;
 
         // Ace's replies: beside the line they answer (to its right, or its left near the screen's edge), level with
         // its top. Never over Ace or the speaker: from the street's camera the two stand one behind the other.
@@ -841,6 +919,30 @@ public sealed class Barks : MonoBehaviour
         float x = Mathf.Clamp(band.x, safe.xMin, Mathf.Max(safe.xMin, safe.xMax - band.width));
         float y = Mathf.Clamp(band.y, safe.yMin, Mathf.Max(safe.yMin, safe.yMax - band.height));
         return new Rect(x, y, band.width, band.height);
+    }
+
+    // 1 Nov 2026: the HUD's top pieces this frame (this canvas's units), and the gap a plate keeps under one.
+    readonly List<Rect> keepOut = new List<Rect>();
+    const float HudGap = 8f;
+
+    // A band over one of the HUD's top pieces moves down under it (then is kept inside the safe area). True if it moved.
+    bool ClearOfHud(ref Rect band, Rect safe)
+    {
+        if (keepOut.Count == 0) return false;
+        bool moved = false;
+        for (int pass = 0; pass < 3; pass++)
+        {
+            bool hit = false;
+            foreach (Rect piece in keepOut)
+            {
+                if (!band.Overlaps(piece)) continue;
+                band.y = piece.yMin - HudGap - band.height;
+                hit = moved = true;
+            }
+            if (!hit) break;
+        }
+        if (moved) band = Inside(band, safe);
+        return moved;
     }
 
     /// <summary>The point a line is pinned to: the head bone (a Humanoid's, or a POLYGON body's "Head") plus Head Clearance, else the top of what's drawn.</summary>
@@ -1083,6 +1185,15 @@ public sealed class Barks : MonoBehaviour
         v.text.richText = false;
         v.text.raycastTarget = false;
 
+        // 1 Nov 2026 (N069, N081): the line's picture, in the plate's left margin, centred on the words (hidden for words alone).
+        v.iconRect = Part("Picture", v.bandRect, new Vector2(0f, .5f), new Vector2(0f, .5f));
+        v.iconRect.sizeDelta = new Vector2(IconSide, IconSide);
+        v.iconRect.anchoredPosition = new Vector2(PadLeft, 0f);
+        v.iconImage = v.iconRect.gameObject.AddComponent<Image>();
+        v.iconImage.preserveAspect = true;
+        v.iconImage.raycastTarget = false;
+        v.iconRect.gameObject.SetActive(false);
+
         // The triangle sprite points right: 10 long by 18 across, turned about its middle to point down, its base
         // along the band's bottom edge.
         v.tailRect = Part("Tail", v.root, new Vector2(.5f, 0f), new Vector2(.5f, .5f));
@@ -1112,36 +1223,48 @@ public sealed class Barks : MonoBehaviour
         v.accent.color = colour;
         v.arrow.color = colour;
         float textMax = maxWidth - PadLeft - PadRight;
-        // 26 Oct 2026 (Night 2's lab, the real cause, found on his Mac's afternoon run): the plate draws its words plain (rich
-        // text off, since 19 Oct), so a chip's <sprite> tag was measured as its letters, some 300 px, and "a chip never costs a
-        // line" always said no: his ask never wore its chip, on any plate. Rich text is on while a line that may wear a chip is
-        // measured, and stays on only when it does wear one; every other line is drawn plain, as before.
-        v.text.richText = !string.IsNullOrEmpty(v.icon);
-        // 26 Oct 2026 (Icons on notes): the chip before the words when it costs no line (v.line stays the words, for the labs).
-        string chip = NoteIcons.Chip(v.text, v.icon, v.line, textMax);
-        // 26 Oct 2026 (Readability; Night 2's lab: "his ask wears the cups chip ... ('Grace has a box of cups. Get me a sleeve.': '')").
-        // A fallback for a long ask: when the chip would cost a line on the 560 px plate ("a chip never costs a line", NoteIcons),
-        // a line that wears a chip may take a wider plate, AskMaxWidth, if that is what lets the chip on: the ask keeps its
-        // picture, the rule keeps its line, and every other line keeps the 560 px plate. (The lab's miss itself was the plain
-        // text above, not the width.)
-        if (chip.Length == 0 && !string.IsNullOrEmpty(v.icon) && AskMaxWidth > maxWidth)
+        // The plate draws its words plain (rich text off since 19 Oct). 26 Oct turned rich text on for a line that wore a chip,
+        // the chip being a <sprite> in the words; 1 Nov 2026 (N069, N081) takes the picture out of the words altogether: it is
+        // its own Image in the plate's left margin, the words indented beside it on every line, so it can neither stand over the
+        // line under it nor be drawn as letters. The words are always plain.
+        v.text.richText = false;
+        v.text.text = v.line;
+        Sprite picture = string.IsNullOrEmpty(v.icon) ? null : NoteIcons.SpriteOf(v.icon);
+        const float indent = IconSide + IconGap;
+        // A picture never costs the words a line (26 Oct 2026, Icons on notes): worn only when the words beside it wrap no
+        // more than they would alone. 26 Oct 2026 (Readability; Night 2's lab: "his ask wears the cups chip ... ('Grace has a
+        // box of cups. Get me a sleeve.': '')"): failing that on the 560 px plate, a line with a picture may take a wider
+        // plate, AskMaxWidth, if that is what lets the picture on; every other line keeps the 560 px plate.
+        bool wear = picture != null && NoLineLost(v.text, v.line, textMax, indent);
+        if (picture != null && !wear && AskMaxWidth > maxWidth)
         {
             float wider = AskMaxWidth - PadLeft - PadRight;
-            string roomier = NoteIcons.Chip(v.text, v.icon, v.line, wider);
-            if (roomier.Length > 0) { chip = roomier; textMax = wider; }
+            if (NoLineLost(v.text, v.line, wider, indent)) { wear = true; textMax = wider; }
         }
-        v.text.richText = chip.Length > 0;   // 26 Oct 2026: plain words unless the chip is drawn (see above)
-        string shown = chip + v.line;
-        v.text.text = shown;
-        Vector2 preferred = v.text.GetPreferredValues(shown, textMax, 0f);
+        v.iconShown = wear;
+        v.iconImage.sprite = wear ? picture : null;
+        if (v.iconRect.gameObject.activeSelf != wear) v.iconRect.gameObject.SetActive(wear);
+        float shift = wear ? indent : 0f;
+        float wordsMax = textMax - shift;
+        v.textRect.offsetMin = new Vector2(PadLeft + shift, PadY);
+        Vector2 preferred = v.text.GetPreferredValues(v.line, wordsMax, 0f);
         float lineHeight = fontSize * 1.32f;
-        float width = Mathf.Min(textMax, Mathf.Ceil(preferred.x) + 2f);
-        // (The chip is a little taller than a line of words: the plate's two-line cap gives it that room.)
-        float height = Mathf.Min(lineHeight * 2f + (chip.Length > 0 ? fontSize * .6f : 0f), Mathf.Max(lineHeight, Mathf.Ceil(preferred.y)));
+        float width = Mathf.Min(wordsMax, Mathf.Ceil(preferred.x) + 2f) + shift;
+        float height = Mathf.Min(lineHeight * 2f, Mathf.Max(lineHeight, Mathf.Ceil(preferred.y)));
+        if (wear) height = Mathf.Max(height, IconSide);   // a one-line plate grows a few pixels round its picture
         v.size = new Vector2(width + PadLeft + PadRight, height + 2f * PadY);
         v.bandRect.sizeDelta = v.size;
         v.bandRect.anchoredPosition = Vector2.zero;
         v.root.sizeDelta = v.size;
+    }
+
+    // The words wrap no more beside a picture (in width - indent) than alone (in width).
+    static bool NoLineLost(TMP_Text text, string words, float width, float indent)
+    {
+        if (text == null || string.IsNullOrEmpty(words) || width - indent < 40f) return false;
+        float alone = text.GetPreferredValues(words, width, 0f).y;
+        float beside = text.GetPreferredValues(words, width - indent, 0f).y;
+        return beside <= alone + .5f;
     }
 
     static RectTransform Part(string name, Transform parent, Vector2 anchor, Vector2 pivot)

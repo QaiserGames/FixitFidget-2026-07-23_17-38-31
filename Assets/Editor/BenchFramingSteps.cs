@@ -854,8 +854,9 @@ internal static class BenchFramingSteps
             return;
         }
         // The search frames the layout the bench will use: the Producer's call 21 (every tool rest at y 0; the phone's tray at
-        // (6, 133), the watch's at (26, 107)), which Bench 7 writes onto the prefab. A prefab still on the old one is framed
-        // for nothing: say so and stop (run Bench 7 again first).
+        // (6, 133); the watch's at (0, 107) and its rest at x -141 since 1 Nov 2026, off the new-part pad: BenchLayout.ForWatch),
+        // which Bench 7 writes onto the prefab. A prefab still on the old one is framed for nothing: say so and stop (run Bench 7
+        // again first).
         BenchLayout want = BenchLayout.ForKind(d.label);
         if (!layout.SamePlaceAs(want))
         {

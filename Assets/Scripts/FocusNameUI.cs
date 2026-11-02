@@ -27,6 +27,12 @@ using TMPro;
 // first-person label under the crosshair (the scene's text, white, 28 px, regular) is drawn bold in the skin's font with the
 // skin's shadow, since it sits straight over the café (the gather caught a name at 1.6:1 over a bright wall), and never
 // under 28.
+//
+// 2 NOV 2026 (his decision D5; N013: "'Grace's reunion film camera.' I don't want it to look like this"). The pin over a thing
+// is an icon and one word now, never a sentence: a person their name; a station "Bench", "Tray", or the machine's chip and
+// "Drinks"; a customer's device its picture (the ticket's item icon) and its owner's name ("📷 Grace": whose it is, the Now
+// line says what to do with it); a thrift find the thrift chip and "Thrift"; a cup its drink's picture and the drink's name
+// (the one name that may be two words: it is the drink's own, as on its cap). The mark on the thing (GuideMark) says where.
 // ---------------------------------------------------------------------------
 public class FocusNameUI : MonoBehaviour
 {
@@ -39,7 +45,7 @@ public class FocusNameUI : MonoBehaviour
 
     private CafeViewMode view;
     private Interactable described;
-    private string describedName = "";
+    private string describedName = "", describedIcon = "";
     private Transform describedOver;
     private Vector3 describedPoint;
     private float describeAgainAt;
@@ -48,12 +54,14 @@ public class FocusNameUI : MonoBehaviour
     private static readonly Dictionary<GameObject, Vector3> stationTops = new Dictionary<GameObject, Vector3>();
     private static readonly Vector3 Above = Vector3.up * .25f;
 
-    /// <summary>The stations' names, in words a player knows (the Day 1 guide's pins say them too).</summary>
-    public const string BenchName = "Repair bench", TrayName = "Intake tray", DrinksName = "Drinks";
+    /// <summary>The stations' names, one word each (2 Nov 2026, D5; they were "Repair bench", "Intake tray"): the Day 1 guide's pins say them too.</summary>
+    public const string BenchName = "Bench", TrayName = "Tray", DrinksName = "Drinks";
 
     /// <summary>What the pin over the café says now ("" when none), and over whom (null for a thing).</summary>
     public string PinnedName { get; private set; } = "";
     public Transform PinnedOver { get; private set; }
+    /// <summary>2 Nov 2026 (D5): the chip the pinned name wears (a sheet icon name), or "".</summary>
+    public string PinnedIcon { get; private set; } = "";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
@@ -90,7 +98,7 @@ public class FocusNameUI : MonoBehaviour
             {
                 described = focused;
                 describeAgainAt = now + .25f;
-                describedName = Describe(focused, out describedOver, out describedPoint);
+                describedName = Describe(focused, out describedOver, out describedPoint, out describedIcon);
             }
             UiPins pins = string.IsNullOrEmpty(describedName) && UiPins.Instance == null ? null : UiPins.Ensure();
             if (pins != null)
@@ -101,11 +109,12 @@ public class FocusNameUI : MonoBehaviour
                     Transform over = describedOver;
                     Vector3 point = describedPoint;
                     ClearOfAce(pins, ref over, ref point);
-                    pins.ShowFocus(describedName, over, point, describedOver, describedPoint);   // drawn there, about them
+                    pins.ShowFocus(describedName, over, point, describedOver, describedPoint, describedIcon);   // drawn there, about them
                 }
             }
             PinnedName = describedName;
             PinnedOver = string.IsNullOrEmpty(describedName) ? null : describedOver;
+            PinnedIcon = string.IsNullOrEmpty(describedName) ? "" : describedIcon;
         }
         else
         {
@@ -113,6 +122,7 @@ public class FocusNameUI : MonoBehaviour
             described = null;
             PinnedName = "";
             PinnedOver = null;
+            PinnedIcon = "";
             who = interactor != null ? interactor.FocusName : "";
         }
 
@@ -172,10 +182,17 @@ public class FocusNameUI : MonoBehaviour
     /// The name of what E acts on and where it is pinned: a person over their head (<paramref name="over"/>), a station or
     /// a thing over a point. "" when it has no name worth pinning (the prompt line says the verb anyway).
     /// </summary>
-    public static string Describe(Interactable thing, out Transform over, out Vector3 point)
+    public static string Describe(Interactable thing, out Transform over, out Vector3 point) => Describe(thing, out over, out point, out _);
+
+    /// <summary>
+    /// The same, with the chip the pin wears (2 Nov 2026, D5: an icon and one word): a device's picture, the machine's, the
+    /// thrift chip, a drink's cup; "" for a person or a station the sheet has no picture for.
+    /// </summary>
+    public static string Describe(Interactable thing, out Transform over, out Vector3 point, out string icon)
     {
         over = null;
         point = Vector3.zero;
+        icon = "";
         if (thing == null) return "";
 
         CustomerBrain person = thing.GetComponent<CustomerBrain>();
@@ -187,12 +204,14 @@ public class FocusNameUI : MonoBehaviour
         if (thing is StationCloseUp offer)
         {
             point = StationTop(offer.station != null ? offer.station.gameObject : offer.gameObject) + Above;
+            icon = NoteIcons.Machine;
             return DrinksName;
         }
         if (thing is StationInteractable station)
         {
             // Over the top of what's drawn of the station (the bench with its mat and caddy, the counter with the tray).
             point = StationTop(station.gameObject) + Above;
+            if (station.IsDrinks) icon = NoteIcons.Machine;
             return station.IsDrinks ? DrinksName : station.IsWorkSurface ? BenchName : TrayName;
         }
         if (thing is DropInteractable drop)
@@ -201,28 +220,36 @@ public class FocusNameUI : MonoBehaviour
             point = StationTop(drop.gameObject) + Above;
             return spot != null && spot.Kind == DropSpot.SpotKind.Counter ? TrayName : BenchName;
         }
-        // 24 Oct 2026 (Days): the thrift shelf by the bench, with today's find on it: "Thrift watch".
+        // 24 Oct 2026 (Days): the thrift shelf by the bench, with today's find on it: the thrift chip and "Thrift".
         if (thing is ThriftShelf shelf && shelf.Find != null)
         {
             point = TopOf(shelf.Find.gameObject) + Vector3.up * .12f;
-            SideProject marker = SideProject.Of(shelf.Find);
-            return marker != null ? marker.PinWords : "Thrift find";
+            icon = NoteIcons.Thrift;
+            return DayOneGuideUI.ThriftName;
         }
         if (thing is ItemInteractable item && item.Job != null)
         {
             point = TopOf(item.Job.gameObject) + Vector3.up * .12f;
             if (item.Job is DrinkJob cup)
+            {
+                icon = JobTicket.DrinkIconName(cup.Drink);
                 return cup.Drink != null ? cup.Drink.drinkName : "Cup";
+            }
             string subject = item.Job.Record != null ? item.Job.Record.Subject : "";
             if (string.IsNullOrWhiteSpace(subject)) subject = "Device";
             CustomerBrain owner = item.Job.Owner;
-            // 24 Oct 2026 (Days, the side project): a thrift find is nobody's: "Thrift watch".
+            // 24 Oct 2026 (Days, the side project): a thrift find is nobody's: the thrift chip and "Thrift".
             SideProject find = owner == null ? SideProject.Of(item.Job) : null;
-            if (find != null) return find.PinWords;
-            return owner != null ? $"{owner.CustomerName}'s {ReputationRules.InSentence(subject)}" : subject;
+            if (find != null) { icon = NoteIcons.Thrift; return DayOneGuideUI.ThriftName; }
+            // A customer's device: its picture and whose it is ("📷 Grace"); with no picture on the sheet, one word for the thing.
+            icon = NoteIcons.ForDevice(subject);
+            if (owner != null && icon.Length > 0) return owner.CustomerName;
+            return Capitalised(DayOneGuideUI.ShortDevice(subject));
         }
         return "";
     }
+
+    static string Capitalised(string word) => string.IsNullOrEmpty(word) ? word : char.ToUpperInvariant(word[0]) + word.Substring(1);
 
     // A station doesn't move: the top of what's drawn of it, found once a Play session.
     static Vector3 StationTop(GameObject station)

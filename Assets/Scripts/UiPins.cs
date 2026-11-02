@@ -52,6 +52,11 @@ using UnityEngine.UI;
 // to the edge with Ace's head behind the camera. "You" now shows only while the overhead view is on the screen
 // (CafeViewMode.OverheadShown), by night as by day (Day 1's has only ever been asked for then: DayOneGuideUI). The night's
 // seconds still run meanwhile: back to the overhead view inside them, it's there again.
+//
+// 2 Nov 2026 (his decision D5: "one mark on the thing it names; nothing else bounces"; N014: "not filled with just word
+// vomit"). The pins are labels now: an icon and one word ("Bench", "Tray", the machine's chip and "Drinks", a camera's picture
+// and "Grace"), never a sentence, and none of them bobs: the one thing that moves in the café is the mark (GuideMark), the
+// ring on the thing the Now line names. A pin over the marked thing sits above the ring, never on it.
 // ---------------------------------------------------------------------------
 public sealed class UiPins : MonoBehaviour
 {
@@ -93,7 +98,8 @@ public sealed class UiPins : MonoBehaviour
     const float TrackEdge = 1f;      // the dark track showing round the fill
     const float DotRim = 1.5f;       // the paper round the job's colour
     const float PinGap = 4f;          // from what's under a pin to the pin's point
-    const float PopHeight = 62f;      // a badge over a head (Juice's 58 px icon, with room)
+    // A badge over a head: Juice's icon, with room (2 Nov 2026: bigger from above, so it asks Juice: PopHeight()).
+    static float PopHeight => Juice.EmoteSizeNow + 4f;
     const float PointerHeight = 8f;
     const float EdgeMargin = 18f, TopReserve = 150f;   // clear of the tabs and today's takings at the top
     const float FadeRate = 8f;
@@ -179,14 +185,19 @@ public sealed class UiPins : MonoBehaviour
     /// <summary>The name drawn over <paramref name="who"/> or <paramref name="point"/> but naming <paramref name="aboutWho"/>
     /// (or <paramref name="aboutPoint"/>): the name hanging below its person, clear of Ace's head. Day 1's green pin over
     /// that same person still stands aside for it (20 Oct: "Valerie" twice, the green pin over her head and the name below).</summary>
-    public void ShowFocus(string text, Transform who, Vector3 point, Transform aboutWho, Vector3 aboutPoint)
+    public void ShowFocus(string text, Transform who, Vector3 point, Transform aboutWho, Vector3 aboutPoint) =>
+        ShowFocus(text, who, point, aboutWho, aboutPoint, "");
+    /// <summary>2 Nov 2026 (D5): the same, wearing a chip (a sheet icon name: a device's picture, the machine's; "" for none) before its word.</summary>
+    public void ShowFocus(string text, Transform who, Vector3 point, Transform aboutWho, Vector3 aboutPoint, string icon)
     {
-        Want(focus, text, who, point);
+        Want(focus, text, who, point, icon);
         if (focus == null) return;
         focus.aboutWho = aboutWho;
         focus.aboutPoint = aboutPoint;
     }
     public void HideFocus() { if (focus != null) focus.wanted = false; }
+    /// <summary>2 Nov 2026 (D5): the chip the name wears (a sheet icon name), or "". FocusText stays the word.</summary>
+    public string FocusIcon => focus != null && focus.wanted ? focus.icon : "";
 
     /// <summary>Day 1's pin over the thing the guide's card names.</summary>
     public void ShowGuide(string text, Transform who, Vector3 point) => Want(guide, text, who, point);
@@ -300,7 +311,8 @@ public sealed class UiPins : MonoBehaviour
         // 26 Oct 2026 (Readability): the deep green (paper on it 7.6:1; on the brand green it was 4.5, the gather's typical "Drinks").
         guide = MakePin("Day 1's pin", UiSkin.BrandDeep, UiSkin.Paper, PinTextSize, true);
         self = MakePin("You", UiSkin.Gold, UiSkin.Ink, PinTextSize, true);
-        guide.bob = self.bob = true;
+        // 2 Nov 2026 (D5): nothing bounces but the mark (the pins bobbed 3 px since 10 Oct).
+        guide.bob = self.bob = false;
     }
 
     void OnEnable() => Canvas.willRenderCanvases += Place;
@@ -612,6 +624,13 @@ public sealed class UiPins : MonoBehaviour
         pin.placed = want;
         if (!want) return;
         float bottom = pin.who != null ? ClearAbove(pin.who, s.y, scale) : s.y + PinGap * scale;
+        // 2 Nov 2026 (D5): above the mark's ring when the pin and the ring are on the same thing (the name over Grace sits
+        // over the ring round her head, never across it). FIX 2: above the ring's STEADY top (its widest breath, no pop): the
+        // pin rode the breathing ring up and down (the Day 1 guide lab: 460 samples moved), and nothing bounces but the mark.
+        GuideMark mark = pin != self ? GuideMark.Instance : null;
+        if (mark != null && mark.Showing && Mathf.Abs(s.x - mark.ScreenCentre.x) < mark.ScreenRadiusSteady + pin.root.sizeDelta.x * scale * .5f
+            && bottom < mark.ScreenTopSteady + PinGap * scale && s.y > mark.ScreenCentre.y - mark.ScreenRadiusSteady - PinGap * scale)
+            bottom = mark.ScreenTopSteady + PinGap * scale;
         Vector2 at = new Vector2(s.x / scale, bottom / scale);
         if (pin.bob) at.y += 3f * (.5f + .5f * Mathf.Sin(UiClock.Now * Mathf.PI * 2f / 1.6f));
         // Kept on the screen (a pinned thing orbited out of view still has its pin at the edge), clear of the top corners.

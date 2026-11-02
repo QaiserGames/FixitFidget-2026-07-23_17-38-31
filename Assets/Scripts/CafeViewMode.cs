@@ -34,6 +34,23 @@ using Unity.Cinemachine;
 //   * zoom input can't push the distance further out of range, and never yanks it in;
 //   * leaving a house or the bins keeps a zoom he chose inside; a zoom the house view set by itself is undone;
 //   * R3 eases home (the angle in 0.5 s), by day too.
+//
+// THE NIGHT'S FIRST VIEW (1 Nov 2026, his playtest, N065 at 15:13): "Why did I, the player, have to rotate the camera all the way
+// just so that I know where Ace is?" Following Ace kept the day's heading, tilt and zoom, and the bins put Ace inside the café's
+// back door, in its north-east corner: a day that ended looking from the east left the café's east wall between the camera and
+// him, at the day's 34 m. Now the bins (NightZero) ask for OpenNightAt as they put him there, under the night's black: from
+// above the camera looks at him from inside the room (its heading from the room's middle out to him, so the walls are behind
+// him), steeper and closer (Night Opening Pitch and Distance); in first person he faces the door. Then the player's own control;
+// R3's home and the morning's view stay the day's.
+//
+// THE HAND-BACK FROM A TALK (1 Nov 2026, his answer a2: straight after a talk a zoom "lags or freezes for a moment"; N070 at
+// 17:02, "watch this: the moment I instantly try… oh, it didn't do it"). A talk's camera (the counter's, and on Night 0 the
+// bins' reveal) handed back over the brain's default blend, EaseInOut 0.75 s. The overhead takes a zoom at once, but that blend
+// shows only 5% of it 0.1 s in and 18% at 0.2 s, so for a moment the camera doesn't seem to answer (in first person the look is
+// dropped until the blend is over). A talk now hands back over Hand Back Blend (Cinemachine's EaseIn: straight out of the talk,
+// easing into the player's view, 0.5 s: about 23% at 0.1 s and 50% at 0.2 s; its fastest moment no faster than the old blend's).
+// The first input in the two seconds after a talk is logged once ("[View] 0.31 s after the counter talk: a zoom ..."), so a lag
+// that comes back says what it was.
 [DefaultExecutionOrder(-100)]
 [DisallowMultipleComponent]
 public sealed class CafeViewMode : MonoBehaviour
@@ -108,6 +125,16 @@ public sealed class CafeViewMode : MonoBehaviour
     [Tooltip("Seconds the camera takes to turn to the house's view, and back.")]
     [SerializeField, Range(0, 3)] private float houseTurnSeconds = .8f;
 
+    [Header("The night's first view (1 Nov 2026)")]
+    [Tooltip("At nightfall, from above (OpenNightAt): the tilt the camera turns to as it looks at Ace from inside the room, degrees. " +
+             "Steeper than the day's usual 43-50, so the walls round his corner stay behind him. His note, 1 Nov: \"Why did I, " +
+             "the player, have to rotate the camera all the way just so that I know where Ace is?\"")]
+    [SerializeField, Range(38, 68)] private float nightOpeningPitch = 60f;
+    [Tooltip("At nightfall, from above: how far from Ace, metres (the day's 24-48 m make him about 45 px tall at 1080p; 14 m about 110).")]
+    [SerializeField, Range(8, 48)] private float nightOpeningDistance = 14f;
+    [Tooltip("At nightfall, in first person: how far below level he looks, degrees, facing the door.")]
+    [SerializeField, Range(-20, 30)] private float nightOpeningLook = 8f;
+
     PlayerInteractor interactor;
     ConversationController conversation;
     ItemInspector inspector;
@@ -136,9 +163,34 @@ public sealed class CafeViewMode : MonoBehaviour
     bool turningAngle, turningDistance, zoomedThisFrame;
     float angleT, angleSeconds = .8f, distanceT, distanceSeconds = .5f;
     float turnFromYaw, turnFromPitch, turnToYaw, turnToPitch, turnFromDistance, turnToDistance;
+    // The hand-back from a talk (1 Nov 2026): the brain's default blend lent for that one change (and its own to give back),
+    // and what the first input after it is logged against.
+    CinemachineBlendDefinition blendBefore, blendLent;
+    bool blendIsLent;
+    int blendLentFrame = -1;
+    float talkEndedAt = -10f, worstFrameSinceTalk;
+    string talkWhat = "";
+    bool talkLogged = true;
+    Vector3 talkFrom;
+    // The night's first view (1 Nov 2026): the day's heading, tilt and distance it replaced, held for the way out of the café
+    // while the camera hasn't been touched since; when Ace first stood outside (-1: inside).
+    bool openingHeld;
+    Vector3 openingFrom;
+    float openingOutAt = -1f;
+
+    /// <summary>The blend a talk's camera hands back over (1 Nov 2026): straight out of the talk, easing into the player's view.</summary>
+    public static readonly CinemachineBlendDefinition HandBackBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseIn, .5f);
+    /// <summary>How long after a talk the first view input is logged ([View] ... after the ... talk), seconds of real time.</summary>
+    public const float AfterTalkSeconds = 2f;
 
     /// <summary>The most a limit change, an eased turn or R3 moves the overhead camera's distance, metres a second (feel target T20).</summary>
     public const float LimitSpeed = 35f;
+    /// <summary>
+    /// The most of its own time an ease takes from any one frame, seconds (3/35: at most 3 m of a distance's ease in a frame, a
+    /// hitch included; T20, restated 14 Oct). Its eases run on this clock: real time, each frame capped here. The night zoom lab
+    /// times them by it (2 Nov 2026: a 1.6 s editor frame had counted in full against its 1.5 s bar).
+    /// </summary>
+    public const float LongestStep = 3f / LimitSpeed;
     /// <summary>The shortest distance ease, seconds (decision 10: "easing over about half a second").</summary>
     public const float DistanceEaseLeast = .5f;
     /// <summary>R3's angle part, seconds.</summary>
@@ -221,6 +273,13 @@ public sealed class CafeViewMode : MonoBehaviour
     public bool AngleEasing => turningAngle;
     /// <summary>The distance is easing: a turn's distance part, R3's, or the limits' pull back into range.</summary>
     public bool DistanceEasing => turningDistance;
+    /// <summary>1 Nov 2026: how many times a night has opened its first view on Ace (OpenNightAt), this session (labs).</summary>
+    public int NightOpenings { get; private set; }
+    /// <summary>1 Nov 2026: the brain's default blend is lent to a talk's hand-back right now (HandBackFromTalk; labs).</summary>
+    public bool HandingBack => blendIsLent;
+    /// <summary>1 Nov 2026: what the last hand-back from a talk was ("the counter talk", "the bins talk"), and when (real time).</summary>
+    public string LastTalk => talkWhat;
+    public float LastTalkEndedAt => talkEndedAt;
     // The night's own limits apply only while following with the day's framing switched off. Following with the day's
     // framing (the scene's setting), the night comes in to Night Zoom Min everywhere outside (14 Oct); a house view keeps
     // its own; by day nothing changes (24-48 m round the café's middle).
@@ -320,6 +379,22 @@ public sealed class CafeViewMode : MonoBehaviour
     /// <summary>A D-pad step in first person (PlayerInteractor): the view glides to look at <paramref name="point"/>.</summary>
     public void StepAimTo(Vector3 point) => aim.StepTo(point);
 
+    /// <summary>
+    /// Ace is walking (1 Nov 2026, the aim help's context): the walking keys or the left stick ask for it, or his legs are
+    /// still carrying him (the commanded velocity, flat). A stride past the tables is never an aim.
+    /// </summary>
+    public bool Walking
+    {
+        get
+        {
+            if (movement == null) return false;
+            if (movement.WalkIntent.sqrMagnitude > .01f) return true;
+            Vector3 v = movement.CommandedVelocity;
+            v.y = 0f;
+            return v.sqrMagnitude > .0025f;
+        }
+    }
+
     /// <summary>Where Ace's eyes are (the first-person camera's place): the conversation is seen from here (12 Oct).</summary>
     public Vector3 EyePoint => Eye;
 
@@ -363,7 +438,11 @@ public sealed class CafeViewMode : MonoBehaviour
                 return;
             }
             if (brain != null && brain.IsBlending)
-            { acceptingLook = false; aim.Reset(); return; }
+            {
+                // 1 Nov 2026 (his answer a2): a look straight after a talk, dropped here while the view blends back, is logged.
+                NoteAfterTalk(LookInput(mouse), "a look, dropped while the view blends back", -1f);
+                acceptingLook = false; aim.Reset(); return;
+            }
             // Ignore the first delta after a blend, cursor lock or focus change.
             if (!acceptingLook) { acceptingLook = true; return; }
             // The mouse turns the view by the distance it travelled, untouched by the aim help. The player's look
@@ -382,7 +461,11 @@ public sealed class CafeViewMode : MonoBehaviour
             {
                 // Aim help (a pad only; playtest 3): slower over a target, drawn toward its middle while turning, settled
                 // onto it when the stick lets go, and the D-pad's steps (PlayerInteractor asks: StepAimTo).
+                // 1 Nov 2026 (his D1, N042 "if I'm walking right here, I don't want it to just get locked"): the help is told
+                // whether Ace is walking (the thumb's ask, or his legs still moving) and whether he stands at a station; walking
+                // it does nothing, and only at a station does letting go settle (AimAssist.State.SetContext).
                 bool moving = stick != Vector2.zero;
+                aim.SetContext(Walking, interactor.AtAStation);
                 if (aim.WantsTargets(moving)) interactor.AimTargets(aimTargets);
                 else aimTargets.Clear();
                 Vector2 view = AimAssist.Steer(Eye, new Vector2(yaw, pitch), turn, stick.magnitude, padDelta, aimTargets, aim);
@@ -399,17 +482,20 @@ public sealed class CafeViewMode : MonoBehaviour
         }
         else
         {
+            // 1 Nov 2026 (his answer a2): what this frame's input did, for the first input after a talk (NoteAfterTalk).
+            float distanceWas = isoDistance;
+            bool steered = false, zoomed = false;
             if (mouse != null && !PointerOverUI())
             {
                 if (mouse.middleButton.isPressed)
                 {
                     Vector2 delta = mouse.delta.ReadValue();
-                    if (delta != Vector2.zero) turningAngle = false;   // steering ends the angle part only: the distance eases on
+                    if (delta != Vector2.zero) { turningAngle = false; steered = true; }   // steering ends the angle part only: the distance eases on
                     isoYaw = Mathf.Repeat(isoYaw + delta.x * .18f * GameSettings.LookScale, 360);
                     isoPitch = Mathf.Clamp(isoPitch + delta.y * .12f * GameSettings.LookScale * GameSettings.YSign, PitchMin, PitchMax);
                 }
                 float scroll = mouse.scroll.ReadValue().y;
-                if (Mathf.Abs(scroll) > .01f && !Barks.Choosing) Zoom(-Mathf.Clamp(scroll / 120f, -3, 3) * 1.6f);   // 20 Oct: while a reply is being chosen the wheel moves the highlight, as by day
+                if (Mathf.Abs(scroll) > .01f && !Barks.Choosing) { Zoom(-Mathf.Clamp(scroll / 120f, -3, 3) * 1.6f); zoomed = true; }   // 20 Oct: while a reply is being chosen the wheel moves the highlight, as by day
             }
             // Controller: right stick orbits and tilts, triggers zoom (RT in,
             // LT out), R3 eases back to the authored overhead angle.
@@ -417,12 +503,16 @@ public sealed class CafeViewMode : MonoBehaviour
             if (orbit != Vector2.zero)
             {
                 turningAngle = false;   // the angle part only (14 Oct): the stick he steers with while walking can't strand the distance
+                steered = true;
                 isoYaw = Mathf.Repeat(isoYaw + orbit.x * padOrbitSpeed * GameSettings.PadLookScale * padDelta, 360);
                 isoPitch = Mathf.Clamp(isoPitch - orbit.y * padTiltSpeed * GameSettings.PadLookScale * padDelta * GameSettings.YSign, PitchMin, PitchMax);
             }
             float zoom = PadInput.RightTrigger - PadInput.LeftTrigger;
-            if (Mathf.Abs(zoom) > .01f) Zoom(-zoom * padZoomSpeed * padDelta);
-            if (PadInput.Pressed(PadButton.RightStickPress)) GoHome();
+            if (Mathf.Abs(zoom) > .01f) { Zoom(-zoom * padZoomSpeed * padDelta); zoomed = true; }
+            bool home = PadInput.Pressed(PadButton.RightStickPress);
+            if (home) GoHome();
+            NoteAfterTalk(zoomed || steered, zoomed ? "a zoom" : "an orbit", distanceWas);
+            if (zoomed || steered || home) openingHeld = false;   // 1 Nov 2026: his own view from here on (ReturnFromOpening)
         }
     }
 
@@ -451,6 +541,7 @@ public sealed class CafeViewMode : MonoBehaviour
     {
         // A hard set, as before (labs and scripted views): no ease, both parts of any turn ended.
         turningAngle = turningDistance = false;
+        openingHeld = false;   // 1 Nov 2026: whoever set it has the view now (the night's first view isn't taken back)
         isoYaw = Mathf.Repeat(yawDegrees, 360);
         isoPitch = Mathf.Clamp(pitchDegrees, PitchMin, PitchMax);
         isoDistance = Mathf.Clamp(distance, DistanceMin, DistanceMax);
@@ -479,6 +570,8 @@ public sealed class CafeViewMode : MonoBehaviour
     public void FollowAce(bool on)
     {
         if (on == following) return;
+        openingHeld = false;   // 1 Nov 2026: a night's first view belongs to that night
+        openingOutAt = -1f;
         if (on)
         {
             dayIsoYaw = isoYaw; dayIsoPitch = isoPitch; dayIsoDistance = isoDistance;
@@ -545,6 +638,140 @@ public sealed class CafeViewMode : MonoBehaviour
         float distance = zoomedInside ? isoDistance : outsideDistance;
         zoomedInside = false;
         TurnTo(outsideYaw, Mathf.Clamp(outsidePitch, PitchMin, PitchMax), Mathf.Clamp(distance, DistanceMin, DistanceMax), houseTurnSeconds);
+    }
+
+    // ---------- the night's first view (1 Nov 2026; see the header) ----------
+
+    /// <summary>
+    /// The night's first view: Ace has just been put at <paramref name="spot"/> (NightZero: inside the café's back door), under the
+    /// night's black. From above, the camera looks at him from inside the room (heading from the room's middle out to him),
+    /// at Night Opening Pitch and Distance; in first person he faces the spot's way (the door), Night Opening Look below level.
+    /// Both are set, so V shows him either way. A cut, then the player's own control; R3's home stays the day's, and
+    /// FollowAce(false) still brings the day's view back in the morning. His note, 1 Nov (N065): "Why did I, the player, have
+    /// to rotate the camera all the way just so that I know where Ace is?"
+    /// </summary>
+    public void OpenNightAt(Transform spot)
+    {
+        if (spot == null) return;
+        Vector3 at = spot.position;
+        Vector3 outward = new Vector3(at.x - isometricFocus.x, 0f, at.z - isometricFocus.z);
+        float heading = outward.sqrMagnitude > .01f ? Mathf.Atan2(outward.x, outward.z) * Mathf.Rad2Deg : spot.eulerAngles.y;
+        turningAngle = turningDistance = false;   // a cut under the black: whatever was easing is over
+        // The day's framing (FollowAce kept it), for the way out of the café: see ReturnFromOpening.
+        if (!openingHeld) openingFrom = new Vector3(isoYaw, isoPitch, isoDistance);
+        openingHeld = following;
+        openingOutAt = -1f;
+        isoYaw = Mathf.Repeat(heading, 360f);
+        isoPitch = Mathf.Clamp(nightOpeningPitch, PitchMin, PitchMax);
+        isoDistance = Mathf.Clamp(nightOpeningDistance, DistanceMin, DistanceMax);
+        // He was moved, not walked: the point the camera follows is on him at once (no trail across the room behind the black).
+        if (following)
+        {
+            followFocus = AceFocus;
+            followVelocity = Vector3.zero;
+        }
+        // First person: the way the spot faces (Ace was turned to it), looking a little down.
+        yaw = Mathf.Repeat(spot.eulerAngles.y, 360f);
+        pitch = Mathf.Clamp(nightOpeningLook, -75f, 75f);
+        if (firstPerson) transform.rotation = Quaternion.Euler(0, yaw, 0);
+        acceptingLook = false;   // the first look after the black is dropped, as after any change of view
+        aim.Reset();
+        NightOpenings++;
+        RefreshCameraPose();
+    }
+
+    // The night's first view is for finding Ace in the room. Out of the café with the camera untouched since (no orbit, zoom or
+    // R3), the day's heading, tilt and distance come back, as following Ace keeps them (the streets the way round they were;
+    // his 29 Sept call: the closer, steeper night view "felt like a different camera"). Into the bins' or a house's view
+    // already: that view comes back to the day's framing when it ends. Otherwise after a moment outside (a blink through the
+    // back door lands him by the bins, whose view takes over within a quarter second), over R3's half-second turn.
+    void ReturnFromOpening()
+    {
+        if (!following) { openingHeld = false; return; }
+        if (AceInsideCafe) { openingOutAt = -1f; return; }
+        if (openingOutAt < 0f) openingOutAt = Time.unscaledTime;
+        float dayPitch = Mathf.Clamp(openingFrom.y, PitchMin, PitchMax);
+        if (inHouse)
+        {
+            outsideYaw = openingFrom.x;
+            outsidePitch = dayPitch;
+            outsideDistance = openingFrom.z;
+            openingHeld = false;
+            return;
+        }
+        if (Time.unscaledTime - openingOutAt < .4f) return;
+        openingHeld = false;
+        TurnTo(openingFrom.x, dayPitch, Mathf.Clamp(openingFrom.z, DistanceMin, DistanceMax), HomeTurnSeconds);
+    }
+
+    // ---------- the hand-back from a talk (1 Nov 2026; see the header) ----------
+
+    /// <summary>
+    /// A talk's camera hands back to the player's view this frame (its priority dropped, or it was switched off: ConversationController.End,
+    /// NightZero's reveal at the end of the deal; both in Update, before the brain's LateUpdate takes the change): the brain takes
+    /// this one change over Hand Back Blend, then has its own default again from the next frame. The first view input in the next
+    /// After Talk Seconds is logged once. <paramref name="what"/> names it for that line ("the counter talk").
+    /// </summary>
+    public void HandBackFromTalk(string what)
+    {
+        if (brain == null)
+        {
+            Camera found = Camera.main;
+            brain = found != null ? found.GetComponent<CinemachineBrain>() : null;
+        }
+        if (brain != null)
+        {
+            if (!blendIsLent) blendBefore = brain.DefaultBlend;
+            blendLent = HandBackBlend;
+            brain.DefaultBlend = blendLent;
+            blendIsLent = true;
+            blendLentFrame = Time.frameCount;
+        }
+        Camera main = Camera.main;
+        talkFrom = main != null ? main.transform.position : Vector3.zero;   // the talk's camera, as the brain last placed it
+        talkEndedAt = Time.unscaledTime;
+        talkWhat = string.IsNullOrEmpty(what) ? "a talk" : what;
+        talkLogged = false;
+        worstFrameSinceTalk = 0f;
+    }
+
+    // In LateUpdate, before the brain's own (this runs at -100): the brain's default back the frame after the hand-back (the brain
+    // took the change in that frame's LateUpdate), so whatever opens next (the counter phone opens the frame after a talk) has the
+    // brain's own; and only if nobody else changed it meanwhile (DayIntro lends its own 0 s cut the same way, for its first frame).
+    void GiveBlendBack()
+    {
+        if (!blendIsLent || Time.frameCount <= blendLentFrame) return;
+        if (brain != null && SameBlend(brain.DefaultBlend, blendLent)) brain.DefaultBlend = blendBefore;
+        blendIsLent = false;
+    }
+
+    static bool SameBlend(CinemachineBlendDefinition a, CinemachineBlendDefinition b) => a.Style == b.Style && Mathf.Approximately(a.Time, b.Time);
+
+    static bool LookInput(Mouse mouse) => mouse != null && mouse.delta.ReadValue() != Vector2.zero || PadInput.RightStick != Vector2.zero;
+
+    // The first view input after a talk, once: how long after, what it was and where, how far the screen had come back from the
+    // talk's camera to the player's (1 is all the way), the distance before and after (a zoom), and the slowest frame since the
+    // talk (a hitch would be a "freeze"). His answer a2 ("it lags or freezes for a moment"): if it comes back, this says which.
+    void NoteAfterTalk(bool input, string what, float distanceWas)
+    {
+        if (!input || talkLogged) return;
+        talkLogged = true;
+        float since = Time.unscaledTime - talkEndedAt;
+        if (since > AfterTalkSeconds) return;
+        Camera main = Camera.main;
+        CinemachineCamera live = firstPerson ? firstPersonCamera : isometricCamera;
+        string way = "?";
+        if (main != null && live != null)
+        {
+            float whole = Vector3.Distance(talkFrom, live.transform.position);
+            float left = Vector3.Distance(main.transform.position, live.transform.position);
+            way = (whole > .05f ? Mathf.Clamp01(1f - left / whole) * 100f : 100f).ToString("0") + "%";
+        }
+        string framing = firstPerson ? "first person"
+            : $"from above{(inHouse ? ", a house or the bins' view" : following ? ", following Ace" : "")}, {DistanceMin:0}-{DistanceMax:0} m";
+        string zoomWords = distanceWas >= 0f ? $"; the distance {distanceWas:0.0} m to {isoDistance:0.0} m" : "";
+        Debug.Log($"[View] {since:0.00} s after {talkWhat}: {what} ({framing}); the screen {way} of the way back from the talk's camera" +
+                  $"{(brain != null && brain.IsBlending ? ", still blending" : "")}{zoomWords}; the slowest frame since {worstFrameSinceTalk * 1000f:0} ms.");
     }
 
     // A turn in two parts: the angle over its own seconds (0: at once, as before), the distance eased (EaseDistance).
@@ -634,10 +861,15 @@ public sealed class CafeViewMode : MonoBehaviour
         // Real time (the pause phone can't strand a turn half way), with a hitch capped as the intro caps it: after a long
         // frame the ease carries on from where it was rather than leaping to its end. The cap is 3/35 s (T20, restated 14 Oct):
         // at most 3 m of the distance's ease in any frame, a hitch included; 15 fps is unchanged.
-        float dt = Mathf.Min(Time.unscaledDeltaTime, 3f / LimitSpeed);
+        float dt = Mathf.Min(Time.unscaledDeltaTime, LongestStep);
         StepTurn(dt);
         KeepInLimits(dt);
         zoomedThisFrame = false;
+        // 1 Nov 2026 (a2): the brain's own blend back once it has taken a talk's hand-back; the slowest frame since the talk.
+        GiveBlendBack();
+        if (!talkLogged) worstFrameSinceTalk = Mathf.Max(worstFrameSinceTalk, Time.unscaledDeltaTime);
+        // 1 Nov 2026 (N065): out of the café with the night's first view untouched, the day's framing comes back.
+        if (openingHeld) ReturnFromOpening();
         RefreshCameraPose();
         RefreshCursor();
         if (bodyRenderer != null)
@@ -759,6 +991,9 @@ public sealed class CafeViewMode : MonoBehaviour
     void OnApplicationFocus(bool focused) { acceptingLook = false; if (!focused) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; } }
     void OnDisable()
     {
+        // 1 Nov 2026: a talk's hand-back blend never outlives the view (the brain has its own default back).
+        if (blendIsLent && brain != null && SameBlend(brain.DefaultBlend, blendLent)) brain.DefaultBlend = blendBefore;
+        blendIsLent = false;
         if (firstPersonCamera != null) firstPersonCamera.Priority = 0;
         if (bodyRenderer != null) bodyRenderer.enabled = bodyWasVisible;
         if (cuts != null)

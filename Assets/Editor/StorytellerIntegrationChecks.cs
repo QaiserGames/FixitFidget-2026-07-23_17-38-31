@@ -48,8 +48,12 @@ public static class StorytellerIntegrationChecks
             var run = (StorytellerRun)Get(story, "run");
             Require(!brain.CanRequestFocus, "No focus prompt before a story.");
             Require(run.Tick(1f, true), "First line is ready."); run.MarkSpoken();
-            Require(brain.CanRequestFocus && interactable.IsAvailable && interactable.FloorAvailable
-                && interactable.Prompt == "Let me focus", "Focus is a normal floor interaction, before reassurance.");
+            // 1 Nov 2026: the prompt is a hold ("Hold to ask Grace for quiet"; a tap took it on Day 1 and silenced her stories into
+            // Day 2), so the words say so, and the press itself does nothing: the hold is PlayerInteractor's (FinishHold).
+            Require(brain.CanRequestFocus && interactable.IsAvailable && interactable.FloorAvailable && interactable.NeedsHold
+                && interactable.Prompt == CustomerInteractable.FocusWords(DayOneGuideUI.Called(brain)), "Focus is a normal floor interaction, before reassurance, and it takes a hold.");
+            interactable.Interact(null);
+            Require(brain.CanRequestFocus && !story.FocusRequested, "A tap on the focus prompt takes nothing.");
 
             Time.timeScale = 0f; brain.RequestFocus();
             Require(!brain.CanRequestFocus && !story.FocusRequested, "Paused input cannot set a boundary.");

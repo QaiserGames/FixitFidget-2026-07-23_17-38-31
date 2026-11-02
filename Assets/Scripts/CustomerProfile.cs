@@ -120,6 +120,37 @@ public class CustomerProfile : ScriptableObject
         if (!ReferenceEquals(owner, null)) otherStandIns.Remove(owner);
     }
 
+    // LOOK-ALIKES (playtest 1 Nov 2026, 30:46: "I think this is the guy that's in the bin. Like I wouldn't know."). Deshawn, a
+    // walk-in, wore a dark suit, a red tie and sunglasses: the man at the bins' look (PatronSpawner.SpawnTheMan: "his alone").
+    // The city look itself (Character_BusinessMan_Suit) was kept for him (NightZeroSet reserves it) and the dealing skipped it.
+    // But a fifth of the men's walk-ins and patrons keep the actor's own CC0 body (PolygonNpcVisual's keepOriginalShare), in one
+    // of its five outfits (NpcVisualVariants), and one of those, "Suit" (Quaternius' suit: dark jacket, red tie, sunglasses), is
+    // his look in all but its grey. So a kept look keeps its look-alikes among those outfits with it: while the look is kept for
+    // someone, nobody else wears them either. One row per look; the outfit's label as NpcVisualVariants names it.
+    private static readonly System.Collections.Generic.Dictionary<string, string[]> lookAlikes =
+        new System.Collections.Generic.Dictionary<string, string[]>(System.StringComparer.Ordinal)
+        {
+            ["Character_BusinessMan_Suit"] = new[] { "Suit" },
+        };
+
+    /// <summary>The CC0 outfits (NpcVisualVariants' labels) that look like <paramref name="lookName"/> (labs, the report).</summary>
+    public static string[] LookAlikesOf(string lookName) =>
+        !string.IsNullOrEmpty(lookName) && lookAlikes.TryGetValue(lookName, out string[] alike) ? alike : System.Array.Empty<string>();
+
+    /// <summary>
+    /// True when <paramref name="outfitLabel"/>, one of the walk-ins' own CC0 outfits (NpcVisualVariants), looks like a look kept
+    /// for someone (a regular's stand-in look, or one reserved: the man at the bins'): nobody else wears it either.
+    /// </summary>
+    public static bool IsKeptOutfit(string outfitLabel)
+    {
+        if (string.IsNullOrEmpty(outfitLabel)) return false;
+        foreach (string look in standIns.Values)
+            if (System.Array.IndexOf(LookAlikesOf(look), outfitLabel) >= 0) return true;
+        foreach (string look in otherStandIns.Values)
+            if (System.Array.IndexOf(LookAlikesOf(look), outfitLabel) >= 0) return true;
+        return false;
+    }
+
     private void OnEnable() => RegisterStandIn();
     private void OnValidate() => RegisterStandIn();
     private void OnDisable() => standIns.Remove(this);

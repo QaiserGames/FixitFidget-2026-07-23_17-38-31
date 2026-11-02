@@ -8,7 +8,8 @@ using System;
 //
 //   1. Every customer who leaves a review moves the café's reputation:
 //      Loved it +2 · Liked it +1 · Fine 0 · Let down -1 · Never again -2.
-//   2. Stars arrive at 5, 30, 120, 300 and 580 reputation. A star you've
+//   2. Stars arrive at 5, 30, 80, 200 and 350 reputation (5, 30, 120, 300
+//      and 580 until 2 Nov 2026: StarThresholds says why). A star you've
 //      earned stays earned.
 //   3. (Night side, not built yet.) Getting caught starts a scandal: one star
 //      off for 5, 7, then 10 days, and 20 reputation lost.
@@ -87,11 +88,33 @@ public static class ReputationRules
 
     public const int MaxStars = 5;
 
-    /// <summary>Reputation needed for stars 1 to 5. Tuned for 7-minute days as
-    /// multiples of P, the reputation a good player earns on a normal mid-game
-    /// day (~18 in the spec's simulation): 0.3P, 1.7P, 6.7P, 17P, 32P. Measure P
-    /// from DayLogs once 7-minute days are playable and rescale all five.</summary>
-    public static readonly int[] StarThresholds = { 5, 30, 120, 300, 580 };
+    /// <summary>
+    /// Reputation needed for stars 1 to 5. Everything that shows them reads them here (the star bar, the Franchise app, the
+    /// toasts, the recap): never copy the numbers.
+    ///
+    /// RESCALED 2 NOV 2026 (Round 2; his decision page of 1 Nov, D11: "the ladder rescaled to the length you pick"; his pick:
+    /// "About 25 to 30 days"). They were 5, 30, 120, 300, 580: multiples of P, the reputation a good player earns on a normal
+    /// mid-game day (~18 in the 25 Sept spec's simulation: 0.3P, 1.7P, 6.7P, 17P, 32P), with the note "measure P from DayLogs
+    /// once 7-minute days are playable and rescale all five". His playtest of 1 Nov is that measurement: +8, +10 and +9 on
+    /// Days 1-3 (his DayLogs, Day01-03_summary.txt: 4, 5 and 6 people at the till, every review Loved it but the Officer's
+    /// walk-out). At that pace the fifth star was about 60 days away.
+    ///
+    /// HOW P GROWS OVER CHAPTER 1, from the game's own rules (UpgradeEconomyChecks' day simulation played through with Judge on
+    /// every visit and a careful player's declines; the days as authored on his Mac). Stars never change how busy a day is
+    /// (the spec §6). Days 1-3 take two people at once, Days 4-5 three (8-10 at the till instead of 4-7), and past Day 5 the
+    /// spawner repeats Day 5, 4 % busier each day. More people become more reputation only as Ace gets faster: at his Day 3
+    /// pace (the café lab's human speed x1.2, which plays his Day 3 back: 6.7 at the till, +8.2, one walk-out) the pressure
+    /// costs about what it brings, +7 a day; a player who reaches the simulation's good pace by Day 15 (practice, and the
+    /// tools he buys: he had the driver and the brush by Day 4) earns about +10 a day on Days 4-10, +14 on 11-20, +16 after.
+    ///
+    /// THE LADDER for that player (300 simulated days a day): 5 on Day 1, 30 on Day 4 (his Day 3 closed at 27), 80 on Day 9,
+    /// 200 on Day 18, 350 on Day 27: a star after 3, 5, 9 and 9 more days. Good from Day 4: Days 1, 4, 6, 15, 24. Never faster
+    /// than his Day 3: Days 1, 4, 10, 28 and about 49 (skill decides how fast, not whether: the spec §4). In P, his projected
+    /// mid-chapter day (+14): 0.35P, 2.1P, 5.7P, 14P, 25P. The first two stay where they were (a star on Day 1; the second a
+    /// day after his near miss). Once he has played Rounds 0-2, measure P from his DayLogs again and move the top three
+    /// together. The arithmetic in full: Round 2's report from builder K, and the simulation beside it.
+    /// </summary>
+    public static readonly int[] StarThresholds = { 5, 30, 80, 200, 350 };
 
     /// <summary>Working names (placeholders for the writers), index = stars.</summary>
     public static readonly string[] StarNames =

@@ -22,6 +22,11 @@ using UnityEngine;
 //     a scene that doesn't hold him runs at reading pace by itself;
 //   * barks hide while the notebook is open;
 //   * a line on screen adds no garbage a frame.
+// 1 Nov 2026 (his playtest: Grace's order read `<sprite name="drink_latte"> A latte, please. No sugar. Life p…`, N081; his
+// gnome ask's chip sat on "alley" in the line under it, N069). The orders of his playtest, called exactly as a customer calls
+// one (CustomerBrain.CallOrder: Grace's, Saamin's, Priya's second drink), overhead and in first person, and his gnome ask:
+// no tag is drawn as letters, the words are whole, the drink's (or the gnome's) picture sits beside the words in the plate's
+// margin and inside the plate; a line that still carries a tag inside its words has it lifted out (photos 8-*).
 // Report and photos: Logs/Night/barks-check-<time>/. Nothing is saved to the scene or to any save.
 // ---------------------------------------------------------------------------
 public sealed class BarkCheck : MonoBehaviour
@@ -76,7 +81,8 @@ public sealed class BarkCheck : MonoBehaviour
         var sections = new List<(Func<IEnumerator> run, string name)>
         {
             (new Func<IEnumerator>(SetUp), "setting up"), (new Func<IEnumerator>(Overhead), "overhead"),
-            (new Func<IEnumerator>(FirstPerson), "first person"), (new Func<IEnumerator>(Hearing), "hearing"),
+            (new Func<IEnumerator>(FirstPerson), "first person"), (new Func<IEnumerator>(Orders), "the orders and the chip"),
+            (new Func<IEnumerator>(Hearing), "hearing"),
             (new Func<IEnumerator>(Throttle), "the throttle"), (new Func<IEnumerator>(Pools), "the pools"),
             (new Func<IEnumerator>(Scenes), "scenes"), (new Func<IEnumerator>(HiddenWhileNotebook), "the notebook"),
             (new Func<IEnumerator>(Garbage), "garbage"),
@@ -121,9 +127,21 @@ public sealed class BarkCheck : MonoBehaviour
         {
             view.OrbitTo(home.x, home.y, distance);
             yield return Seconds(.6f);
-            Pinned(speaker, $"overhead, {name} zoom ({distance:0} m)", out float height);
+            // 1 Nov 2026 (Round 1's run): at the nearest zoom a speaker 8 m beside Ace is off the screen (about 185 px a
+            // metre there: its head at x 2438 of 1920), so its line rightly went to the edge with its arrow and "pinned"
+            // failed. Round 0's run had read the home zoom's numbers there, so the nearest zoom had never really been looked
+            // at. Now: off the screen it is clamped with its arrow; the pin is checked 2.5 m beside Ace, where it can be seen.
+            bool near = name == "nearest";
+            if (near)
+            {
+                Clamped(speaker, $"overhead, nearest zoom ({distance:0} m), the speaker 8 m beside Ace (off the screen)");
+                speaker.position = ace.position + sideways * 2.5f;
+                yield return Seconds(.6f);
+            }
+            Pinned(speaker, $"overhead, {name} zoom ({distance:0} m{(near ? ", the speaker 2.5 m beside Ace" : "")})", out float height);
             heights.Add(height);
             yield return Photo($"1-overhead-{name}");
+            if (near) speaker.position = ace.position + sideways * 8f;
         }
         Check(heights.Count == 3 && Mathf.Max(heights[0], heights[1], heights[2]) - Mathf.Min(heights[0], heights[1], heights[2]) < 1.01f,
               $"The band is the same height on screen at every zoom ({string.Join(", ", heights.ConvertAll(h => h.ToString("0.0")))} px).");
@@ -171,6 +189,112 @@ public sealed class BarkCheck : MonoBehaviour
         Barks.ClearAll();
         view.SetFirstPerson(false);
         yield return Seconds(1.4f);
+    }
+
+    // 1 Nov 2026 (N081, N069): the orders of his playtest, called as a customer calls one, overhead and in first person; a tag
+    // sent inside a line's words; his gnome ask with its chip. What's held: see the header.
+    IEnumerator Orders()
+    {
+        var made = new List<DrinkDefinition>();
+        DrinkDefinition Drink(string drinkName)
+        {
+            DrinkDefinition d = ScriptableObject.CreateInstance<DrinkDefinition>();
+            d.drinkName = drinkName;
+            d.hideFlags = HideFlags.DontSave;
+            made.Add(d);
+            return d;
+        }
+        DrinkDefinition latte = Drink("Latte"), americano = Drink("Americano");
+        var orders = new (string who, string words, DrinkDefinition drink)[]
+        {
+            ("Grace", "A latte, please. No sugar. Life provides enough of that.", latte),   // 19:42, her Day 2 order
+            ("Saamin", "Since I'm here, an americano?", americano),                         // 21:39
+            ("Priya", "Ooh — could I get a latte too?", latte),                            // 35:38, a second drink
+        };
+        bool sheet = PadInput.IconsAvailable;
+        Note(sheet ? "The icon sheet is in: an order wears its drink's picture." : "No icon sheet here: an order is its words alone.");
+        foreach (bool firstPerson in new[] { false, true })
+        {
+            string where = firstPerson ? "first person" : "overhead";
+            if (firstPerson)
+            {
+                Check(view.SetFirstPerson(true), "First person, for the orders.");
+                view.LookTo(Yaw(ace.position, speaker.position), -4f);
+                yield return Seconds(1.4f);
+            }
+            else
+            {
+                Vector3 home = view.OverheadHome;
+                view.OrbitTo(home.x, home.y, home.z);
+                yield return Seconds(.6f);
+            }
+            for (int i = 0; i < orders.Length; i++)
+            {
+                var (who, words, drink) = orders[i];
+                Barks.ClearAll();
+                yield return null;
+                Check(CustomerBrain.CallOrder(speaker, who, words, drink), $"{where}: {who}'s order is called on the plate (\"{words}\").");
+                yield return Seconds(.6f);
+                string wanted = sheet && PadInput.Icon(CustomerBrain.OrderIcon(drink), "").Length > 0 ? CustomerBrain.OrderIcon(drink) : "";
+                OrderShown(speaker, $"{where}, {who}'s order", words, wanted);
+                if (i == 0 || firstPerson && i == 2) yield return Photo($"8-{(firstPerson ? "first-person" : "overhead")}-order-{who.ToLowerInvariant()}");
+            }
+        }
+
+        // Any caller that still sends the picture as a tag inside the words: lifted out, never drawn as letters.
+        Barks.ClearAll();
+        yield return null;
+        const string tagged = "<sprite name=\"drink_latte\"> A latte, please.";
+        Barks.Say(speaker, "Grace", tagged, 30f);
+        yield return Seconds(.6f);
+        OrderShown(speaker, "a line sent with its tag inside the words", "A latte, please.", sheet && PadInput.Icon("drink_latte", "").Length > 0 ? "drink_latte" : "");
+        string lifted = "";
+        string plainWords = Barks.LiftPicture(tagged, ref lifted);
+        Check(plainWords == "A latte, please." && lifted == "drink_latte", $"...the tag lifted: \"{plainWords}\", its picture \"{lifted}\".");
+
+        // His gnome ask (Night 0, 16:38): the chip beside the words, in the margin; never on "alley" in the line under it.
+        Barks.ClearAll();
+        yield return null;
+        const string ask = "Grace's gnome. It watches my alley. Bring it here.";
+        Barks.Say(speaker, "lodger", ask, 30f, NoteIcons.Gnome);
+        yield return Seconds(.6f);
+        OrderShown(speaker, "his gnome ask, in first person", ask, sheet && NoteIcons.Tag(NoteIcons.Gnome).Length > 0 ? NoteIcons.Gnome : "");
+        yield return Photo("8-first-person-gnome-ask");
+
+        Barks.ClearAll();
+        view.SetFirstPerson(false);
+        yield return Seconds(1.4f);
+        foreach (DrinkDefinition d in made) if (d != null) Destroy(d);
+    }
+
+    // A line on its plate: its words as given, no tag drawn as letters, whole (no ellipsis), and its picture (or none) beside the
+    // words, inside the plate, never over the words.
+    void OrderShown(Transform who, string what, string words, string icon)
+    {
+        if (!Barks.TryGetShown(who, out Barks.Shown s)) { Check(false, $"{what}: the line is on screen."); return; }
+        string raw = s.richText ? "" : ReviewScreen.RawTag(s.drawn);
+        Check(s.text == words && raw.Length == 0 && (s.drawn ?? "").IndexOf("<sprite", StringComparison.Ordinal) < 0,
+              $"{what}: the words are plain, no tag drawn as letters (drawn: \"{Clip(s.drawn)}\"{(raw.Length > 0 ? ", raw " + raw : "")}).");
+        Check(!s.truncated, $"{what}: the words are whole on the plate, no ellipsis (band {s.band.width:0} x {s.band.height:0} px).");
+        if (icon.Length == 0)
+        {
+            Check(s.icon.Length == 0 && s.picture.width <= 0f, $"{what}: no picture expected, none drawn.");
+            return;
+        }
+        const float slack = 1f;
+        bool inside = s.picture.xMin >= s.band.xMin - slack && s.picture.xMax <= s.band.xMax + slack
+                      && s.picture.yMin >= s.band.yMin - slack && s.picture.yMax <= s.band.yMax + slack;
+        bool beside = s.picture.xMax <= s.words.xMin + slack;
+        Check(s.icon == icon && s.picture.width > 0f && inside && beside,
+              $"{what}: its picture ({s.icon}) sits in the plate's margin, beside the words and inside the plate (picture {Box(s.picture)}, words {Box(s.words)}, plate {Box(s.band)}).");
+    }
+
+    static string Box(Rect r) => $"{r.xMin:0}-{r.xMax:0} x {r.yMin:0}-{r.yMax:0}";
+
+    static string Clip(string line)
+    {
+        string one = (line ?? "").Replace("\n", " / ");
+        return one.Length <= 90 ? one : one.Substring(0, 87) + "...";
     }
 
     IEnumerator Hearing()

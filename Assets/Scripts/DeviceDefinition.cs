@@ -112,10 +112,20 @@ public class BenchLayout   // mat millimetres, Art's frame: +x the player's righ
     /// §2): at the TD's tighter framings a tool rest 60 mm toward Ace fell into U4 (bottom left) for the phone and the watch,
     /// so every rest is centred (y 0), and the phone's and the watch's old-parts trays move right, (-30, 133) -> (6, 133) and
     /// (-20, 107) -> (26, 107), clear of the centred rest. The camera's is unchanged.
+    /// <para>
+    /// THE WATCH'S TRAY OFF THE PAD (his playtest of 1 Nov 2026, N085 at 20:34, and his answer a3 the same day: "You see how
+    /// there's this corner? ... this looks funny"; E1's B11). Call 21's watch tray, 160 x 90 mm at (26, 107), lay 16 x 22 mm over
+    /// the new-part pad's far-left corner (the pad is x 90..170, y -82..84). It can't go up the mat (y 129 or more): its far rim
+    /// would then stand in the top 64 px, under the tickets' band (UI/UX's zone U1, which T9 keeps every compartment out of), at
+    /// the watch's close framing. So it moves left, to (0, 107), at the same height on screen as before, its rim 10 mm clear of
+    /// the pad (16 px on screen at 1080p; at x 6 its rim still leaned over the pad's corner by 3 px), and the watch's tool rest
+    /// moves left with it, -115 -> -141, keeping call 21's 6 mm between the rest and the tray. Bench 7 writes it onto the
+    /// prefab (a re-run writes only what differs); Bench 5 checks the tray, the pad, the rest and the device clear of each other.
+    /// </para>
     /// </summary>
     public static BenchLayout ForPhone => new BenchLayout { rest = new Vector2(-30f, -14f), toolRestCentreX = -135f, toolRestCentreY = 0f, scrapTray = new Vector2(6f, 133f) };
     public static BenchLayout ForCamera => new BenchLayout { rest = new Vector2(-82f, 0f), toolRestCentreX = -239f, toolRestCentreY = 0f, scrapTray = new Vector2(-5f, 115f) };
-    public static BenchLayout ForWatch => new BenchLayout { rest = new Vector2(-20f, 0f), toolRestCentreX = -115f, toolRestCentreY = 0f, scrapTray = new Vector2(26f, 107f) };
+    public static BenchLayout ForWatch => new BenchLayout { rest = new Vector2(-20f, 0f), toolRestCentreX = -141f, toolRestCentreY = 0f, scrapTray = new Vector2(0f, 107f) };
 
     /// <summary>The preset for a device kind ("phone", "camera", "watch"; anything else the phone's), as Bench 7 writes it.</summary>
     public static BenchLayout ForKind(string kind) => kind == "camera" ? ForCamera : kind == "watch" ? ForWatch : ForPhone;

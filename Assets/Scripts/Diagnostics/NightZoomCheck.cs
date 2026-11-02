@@ -33,6 +33,24 @@ using UnityEngine.InputSystem.LowLevel;
 // The mouse's wheel too (QA M2: the scroll path was one of the two that snapped, and a pad never drives it): a virtual
 // mouse's notch out and back in at the bins (B), and a notch in at her pavement (D), where the old code snapped to 24 m.
 // Timings are generous guesses until the Mac runs it (13 Oct lesson).
+//
+// THE VIEW'S OWN CLOCK (2 Nov 2026; his Mac's run of 1 Nov, 18:47: "from 40 m ... within 1.5 s (never; it is 40.0 m)" and
+// "never outside the limits for longer than 1.5 s (the longest: 2.22 s)"). Nothing in the camera had changed on this path:
+// this lab's night starts from the editor, so the bins' nightfall, and with it Round 0's first view (OpenNightAt), never ran.
+// That run's longest frame was 1610 ms, and it fell on the frame the bins view began: A's walk stopped 1.6 s after the view
+// began by the wall clock, which was the very next frame (the distance still 39.998 m), and the ease, which by design takes
+// at most 3/35 s of itself from any one frame (T20: never more than 3 m of an ease in a frame, a hitch included), came inside
+// 8-22 m 0.70 s of its own time later: 0.70 + 1.61 - 0.09 = 2.22 s by the wall clock. (The 15 Oct run had a 1513 ms frame
+// near the bins too, 1.1 s after its ease was over.) So the lab times the view's eases on the view's own clock now (each
+// frame's time capped as the view caps it, CafeViewMode.LongestStep), waits 1.6 s of it after a view begins (A and E), names
+// the long frames and where they fell, and prints the wall clock's figure beside its own. A stranded distance still fails:
+// it is stranded on either clock.
+//   0. (new) The night as the bins open it every night, which no lab traced: OpenNightAt puts the view on Ace inside the back
+//      door; out of the door, the camera untouched, the bins view; away from the bins, the day's heading, tilt and distance
+//      come back, eased, inside the night's 8-48 m (Round 0's way back, his 29 Sept call: the closer, steeper night view
+//      "felt like a different camera"). Then the same opening and his own hands: LT out to 40 m, the right stick held out of the
+//      door: the bins view eases his distance into 8-22 m within 1.5 s, and after the bins his zoom stays (his view from his
+//      first touch). The opening is a cut under the night's black (never an ease): its frame is marked and not counted as a move.
 // ---------------------------------------------------------------------------
 public sealed class NightZoomCheck : PlayLab
 {
@@ -77,8 +95,10 @@ public sealed class NightZoomCheck : PlayLab
 
     struct Sample
     {
-        public float t, dt, distance, lo, hi;
-        public bool following, inHouse, binsView, angleEasing, distanceEasing, zoomInput;
+        // clock: the view's own time since the trace began (each frame's time capped as the view caps it; 2 Nov 2026).
+        public float t, dt, clock, distance, lo, hi;
+        // cut: the night's first view was set on this frame (OpenNightAt: a cut under the black, never an ease).
+        public bool following, inHouse, binsView, angleEasing, distanceEasing, zoomInput, cut;
         public string phase;
         public Vector3 ace;
     }
@@ -87,15 +107,19 @@ public sealed class NightZoomCheck : PlayLab
     bool tracing, zoomHeld;
     string phase = "setup";
     float traceStart;
+    int openingsSeen;
 
     void LateUpdate()
     {
         if (!tracing || view == null) return;
         Vector4 limits = view.OverheadLimits;
+        float before = trace.Count > 0 ? trace[trace.Count - 1].clock : 0f;
+        int openings = view.NightOpenings;
         trace.Add(new Sample
         {
             t = Time.realtimeSinceStartup - traceStart,
             dt = Time.unscaledDeltaTime,
+            clock = trace.Count > 0 ? before + Mathf.Min(Time.unscaledDeltaTime, CafeViewMode.LongestStep) : 0f,
             distance = view.OverheadAngle.z,
             lo = limits.z,
             hi = limits.w,
@@ -105,13 +129,19 @@ public sealed class NightZoomCheck : PlayLab
             angleEasing = view.AngleEasing,
             distanceEasing = view.DistanceEasing,
             zoomInput = zoomHeld,
+            cut = openings != openingsSeen,
             phase = phase,
             ace = view.AceFeet,
         });
+        openingsSeen = openings;
     }
 
     float Distance => view.OverheadAngle.z;
     int Mark => trace.Count;
+    // The view's own time (2 Nov 2026): the newest traced frame's, and how much of it has passed since the frame at a mark (0
+    // while that frame isn't traced yet: a step takes its mark before the frame's LateUpdate traces it).
+    float Clock => trace.Count > 0 ? trace[trace.Count - 1].clock : 0f;
+    float ClockSince(int mark) => mark >= 0 && mark < trace.Count ? Clock - trace[mark].clock : 0f;
 
     // ---------- the run ----------
 
@@ -157,9 +187,11 @@ public sealed class NightZoomCheck : PlayLab
         Note($"frame time at the start: {Time.unscaledDeltaTime * 1000f:0} ms ({1f / Mathf.Max(.001f, Time.unscaledDeltaTime):0} fps); his Mac runs labs at 15-20 fps");
 
         Vector3 binsAt = bins.Bins;
+        openingsSeen = view.NightOpenings;
         tracing = true;
         traceStart = Time.realtimeSinceStartup;
 
+        yield return TheNightsFirstView(binsAt);
         yield return FromFarIntoTheBins(binsAt);
         yield return AtTheBins();
         yield return WalkAwayToGrace(binsAt);
@@ -171,6 +203,117 @@ public sealed class NightZoomCheck : PlayLab
         PadRelease();
         Judge();
         WriteTrace();
+    }
+
+    // ---------- 0. the night as the bins open it, and back to the day's framing (2 Nov 2026; see the header) ----------
+
+    // Round 0's first view (1 Nov, his N065: "Why did I, the player, have to rotate the camera all the way just so that I know where
+    // Ace is?") runs every night that opens at the bins, and this lab's night (begun from the editor) never did. Here it runs the
+    // way NightZero.Open runs it: Ace put inside the back door under the black, then CafeViewMode.OpenNightAt. Ace goes through
+    // the back door the way its blink takes him (NightCycle.Put), and away from the bins by the same hand, so the steps time the
+    // camera, not a walk.
+    IEnumerator TheNightsFirstView(Vector3 binsAt)
+    {
+        phase = "0 the night's first view";
+        if (bins.insideDoor == null || bins.outsideDoor == null)
+        {
+            Note("the back door's spots aren't set (Bins 1): the night's first view was not tried here (Night 0's lab checks it)");
+            yield break;
+        }
+        Vector3 day = view.OverheadAngle;   // the day's framing, which following Ace kept
+        Vector3 away = OnWalkway(binsAt + new Vector3(-13f, 0f, 1.2f));   // A's start: 13 m west, well outside the bins' view
+        int openings = view.NightOpenings;
+        NightCycle.Put(bins.insideDoor);
+        view.OpenNightAt(bins.insideDoor);
+        yield return Frames(3);
+        Vector3 opened = view.OverheadAngle;
+        Vector4 l = view.OverheadLimits;
+        Check(view.NightOpenings == openings + 1 && view.AceInsideCafe && InLimits(opened.z, l),
+            $"0. the night opens on Ace inside the back door, as the bins open every night (OpenNightAt): {Angle(opened)}, inside the night's " +
+            $"{l.z:0}-{l.w:0} m (the day's framing it set aside: {Angle(day)})");
+        yield return Photo("0a-the-night-opens-on-ace");
+
+        // Out of the back door, the camera untouched: the bins view takes over (the first view's way back waits for it).
+        NightCycle.Put(bins.outsideDoor);
+        yield return Await(() => Lodger.Instance.InBinsView, 2f);
+        int began = lastWait ? Mark : -1;
+        Check(began >= 0, "0. out of the back door, the camera untouched: the bins view takes over (Lodger.BinsView)");
+        if (began >= 0)
+        {
+            yield return StandFor(began, 1.6f, Vector2.zero);
+            Vector4 lv = view.OverheadLimits;
+            int at = ArrivedAt(began, 8f - .01f, 22f + .01f);
+            Check(view.InHouseView && Mathf.Abs(lv.z - 8f) < .01f && Mathf.Abs(lv.w - 22f) < .01f && at >= 0 && trace[at].clock - trace[began].clock <= OutOfRangeMost,
+                $"0. ...in the bins view the limits read 8-22 m ({lv.z:0.0}-{lv.w:0.0}) and the distance is inside them within {OutOfRangeMost:0.0} s " +
+                $"({(at >= 0 ? Took(began, at) : "never")}; it is {Distance:0.0} m)");
+        }
+        // Away from the bins, still untouched: the day's heading, tilt and distance come back (Round 0: the bins view hands them back
+        // as it ends), eased, inside the night's limits.
+        PutAce(away, 90f);
+        yield return Await(() => !Lodger.Instance.InBinsView && !view.InHouseView, 2f);
+        int ended = Mark;
+        yield return Await(() => ClockSince(ended) > .05f && !view.AngleEasing && !view.DistanceEasing, 4f);
+        Vector3 back = view.OverheadAngle;
+        Vector4 lb = view.OverheadLimits;
+        bool same = Mathf.Abs(Mathf.DeltaAngle(back.x, day.x)) < .5f && Mathf.Abs(back.y - day.y) < .5f && Mathf.Abs(back.z - day.z) < .05f;
+        Check(lastWait && same && InLimits(back.z, lb),
+            $"0. away from the bins, the camera untouched since the night opened: the day's framing is back ({Angle(back)}; the day's {Angle(day)}), " +
+            $"eased over {ClockSince(ended):0.00} s of the view's own time, inside the night's {lb.z:0}-{lb.w:0} m (his 29 Sept call: the closer, " +
+            "steeper night view \"felt like a different camera\")");
+        yield return Photo("0b-away-from-the-bins-the-days-framing");
+
+        // The same opening (the night begins once a session; Night 0's lab opens it again the same way), and his own hands this
+        // time: a zoom of his own inside, then the right stick held out of the door. From his first touch the view is his.
+        phase = "0 his own view after the opening";
+        NightCycle.Put(bins.insideDoor);
+        view.OpenNightAt(bins.insideDoor);
+        yield return Frames(3);
+        float his = Mathf.Abs(day.z - 40f) > 2f ? 40f : 30f;   // a distance of his own, not the day's
+        his = Mathf.Min(his, view.OverheadLimits.w - .05f);
+        bool outward = his > Distance;
+        yield return HoldZoom(left: outward, until: () => outward ? Distance >= his - .05f : Distance <= his + .05f, most: 3f);
+        float hisDistance = Distance;
+        Check(outward ? hisDistance >= his - .3f : hisDistance <= his + .3f,
+            $"0. the same opening, then his own zoom inside the café: {(outward ? "LT" : "RT")} takes it to {his:0} m ({hisDistance:0.0} m)");
+        Vector2 thumb = new Vector2(-1f, 0f);
+        PadHold(new GamepadState { rightStick = thumb });
+        NightCycle.Put(bins.outsideDoor);
+        int beganHis = -1;
+        float giveUp = Time.realtimeSinceStartup + 6f;
+        while (Time.realtimeSinceStartup < giveUp && (beganHis < 0 || ClockSince(beganHis) < 1.6f))
+        {
+            if (beganHis < 0 && Lodger.Instance.InBinsView) beganHis = Mark;
+            PadHold(new GamepadState { rightStick = thumb });
+            yield return null;
+        }
+        PadRelease();
+        int arrivedHis = ArrivedAt(beganHis, 8f - .01f, 22f + .01f);
+        Check(beganHis >= 0 && arrivedHis >= 0 && trace[arrivedHis].clock - trace[beganHis].clock <= OutOfRangeMost,
+            $"0. out of the back door from his {hisDistance:0} m, the right stick held through the turn: the bins view eases it into 8-22 m within " +
+            $"{OutOfRangeMost:0.0} s ({(beganHis < 0 ? "the bins view never began" : arrivedHis >= 0 ? Took(beganHis, arrivedHis) : "never")}; it is {Distance:0.0} m)");
+        PutAce(away, 90f);
+        yield return Await(() => !Lodger.Instance.InBinsView && !view.InHouseView, 2f);
+        int endedHis = Mark;
+        yield return Await(() => ClockSince(endedHis) > .05f && !view.AngleEasing && !view.DistanceEasing, 4f);
+        Check(lastWait && Mathf.Abs(Distance - hisDistance) <= .05f && InLimits(Distance, view.OverheadLimits),
+            $"0. away from the bins his own zoom comes back ({Distance:0.0} m; his {hisDistance:0.0} m, the day's {day.z:0.0} m): after his first touch " +
+            "the first view's way back is never taken");
+    }
+
+    static bool InLimits(float distance, Vector4 limits) => distance >= limits.z - .01f && distance <= limits.w + .01f;
+
+    static string Angle(Vector3 a) => $"turn {a.x:0}°, tilt {a.y:0}°, {a.z:0.0} m";
+
+    // He stands where he is, the right stick as given (zero: untouched), until the view's own clock has run the given seconds since
+    // the frame at the mark (a long frame counts as the view counts it); at most 5 s more than that by the wall clock.
+    IEnumerator StandFor(int mark, float seconds, Vector2 rightStick)
+    {
+        float giveUp = Time.realtimeSinceStartup + seconds + 5f;
+        while (mark >= 0 && ClockSince(mark) < seconds && Time.realtimeSinceStartup < giveUp)
+        {
+            if (rightStick != Vector2.zero) PadHold(new GamepadState { rightStick = rightStick });
+            yield return null;
+        }
     }
 
     // ---------- A. from far into the bins view, the right stick held through the turn ----------
@@ -187,22 +330,27 @@ public sealed class NightZoomCheck : PlayLab
         float want = Mathf.Min(40f, view.OverheadLimits.w - .05f);
         yield return HoldZoom(left: true, until: () => Distance >= want - .05f, most: 3f);
         Check(Distance >= want - .3f, $"LT takes the view out to {want:0} m ({Distance:0.0} m)");
-        // Walk toward the bins with the right stick held left; once the bins view begins, keep it held through the turn.
-        float viewBegan = -1f;
+        // Walk toward the bins with the right stick held left; once the bins view begins, keep it held through the turn: 1.6 s of the
+        // view's own time (2 Nov 2026: by the wall clock, the 1 Nov run's 1610 ms frame on the view's first frame ended the walk on
+        // the next, before the ease had moved).
         int began = -1;
         Vector3 binSpot = bins.binSpot != null ? OnGround(bins.binSpot.position) : binsAt;   // where Ace stands to put the bag in
         yield return WalkTo(binSpot, .8f, 12f, () => new Vector2(-1f, 0f), () =>
         {
-            if (viewBegan < 0f && Lodger.Instance.InBinsView) { viewBegan = Time.realtimeSinceStartup; began = Mark; }
-            return viewBegan >= 0f && Time.realtimeSinceStartup - viewBegan >= 1.6f;
+            if (began < 0 && Lodger.Instance.InBinsView) began = Mark;
+            return began >= 0 && ClockSince(began) >= 1.6f;
         });
+        // The walk can end at the bins before the ease has had its time (E's lesson, 15 Oct): he stands there, the right stick
+        // still held, until it has.
+        yield return StandFor(began, 1.6f, new Vector2(-1f, 0f));
         PadRelease();
-        Check(viewBegan >= 0f, "walking up to the bins brings the bins view (Lodger.BinsView)");
-        if (viewBegan < 0f) yield break;
-        float arrived = ArrivedWithin(began, 8f - .01f, 22f + .01f);
+        Check(began >= 0, "walking up to the bins brings the bins view (Lodger.BinsView)");
+        if (began < 0) yield break;
+        int at = ArrivedAt(began, 8f - .01f, 22f + .01f);
+        float arrived = at >= 0 ? trace[at].clock - trace[began].clock : -1f;
         Check(arrived >= 0f && arrived <= OutOfRangeMost,
             $"from {want:0} m, with the right stick held through the turn, the distance eases into the view's 8-22 m within {OutOfRangeMost:0.0} s " +
-            $"({(arrived >= 0f ? arrived.ToString("0.00") + " s" : "never")}; it is {Distance:0.0} m)");
+            $"({(at >= 0 ? Took(began, at) : "never")}; it is {Distance:0.0} m)");
         yield return Seconds(.6f);
     }
 
@@ -351,33 +499,30 @@ public sealed class NightZoomCheck : PlayLab
         yield return HoldZoom(left: true, until: () => Distance >= want - .05f, most: 3f);
         house.LetAceIn();   // E on her stoop: "Let yourself in"
         yield return Frames(3);
-        float began = -1f;
         int beganAt = -1;
         Vector3 inside = door.DoorwayPoint + inward * 3f;
+        // 1.6 s of the view's own time once the house view begins (2 Nov 2026: as at the bins, A).
         yield return WalkTo(inside, .8f, 8f, () => new Vector2(-1f, 0f), () =>
         {
-            if (began < 0f && house.Viewing) { began = Time.realtimeSinceStartup; beganAt = Mark; }
-            return began >= 0f && Time.realtimeSinceStartup - began >= 1.6f;
+            if (beganAt < 0 && house.Viewing) beganAt = Mark;
+            return beganAt >= 0 && ClockSince(beganAt) >= 1.6f;
         });
         // The walk can end at its goal before the ease has had its time (15 Oct: 0.35 s after the house view began, the distance
-        // at 33.6 m and easing; the check read "never"): he stands there, the right stick still held, until 1.6 s have passed.
-        while (began >= 0f && Time.realtimeSinceStartup - began < 1.6f)
-        {
-            PadHold(new GamepadState { rightStick = new Vector2(-1f, 0f) });
-            yield return null;
-        }
+        // at 33.6 m and easing; the check read "never"): he stands there, the right stick still held, until it has.
+        yield return StandFor(beganAt, 1.6f, new Vector2(-1f, 0f));
         PadRelease();
-        if (began < 0f)
+        if (beganAt < 0)
         {
             Note("Ace didn't get into her house this time (her door or a wall in the way): the entry from 40 m was proved at the bins (A)");
             yield break;
         }
         Vector4 l = view.OverheadLimits;
         Check(Mathf.Abs(l.z - 8f) < .01f && Mathf.Abs(l.w - 22f) < .01f, $"in her house the limits read 8-22 m ({l.z:0.0}-{l.w:0.0})");
-        float arrived = ArrivedWithin(beganAt, 8f - .01f, 22f + .01f);
+        int at = ArrivedAt(beganAt, 8f - .01f, 22f + .01f);
+        float arrived = at >= 0 ? trace[at].clock - trace[beganAt].clock : -1f;
         Check(arrived >= 0f && arrived <= OutOfRangeMost,
             $"walking in from {want:0} m with the right stick held through the turn, the distance eases into 8-22 m within {OutOfRangeMost:0.0} s " +
-            $"({(arrived >= 0f ? arrived.ToString("0.00") + " s" : "never")}; it is {Distance:0.0} m)");
+            $"({(at >= 0 ? Took(beganAt, at) : "never")}; it is {Distance:0.0} m)");
         yield return Photo("5-in-her-house");
         // Out again: he didn't zoom inside, so the view's own zoom is undone (it eases back out).
         yield return WalkTo(OnGround(door.DoorwayPoint + door.Outward * 3f), .8f, 8f, () => Vector2.zero, () => false);
@@ -425,12 +570,13 @@ public sealed class NightZoomCheck : PlayLab
         return Moved(i) / Mathf.Max(1e-4f, trace[i].dt);
     }
 
-    // How far the distance moved on frame i (0 across the night's end: a cut under the morning's curtain, never an ease).
+    // How far the distance moved on frame i (0 across the night's end, a cut under the morning's curtain, and on the frame the
+    // night's first view was set, a cut under the night's black (0, 2 Nov 2026): neither is an ease).
     float Moved(int i)
     {
         if (i <= 0 || i >= trace.Count) return 0f;
         Sample a = trace[i - 1], b = trace[i];
-        return a.following != b.following ? 0f : Mathf.Abs(b.distance - a.distance);
+        return a.following != b.following || b.cut ? 0f : Mathf.Abs(b.distance - a.distance);
     }
 
     // T20 restated: the most a frame where a limit eases may move, LimitSpeed × its dt + 5 cm.
@@ -450,7 +596,10 @@ public sealed class NightZoomCheck : PlayLab
         float worstEase = float.NegativeInfinity, worstEaseAt = 0f, biggestStill = 0f, biggestStillAt = 0f;
         int easeFrames = 0, easeOver = 0, stillOver = 0;
         string worstEasePhase = "", biggestStillPhase = "";
-        float outStarted = -1f, longestOut = 0f, worstLimit = 0f;
+        float worstLimit = 0f;
+        // Outside the limits, on the view's own clock (2 Nov 2026), with the wall clock's figure and the longest frame of that stretch.
+        float outStarted = -1f, outWallStarted = 0f, stretchLongest = 0f, longestOut = 0f, longestOutWall = 0f, longestOutFrame = 0f;
+        string longestOutPhase = "";
         int wrongLimits = 0;
         string wrongLimit = "";
         float slowest = 0f, sumDt = 0f;
@@ -477,7 +626,18 @@ public sealed class NightZoomCheck : PlayLab
                 }
             }
             bool outside = s.distance < s.lo - .01f || s.distance > s.hi + .01f;
-            if (outside) { if (outStarted < 0f) outStarted = s.t; longestOut = Mathf.Max(longestOut, s.t - outStarted); }
+            if (outside)
+            {
+                if (outStarted < 0f) { outStarted = s.clock; outWallStarted = s.t; stretchLongest = 0f; }
+                else stretchLongest = Mathf.Max(stretchLongest, s.dt);
+                if (s.clock - outStarted > longestOut)
+                {
+                    longestOut = s.clock - outStarted;
+                    longestOutWall = s.t - outWallStarted;
+                    longestOutFrame = stretchLongest;
+                    longestOutPhase = s.phase;
+                }
+            }
             else outStarted = -1f;
             if (s.following)
             {
@@ -496,7 +656,31 @@ public sealed class NightZoomCheck : PlayLab
         Check(stillOver == 0,
             $"T20: on a frame with no zoom input the distance never moves more than {StillMost:0} m ({stillOver} over; the biggest {biggestStill:0.00} m, " +
             $"{biggestStillAt:0.0} s in ({biggestStillPhase}); the bug was 16 m in one 67 ms frame, 8 m to 24 m)");
-        Check(longestOut <= OutOfRangeMost, $"never outside the limits for longer than {OutOfRangeMost:0.0} s (the longest: {longestOut:0.00} s)");
+        Check(longestOut <= OutOfRangeMost,
+            $"never outside the limits for longer than {OutOfRangeMost:0.0} s of the view's own time (the longest: {longestOut:0.00} s" +
+            (longestOut > 0f ? $", {longestOutPhase}" : "") +
+            (longestOutWall > longestOut + .05f ? $"; {longestOutWall:0.00} s by the wall clock, a {longestOutFrame * 1000f:0} ms frame in it" : "") + ")");
+        // The long frames (2 Nov 2026), the longest three and where they fell: the 1 Nov run's 1610 ms frame fell on the frame the bins
+        // view began, and only its time showed. The view's eases take at most LongestStep of themselves from any one frame.
+        int[] slow = { -1, -1, -1 };
+        int slowCount = 0;
+        for (int i = 1; i < trace.Count; i++)
+        {
+            if (trace[i].dt <= .25f) continue;
+            slowCount++;
+            for (int k = 0; k < slow.Length; k++)
+            {
+                if (slow[k] >= 0 && trace[slow[k]].dt >= trace[i].dt) continue;
+                for (int m = slow.Length - 1; m > k; m--) slow[m] = slow[m - 1];
+                slow[k] = i;
+                break;
+            }
+        }
+        var slowWords = new StringBuilder();
+        foreach (int i in slow)
+            if (i >= 0) slowWords.Append(slowWords.Length > 0 ? "; " : "").Append(LongFrame(i));
+        Note(slowCount == 0 ? "no frame over 0.25 s"
+            : $"frames over 0.25 s: {slowCount} (the view's eases take at most {CafeViewMode.LongestStep:0.00} s of themselves from any one): {slowWords}");
         Check(wrongLimits == 0, $"the limits read {view.NightZoomMin:0}-{view.maximumDistance:0} m outside at night and 8-22 m in a view on every frame " +
                                 $"({wrongLimits} frame(s) otherwise{(wrongLimit.Length > 0 ? "; first: " + wrongLimit : "")})");
     }
@@ -504,14 +688,15 @@ public sealed class NightZoomCheck : PlayLab
     void WriteTrace()
     {
         var csv = new StringBuilder();
-        csv.AppendLine("t,dt,distance,min,max,speed,phase,following,house_view,bins_view,angle_easing,distance_easing,zoom_input,ace_x,ace_z");
+        csv.AppendLine("t,dt,clock,distance,min,max,speed,phase,following,house_view,bins_view,angle_easing,distance_easing,zoom_input,cut,ace_x,ace_z");
         for (int i = 0; i < trace.Count; i++)
         {
             Sample s = trace[i];
-            csv.Append(F(s.t)).Append(',').Append(F(s.dt)).Append(',').Append(F(s.distance)).Append(',').Append(F(s.lo)).Append(',').Append(F(s.hi)).Append(',')
+            csv.Append(F(s.t)).Append(',').Append(F(s.dt)).Append(',').Append(F(s.clock)).Append(',').Append(F(s.distance)).Append(',')
+               .Append(F(s.lo)).Append(',').Append(F(s.hi)).Append(',')
                .Append(F(Speed(i))).Append(',').Append(s.phase).Append(',').Append(s.following ? 1 : 0).Append(',').Append(s.inHouse ? 1 : 0).Append(',')
                .Append(s.binsView ? 1 : 0).Append(',').Append(s.angleEasing ? 1 : 0).Append(',').Append(s.distanceEasing ? 1 : 0).Append(',')
-               .Append(s.zoomInput ? 1 : 0).Append(',').Append(F(s.ace.x)).Append(',').Append(F(s.ace.z)).AppendLine();
+               .Append(s.zoomInput ? 1 : 0).Append(',').Append(s.cut ? 1 : 0).Append(',').Append(F(s.ace.x)).Append(',').Append(F(s.ace.z)).AppendLine();
         }
         try
         {
@@ -523,21 +708,49 @@ public sealed class NightZoomCheck : PlayLab
 
     static string F(float v) => v.ToString("0.####", CultureInfo.InvariantCulture);
 
-    // How long after the frame <paramref name="from"/> the distance first came inside [lo, hi] and stayed there to the end of
-    // what's traced, seconds; -1 if it never did.
-    float ArrivedWithin(int from, float lo, float hi)
+    // The first frame from <paramref name="from"/> on where the distance was inside [lo, hi] and stayed there to the end of what's
+    // traced; -1 if it never did. How long that took is read on the view's own clock (Took; 2 Nov 2026).
+    int ArrivedAt(int from, float lo, float hi)
     {
-        if (from < 0 || from >= trace.Count) return -1f;
-        float start = trace[from].t;
+        if (from < 0 || from >= trace.Count) return -1;
         for (int i = from; i < trace.Count; i++)
         {
             float d = trace[i].distance;
             if (d < lo || d > hi) continue;
             bool stays = true;
             for (int j = i; j < trace.Count; j++) if (trace[j].distance < lo || trace[j].distance > hi) { stays = false; break; }
-            if (stays) return trace[i].t - start;
+            if (stays) return i;
         }
-        return -1f;
+        return -1;
+    }
+
+    // From one traced frame to another on the view's own clock; with the wall clock's figure and the longest frame between them
+    // when a long frame made the two differ (2 Nov 2026).
+    string Took(int from, int to)
+    {
+        if (from < 0 || to < from || to >= trace.Count) return "-";
+        float own = trace[to].clock - trace[from].clock, wall = trace[to].t - trace[from].t, longest = 0f;
+        for (int i = from + 1; i <= to; i++) longest = Mathf.Max(longest, trace[i].dt);
+        return wall > own + .05f
+            ? $"{own:0.00} s of the view's own time; {wall:0.00} s by the wall clock, a {longest * 1000f:0} ms frame in it"
+            : $"{own:0.00} s";
+    }
+
+    // A long frame in words: how long, when, in which step, what the view was doing (a view begun or ended in the ten frames
+    // before it, the distance easing) and the distance across it.
+    string LongFrame(int i)
+    {
+        if (i <= 0 || i >= trace.Count) return "-";
+        Sample s = trace[i], p = trace[i - 1];
+        string around = "";
+        for (int j = i; j > 0 && i - j <= 10; j--)
+        {
+            if (trace[j].inHouse == trace[j - 1].inHouse) continue;
+            around = $", {i - j} frame(s) after a view {(trace[j].inHouse ? "began" : "ended")}";
+            break;
+        }
+        return $"{s.dt * 1000f:0} ms at {s.t:0.0} s ({s.phase}{around}{(p.distanceEasing ? ", the distance easing" : "")}; " +
+               $"{p.distance:0.0} -> {s.distance:0.0} m, limits {s.lo:0}-{s.hi:0}, Ace at ({s.ace.x:0.0}, {s.ace.z:0.0}))";
     }
 
     // ---------- moving Ace and the camera with the pad ----------

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 
 // ---------------------------------------------------------------------------
@@ -26,7 +27,12 @@ using UnityEngine.Rendering;
 //     flight would otherwise leave it at the top and land at the bottom);
 //   * her furniture fades as her walls do while it stands between the camera and Ace (playtest 3 session 5, 9 Oct
 //     2026: Ace crouches behind her breakfast bar or the boxes upstairs to hide from her, and the player must still see
-//     Ace there). The pieces are listed by Fixit Fidget > Night > Break-ins 8 (GraceCoverSteps).
+//     Ace there). The pieces are listed by Fixit Fidget > Night > Break-ins 8 (GraceCoverSteps);
+//   * her door says why (playtest 1 Nov 2026, DoorWords): walking up to it while she's up, "Her lights are still on." (the
+//     door still opens: going in while she's up is the risky way, by design); with something in Ace's hand, where it
+//     isn't offered (playtest 4's rule, kept by his answer a8), "Hands full: the cups go to the man first." (the thing's
+//     own words: LodgerStory.Door). Said as a night note, once a visit, when Ace has been at the door a moment (on her stoop,
+//     not walking away) or presses E there.
 //
 // First person (V) shows the house as it is. By day nothing here runs but the rooms
 // themselves, seen through her window and her open door.
@@ -181,6 +187,23 @@ public sealed class GraceHouse : MonoBehaviour
     /// <summary>The break-ins are on tonight (NightWalk.breakIns, the night running).</summary>
     public static bool BreakInsOn => NightWalk.Instance != null && NightWalk.Instance.Active && NightWalk.Instance.breakIns;
     public const string LockedNote = "Locked. Her door doesn't open for Ace tonight.";
+
+    // ---- the door's words (playtest 1 Nov 2026: DoorWords) ----
+    /// <summary>At her door while she's up (Home and not asleep). The way in is still offered.</summary>
+    public const string LightsOnLine = "Her lights are still on.";
+    /// <summary>At her door with the bin bag in hand (Night 0's errand, the wrong street for it).</summary>
+    public const string BagLine = "Hands full: the bag goes in the bins first.";
+    /// <summary>At her door with something in hand that no favour names.</summary>
+    public const string HandsFullLine = "Hands full.";
+    /// <summary>Seconds on her stoop, not walking away from her door, before the door speaks (a run across it says nothing).</summary>
+    public const float DoorLineAfter = .25f;
+    /// <summary>The same line isn't put up again within this many seconds (stepping on and off the stoop).</summary>
+    public const float DoorLineGap = 15f;
+    /// <summary>The last line her door put up, and how many it has put up this session (labs).</summary>
+    public string DoorLine { get; private set; } = "";
+    public int DoorLines { get; private set; }
+    /// <summary>She's up: home, and not asleep in bed (woken counts as up). Her lights are on.</summary>
+    public bool ResidentUp => resident != null && resident.isActiveAndEnabled && resident.Home && !resident.Asleep;
     /// <summary>Plan metres (X, Y, z) to the world.</summary>
     public Vector3 World(float X, float Y, float z = 0f) => transform.TransformPoint(new Vector3(-X, z, Y));
     /// <summary>The world to plan metres (X, Y, z).</summary>
@@ -196,9 +219,16 @@ public sealed class GraceHouse : MonoBehaviour
     CafeDaylight daylight;
     CharacterController ace;
     Transform aceT;
+    PlayerInteractor interactor;
     Collider leafCollider;
     GraceDoorZone wayIn;
     float letInUntil;
+    // The door's words: how long Ace has been on her stoop without walking away, this visit to it (and whether he came onto it
+    // with something in hand, and what was said), when each line was last said, and a line still to clear.
+    float atDoorFor;
+    bool onStoopVisit, arrivedCarrying, carriedLastFrame;
+    string saidThisVisit = "", lineToClear = "";
+    readonly Dictionary<string, float> lineSaidAt = new Dictionary<string, float>();
     bool lightsOn, viewing, upstairs, shellHidden, holdingDoor, aceWasGrounded, labStarted, onStoop, wasNight, saidTonight;
     readonly List<(Renderer renderer, ShadowCastingMode mode)> shell = new();
     Renderer[] upstairsParts = Array.Empty<Renderer>();
@@ -314,6 +344,101 @@ public sealed class GraceHouse : MonoBehaviour
         if (insideNow && !viewing) Enter();
         else if (!insideNow && viewing) Leave();
         if (viewing) Present();
+        DoorWords();
+    }
+
+    // ------------------------------------------------------------------ her door says why (playtest 1 Nov 2026)
+
+    // His Night 2: the Now line said "Go in once she's asleep", her door let him in at 11:32 PM anyway (by design: going in
+    // while she's up is the risky way), she heard him in 2 s, and nothing at her door had said she was up. And on Night 3, with
+    // the sleeve in hand: "Now I can't even go back into her house, which is weird." (her door isn't offered while Ace carries
+    // something, playtest 4's rule, which he chose to keep: answer a8). So her door now says why, as a night note:
+    //   * walking up to it while she's up and the way in is what E would do: "Her lights are still on." (and on E, if not yet);
+    //   * walking up to it, or pressing E there, with something in hand: "Hands full: the cups go to the man first." (the
+    //     thing's own words, LodgerStory.Door; the bag's; else "Hands full.").
+    // Said once Ace has been on her stoop a moment (DoorLineAfter) without walking away from the door: walking out of her house
+    // says nothing, and neither does a run across her pavement. Once a visit to her stoop (and not again within DoorLineGap,
+    // for a step off and back on). The way-in line only when the way in is what E would do (Barnaby on her step comes first);
+    // the hands-full line only when Ace came onto her stoop with it in hand (taking Barnaby off her step says nothing), or
+    // presses E there. A line still queued behind another note when Ace goes in or walks off is taken down unread (stale).
+    void DoorWords()
+    {
+        // Carrying since before this frame: the E that just took Barnaby off her step (he is in hand the same frame) is the
+        // pick-up's press, not a try at her door, and must not put "Hands full" up behind "Bring Barnaby back…".
+        bool carrying = Carrying, carriedBefore = carriedLastFrame;
+        carriedLastFrame = carrying;
+        if (lineToClear.Length > 0 && (viewing || !onStoop))
+        {
+            if (NightCycle.NoteShowing != lineToClear) NightCycle.ClearNote(lineToClear);
+            lineToClear = "";
+        }
+        if (viewing || !onStoop || door == null || ace == null)
+        {
+            atDoorFor = 0f;
+            onStoopVisit = false;
+            saidThisVisit = "";
+            return;
+        }
+        if (!onStoopVisit)
+        {
+            onStoopVisit = true;            // just stepped onto her stoop: from the street, or out of her house
+            arrivedCarrying = carrying;
+        }
+        Vector3 v = ace.velocity;
+        v.y = 0f;
+        bool walkingAway = v.sqrMagnitude > .04f && Vector3.Dot(v.normalized, door.Outward) > .5f;
+        atDoorFor = walkingAway ? 0f : atDoorFor + Time.deltaTime;
+        bool pressed = carrying && carriedBefore && PressedHere();
+        if (!pressed && atDoorFor < DoorLineAfter) return;
+        if (carrying)
+        {
+            if (arrivedCarrying || pressed) SayAtTheDoor(HandsFull());
+        }
+        else if (ResidentUp && DoorPromptShown && WayInIsWhatEDoes()) SayAtTheDoor(LightsOnLine);
+    }
+
+    // What her door says while Ace holds something: the man's favour's own words, the bag's, or the plain fact.
+    string HandsFull()
+    {
+        NightCarry carry = NightCarry.Current;
+        string held = carry != null && carry.Holding ? carry.HeldId : "";
+        if (held == NightZero.BagId) return BagLine;
+        LodgerStory.Favour favour = LodgerStory.FindFavour(held);
+        NightThing thing = NightThings.Find(held);
+        if (favour != null && thing != null)
+        {
+            Notebook notebook = SaveManager.Instance != null ? SaveManager.Instance.Notebook : null;
+            string said = LodgerStory.Door(favour, notebook != null && notebook.Knows(thing.id) ? thing.name : thing.unknownName);
+            if (said.Length > 0) return said;
+        }
+        return HandsFullLine;
+    }
+
+    // E on her stoop is the way in only when nothing nearer is offered (Barnaby on her step comes first: GraceDoorZone).
+    bool WayInIsWhatEDoes()
+    {
+        if (interactor == null && view != null) interactor = view.GetComponent<PlayerInteractor>();
+        return interactor == null || interactor.CurrentPrompt == DoorPrompt;
+    }
+
+    // E, or the pad's Cross / A, this frame (the press the way in would take, were it offered).
+    static bool PressedHere()
+    {
+        Keyboard keys = Keyboard.current;
+        return keys != null && keys.eKey.wasPressedThisFrame || PadInput.Pressed(PadButton.South);
+    }
+
+    void SayAtTheDoor(string line)
+    {
+        if (string.IsNullOrEmpty(line) || line == saidThisVisit) return;
+        if (lineSaidAt.TryGetValue(line, out float at) && Time.unscaledTime - at < DoorLineGap) return;
+        if (NightCycle.NoteShowing == line) return;
+        saidThisVisit = line;
+        lineSaidAt[line] = Time.unscaledTime;
+        lineToClear = line;
+        DoorLine = line;
+        DoorLines++;
+        NightCycle.Note(line);
     }
 
     // ------------------------------------------------------------------ her lamps
@@ -419,6 +544,8 @@ public sealed class GraceHouse : MonoBehaviour
         letInUntil = Time.time + letInFor;
         LetIns++;
         Sfx.Play("night.door.open", door.DoorwayPoint);
+        // Playtest 1 Nov: the door still opens while she's up (the risky way, by design); it says so, if it hasn't just now.
+        if (ResidentUp) SayAtTheDoor(LightsOnLine);
     }
 
     // The way in: a trigger over the stoop and the doorway, so the interactor offers it wherever Ace stands

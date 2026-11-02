@@ -431,13 +431,15 @@ public sealed class TitleMenuUI : MonoBehaviour
 
     int skipFrame = -10;
 
+    // Playtest 1 Nov (N001, "there was a blink"): both fades count at most TitleScreen.MaxFrameShare of any one frame, so a frame
+    // the editor spends seconds on can't swallow a fade and jump the picture from dark to full in one step.
     public IEnumerator FadeToBlack(float seconds)
     {
         fade.gameObject.SetActive(true);
         float into = 0f;
         while (into < seconds)
         {
-            into += Time.unscaledDeltaTime;
+            into += TitleScreen.FrameShare;
             fade.color = new Color(0f, 0f, 0f, Mathf.Clamp01(into / seconds));
             yield return null;
         }
@@ -446,8 +448,21 @@ public sealed class TitleMenuUI : MonoBehaviour
 
     // ---------- 26 Oct 2026 (Start screen polish) ----------
 
-    /// <summary>Up from black as the title begins (the furniture and the crowd are laid in the first frames).</summary>
+    /// <summary>Up from black once the title is ready to be seen (the café laid, the crowd placed, the frames steady: TitleScreen).</summary>
     public void FadeFromBlack(float seconds) => StartCoroutine(FadeIn(seconds));
+
+    /// <summary>
+    /// Black, and held there until FadeFromBlack (playtest 1 Nov, N001: the title holds it while the café is laid, the crowd
+    /// placed and the editor's first slow frames pass, instead of fading in over a dark, half-drawn room).
+    /// </summary>
+    public void HoldBlack()
+    {
+        fade.gameObject.SetActive(true);
+        fade.color = Color.black;
+    }
+
+    /// <summary>How dark the fade is now: 1 black, 0 clear (labs).</summary>
+    public float FadeAlpha => fade != null && fade.gameObject.activeSelf ? fade.color.a : 0f;
 
     IEnumerator FadeIn(float seconds)
     {
@@ -456,9 +471,9 @@ public sealed class TitleMenuUI : MonoBehaviour
         float into = 0f;
         while (into < seconds)
         {
-            into += Time.unscaledDeltaTime;
-            fade.color = new Color(0f, 0f, 0f, 1f - UiTween.Eased(UiTween.Ease.OutQuad, Mathf.Clamp01(into / seconds)));
             yield return null;
+            into += TitleScreen.FrameShare;   // the frame just shown, at most MaxFrameShare of it
+            fade.color = new Color(0f, 0f, 0f, 1f - UiTween.Eased(UiTween.Ease.OutQuad, Mathf.Clamp01(into / seconds)));
         }
         fade.color = new Color(0f, 0f, 0f, 0f);
         fade.gameObject.SetActive(false);

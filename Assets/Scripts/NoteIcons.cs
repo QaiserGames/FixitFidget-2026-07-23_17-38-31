@@ -48,6 +48,18 @@ using UnityEngine.TextCore;
 //   - THE TICKETS' ITEMS (the HUD round that comes next builds the tickets): the repair devices (ForDevice) and a clock,
 //     plain pictures beside the six drink_* cups (JobTicket.DrinkIconName).
 // An Image (not a text) wants a Sprite: SpriteOf(name) cuts one from the same sheet, through TMP's default sprite asset.
+//
+// 2 Nov 2026 (Round 2; his D6 and D11 after the 1 Nov playtest). The goal is a picture now: "Five stars, and HQ backs a second
+// Ace's across town." One more chip and two more sets, on the same sheet, in the same style:
+//   - SecondCafe (note_second_cafe): the second café as a chip, the goal's one picture everywhere: the end of Tonight's star bar
+//     (RecapPhone), Day 1's first card, the star toasts and Day 1's hint under the HUD's column (DayOneGuideUI, HudCorners;
+//     builder W's TheGoal.Chip is the same name). A line that names the goal may wear it
+//     before its words (it asks nothing of Ace, so it is the one chip that isn't an errand's; his D11 asks for the goal "as a
+//     picture"). Until the sheet carries it, Tag gives "" and the line is words, as with every chip.
+//   - AppTiles (app_*): the phone's home, an Image each on Tonight's dock (RecapPhone).
+//   - Cafes (cafe_ace, cafe_second): the Franchise app's picture, Ace's café and the second one greyed (RecapPhone).
+//   - The phone's Notes (opened on a person) wear each fact's kind chip (ForFact) as its bullet, as the night's page does: one
+//     mark for a kind on both notebooks.
 // ---------------------------------------------------------------------------
 public static class NoteIcons
 {
@@ -55,8 +67,26 @@ public static class NoteIcons
         Cups = "note_cups_sleeve", Cones = "note_cones", Door = "note_door", Bins = "note_bins", House = "note_house",
         Machine = "note_machine";
 
-    /// <summary>All ten, as the sheet names them (note_house is drawn but no line wears it yet).</summary>
-    public static readonly string[] All = { BackShelf, Table, Thrift, Gnome, Cups, Cones, Door, Bins, House, Machine };
+    /// <summary>2 Nov 2026 (his D11): the second café as a chip, the goal's picture (Tonight's star bar, Day 1's card, the star toasts).</summary>
+    public const string SecondCafe = "note_second_cafe";
+
+    /// <summary>All eleven, as the sheet names them (note_house is drawn but no line wears it yet).</summary>
+    public static readonly string[] All = { BackShelf, Table, Thrift, Gnome, Cups, Cones, Door, Bins, House, Machine, SecondCafe };
+
+    // ---------- 2 Nov 2026 (Round 2): the phone's home and the Franchise picture ----------
+
+    /// <summary>The phone's app tiles on Tonight's dock (RecapPhone): Reviews, Franchise, Shop, Notes, the Café (Arrange).</summary>
+    public const string AppReviews = "app_reviews", AppFranchise = "app_franchise", AppShop = "app_shop", AppNotes = "app_notes",
+        AppCafe = "app_cafe";
+
+    /// <summary>The five app tiles, in the dock's order.</summary>
+    public static readonly string[] AppTiles = { AppReviews, AppFranchise, AppShop, AppNotes, AppCafe };
+
+    /// <summary>The Franchise app's picture: Ace's café, and the second one greyed with its "2".</summary>
+    public const string CafeAce = "cafe_ace", CafeSecond = "cafe_second";
+
+    /// <summary>Both cafés.</summary>
+    public static readonly string[] Cafes = { CafeAce, CafeSecond };
 
     // ---------- 26 Oct 2026 (Icons 2): the notebook page ----------
 
@@ -263,10 +293,13 @@ public static class NoteIcons
     public static string ForDayLine(string step)
     {
         if (string.IsNullOrEmpty(step) || HasIcon(step)) return "";
-        if (step.EndsWith("Fetch more from the back shelf.", StringComparison.Ordinal)) return BackShelf;
+        // 2 Nov 2026 (D5, six words a line): "Low on cups. Fetch more." / "No cups. Fetch more." (the shelf), "Refill the drinks
+        // machine." (the machine), "Between customers: clean your thrift watch." (the find).
+        if (step.EndsWith("Fetch more.", StringComparison.Ordinal) || step.EndsWith("Fetch more from the back shelf.", StringComparison.Ordinal)) return BackShelf;
         if (step.EndsWith(DayOneGuideUI.CarryCrateWords, StringComparison.Ordinal)) return Machine;
-        if (step.IndexOf("Your thrift ", StringComparison.Ordinal) >= 0
-            && (step.EndsWith(": clean it while you wait.", StringComparison.Ordinal) || step.EndsWith(": fix it between customers.", StringComparison.Ordinal)))
+        if (step.IndexOf("thrift ", StringComparison.Ordinal) >= 0
+            && (step.IndexOf("Between customers:", StringComparison.Ordinal) >= 0
+                || step.EndsWith(": clean it while you wait.", StringComparison.Ordinal) || step.EndsWith(": fix it between customers.", StringComparison.Ordinal)))
             return Thrift;
         foreach (SeatTag tag in TableTags)
             if (step.EndsWith(DayOneGuideUI.TableWords(tag), StringComparison.Ordinal)) return Table;

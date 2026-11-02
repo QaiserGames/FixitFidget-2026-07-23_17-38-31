@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
@@ -45,6 +46,19 @@ using UnityEngine.UI;
 // in each measured (PlayLab.Photo). Report and photos: Logs/Furniture/place-move-sell-<time>/.
 // 26 Oct 2026 (Icons 2): with the icon sheet in place, the YOUR CAFÉ card shows the seven kinds' pictures in a row (Day 3's
 // two dimmed at Day 2's closing) and every card on the strip wears its kind's picture on the taller card: two checks more.
+//
+// His playtest (1 Nov 2026). Both walls he hit here were states this lab never entered:
+//  11. (after 9) N107, "So now it's stuck ... I can't even get out of first-person view" (Nights 2 and 3): Day 3 is played in
+//      first person (V), as he plays, and ends the game's own way (its clock run out, the café emptied, DayClock.EndDay: the
+//      world held still, time scale 0, still in first person); Arrange from the Shop's button must end at its view from above
+//      (step 1's check) with nothing still blending, and ○ must bring first person back at Ace's eyes, settled, the brain's
+//      own setting back (ArrangeMode lends it real time). Photos 11 and 12.
+//      2 Nov 2026: after V the lab waits for the camera itself at his eyes, the blend over, and plays a second of the day before
+//      the clock runs out (the 1 Nov run measured 0.3 s into the 0.75 s blend and closed the day in it: see FromFirstPerson).
+//  N108, "It says $641, your cafe, and then it has 12 seats right over it": no two of the screen's pieces overlap (the Now card,
+//      the money with its receipt, the seats with their "+2", the strip, the controls, the plate; ArrangeUI.ScreenPieces) and
+//      "N seats" fits its band, at step 1, through step 2's purchase (every frame for 1.5 s, the receipt and the "+2" seen),
+//      at 2b (the plate asked for over the money and over the Now card: it keeps out of both; photos 04c and 04d) and at 11.
 //
 // AtClosing (below) is the half-finished café's evening for DayShapeCheck (§5.5): Fixit Fidget > Days > Lab - Day N at the
 // counter (half-finished café) runs the day on the café a new game opens (his answer r1: 10 seats), and at Day 1's
@@ -155,6 +169,7 @@ public sealed class FurnitureCheck : PlayLab
               $"...the camera at Arrange's view ({far:0.0} m from the room's middle, looking down {down:0.00}), the strip {(strip ? "up" : "NOT up")}, " +
               $"{inside} people left in the café");
         Note("the strip: " + (arrange.Screen != null ? arrange.Screen.CardsLine : "none"));
+        PiecesClear(arrange, "1. Arrange opened, the plate over the first ghost");   // 1 Nov 2026 (N108)
         // 26 Oct 2026 (Icons 2): every card wears its kind's picture (none "(none)"), on the taller card.
         if (PadInput.IconsAvailable)
         {
@@ -189,7 +204,21 @@ public sealed class FurnitureCheck : PlayLab
         Check(listed, $"...the save on disk lists it ({(made != null ? made.Id : "nothing made")}; format {(onDisk != null && onDisk.cafe != null ? onDisk.cafe.format : -1)}, " +
                       $"{(onDisk != null && onDisk.cafe != null && onDisk.cafe.pieces != null ? onDisk.cafe.pieces.Length : 0)} pieces listed)");
         yield return Photo("04-placed");
+        // 1 Nov 2026 (N108; F1594: the jar's "-$80" receipt printed over the seats): through the purchase, every frame.
+        yield return WatchPieces(arrange, 1.5f, "2. just bought (the jar's receipt, the seats' +2)", "04b-bought-receipt");
         if (made == null) yield break;
+
+        // ---------- 2b. the plate asked for over the money, then over the Now card (1 Nov 2026, N108) ----------
+        // F1525: a ghost under the till put its plate over "$641". The plate is put where the ghost would put it (ArrangeUI.Plate,
+        // as ArrangeMode does every frame) at the middle of the money, then of the Now card: it must keep out of both. The photo is
+        // that same frame (Arrange puts it back over the ghost on the next).
+        ArrangeUI screen = arrange.Screen;
+        if (screen != null)
+        {
+            yield return PlateKeptClear(screen, screen.TillOnScreen.center, "the money", "04c-plate-asked-over-the-money");
+            yield return PlateKeptClear(screen, screen.NowOnScreen.center, "the Now card", "04d-plate-asked-over-the-now-card");
+            yield return Frames(2);
+        }
 
         // ---------- 3. the square table in the aisle ----------
         money = till.Money;
@@ -378,8 +407,187 @@ public sealed class FurnitureCheck : PlayLab
             : $"nobody in {Time.realtimeSinceStartup - sentAt:0} s ({sent} patrons sent in; the director {(director != null ? "on" : "MISSING")})"));
         if (used != null) yield return Photo("08-placed-seat-in-use");
 
+        // ---------- 11. Day 3 ends in first person; Arrange from there (1 Nov 2026, N107) ----------
+        yield return FromFirstPerson(arrange, recap);
+
         Check(PlaytestSaveTime() == playtestBefore, $"the playtest save ({PlaytestSaveName}) was never written");
     }
+
+    // ================================================================== his playtest of 1 Nov 2026
+
+    // N107 (25:52, Nights 2 and 3): "So now it's stuck. You see, I can't move around the camera. I can see that it's moving. I can't
+    // even get out of first-person view." He plays in walking first person, so his closings came up in it with the world held
+    // still (time scale 0), and Arrange put first person away through the brain's blend on game time, which never moved: he
+    // bought $230 of furniture blind. Here Day 3 is played in first person and ends the game's own way (its clock run out, the
+    // café emptied as every morning does, DayClock.EndDay); Arrange opens from the Shop's button as he pressed it; the camera
+    // must end at Arrange's view from above with nothing still blending (step 1's check), and ○ must bring first person back at
+    // Ace's eyes, settled, with the brain's own setting back.
+    IEnumerator FromFirstPerson(ArrangeMode arrange, RecapUI recap)
+    {
+        CafeViewMode view = FindAnyObjectByType<CafeViewMode>();
+        Camera cam = Camera.main;
+        CinemachineBrain brain = cam != null ? cam.GetComponent<CinemachineBrain>() : null;
+        DayClock clock = DayClock.Instance;
+        if (view == null || brain == null || recap == null || clock == null || view.isometricCamera == null)
+        {
+            Check(false, "11. the view, Main Camera's brain, the recap and the clock are there");
+            yield break;
+        }
+        if (clock.DayOver) { Check(false, "11. Day 3 is still open for its first-person closing (it closed before the lab got here)"); yield break; }
+        bool realTimeBefore = brain.IgnoreTimeScale;
+        // Hands off the counter from here: a counter phone or a close-up open at the closing isn't this check's state.
+        CafeLabDirector director = CafeLabDirector.Instance;
+        if (director != null) director.Autopilot = false;
+        yield return Until(() => view.CanChangeView, 15f, "11. Day 3: nothing holds the view (no close-up, no conversation)");
+        if (!lastWait) yield break;
+        bool switched = view.SetFirstPerson(true);
+        // Fix (2 Nov 2026; his Mac's run of 1 Nov, 18:36: "V: first person, as he plays (the camera 20.76 m from Ace's eyes)", then
+        // "still in first person at the closing ... (18.69 m)"). The lab's, not the game's: V had switched (Arrange later found first
+        // person on and brought it back), but the wait for the blend was asked before the brain had taken the change (it takes a
+        // camera's new priority in its own LateUpdate, after this step), so it passed at once; 0.3 s later the camera was a third of
+        // the way through the brain's 0.75 s blend, and the clock was run out the next moment: the closing's pause (time scale 0,
+        // the brain on game time) held the blend 18.7 m short of his eyes. His closings came long after his V, settled. Now the lab
+        // waits for the camera itself at Ace's eyes with nothing blending, then plays a second of Day 3 in first person.
+        float pressed = Time.realtimeSinceStartup;
+        yield return Await(() => view.FirstPersonSelected && !brain.IsBlending && Vector3.Distance(cam.transform.position, view.EyePoint) < .1f, 3f);
+        bool settledOnce = lastWait;
+        float settledIn = Time.realtimeSinceStartup - pressed;
+        yield return Seconds(1f);   // a moment of Day 3 played in first person, as he plays
+        float eye = Vector3.Distance(cam.transform.position, view.EyePoint);
+        Check(switched && settledOnce && view.FirstPersonSelected && !brain.IsBlending && eye < .1f,
+              $"...V: first person, as he plays (the camera {eye:0.00} m from Ace's eyes{(brain.IsBlending ? ", STILL BLENDING" : "")}; " +
+              $"{(settledOnce ? $"settled at his eyes {settledIn:0.00} s after V, the brain's blend over" : "NOT settled at his eyes within 3 s of V")}; " +
+              "then a second of the day)");
+        // The day ends the game's own way: the clock run out (last orders), the café emptied, then DayClock.EndDay.
+        SetRemaining(clock, 0f);
+        yield return Until(() => !clock.IsOpen, 5f, "...the clock runs out: last orders");
+        clock.ClearTheShop();
+        yield return Until(() => clock.DayOver && RecapUI.Showing && Time.timeScale <= 0f, 20f,
+            "...Day 3 closes: the recap up, the world held still (time scale 0)");
+        if (!lastWait) yield break;
+        yield return Seconds(.6f);
+        eye = Vector3.Distance(cam.transform.position, view.EyePoint);
+        Check(view.FirstPersonSelected && !brain.IsBlending && eye < .1f,
+              $"...still in first person at the closing, settled at Ace's eyes ({eye:0.00} m), as his closings were");
+        RecapPhone phone = recap.Phone;
+        if (phone == null) { Check(false, "...the recap is Ace's phone"); yield break; }
+        phone.Open(RecapPhone.App.Shop);
+        yield return Until(() => phone.Settled && phone.Current == RecapPhone.App.Shop, 5f, "...the phone is on the Shop");
+        Button button = phone.ContentButton("arrange");
+        Check(button != null && button.interactable, $"...its Arrange button is there to press ({(button == null ? "missing" : button.interactable ? "pressable" : "greyed")})");
+        if (button == null || !button.interactable) yield break;
+        button.onClick.Invoke();
+        yield return Until(() => ArrangeMode.Active, 3f, "...its button opens Arrange, from first person");
+        if (!lastWait) yield break;
+        bool lent = arrange.BrainOnRealTime && brain.IgnoreTimeScale;
+        yield return Seconds(ArrangeMode.EaseSeconds + 1f);   // the brain's blend (0.75 s) and Arrange's own ease (0.5 s), on real time
+        float far = Vector3.Distance(cam.transform.position, new Vector3(0f, 0f, 6.5f));
+        float down = cam.transform.forward.y;
+        float offOverhead = Vector3.Distance(cam.transform.position, view.isometricCamera.transform.position);
+        bool settled = !brain.IsBlending && offOverhead < .1f;
+        Check(Time.timeScale <= 0f && lent && !view.FirstPersonSelected && view.OverheadShown && settled && far > 12f && down < -.3f,
+              $"11. Arrange from first person ends at its view from above, the world still held: {far:0.0} m from the room's middle, looking down {down:0.00}, " +
+              $"{(settled ? "settled on the overhead camera" : $"NOT settled ({offOverhead:0.0} m off it{(brain.IsBlending ? ", still blending" : "")})")}, " +
+              $"the brain {(lent ? "on real time" : "NOT on real time")} while Arrange is up, time scale {Time.timeScale:0}");
+        yield return Photo("11-arrange-from-first-person");
+        PiecesClear(arrange, "11. Arrange from first person");
+        // Out: ○ puts the card down, then ○ with nothing in hand leaves.
+        for (int press = 0; press < 3 && ArrangeMode.Active; press++)
+        {
+            arrange.BackNow();
+            yield return Frames(2);
+        }
+        yield return Until(() => !ArrangeMode.Active && RecapUI.Showing, 3f, "...○ leaves Arrange, back on the phone");
+        yield return Seconds(1.3f);   // the brain's blend back (0.75 s), on real time
+        eye = Vector3.Distance(cam.transform.position, view.EyePoint);
+        Check(view.FirstPersonSelected && !brain.IsBlending && eye < .1f && Time.timeScale <= 0f,
+              $"...back in first person at Ace's eyes ({eye:0.00} m{(brain.IsBlending ? ", STILL BLENDING" : "")}), the world still held");
+        Check(!arrange.BrainOnRealTime && brain.IgnoreTimeScale == realTimeBefore,
+              $"...and the brain has its own setting back (Ignore Time Scale {brain.IgnoreTimeScale}, as it was: {realTimeBefore})");
+        yield return Photo("12-back-in-first-person");
+    }
+
+    // The day moves on: what's left of it (the clock's own countdown), as the HUD and pause labs move it.
+    void SetRemaining(DayClock clock, float seconds)
+    {
+        PropertyInfo left = typeof(DayClock).GetProperty("TimeRemaining", BindingFlags.Instance | BindingFlags.Public);
+        left?.GetSetMethod(true)?.Invoke(clock, new object[] { Mathf.Max(0f, seconds) });
+        Note($"the clock moved on: {seconds:0.0} s of the day left");
+    }
+
+    // N108 (26:05): "It says $641, your cafe, and then it has 12 seats right over it. Like, that needs to change." No two of the
+    // Arrange screen's pieces overlap (ArrangeUI.ScreenPieces: the Now card, the money with its receipt, the seats with their
+    // "+2", the strip, the controls, the plate), and the seats' words fit their band. The overlaps found, or "" for none.
+    string PiecesClear(ArrangeMode arrange, string when, bool check = true)
+    {
+        ArrangeUI screen = arrange != null ? arrange.Screen : null;
+        if (screen == null) { if (check) Check(false, $"{when}: the Arrange screen is up"); return "no screen"; }
+        List<KeyValuePair<string, Rect>> pieces = screen.ScreenPieces();
+        var found = new List<string>();
+        for (int i = 0; i < pieces.Count; i++)
+            for (int j = i + 1; j < pieces.Count; j++)
+                if (Overlap(pieces[i].Value, pieces[j].Value)) found.Add($"{pieces[i].Key} on {pieces[j].Key}");
+        if (!screen.SeatsFit) found.Add($"\"{screen.SeatsText}\" wider than its band");
+        string overlaps = string.Join(", ", found);
+        if (check)
+        {
+            Check(found.Count == 0, $"{when}: none of the screen's {pieces.Count} pieces overlap, \"{screen.SeatsText}\" fits its band" +
+                                    (found.Count > 0 ? $" (OVERLAPS: {overlaps})" : ""));
+            Note($"{when}: " + string.Join("; ", pieces.Select(p => $"{p.Key} {R(p.Value)}")));
+        }
+        return overlaps;
+    }
+
+    // The same, every frame for a while (a purchase: the jar's receipt prints and drops, the seats' "+2" pops and fades); a photo
+    // once the receipt shows. One check: no overlap on any frame, and the receipt and the "+2" were both seen.
+    IEnumerator WatchPieces(ArrangeMode arrange, float seconds, string when, string photo)
+    {
+        ArrangeUI screen = arrange.Screen;
+        float until = Time.realtimeSinceStartup + seconds;
+        string first = "";
+        int frames = 0;
+        bool receipt = false, pop = false, photographed = false;
+        while (Time.realtimeSinceStartup < until)
+        {
+            string overlaps = PiecesClear(arrange, when, false);
+            if (first.Length == 0 && overlaps.Length > 0) first = overlaps;
+            frames++;
+            if (screen != null)
+            {
+                bool receiptNow = screen.Jar != null && screen.Jar.ReceiptShowing;
+                receipt |= receiptNow;
+                pop |= screen.PopShowing;
+                if (receiptNow && !photographed)
+                {
+                    photographed = true;
+                    yield return Photo(photo);
+                    continue;
+                }
+            }
+            yield return null;
+        }
+        Check(first.Length == 0 && receipt && pop,
+              $"{when}: over {frames} frames none of the pieces overlap ({(first.Length == 0 ? "none" : "FIRST: " + first)}); the receipt " +
+              $"{(receipt ? "printed" : "NOT seen")}, the seats' +2 {(pop ? "popped" : "NOT seen")}");
+    }
+
+    // 1 Nov 2026 (N108): the plate asked for at a screen point, as the ghost's top asks every frame, keeps out of the money and the
+    // Now card. Placed after this frame's Update (Arrange's own placing has run), checked and photographed in the same frame.
+    IEnumerator PlateKeptClear(ArrangeUI screen, Vector2 at, string over, string photo)
+    {
+        yield return null;
+        screen.Plate(at, "Too close to where people wait", "Bistro table · 2 seats · $80", "", 0f);
+        Rect plate = screen.PlateOnScreen, money = screen.TillOnScreen, now = screen.NowOnScreen;
+        bool onScreen = plate.xMin >= 0f && plate.yMin >= 0f && plate.xMax <= Screen.width && plate.yMax <= Screen.height;
+        Check(plate.width > 0f && onScreen && !Overlap(plate, money) && !Overlap(plate, now),
+              $"2b. the plate asked for over {over} ({at.x:0}, {at.y:0}) keeps out of the money and the Now card: the plate {R(plate)}, " +
+              $"the till {R(money)}, the Now card {R(now)}");
+        yield return Photo(photo);
+    }
+
+    static bool Overlap(Rect a, Rect b) => a.width > 0f && b.width > 0f
+        && a.xMin < b.xMax - .5f && a.xMax > b.xMin + .5f && a.yMin < b.yMax - .5f && a.yMax > b.yMin + .5f;
+    static string R(Rect r) => $"{r.xMin:0}-{r.xMax:0} x {r.yMin:0}-{r.yMax:0}";
 
     // ================================================================== the half-finished café's evening (DayShapeCheck)
 
@@ -421,8 +629,15 @@ public sealed class FurnitureCheck : PlayLab
         }
 
         // Day 1: the badge, the card, Arrange from its button, the first table.
-        check(phone.BadgeShowing(RecapPhone.App.Shop) && phone.BadgeText(RecapPhone.App.Shop) == "!" && phone.ShopFirstTable,
-              $"Day 1's closing: the Shop's badge says \"{phone.BadgeText(RecapPhone.App.Shop)}\" (\"!\": the first table waits)");
+        // 2 Nov 2026 (Round 2, his D6: Tonight is a home screen): the first table's "!" is on the home's Café tile now (Arrange, one
+        // press from the home); the Shop's "!" is the stock's alone. And the first evening's hop: Franchise and Shop, once, as the
+        // money lands (waited for here, before anything leaves the home: leaving first would take it back).
+        check(phone.BadgeShowing(RecapPhone.App.Cafe) && phone.BadgeText(RecapPhone.App.Cafe) == "!" && phone.FirstTableBadge
+              && phone.DockBadge(RecapPhone.App.Cafe) == "!" && phone.DockTile(RecapPhone.App.Cafe) != null,
+              $"Day 1's closing: the home's Café tile says \"{phone.DockBadge(RecapPhone.App.Cafe)}\" (\"!\": the first table waits)");
+        until = Time.realtimeSinceStartup + 5f;
+        while (Time.realtimeSinceStartup < until && !(phone.Settled && !phone.TakingsCounting)) yield return null;
+        check(phone.Bounces == 2, $"...and on the first evening Franchise and Shop hop once as the money lands ({phone.Bounces} hopped; 2)");
         phone.Open(RecapPhone.App.Shop);
         until = Time.realtimeSinceStartup + 5f;
         while (Time.realtimeSinceStartup < until && !(phone.Settled && phone.Current == RecapPhone.App.Shop)) yield return null;
@@ -498,7 +713,7 @@ public sealed class FurnitureCheck : PlayLab
         arrange.BackNow();
         until = Time.realtimeSinceStartup + 3f;
         while (Time.realtimeSinceStartup < until && ArrangeMode.Active) yield return null;
-        check(!ArrangeMode.Active && RecapUI.Showing && !phone.ShopFirstTable, "...○ leaves Arrange, back on the phone; the badge's first table is done");
+        check(!ArrangeMode.Active && RecapUI.Showing && !phone.FirstTableBadge, "...○ leaves Arrange, back on the phone; the badge's first table is done");
     }
 
     // ================================================================== helpers

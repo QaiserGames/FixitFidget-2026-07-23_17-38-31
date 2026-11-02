@@ -32,11 +32,22 @@ using UnityEditor;
 //     the five tools on the rest are in the frame, outside UI/UX's zones U1-U5, and not covered by the device (the camera's
 //     line to each lands on it, not on the device); the device's outline on screen is reported against them;
 //   * the feel targets T9 and T8 (restated 14 Oct 11:30 with the Producer's call 21): its layout is call 21's (every tool
-//     rest at y 0; the phone's tray at (6, 133), the watch's at (26, 107)); at zoom 0 it fills at least 34 % (phone), 35 %
-//     (camera) or 17 % (watch) of the frame's height, at the zoom limit at least 55 %; a screw head is at least 12 px across
-//     at 1080p at zoom 0 (phone, watch);
+//     rest at y 0; the phone's tray at (6, 133); the watch's at (0, 107) with its rest at x -141 since 1 Nov 2026, off the
+//     new-part pad); at zoom 0 it fills at least 34 % (phone), 35 % (camera) or 17 % (watch) of the frame's height, at the
+//     zoom limit at least 55 %; a screw head is at least 12 px across at 1080p at zoom 0 (phone, watch);
+//   * nothing on the mat sits on anything else (his playtest of 1 Nov 2026, N085 at 20:34: "You see how there's this corner?
+//     ... this looks funny": call 21's watch tray lay 16 x 22 mm over the new-part pad, and no check looked for overlaps): for
+//     every device's layout, in plan on the mat, the old-parts tray, the new-part pad, the tool rest with its tools and the
+//     device as it lies (its solids: its colliders) are clear of each other, and on screen the tray's box doesn't touch the
+//     pad's;
 //   * the second slot: the bench's spare slots lie off the mat now (in front of it, out of every close-up's frame: the TD's
 //     §6.9), so a watch waiting there is out of the close-up's view and nothing has to make room for the phone;
+//   * the help key is called "Help" wherever it is named (2 Nov 2026, D5: it was "What's left" on the cards, "Help" on the pill);
+//   * the upgraded tools on the rest, bought and not bought (2 Nov 2026, Round 2; his playtest N162: he bought the Magnetic
+//     Driver and the Wide Brush and the rest looked the same on Day 4): with the levels set as a save restores them (nothing,
+//     one of each, everything), each tool shows its level's model at home on its seat, picked by a box that holds what it
+//     draws, in view and clear of the HUD's zones and of the device, and nothing on the mat sits on anything else (UpgradedRest;
+//     Bench 11 buys them through the purchase itself);
 //   * with a controller (only with Unity in front, where a virtual pad's presses arrive): the controls card in the pad's
 //     glyphs, and A uses, as RT does, and never takes the device away. (X taking it away needs a customer's device: the
 //     game only lets Ace pick up a device someone owns. The Stations lab does it with a customer's.) And the stick swap
@@ -86,6 +97,9 @@ public sealed class BenchViewProbe : PlayLab
     readonly List<GameObject> made = new List<GameObject>();
     bool swapTouched, swapWas;   // the stick-swap setting as the player had it (put back in Restore)
     static readonly Color JobColour = new Color(.95f, .55f, .2f, 1f);
+    // The upgrades' levels as the check found them (put back in Restore): the upgraded tools step (UpgradedRest).
+    UpgradeDefinition driverUpgrade, brushUpgrade;
+    int driverLevelWas = -1, brushLevelWas = -1;
 
     protected override IEnumerator Run()
     {
@@ -111,6 +125,9 @@ public sealed class BenchViewProbe : PlayLab
         yield return Try(Phone, "phone", null);
         yield return Try(Watch, "watch", null);
         yield return Try(Camera_, "grace-camera", null);
+
+        // The upgraded tools on the rest, bought and not bought (2 Nov 2026, Round 2: UpgradedRest).
+        yield return UpgradedRest();
 
         // The second slot: a watch already lying in the middle, then a customer's phone set down beside it.
         GameObject first = Make(Watch, out JobBase firstJob);
@@ -189,6 +206,7 @@ public sealed class BenchViewProbe : PlayLab
         yield return Seconds(1.1f);   // past the close-up's half-second re-measure
         Measure(name, "a second later", job);
         yield return Photo(name + "-1-close-up");
+        Overlaps(name, job);
         if (inTheMiddle == null) yield return Framing(name, path == Watch ? "watch" : path == Camera_ ? "camera" : "phone", job);
         if (inTheMiddle != null)
         {
@@ -219,6 +237,10 @@ public sealed class BenchViewProbe : PlayLab
             $"{name}: the job card gives the step to do now: \"{list}\"");
         Check(controls.IndexOf("turn it", System.StringComparison.OrdinalIgnoreCase) >= 0 && controls.Contains("Flip it over") && controls.Contains("Pick it up"),
             $"{name}: the full controls card says how to turn it, flip it and take it away: \"{controls}\"");
+        // 2 Nov 2026 (N086 "What is the help button? ... What's left?"): the help key has one name on the held card, the box and the pill.
+        Check(controls.Contains(BenchCards.HelpName + " (hold: controls)") && !controls.Contains("What's left")
+              && !Plain(BenchCards.FirstRepairControlsWords()).Contains("What's left") && Plain(BenchCards.HintWords()).Trim() == BenchCards.HelpName,
+            $"{name}: the help key is \"{BenchCards.HelpName}\" on the held card, the first repair's box and the pill alike");
 
         // Every quarter turn, and turned over; at each, the mat's places and the tools in view and clear of the device.
         Places(name, "as it opens", job);
@@ -258,8 +280,8 @@ public sealed class BenchViewProbe : PlayLab
     }
 
     // ---------- T9 and T8 (the feel targets, restated 14 Oct 11:30 with the Producer's call 21) ----------
-    // The device's layout is call 21's (every tool rest at y 0; the phone's old-parts tray at (6, 133), the watch's at (26, 107),
-    // the camera's at (-5, 115)), which Bench 7 writes and Bench 9 frames. Then, as he would see it: the device's share of the
+    // The device's layout is call 21's (every tool rest at y 0; the phone's old-parts tray at (6, 133), the watch's at (0, 107)
+    // with its rest at x -141 since 1 Nov 2026, the camera's at (-5, 115)), which Bench 7 writes and Bench 9 frames. Then, as he would see it: the device's share of the
     // frame's height at the layout view (zoom 0) and at the zoom limit (zoom 1), measured as Bench 9 measures it (the corners
     // of each renderer the bench counts, on screen), and a screw head's width on screen at 1080p at zoom 0 (T8).
     static readonly Dictionary<string, float> FillAtZoom0 = new Dictionary<string, float> { ["phone"] = .34f, ["camera"] = .35f, ["watch"] = .17f };
@@ -401,6 +423,104 @@ public sealed class BenchViewProbe : PlayLab
         Cleanup(device, job);
     }
 
+    // ---------- the upgraded tools on the rest, bought and not bought (2 Nov 2026, Round 2) ----------
+    // His playtest of 1 Nov (N162, F2416): he bought the Magnetic Driver and the Wide Brush twice, and on Day 4 the rest looked
+    // the same. Each tool upgrade's level is a different tool on the rest now (UpgradedToolLook, ToolPickup). With a phone's
+    // close-up open, the levels are set as a save restores them (UpgradeManager.SetLevel): nothing bought, one level of each,
+    // and everything. At each: each tool shows its level's model, lies at home on its seat, is picked and ringed by a box that
+    // holds what it draws; the mat's places and the tools are in view and clear of the HUD's zones and of the device (Places);
+    // nothing on the mat sits on anything else (Overlaps: the wider brush overhangs the rest's edge a little). Bench 11 buys
+    // them through the purchase itself. The levels are put back after (and in Restore).
+    IEnumerator UpgradedRest()
+    {
+        Note("---------- the upgraded tools on the rest ----------");
+        UpgradeManager upgrades = UpgradeManager.Instance;
+        driverUpgrade = upgrades != null && upgrades.Catalogue != null ? upgrades.Catalogue.FirstOrDefault(d => d != null && d.type == UpgradeType.ScrewSpeed) : null;
+        brushUpgrade = upgrades != null && upgrades.Catalogue != null ? upgrades.Catalogue.FirstOrDefault(d => d != null && d.type == UpgradeType.ScrubSpeed) : null;
+        ToolPickup driver = RestTool(ToolType.Screwdriver), brush = RestTool(ToolType.Brush);
+        Check(driverUpgrade != null && brushUpgrade != null && driver != null && brush != null,
+            "upgrades: the Shop sells the Magnetic Driver and the Wide Brush, and the rest holds a modelled driver and brush");
+        if (driverUpgrade == null || brushUpgrade == null || driver == null || brush == null) yield break;
+        driverLevelWas = upgrades.LevelOf(driverUpgrade);
+        brushLevelWas = upgrades.LevelOf(brushUpgrade);
+
+        GameObject device = Make(Phone, out JobBase job);
+        if (device == null || job == null) yield break;
+        carry.TryPickUp(job);
+        PutAce(bench.StandPoint.position, bench.StandPoint.eulerAngles.y);
+        yield return Seconds(.8f);
+        bench.Interact(interactor);
+        yield return Seconds(.6f);
+        view.SetFirstPerson(false);
+        yield return AfterBlend();
+        bool opened = inspector.BeginInspection(job);
+        Check(opened, "upgrades: the close-up opens on a phone");
+        if (!opened) { Cleanup(device, job); yield break; }
+        yield return AfterBlend();
+        yield return Seconds(1.1f);
+
+        var states = new[] { (0, 0, "nothing bought"), (1, 1, "one level of each"), (driverUpgrade.MaxLevel, brushUpgrade.MaxLevel, "everything bought") };
+        for (int s = 0; s < states.Length; s++)
+        {
+            var (driverLevel, brushLevel, label) = states[s];
+            upgrades.SetLevel(driverUpgrade, driverLevel);
+            upgrades.SetLevel(brushUpgrade, brushLevel);
+            yield return Frames(3);
+            ToolShows(driver, driverLevel, label);
+            ToolShows(brush, brushLevel, label);
+            Places("phone", "upgrades, " + label, job);
+            Overlaps("phone, upgrades " + label, job);
+            yield return Photo($"upgrades-{s}-{label.Replace(' ', '-')}");
+        }
+
+        upgrades.SetLevel(driverUpgrade, driverLevelWas);
+        upgrades.SetLevel(brushUpgrade, brushLevelWas);
+        inspector.CancelInspection();
+        yield return AfterBlend();
+        Cleanup(device, job);
+        yield return Frames(3);
+    }
+
+    static ToolPickup RestTool(ToolType type) =>
+        FindObjectsByType<ToolPickup>(FindObjectsInactive.Exclude).FirstOrDefault(t => t != null && t.tool == type && !t.IsStandIn);
+
+    // A tool at a level: its model (its own at 0), at home on its seat, its pick box holding every corner it draws; the brush bends.
+    void ToolShows(ToolPickup tool, int level, string label)
+    {
+        string want = UpgradedToolLook.ModelName(tool.tool, level);
+        Mesh expected = null;
+        bool found = want != null && UpgradedToolLook.TryLoad(want, out expected, out _);
+        Mesh shown = tool.ShownMesh;
+        bool model = want == null ? tool.LookShown == null : found && tool.LookShown == want && shown == expected;
+        Pose home = tool.HomePose;
+        float off = (tool.transform.position - home.position).magnitude, turn = Quaternion.Angle(tool.transform.rotation, home.rotation);
+        bool atHome = !tool.InHand && !tool.Returning && off < .0005f && turn < .5f;
+        Bounds box = tool.RestBox;
+        box.Expand(.004f);
+        bool holds = true;
+        Quaternion unturn = Quaternion.Inverse(tool.transform.rotation);
+        foreach (Renderer r in tool.GetComponentsInChildren<Renderer>())
+        {
+            if (!DeviceBounds.Counts(r) || r.GetComponent<BenchOutlineHull>() != null) continue;
+            MeshFilter filter = r.GetComponent<MeshFilter>();
+            Mesh mesh = r is SkinnedMeshRenderer skinned ? skinned.sharedMesh : filter != null ? filter.sharedMesh : null;
+            if (mesh == null) continue;
+            foreach (Vector3 corner in Corners(mesh.bounds))
+                holds &= box.Contains(unturn * (r.transform.TransformPoint(corner) - tool.transform.position));
+        }
+        Check(model && atHome && holds,
+            $"upgrades, {label}: the {tool.displayName} shows {want ?? "its own model"} ({(shown != null ? shown.name : "no mesh")}" +
+            $"{(model ? "" : found || want == null ? ", NOT that model" : ", its model isn't in Resources/BenchTools: run Bench tools 2")}), " +
+            $"at home on its seat ({off * 1000f:0.00} mm, {turn:0.00}°), picked by a box {box.size.x * 1000f - 8f:0.0} mm across that " +
+            $"{(holds ? "holds" : "does NOT hold")} what it draws");
+        if (tool.tool == ToolType.Brush) Check(tool.BendKeyFound, $"upgrades, {label}: the brush it shows bends (its Bend key)");
+    }
+
+    static IEnumerable<Vector3> Corners(Bounds b)
+    {
+        for (int i = 0; i < 8; i++) yield return b.center + Vector3.Scale(b.extents, Sign(i));
+    }
+
     void Cleanup(GameObject device, JobBase job)
     {
         if (inspector.IsHoldingItem) inspector.CancelInspection();
@@ -478,6 +598,169 @@ public sealed class BenchViewProbe : PlayLab
         foreach (RaycastHit hit in Physics.RaycastAll(from, to / length, length - .002f, ~0, QueryTriggerInteraction.Ignore))
             if (hit.collider != null && hit.collider.transform.IsChildOf(job.transform)) return true;
         return false;
+    }
+
+    // ---------- nothing on the mat sits on anything else (1 Nov 2026; the header) ----------
+    // As its close-up opens, the layout's pieces where BenchStage put them for this device: the old-parts tray (its drawn
+    // meshes), the new-part pad (Art's 80 x 166 mm, x 90..170, y -82..84, about its Pad_Large empty), the tool rest (its drawn
+    // meshes, the tools on it included) and the device as it lies (each of its colliders: its solids, not its straps or its
+    // tag). In plan, on the mat (mm), no two overlap by more than half a millimetre; on screen, the tray's box and the pad's
+    // don't touch (what he saw: the tray's corner on the pad). Each pair's gap is reported.
+    const float OverlapSlackMm = .5f;
+    static readonly Rect PadArt = Rect.MinMaxRect(90f, -82f, 170f, 84f);
+    static readonly Vector2 PadLargeArt = new Vector2(130f, 0f);
+
+    void Overlaps(string name, JobBase job)
+    {
+        BenchStage stage = BenchStage.Instance;
+        Camera cam = Camera.main;
+        if (stage == null || cam == null) { Check(false, $"{name}: the stage and the camera are there to measure the layout"); return; }
+        var trayCorners = DrawnCorners(stage.scrapTray);
+        var restCorners = DrawnCorners(stage.toolRest);
+        Vector2 padAt = stage.padLarge != null ? stage.WorldToMat(stage.padLarge.position) : PadLargeArt;
+        Rect pad = new Rect(PadArt.position + (padAt - PadLargeArt), PadArt.size);
+        var padCorners = new List<Vector3>();
+        foreach (Vector2 c in new[] { new Vector2(pad.xMin, pad.yMin), new Vector2(pad.xMax, pad.yMin), new Vector2(pad.xMin, pad.yMax), new Vector2(pad.xMax, pad.yMax) })
+            padCorners.Add(stage.MatToWorld(c, BenchStage.MatTop + .0003f));
+        if (trayCorners.Count == 0 || restCorners.Count == 0)
+        {
+            Check(false, $"{name}: the old-parts tray and the tool rest are drawn, to measure ({trayCorners.Count / 8} tray mesh(es), {restCorners.Count / 8} rest mesh(es))");
+            return;
+        }
+        Rect tray = PlanOf(stage, trayCorners), rest = PlanOf(stage, restCorners);
+        var solids = new List<Rect>();
+        foreach (List<Vector3> box in SolidBoxes(job)) solids.Add(PlanOf(stage, box));
+
+        var over = new List<string>();
+        var gaps = new List<string>();
+        void Pair(string a, Rect ra, string b, Rect rb)
+        {
+            float g = PlanGap(ra, rb, out float ox, out float oy);
+            if (ox > OverlapSlackMm && oy > OverlapSlackMm) over.Add($"{a} on {b} ({ox:0} x {oy:0} mm)");
+            else gaps.Add($"{a} - {b} {g:0.0} mm");
+        }
+        Pair("the tray", tray, "the new-part pad", pad);
+        Pair("the tray", tray, "the tool rest", rest);
+        Pair("the tool rest", rest, "the new-part pad", pad);
+        // The device: its nearest solid to each piece (one overlapping solid is enough to fail).
+        foreach (var (what, piece) in new[] { ("the tray", tray), ("the new-part pad", pad), ("the tool rest", rest) })
+        {
+            float best = float.PositiveInfinity, worstX = 0f, worstY = 0f;
+            bool on = false;
+            foreach (Rect s in solids)
+            {
+                float g = PlanGap(s, piece, out float ox, out float oy);
+                if (ox > OverlapSlackMm && oy > OverlapSlackMm) { on = true; worstX = Mathf.Max(worstX, ox); worstY = Mathf.Max(worstY, oy); }
+                best = Mathf.Min(best, g);
+            }
+            if (on) over.Add($"the {name} on {what} ({worstX:0} x {worstY:0} mm)");
+            else if (solids.Count > 0) gaps.Add($"the {name} - {what} {best:0.0} mm");
+        }
+        BenchLayout layout = DeviceDefinition.LayoutOf(job);
+        Check(over.Count == 0 && solids.Count > 0,
+            $"{name}: in plan the tray at ({layout.scrapTray.x:0}, {layout.scrapTray.y:0}), the new-part pad, the tool rest at ({layout.toolRestCentreX:0}, {layout.toolRestCentreY:0}) " +
+            $"and the {name} as it lies ({solids.Count} solid(s)) are clear of each other" +
+            (over.Count > 0 ? ": " + string.Join("; ", over) + (BenchLayout.ForKind(Kind(name)).SamePlaceAs(layout) ? "" : " (its prefab isn't on today's layout: run Bench 7, which writes it)") : "") +
+            $" [{string.Join("; ", gaps)}]");
+
+        // As the camera sees it: the tray's box on screen and the pad's.
+        Rect trayPx = ScreenBox(cam, trayCorners), padPx = ScreenBox(cam, padCorners);
+        bool touch = trayPx.Overlaps(padPx);
+        float gapX = Mathf.Max(padPx.xMin - trayPx.xMax, trayPx.xMin - padPx.xMax), gapY = Mathf.Max(padPx.yMin - trayPx.yMax, trayPx.yMin - padPx.yMax);
+        Check(!touch, $"{name}: on screen the tray's box ({Px(trayPx)}) doesn't touch the new-part pad's ({Px(padPx)}; {Mathf.Max(gapX, gapY):0} px apart)");
+    }
+
+    // The device's kind for its layout preset, from this check's own names.
+    static string Kind(string name) => name.StartsWith("watch") ? "watch" : name.StartsWith("grace-camera") ? "camera" : "phone";
+
+    // How far apart two boxes are on the mat (mm; negative inside each other), and how much they overlap along x and y.
+    static float PlanGap(Rect a, Rect b, out float ox, out float oy)
+    {
+        ox = Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin);
+        oy = Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin);
+        return Mathf.Max(-ox, -oy);
+    }
+
+    // Each drawn mesh under a piece of the stage: the 8 corners of its own box, turned with it (Bench 9's measure). Not an
+    // outline's hull, particles, lines, sprites or words.
+    static List<Vector3> DrawnCorners(Transform root)
+    {
+        var corners = new List<Vector3>();
+        if (root == null) return corners;
+        foreach (Renderer r in root.GetComponentsInChildren<Renderer>())
+        {
+            if (!r.enabled || r is ParticleSystemRenderer || r is LineRenderer || r is TrailRenderer || r is SpriteRenderer) continue;
+            if (r.GetComponent<BenchOutlineHull>() != null || r.GetComponent<TMPro.TMP_Text>() != null) continue;
+            Mesh mesh = r is SkinnedMeshRenderer skinned ? skinned.sharedMesh : r.GetComponent<MeshFilter>() != null ? r.GetComponent<MeshFilter>().sharedMesh : null;
+            if (mesh == null) continue;
+            AddCorners(mesh.bounds, r.transform, corners);
+        }
+        return corners;
+    }
+
+    // The device's solids as it lies: each enabled, solid collider (not a trigger, not under its job tag, not a loose piece
+    // of it), the 8 corners of its own box. Straps and other soft parts have none, so they never count.
+    static List<List<Vector3>> SolidBoxes(JobBase job)
+    {
+        var boxes = new List<List<Vector3>>();
+        foreach (Collider c in job.GetComponentsInChildren<Collider>())
+        {
+            if (!c.enabled || c.isTrigger || c.GetComponentInParent<JobMarker>(true) != null || c.GetComponentInParent<LoosePart>() != null) continue;
+            var corners = new List<Vector3>();
+            switch (c)
+            {
+                case BoxCollider box: AddCorners(new Bounds(box.center, box.size), c.transform, corners); break;
+                case SphereCollider ball: AddCorners(new Bounds(ball.center, Vector3.one * ball.radius * 2f), c.transform, corners); break;
+                case CapsuleCollider capsule:
+                {
+                    Vector3 size = Vector3.one * capsule.radius * 2f;
+                    size[Mathf.Clamp(capsule.direction, 0, 2)] = Mathf.Max(capsule.height, capsule.radius * 2f);
+                    AddCorners(new Bounds(capsule.center, size), c.transform, corners);
+                    break;
+                }
+                case MeshCollider meshCollider when meshCollider.sharedMesh != null: AddCorners(meshCollider.sharedMesh.bounds, c.transform, corners); break;
+                default:
+                {
+                    Bounds w = c.bounds;
+                    for (int i = 0; i < 8; i++) corners.Add(w.center + Vector3.Scale(w.extents, Sign(i)));
+                    break;
+                }
+            }
+            boxes.Add(corners);
+        }
+        return boxes;
+    }
+
+    static void AddCorners(Bounds local, Transform t, List<Vector3> into)
+    {
+        for (int i = 0; i < 8; i++) into.Add(t.TransformPoint(local.center + Vector3.Scale(local.extents, Sign(i))));
+    }
+
+    static Vector3 Sign(int i) => new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f);
+
+    // World points as one box on the mat, in Art's millimetres.
+    static Rect PlanOf(BenchStage stage, List<Vector3> points)
+    {
+        float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
+        foreach (Vector3 p in points)
+        {
+            Vector2 mm = stage.WorldToMat(p);
+            x0 = Mathf.Min(x0, mm.x); y0 = Mathf.Min(y0, mm.y); x1 = Mathf.Max(x1, mm.x); y1 = Mathf.Max(y1, mm.y);
+        }
+        return points.Count == 0 ? default : Rect.MinMaxRect(x0, y0, x1, y1);
+    }
+
+    // World points as one box on the screen, in pixels (those in front of the camera).
+    static Rect ScreenBox(Camera cam, List<Vector3> points)
+    {
+        float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
+        foreach (Vector3 p in points)
+        {
+            Vector3 s = cam.WorldToScreenPoint(p);
+            if (s.z <= 0f) continue;
+            x0 = Mathf.Min(x0, s.x); y0 = Mathf.Min(y0, s.y); x1 = Mathf.Max(x1, s.x); y1 = Mathf.Max(y1, s.y);
+        }
+        return x1 < x0 ? default : Rect.MinMaxRect(x0, y0, x1, y1);
     }
 
     // Anything of a device drawn on screen (its solid parts' corners).
@@ -588,6 +871,12 @@ public sealed class BenchViewProbe : PlayLab
     {
         PadRelease();
         if (swapTouched) GameSettings.SwapBenchSticks = swapWas;   // the player's setting, never the check's
+        // The upgrades' levels as the check found them (UpgradedRest).
+        if (UpgradeManager.Instance != null)
+        {
+            if (driverUpgrade != null && driverLevelWas >= 0) UpgradeManager.Instance.SetLevel(driverUpgrade, driverLevelWas);
+            if (brushUpgrade != null && brushLevelWas >= 0) UpgradeManager.Instance.SetLevel(brushUpgrade, brushLevelWas);
+        }
         if (inspector != null && inspector.IsHoldingItem) inspector.CancelInspection();
         foreach (GameObject g in made)
             if (g != null)

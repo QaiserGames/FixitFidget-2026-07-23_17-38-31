@@ -19,7 +19,9 @@ using UnityEngine;
 //   2. a drink served to each of them in turn: how they react (NpcBeats), and how many different reactions the room shows;
 //   3. paying: "+$6" and "+$3 tip" over one of them;
 //   4. the money in the corner counting up when the till takes $25 (ShopUI), and landing on the till's sum;
-//   5. handing over: a cup flies from Ace to one of them and pops into their hands;
+//   5. handing over: a cup flies from Ace to one of them and pops into their hands; and (his playtest of 1 Nov 2026, the
+//      magenta phone) a real phone with its screen woken, handed over and destroyed at once as the café does: its copy draws
+//      every material it has, all the way (none missing, none the phone's own lit one);
 //   6. a repair done: the one ending (playtest 4, 10 Oct), "Fixed! · Perfect" on its dark plate with the big sparkle,
 //      counted once, its contrast measured (the playtesters: pale green on the freshly lit white screen); and the quiet
 //      "Back together · Good" a device closed up with faults left gets instead (no sparkle, not an ending);
@@ -28,7 +30,8 @@ using UnityEngine;
 //   8. the forgiving bench (14 Oct; systems-forgiving-bench.md §6): the four repairs of the clumsy-hand lab (Grace's camera
 //      clean and swap, the phone's screen, the watch's seized movement) done at the bench by the check's hand, each piece
 //      waited for until it has landed: each ends once, face up, "Fixed! · Perfect" (Juice.OnFixed once for each), and the
-//      fresh part laid on its pad as the close-up opens pops no "New part" word any more (the pad and the glow say it);
+//      fresh part laid on its pad as the close-up opens pops no "New part" word any more (the pad and the glow say it); and
+//      when the close-up closes its words go with it (1 Nov 2026: "Fixed! · Perfect" hung over the café after he stepped back);
 // and nothing logs an error the whole time. A photo for each and report.txt go to Logs/Juice/juice-check-<time>/. Nothing is
 // saved in the scene; the lab save is the only file written (by the game). The view goes back where it was at the end.
 // ---------------------------------------------------------------------------
@@ -209,12 +212,14 @@ public sealed class JuiceCheck : MonoBehaviour
         yield return Photo("30-paying");
         yield return Seconds(1.2f);
 
-        // ---------- 4. the money in the corner: today's takings, as a cash stack (playtest 3, session 3) ----------
+        // ---------- 4. the money in the corner: the till, as the jar (playtest 3, session 3; 2 Nov 2026: the till, today under it) ----------
         HudCorners corners = HudCorners.Instance;
-        Check(corners != null && corners.Showing, "the HUD's corners are on screen (today's takings top right)");
+        Check(corners != null && corners.Showing, "the HUD's corners are on screen (the till top right)");
         if (corners != null && DayClock.Instance != null)
         {
-            int before = DayClock.Instance.Earned;
+            // 2 Nov 2026 (Round 2: one money object, one meaning): the figure and the jar's fill are the till (this save: $600);
+            // "today +$X" under it counts with it.
+            int before = ShopEconomy.Instance.Money;
             int edgesBefore = corners.EdgesShown;
             // As a customer paying does: the till and today's takings both go up.
             ShopEconomy.Instance.AddMoney(25);
@@ -225,13 +230,14 @@ public sealed class JuiceCheck : MonoBehaviour
             yield return Photo("40-money-counting-up");
             yield return Seconds(.9f);
             string end = corners.TakingsShown;
-            int today = DayClock.Instance.Earned;
-            Check(end == "$" + today, $"today's takings counted up from ${before} and landed on the day's sum ({end}; today ${today})");
-            Check(punch > 1.01f || mid != "$" + before && mid != "$" + today,
+            int till = ShopEconomy.Instance.Money, today = DayClock.Instance.Earned;
+            Check(end == "$" + till && corners.TodayShown == HudMoney.TodayWords(today),
+                $"the till counted up from ${before} and landed on ${till} ({end}), \"{corners.TodayShown}\" under it (today ${today})");
+            Check(punch > 1.01f || mid != "$" + before && mid != "$" + till,
                 $"...moving on the way: {mid} at 0.18 s, {punch:0.00} times its size");
-            Check(corners.BillShowing, "a bill lies on top of the stack once there's money today");
-            Check(corners.EdgesShown == Mathf.Min(10, today / 24) && corners.EdgesShown >= edgesBefore,
-                $"the stack grows by the day's takings: {corners.EdgesShown} edge(s) under the bill for ${today} (one per $24, ten at most)");
+            Check(corners.BillShowing, "a bill lies on top of the stack once there's money in the till");
+            Check(corners.EdgesShown == Mathf.Min(10, till / 24) && corners.EdgesShown >= edgesBefore,
+                $"the jar is the till's: {corners.EdgesShown} step(s) for ${till} (one per $24, ten at most)");
             Check(!string.IsNullOrEmpty(corners.SignWord) && corners.ClockLine.Contains(Weekdays.Label(DayClock.Instance.Day)),
                 $"the sign reads {corners.SignWord}, and under it \"{corners.ClockLine}\"");
         }
@@ -257,6 +263,8 @@ public sealed class JuiceCheck : MonoBehaviour
         yield return Photo("50-handing-over");
         yield return Seconds(.45f);
         Check(GameObject.Find("Handed over (Juice check cup)") == null, "...and popped into their hands (the copy's gone)");
+        // 5b (1 Nov 2026): a real phone whose screen has woken, handed back the café's way.
+        yield return HandBackAWokenPhone(ace, to);
 
         // ---------- 6. a repair done: the one ending (playtest 4), as the bench makes it ----------
         Vector3 bench = ace.transform.position + Flat(ace.transform.forward).normalized * .7f + Vector3.up * .15f;
@@ -309,6 +317,64 @@ public sealed class JuiceCheck : MonoBehaviour
         yield return BenchEndings(ace);
 
         Check(errors == 0, errors == 0 ? "nothing logged an error the whole time" : $"{errors} error(s) logged: {string.Join(" | ", errorLines)}");
+    }
+
+    // 5b. HANDING BACK A WOKEN PHONE (his playtest of 1 Nov 2026, N136 at 32:44: "There was like a slight pink to it"; the
+    // verifier's r0902: Omar's phone, eight frames, 0.27 s). The copy that flies to the customer shared the phone's materials,
+    // and the woken screen's own material (DeviceWake) was destroyed with the phone straight after: the copy drew it magenta.
+    // The cup above never had a woken screen, so nothing looked. Here a real phone, its screen lit, is handed over and destroyed
+    // in the same frame, as the café does (CustomerBrain.CompleteRepair, then PlayerCarry.Consume): every frame of the copy's
+    // flight, every material it draws with is there, and none of them is the phone's own lit one.
+    IEnumerator HandBackAWokenPhone(PlayerMovement ace, Transform to)
+    {
+        GameObject prefab = null;
+#if UNITY_EDITOR
+        prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/AssetsPrefabs/PhoneRepair.prefab");
+#endif
+        if (prefab == null) { Note("handing back a woken phone: no phone prefab on this build: left out"); yield break; }
+        Transform target = to != null ? to : ace.transform;
+        string targetName = target.name;
+        Vector3 from = ace.transform.position + Flat(ace.transform.forward).normalized * .45f + Vector3.up * .9f;
+        GameObject phone = Instantiate(prefab, from, Quaternion.identity);
+        phone.name = "Juice check phone";
+        var definition = phone.GetComponent<DeviceDefinition>();
+        DeviceWake wake = phone.GetComponent<DeviceWake>();
+        if (definition == null || wake == null) { Check(false, "handing back a woken phone: the phone has a definition and a wake"); Destroy(phone); yield break; }
+        // A fault that leaves its working glass on (the cracked screen's fault swaps it out): the glass is what lights.
+        int fault = definition.faults != null ? Array.FindIndex(definition.faults, f => f != null && f.type != FaultType.Mechanical) : -1;
+        if (fault >= 0) definition.ApplyFault(fault);
+        yield return null;
+        wake.Play();
+        float until = Time.realtimeSinceStartup + 2f;
+        while (wake.LitScreen == null && Time.realtimeSinceStartup < until) yield return null;
+        yield return Seconds(.9f);   // the boot's beat and the glow's fade-up (0.25 + 0.55 s)
+        Renderer lit = wake.LitScreen;
+        Material litMaterial = lit != null ? lit.sharedMaterial : null;
+        Check(lit != null && litMaterial != null, $"handing back a woken phone: its screen wakes and lights ({(lit != null ? lit.name : "nothing lit")})");
+        if (lit == null || litMaterial == null) { Destroy(phone); yield break; }
+
+        Juice.HandOver(phone, target);
+        Destroy(phone);   // the copy makes the trip; the phone goes at once, and its wake's lit material with it
+        int frames = 0, missing = 0, shared = 0;
+        string firstMissing = "";
+        until = Time.realtimeSinceStartup + 1.5f;
+        while (Time.realtimeSinceStartup < until)
+        {
+            yield return null;
+            GameObject ghost = GameObject.Find("Handed over (Juice check phone)");
+            if (ghost == null) { if (frames > 0) break; continue; }
+            frames++;
+            foreach (MeshRenderer r in ghost.GetComponentsInChildren<MeshRenderer>())
+                foreach (Material m in r.sharedMaterials)
+                {
+                    if (m == null) { missing++; if (firstMissing.Length == 0) firstMissing = r.name; }
+                    else if (ReferenceEquals(m, litMaterial)) shared++;
+                }
+            if (frames == 3) yield return Photo("51-handing-back-a-woken-phone");
+        }
+        Check(frames > 0 && missing == 0 && shared == 0,
+            $"handing back a woken phone: its copy flew {frames} frame(s) to {targetName}, drawing every material it has " +
+            $"({missing} missing{(missing > 0 ? ", first on " + firstMissing : "")}; {shared} shared with the destroyed phone): no magenta");
     }
 
     // The clumsy-hand lab's four repairs, done at the bench by the check's hand (each part's own Activate, each spot's whole-spot
@@ -374,7 +440,13 @@ public sealed class JuiceCheck : MonoBehaviour
                 Check(job.IsFinished && Juice.PerfectPays(null, Mathf.RoundToInt(job.Payout * JobBase.PayMultiplier(JobGrade.Perfect)), job) == "",
                     $"{what}: fixed to Perfect, the pay pop adds nothing (19 Oct)");
                 yield return Photo("80-bench-ending-" + new string(what.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant());
+                // 1 Nov 2026 (F1154 at 19:37, F2073 at 35:05: "Fixed! · Perfect" stayed up over the café after he stepped back):
+                // the close-up's words go with it, the frame it closes.
+                int wordsUp = Juice.BenchWordsUp;
                 inspector.CancelInspection();
+                yield return null;
+                Check(wordsUp >= 1 && Juice.BenchWordsUp == 0,
+                    $"{what}: the close-up closed, its words go with it ({wordsUp} up in it, {Juice.BenchWordsUp} after; they hung over the café for 2.1 s)");
                 yield return Seconds(.6f);
                 foreach (DropSpot spot in FindObjectsByType<DropSpot>()) spot.Release(job);
                 Destroy(device);

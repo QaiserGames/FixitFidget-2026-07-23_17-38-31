@@ -71,6 +71,9 @@ public sealed class ConversationReply
 //   * From the overhead view it comes down to just behind Ace's shoulder (Shoulder Offset), and Ace is drawn in the shot,
 //     turned to face them (CafeViewMode.TalkingOverShoulder, AceBody). With no room behind him for it (a wall, a shelf), it is
 //     seen from his eyes instead.
+//   * 1 Nov 2026 (his answer a2: straight after a talk a zoom "lags or freezes for a moment"): when it ends, the view hands
+//     back over CafeViewMode.HandBackBlend (straight out of the talk, easing into his view, 0.5 s), no longer the brain's
+//     ease-in-out 0.75 s, whose slow start hid the first fifth of a second of whatever he did next.
 // ---------------------------------------------------------------------------
 public class ConversationController : MonoBehaviour
 {
@@ -255,8 +258,14 @@ public class ConversationController : MonoBehaviour
 
         if (conversationCam != null)
         {
+            // 1 Nov 2026 (his answer a2: straight after a talk a zoom "lags or freezes for a moment"): the hand-back to his view
+            // goes over the view's Hand Back Blend, straight out of the talk (it was the brain's ease-in-out, 0.75 s, whose slow
+            // start hid the first fifth of a second of his zoom or look). Only when this camera had the screen.
+            bool hadTheScreen = conversationCam.Priority > 0;
             conversationCam.Priority = 0;
             conversationCam.Target.TrackingTarget = null;
+            if (view == null) view = GetComponent<CafeViewMode>();
+            if (hadTheScreen && view != null) view.HandBackFromTalk("the counter talk");
         }
 
         if (ui != null) ui.Hide();

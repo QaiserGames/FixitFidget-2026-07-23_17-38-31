@@ -2051,9 +2051,9 @@ MonoBehaviour:
   realSize: 1
   benchLayout:
     rest: {x: -20, y: 0}
-    toolRestCentreX: -115
+    toolRestCentreX: -141
     toolRestCentreY: 0
-    scrapTray: {x: 26, y: 107}
+    scrapTray: {x: 0, y: 107}
     cameraAim: {x: 0, y: -27}
     cameraDistance: 0.445
     closeAim: {x: -12, y: 4}

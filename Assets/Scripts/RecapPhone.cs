@@ -13,7 +13,8 @@ using Object = UnityEngine.Object;
 // THE RECAP AS ACE'S PHONE (claude/playtest-2-plan.md §4.3 and §9: the second playtest's note 5)
 //
 // At closing Ace checks the phone, instead of reading three columns of text. It opens on one screen (playtest 3,
-// 6 Oct 2026, claude/playtest-3-notes-and-plan.md §5.3: "WAYYY too many words"), with four apps behind a tap:
+// 6 Oct 2026, claude/playtest-3-notes-and-plan.md §5.3: "WAYYY too many words"), with four apps behind a tap. (Since
+// 2 Nov 2026 that screen is a home screen with the apps on it, and no "More": THE HOME SCREEN, at the end of this header.)
 //
 //   Tonight    the closing screen, no scrolling, no tab bar: the day and its takings (counting up), the café's stars
 //              (and a new one, or how much is still needed for the first), how many reviews and what they did; the
@@ -91,9 +92,10 @@ using Object = UnityEngine.Object;
 // by PausePhone, is the pause: Esc (or Start) when nothing else is open brings it up and holds the game still. It is
 // this phone in another mode, so it looks, scrolls and steers the same, with fewer apps:
 //
-//   Today      (by day; the Reviews tab, renamed) today so far on the dark card: the takings, what's in the till (the
-//              HUD shows only today's), the café's stars (and what's still needed for the first, today's reviews counted
-//              in) and the time; then the reviews as they come in (the reputation's live cards), newest first.
+//   Today      (by day; the Reviews tab, renamed) today so far on the dark card: the till big and "today +$X" under it
+//              (since 2 Nov 2026 the HUD's jar's words: one money object, one meaning; until then the takings big and the
+//              till in a row), the café's stars (and what's still needed for the first, today's reviews counted in) and the
+//              time; then the reviews as they come in (the reputation's live cards), newest first.
 //   Notes      the notebook, as at closing.
 //   Settings   sound, controls (the bench's sticks among them), the morning (the day intro: Full, Short or Off) and the
 //              picture (GameSettings), and Quit, which says plainly that the day so far isn't kept.
@@ -125,13 +127,59 @@ using Object = UnityEngine.Object;
 //     slides across as its colour turns, with the tap.
 // Settled says that nothing on the phone moves (the takings' count-up and the split's landing keep their own flags): the labs wait
 // for it before they read a position, a size or a colour, or take a photo. MotionScale slows it all down for a lab's photo.
+//
+// ONE PERSON, ONE PICTURE (1 Nov 2026, his playtest, N104, 25:13: "Why does Grace have an icon and then on top Grace doesn't
+// have an icon?"). Day 2's Tonight showed Grace's review under a red lettered disc and her notebook line, just below it, under
+// her picture: two rules for one person on one screen (reviews drew Avatar; the notebook NotePhotos). One rule now (Face): a
+// person who has a picture of their own (NoteSubjects' people: Grace, the Officer, the man at the bins) wears it on every line
+// of the phone, reviews included; the lettered disc is for everyone else (the walk-ins, a regular with no picture yet). His
+// friend's portraits (N051) will come in through the same pictures (NotePhotos: a PNG named after the person's key). Tonight's
+// notebook line too (the recap lab, 1 Nov): beside "Grace" it wore the newest fact's subject (Barnaby's picture on a day the
+// fact was his), so it now wears the person's picture, as their review line and their row in Notes do (NotebookLine).
+//
+// THE HOME SCREEN (2 Nov 2026, Round 2; his decisions D6 and D11 after the 1 Nov playtest, which reverse the 6 Oct one-screen
+// rule). His words: "It needs to show everything right when you open the phone. It needs to say one, two, three, how many
+// stars? It needs to bounce with juice" (N047); "Me as a player, I'm just gonna spam X to just get through things, and I'm not
+// gonna know that I could be able to franchise" (N048); "So we'll press More, which I don't like" (N049); and "I want the player
+// to know what to do, but I don't want to hold their hand entirely" (N153). Show everything as pictures, not sentences:
+//   Tonight    the day's money on the dark card (counting up, as before, and landing the moment it reaches the day's figure),
+//              what it was made of and tomorrow's line; then the STAR BAR, the café's five stars along one bar with the
+//              second café at its end (his D11: the goal as a picture), "31 / 80 reputation" under it and "New star!" on the
+//              day one lands (the bar fills with today's reputation as the money counts; a new star pops as it lands; the card
+//              opens Franchise); then the three review cards; then the DOCK, five app tiles with badges: Reviews, Franchise
+//              (a star the day a star lands), Shop ("!" while cups or beans are low), Notes (how many facts are new), and the
+//              Café, which opens Arrange the café (N048: "that I could be able to upgrade or increase whatever I want with
+//              furniture"; its "!" says Day 1's first table waits, which was the Shop's until now); Close up below them. No
+//              notebook line, no low-stock line and no More: the badges say those. On the first evening Franchise and Shop
+//              hop once as the money lands (N047's "bounce"; once, so the hand isn't held). The dock is the phone's own, like
+//              the tab bar: it never scrolls away, whatever the evening holds. The tab bar keeps Tonight, Reviews, Franchise,
+//              Shop and Notes, so the keys and the pad's shoulders do what they did (1-5, Q/E, LB/RB); the Café is a tile,
+//              not a tab, and is last on the dock so 2-5 still match the first four tiles. The Reviews tab is a speech bubble
+//              now: stars only ever mean the café's (playtest 4's rule), and the star bar is the café's.
+//   Franchise  a picture (D11): Ace's café, the second Ace's greyed beside it, the five stars between them, and one line, "Five
+//              stars, and HQ backs a second Ace's across town."; the bar's numbers under it. HQ's requests, the stars'
+//              names and "With a fee to save for" are gone ("I'm clueless what that part means", N053; "22 to go" read as
+//              days, N053a; the mortgage stays story, no bill). The day's lesson moved to Reviews, under its bars.
+//   Shop       the thrift card says why (his N106, "I don't understand why we're doing this"): "Junk Ace fixes and sells. Junk
+//              pays the mortgage."; the restock is two packs (N056, ShopInventory's header): "A sleeve of 20 cups" for $12 and
+//              "A 1 kg bag of beans" for $18, each its own button.
+//   Notes      opened on a person (N155: "this is just word vomit... I'm not reading all this as a player"): what has lapsed is
+//              left out and a fact said twice shows once (NotebookEntries' tables), the rest by kind, where they live first,
+//              then when, what they own, what they said, who they are to someone, Ace's secrets, newest first in each, each
+//              with its kind's chip (the night page's marks). Three are shown and the rest fold behind "4 more"; today's are
+//              never folded (the row said "1 new").
+// The words on the home (everything but the review cards, the dock's names too) still count against the closing screen's
+// budget (WordBudget.ClosingScreen, with the split's and the thrift lines' own room), and RecapPhoneCheck reads the star bar's
+// numbers from ReputationRules.StarThresholds, never copies them.
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public sealed class RecapPhone : MonoBehaviour
 {
-    public enum App { Tonight, Reviews, Franchise, Shop, Notes, Settings }
-    public static readonly string[] AppNames = { "Tonight", "Reviews", "Franchise", "Shop", "Notes", "Settings" };
-    public const int Apps = 6;
+    // 2 Nov 2026 (THE HOME SCREEN): the Café is the home's fifth tile, Arrange the café; it is not a tab (it opens Arrange, which
+    // puts the phone away), so it comes last and nothing that walks the tab bar ever lands on it.
+    public enum App { Tonight, Reviews, Franchise, Shop, Notes, Settings, Cafe }
+    public static readonly string[] AppNames = { "Tonight", "Reviews", "Franchise", "Shop", "Notes", "Settings", "Café" };
+    public const int Apps = 7;
 
     /// <summary>What this phone is for: the closing recap, or the pause by day or at night (PausePhone).</summary>
     public enum Mode { Recap, Pause, NightPause }
@@ -144,6 +192,19 @@ public sealed class RecapPhone : MonoBehaviour
     App[] Visible => Kind == Mode.Recap ? RecapApps : Kind == Mode.Pause ? DayPauseApps : NightPauseApps;
     /// <summary>The apps on the tab bar now, in order.</summary>
     public IReadOnlyList<App> VisibleApps => Visible;
+    // The home's dock (2 Nov 2026), in order: the tab bar's four after Tonight, then the Café (in a scene with a café to arrange).
+    static readonly App[] HomeApps = { App.Reviews, App.Franchise, App.Shop, App.Notes, App.Cafe };
+    /// <summary>The tiles on Tonight's dock now, in order (the Café only where there is a café layout to arrange).</summary>
+    public IReadOnlyList<App> DockApps
+    {
+        get
+        {
+            var shown = new List<App>(HomeApps.Length);
+            foreach (App app in HomeApps) if (app != App.Cafe || CafeOnDock) shown.Add(app);
+            return shown;
+        }
+    }
+    static bool CafeOnDock => CafeLayout.Instance != null && ArrangeMode.Instance != null;
     /// <summary>An app's name on its tab: the Reviews app is "Today" on the phone by day.</summary>
     public string LabelOf(App app) => Kind != Mode.Recap && app == App.Reviews ? "Today" : AppNames[(int)app];
 
@@ -166,6 +227,9 @@ public sealed class RecapPhone : MonoBehaviour
         ButtonOff = Hex(0xe6dfd6), Bezel = Hex(0x111111), DarkText = UiSkin.BandText, DarkFaint = UiSkin.BandFaint,
         DarkLine = UiSkin.BandLine, IconBox = Hex(0xf3ede6), Cream = Hex(0xe9dfd3), SaveFailed = Hex(0xffb3a7);
     const string FaintHex = "#6B645C", AccentHex = "#944915";
+    // 2 Nov 2026 (THE HOME SCREEN): the dock's panel, a shade under the screen's paper; a star still to come on the star bar
+    // (white with a warm grey edge, 2.3:1 against the card: a shape, not words); the bar's track is the skin's.
+    static readonly Color DockPanel = Hex(0xebe3d9), StarToCome = Hex(0xbdb2a5), StarEdge = UiSkin.GoldInk;
 
     // 20 OCT 2026 (Review 2's first full gather, the phone's own photos): words in a colour were still faint on their pale
     // chips. Orange on peach was 2.9:1 ("Low on beans", "+2 reputation", "Let down", "Lv.1"), the grey of a tab that isn't
@@ -201,6 +265,11 @@ public sealed class RecapPhone : MonoBehaviour
     const float PhoneWidth = 620f, PhoneHeight = 990f, BezelWidth = 14f;
     const float DisplayWidth = PhoneWidth - 2f * BezelWidth, DisplayHeight = PhoneHeight - 2f * BezelWidth;
     const float StatusHeight = 54f, TabsHeight = 76f, CloseHeight = 56f, CloseGap = 10f;
+    // 2 Nov 2026 (THE HOME SCREEN): the dock over Close up on Tonight: a 64-unit tile a cell, its name under it (20 px), a badge
+    // on its corner. Five cells across the content's width are 111 units each: "Franchise" at 20 px bold is about 85.
+    const float DockHeight = 100f, DockGap = 6f, TileSize = 64f, TileTop = 6f;
+    const float HopHeight = 14f, HopSeconds = .2f, HopStagger = .07f;   // the first evening's hop: under the phone's 0.2 s rule
+    const float BadgeSize = 26f, BadgeRim = 2.5f;
     const float Pad = 18f;                                     // the apps' side margin
     const float ContentWidth = DisplayWidth - 2f * Pad;        // a card's width
     const float CardPadX = 16f, CardGap = 10f;
@@ -214,7 +283,7 @@ public sealed class RecapPhone : MonoBehaviour
     const float TypeTab = 20f;      // the tab bar's names (each under its icon)
     const float TypeBadge = 20f;    // a badge's "2" or "!"
     const float TypeButton = 26f;   // Close up for the night / Back to work
-    const float TypeLead = 28f;     // the café's level under its stars
+    // (TypeLead, 28: the café's level under its stars on Franchise, went with the level's name on 2 Nov 2026: the picture.)
     const float TypeTitle = 32f;    // an app's title
     const float ScrollSpeed = 1100f;                           // keys and the right stick, per second
     const float Unbounded = 100000f;
@@ -260,11 +329,20 @@ public sealed class RecapPhone : MonoBehaviour
     public string OpenPerson { get; private set; } = "";
 
     // What the phone showed when it was last built (for the checks and reports).
-    public bool FranchiseDot { get; private set; }
+    /// <summary>A star landed today: Franchise wears a star (the tab and the home's tile; a gold dot until 2 Nov 2026).</summary>
+    public bool FranchiseStar { get; private set; }
     public bool ShopAlert { get; private set; }
-    /// <summary>24 Oct 2026 (Furniture): Day 1's evening, nothing bought yet: the Shop's "!" for the first table.</summary>
-    public bool ShopFirstTable { get; private set; }
+    /// <summary>24 Oct 2026 (Furniture): Day 1's evening, nothing bought yet: the first table waits. Its "!" is on the home's Café
+    /// tile since 2 Nov 2026 (it was the Shop's; the Shop's "!" is the stock's alone now, as his D6 says).</summary>
+    public bool FirstTableBadge { get; private set; }
     public int NotesNew { get; private set; }
+    /// <summary>2 Nov 2026: the star bar as last built on Tonight (or Franchise): the stars filled, the share of the bar filled
+    /// (0-1, five even segments, one a star), and its line ("31 / 80 reputation").</summary>
+    public int StarBarStars { get; private set; }
+    public float StarBarShare { get; private set; }
+    public string StarBarLine { get; private set; } = "";
+    /// <summary>2 Nov 2026: how many tiles hopped on the first evening (Franchise and Shop: 2), once that evening.</summary>
+    public int Bounces { get; private set; }
     public int ReviewCardsShown { get; private set; }
     public int Builds { get; private set; }
     /// <summary>Tonight, as last built: its words before the review lines (the budget), the review lines shown, the people listed in Notes.</summary>
@@ -291,7 +369,28 @@ public sealed class RecapPhone : MonoBehaviour
     /// take a photo. (The takings' count-up and the split's landing are words, with their own flags: TakingsCounting,
     /// TonightSplitShown.)</summary>
     public bool Settled => !motions.Running && !ringGliding && !scrollGliding && Mathf.Abs(scrollVelocity) < StickRest && !closing
-                           && !KnobsGliding && (scroll == null || scroll.velocity.sqrMagnitude < 1f);
+                           && !KnobsGliding && (scroll == null || scroll.velocity.sqrMagnitude < 1f)
+                           && !(bounceArmed && Current == App.Tonight);   // 2 Nov: the first evening's hop is still to come
+
+    /// <summary>Fix round 3 (2 Nov 2026), for the checks' reports: what keeps the phone from Settled now, in words ("" when it is
+    /// still): the motions running and how long they have left, the pad's ring gliding, the scroll gliding or coasting under the
+    /// keys or stick, the drop, a switch's knob, the scroll rect's own coasting, the first evening's hop still to come.</summary>
+    public string MovingNow
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (motions.Running) parts.Add($"{motions.Count} motion(s), {MotionLeft:0.00} s left on its clock");
+            if (ringGliding) parts.Add("the pad's ring gliding");
+            if (scrollGliding) parts.Add("the scroll gliding");
+            if (Mathf.Abs(scrollVelocity) >= StickRest) parts.Add($"the keys' or stick's scroll at {scrollVelocity:0} a second");
+            if (closing) parts.Add("dropping away");
+            if (KnobsGliding) parts.Add("a switch's knob");
+            if (scroll != null && scroll.velocity.sqrMagnitude >= 1f) parts.Add($"the scroll rect coasting at {scroll.velocity.magnitude:0} a second");
+            if (bounceArmed && Current == App.Tonight) parts.Add("the first evening's hop still to come");
+            return string.Join(", ", parts);
+        }
+    }
 
     /// <summary>Seconds until the motion running now has ended (0 when nothing moves; the keys' and stick's easing aside), as the
     /// phone schedules it: real time, but for the frame after a build, which counts at most a 60th of a second (Now). An app
@@ -327,6 +426,7 @@ public sealed class RecapPhone : MonoBehaviour
     readonly TMP_Text[] tabLabels = new TMP_Text[Apps];
     readonly GameObject[] badges = new GameObject[Apps];
     readonly TMP_Text[] badgeTexts = new TMP_Text[Apps];
+    readonly Image[] badgeStars = new Image[Apps];   // 2 Nov 2026: the star a badge can show (Franchise, the day a star lands)
     readonly List<Button> contentButtons = new List<Button>();
     readonly Dictionary<Button, string> buttonKeys = new Dictionary<Button, string>();
     readonly List<Object> made = new List<Object>();    // textures and sprites made while playing
@@ -351,7 +451,22 @@ public sealed class RecapPhone : MonoBehaviour
     const float SplitFade = .25f;
     GameObject lastRevealed;
     ReputationLedger preview;   // a made-up day (Fixit Fidget > Reputation > Preview), until the phone closes
-    Sprite rounded, ring, focusRingSprite, circle, star, house, bag, note, tick, cupBody, cupLid, bean, beanCrease, moon, gear;
+    Notebook notesPreview;      // 2 Nov 2026: a made-up notebook (RecapPhoneCheck's Notes page), until the phone closes
+    Sprite rounded, ring, focusRingSprite, circle, star, house, bag, note, tick, cupBody, cupLid, bean, beanCrease, moon, gear, bubble;
+    // 2 Nov 2026 (THE HOME SCREEN). The dock: the phone's own, above Close up on Tonight (like the tab bar in the apps), its tiles
+    // built with Tonight. What each tile's badge says as drawn ("star", "!", "2" or ""), for the checks.
+    RectTransform dock;
+    readonly string[] dockBadges = new string[Apps];
+    // The first evening's hop: due once an evening (NewEvening), armed when Tonight is built on Day 1, run as the money lands.
+    bool bounceDue = true, bounceArmed;
+    readonly List<RectTransform> bounceTiles = new List<RectTransform>(2);
+    // The star bar's fill grows with the money as it counts (from this morning's reputation to tonight's), and the star that
+    // landed today pops as it lands. Both are Tonight's (or Franchise's) last build's.
+    RectTransform barFill, newStar;
+    float barFrom, barTo, barHeight;
+    bool starPopDue;
+    // Notes (2 Nov 2026): whose folded facts are shown too ("" for none: three a person, today's always).
+    string unfoldedPerson = "";
 
     // The motion (23 Oct 2026; UiTween). Its clock is the phone's own: unscaled time (the phone pauses the game), times MotionScale,
     // moved on once a frame by the first thing that asks (Now), so a motion begun anywhere in a frame starts from that frame.
@@ -437,6 +552,7 @@ public sealed class RecapPhone : MonoBehaviour
         BuildContentArea(display);
         BuildCloseButton(display);
         BuildTabs(display);
+        BuildDockArea(display);
         Layout();
 
         focusRing = Anchored("Selected (pad)", screen, new Vector2(.5f, .5f), Vector2.zero, new Vector2(10f, 10f));
@@ -524,9 +640,11 @@ public sealed class RecapPhone : MonoBehaviour
         Paint(tabPill, AccentSoft, PillHeight / 2f);
         CentrePivot(tabPill);
         float cell = DisplayWidth / Visible.Length;
-        Sprite[] icons = { moon, star, house, bag, note, gear };
+        // 2 Nov 2026: Reviews is a speech bubble (stars only ever mean the café's: the star bar's), as on the home's tile; the
+        // Café's tab is never shown (a tile on the home only), its chair for completeness.
+        Sprite[] icons = { moon, bubble, house, bag, note, gear, chair };
         // 26 Oct 2026 (Readability): white on the accent was 3.6:1 (the gather's "2" and "6"); the price's deeper orange is 4.6.
-        Color[] badgeColours = { PriceOrange, PriceOrange, Gold, Red, PriceOrange, PriceOrange };
+        Color[] badgeColours = { PriceOrange, PriceOrange, Gold, Red, PriceOrange, PriceOrange, Red };
         for (int i = 0; i < Apps; i++)
         {
             RectTransform tab = Box(AppNames[i], bar, i * cell, 1f, cell, TabsHeight - 9f);
@@ -551,10 +669,28 @@ public sealed class RecapPhone : MonoBehaviour
             countRect.pivot = new Vector2(.5f, .5f);
             countRect.offsetMin = countRect.offsetMax = Vector2.zero;
             badgeTexts[i] = count;
+            // 2 Nov 2026: a star on Franchise the day a star lands (his D6), where a gold dot was: a white star on the gold.
+            RectTransform starMark = Anchored("Star", badge, new Vector2(.5f, .5f), Vector2.zero, new Vector2(16f, 16f));
+            var starImage = starMark.gameObject.AddComponent<Image>();
+            starImage.sprite = star;
+            starImage.color = Color.white;
+            starImage.raycastTarget = false;
+            badgeStars[i] = starImage;
+            starMark.gameObject.SetActive(false);
             badges[i] = badge.gameObject;
             badge.gameObject.SetActive(false);
         }
         PlaceTabs();
+    }
+
+    // 2 Nov 2026 (THE HOME SCREEN): the dock's place, over Close up (Layout puts it there and shows it on Tonight only); its tiles
+    // are built with Tonight (BuildDock), so they say what the evening's badges say. A soft panel, a shade under the screen's
+    // paper, groups the five as a phone's dock does.
+    void BuildDockArea(RectTransform display)
+    {
+        dock = Box("Dock", display, Pad, 0f, ContentWidth, DockHeight);
+        Paint(dock, DockPanel, 22f);
+        dock.gameObject.SetActive(false);
     }
 
     // The mode's apps along the bar, evenly; the rest put away. (The pause phone has three by day and two at night.)
@@ -579,13 +715,20 @@ public sealed class RecapPhone : MonoBehaviour
     }
 
     // Tonight has no tab bar: the closing screen is the whole phone, and Close up sits at its foot. The apps have the bar.
+    // 2 Nov 2026 (THE HOME SCREEN): Tonight has the dock instead, just over Close up, and the apps' window ends above it, so the
+    // five tiles are always in sight however much the evening says (a heavy evening's cards scroll; the tiles never do).
     void Layout()
     {
         bool tonight = Current == App.Tonight;
+        bool docked = tonight && Kind == Mode.Recap;
         if (tabBar != null && tabBar.gameObject.activeSelf != !tonight) tabBar.gameObject.SetActive(!tonight);
+        if (dock != null && dock.gameObject.activeSelf != docked) dock.gameObject.SetActive(docked);
         float closeTop = tonight ? DisplayHeight - 14f - CloseHeight : DisplayHeight - TabsHeight - CloseGap - CloseHeight;
         if (closeRect != null) Place(closeRect, Pad, closeTop, ContentWidth, CloseHeight);
-        if (viewport != null) Place(viewport, 0f, StatusHeight, DisplayWidth, closeTop - 8f - StatusHeight);
+        float dockTop = closeTop - DockGap - DockHeight;
+        if (dock != null) Place(dock, Pad, dockTop, ContentWidth, DockHeight);
+        float bottom = docked ? dockTop - 4f : closeTop - 8f;
+        if (viewport != null) Place(viewport, 0f, StatusHeight, DisplayWidth, bottom - StatusHeight);
     }
 
     // ------------------------------------------------------------------ what RecapUI and the checks call
@@ -607,7 +750,12 @@ public sealed class RecapPhone : MonoBehaviour
         Current = App.Tonight;
         DetailsOpen = false;
         OpenPerson = "";
+        unfoldedPerson = "";
         preview = null;
+        notesPreview = null;
+        bounceDue = true;     // 2 Nov 2026: the first evening's hop, once (armed when Tonight is built on Day 1)
+        bounceArmed = false;
+        Bounces = 0;
         scrollToTop = true;
         dirty = true;
         UpdateTabs();
@@ -615,10 +763,17 @@ public sealed class RecapPhone : MonoBehaviour
     }
 
     /// <summary>Opens one of the apps, at its top. While the phone is up, another app slides in from the side it was asked for and
-    /// its rows arrive; the app already open glides back to its top (23 Oct). Whatever was moving finishes first.</summary>
+    /// its rows arrive; the app already open glides back to its top (23 Oct). Whatever was moving finishes first. The Café (2 Nov
+    /// 2026) is no app of the phone's: it opens Arrange the café.</summary>
     public void Open(App app)
     {
+        if (app == App.Cafe)
+        {
+            OpenCafe();
+            return;
+        }
         FinishMotion();   // a press during a motion: the motion ends at once, then the press acts
+        if (app != App.Tonight) bounceArmed = false;   // the first evening's hop is the home's, then or never
         App was = Current;
         bool barWas = tabBar != null && tabBar.gameObject.activeSelf;
         float pillWas = tabPill != null ? tabPill.anchoredPosition.x : 0f;
@@ -767,9 +922,31 @@ public sealed class RecapPhone : MonoBehaviour
         RebuildNow();
     }
 
+    /// <summary>2 Nov 2026: Notes shows a made-up notebook until the phone closes, or until it is given null (RecapPhoneCheck's
+    /// Notes page: his 1 Nov Grace page, ten lines). Nothing is saved; the evening's own notebook is untouched.</summary>
+    public void PreviewNotes(Notebook sample)
+    {
+        notesPreview = sample;
+        OpenPerson = "";
+        unfoldedPerson = "";
+        RebuildNow();
+    }
+
     public Button Tab(App app) => tabs[(int)app];
     public bool BadgeShowing(App app) => badges[(int)app] != null && badges[(int)app].activeSelf;
     public string BadgeText(App app) => BadgeShowing(app) && badgeTexts[(int)app].gameObject.activeSelf ? badgeTexts[(int)app].text : "";
+    /// <summary>2 Nov 2026: the badge is a star (Franchise, the day a star lands), not a word or a number.</summary>
+    public bool BadgeIsStar(App app) => BadgeShowing(app) && badgeStars[(int)app] != null && badgeStars[(int)app].gameObject.activeSelf;
+    /// <summary>2 Nov 2026 (THE HOME SCREEN): a tile on Tonight's dock (null when it isn't on it, or not on Tonight).</summary>
+    public Button DockTile(App app) => Current == App.Tonight ? ContentButton(DockKey(app)) : null;
+    /// <summary>What a dock tile's badge says as drawn: "star", "!", a count ("2", "9+"), or "" for none.</summary>
+    public string DockBadge(App app) => dockBadges[(int)app] ?? "";
+    /// <summary>The dock itself (where nothing else should draw over the tiles), or null.</summary>
+    public RectTransform Dock => dock;
+    /// <summary>A dock tile's button key: "app:Reviews", "app:Franchise", "app:Shop", "app:Notes", "app:Cafe".</summary>
+    public static string DockKey(App app) => "app:" + app;
+    /// <summary>Whose folded facts Notes shows too ("" for none: three a person, and today's).</summary>
+    public string UnfoldedPerson => unfoldedPerson;
     public IReadOnlyList<Button> ContentButtons => contentButtons;
     /// <summary>The phone itself (its body, bezel included): where nothing else should draw while it's up.</summary>
     public RectTransform PhoneRect => phoneBody;
@@ -779,8 +956,10 @@ public sealed class RecapPhone : MonoBehaviour
     public bool FocusRingShowing => focusRing != null && focusRing.gameObject.activeSelf;
     public string HintText => hintText != null ? hintText.text : "";
 
-    /// <summary>A button in the current app by its key: "details", "restock", "upgrade:&lt;asset name&gt;", "arrange" (24 Oct 2026, Furniture), "more", "notebook",
-    /// "stock", "person:&lt;who&gt;"; in Settings "invert", "aimhelp:&lt;Light|Strong|Off&gt;", "movehelp", "swapsticks", "morning:&lt;Full|Short|Off&gt;",
+    /// <summary>A button in the current app by its key: on Tonight (2 Nov 2026) "stars" (the star bar: Franchise) and the dock's
+    /// "app:&lt;App&gt;" (DockKey); "details", "restock:cups", "restock:beans" (the packs, 2 Nov 2026), "thrift",
+    /// "upgrade:&lt;asset name&gt;", "arrange" (24 Oct 2026, Furniture), "person:&lt;who&gt;", "fold:&lt;who&gt;" (Notes' "N more");
+    /// in Settings "invert", "aimhelp:&lt;Light|Strong|Off&gt;", "movehelp", "swapsticks", "morning:&lt;Full|Short|Off&gt;",
     /// "quality:&lt;Low|Medium|High&gt;", "quit". Null if it isn't there.</summary>
     public Button ContentButton(string key)
     {
@@ -814,9 +993,10 @@ public sealed class RecapPhone : MonoBehaviour
         if (Root == null) return "Recap phone: not built.";
         return $"{(Kind == Mode.Recap ? "Recap" : Kind == Mode.Pause ? "Pause (day)" : "Pause (night)")} phone: " +
                $"{(Root.activeInHierarchy ? closing ? "dropping away" : "open" : "closed")} on {LabelOf(Current)}, built {Builds} times; " +
-               $"{ReviewCardsShown} review cards when Reviews was last built; badges: Franchise {(FranchiseDot ? "dot" : "none")}, " +
-               $"Shop {(ShopAlert ? "!" : "none")}, Notes {NotesNew}; the app is {content.rect.height:0} tall in a {viewport.rect.height:0} window, " +
-               $"scrolled {ScrollOffset:0}; {(Settled ? "still" : $"moving ({motions.Count} motions, {MotionLeft:0.00} s left)")}.";
+               $"{ReviewCardsShown} review cards when Reviews was last built; badges: Franchise {(FranchiseStar ? "star" : "none")}, " +
+               $"Shop {(ShopAlert ? "!" : "none")}, Notes {NotesNew}, Café {(FirstTableBadge ? "!" : "none")}; the star bar " +
+               $"{StarBarStars} stars, {StarBarShare:P0} (\"{StarBarLine}\"); the app is {content.rect.height:0} tall in a " +
+               $"{viewport.rect.height:0} window, scrolled {ScrollOffset:0}; {(Settled ? "still" : $"moving ({motions.Count} motions, {MotionLeft:0.00} s left)")}.";
     }
 
     // ------------------------------------------------------------------ every frame, while it's up
@@ -829,6 +1009,7 @@ public sealed class RecapPhone : MonoBehaviour
         if (!Root.activeInHierarchy)
         {
             preview = null;
+            notesPreview = null;
             // Nothing moves on a phone that's away (a slider set from outside while it was off lands at once), so Settled holds.
             if (motions.Running || KnobsGliding)
             {
@@ -843,26 +1024,48 @@ public sealed class RecapPhone : MonoBehaviour
         UpdateHint();
         CountUp();
         LandSplit();
+        // 2 Nov 2026 (N047, "It needs to bounce with juice"): the first evening's hop, Franchise then Shop, as the money lands (at
+        // once on an evening with nothing to count). Only on the home, and only once (leaving the home first takes it back: Open).
+        if (bounceArmed && countSince < 0f && Current == App.Tonight && !closing)
+        {
+            bounceArmed = false;
+            Hop();
+        }
     }
 
     // Today's takings, counting up (the text is made again only when the figure changes).
+    // 2 Nov 2026 (the Recap phone lab, 1 Nov: "FAIL the takings still count up from $0 (not yet $142)"): the count eases out, so
+    // its figure rounds to the day's total for the last sixth of its 0.9 s (from t 0.85 for $142), while it still said it was
+    // counting: the chime and the split under it came 0.14 s after the figure had stopped. It was the screen, not the check: the
+    // count lands now the moment the figure reaches the total (TakingsCounting false, the chime, the split), so "counting" always
+    // means "not yet the total". The star bar's fill grows with the same curve (today's reputation), and the star that landed
+    // today pops as the money lands.
     void CountUp()
     {
         if (countSince < 0f || todayMoney == null) return;
         float t = (Time.unscaledTime - countSince) / CountSeconds;
         if (t < 0f) return;
         t = Mathf.Clamp01(t);
-        int now = Mathf.RoundToInt(todayEarned * (1f - (1f - t) * (1f - t) * (1f - t)));
+        float eased = 1f - (1f - t) * (1f - t) * (1f - t);
+        int now = Mathf.RoundToInt(todayEarned * eased);
+        bool landed = t >= 1f || now >= todayEarned;
+        if (landed)
+        {
+            now = todayEarned;
+            eased = 1f;
+        }
+        if (barFill != null) SetBarFill(Mathf.LerpUnclamped(barFrom, barTo, eased));
         if (now != todayShown)
         {
             todayShown = now;
             todayMoney.text = "$" + now;
-            Sfx.Play2D("recap.count", .5f);
+            if (!landed) Sfx.Play2D("recap.count", .5f);   // the landing's own chime is the last tick
         }
-        if (t >= 1f)
+        if (landed)
         {
             countSince = -1f;
             Sfx.Play2D("recap.counted");
+            PopNewStar();
         }
     }
 
@@ -1202,6 +1405,8 @@ public sealed class RecapPhone : MonoBehaviour
     {
         closing = false;
         cascadeDue = false;   // rows arrive only on a phone that's up (BeginRise asks again when it next comes out)
+        bounceArmed = false;  // 2 Nov 2026: the first evening's hop is the home's, while it's up
+        starPopDue = false;
         motions.Finish();
         FinishKnobs();
         scrollGliding = false;
@@ -1504,7 +1709,8 @@ public sealed class RecapPhone : MonoBehaviour
     // ------------------------------------------------------------------ building the current app
 
     ReputationLedger Ledger => preview ?? (SaveManager.Instance != null ? SaveManager.Instance.Reputation : null);
-    static Notebook Book => SaveManager.Instance != null ? SaveManager.Instance.Notebook : null;
+    // The notebook Notes reads: a made-up one while a check shows it (PreviewNotes, 2 Nov 2026), else the save's.
+    Notebook Book => notesPreview ?? (SaveManager.Instance != null ? SaveManager.Instance.Notebook : null);
     static int Today => DayClock.Instance != null ? DayClock.Instance.Day : 0;
 
     void Rebuild()
@@ -1533,13 +1739,12 @@ public sealed class RecapPhone : MonoBehaviour
         navRow = 0;
         sameRow = false;
         tonightSplit = null;   // Tonight makes it again; another app has none
-        for (int i = content.childCount - 1; i >= 0; i--)
-        {
-            GameObject old = content.GetChild(i).gameObject;
-            if (!old.activeSelf) continue;   // already going (a second rebuild in the same frame)
-            old.SetActive(false);
-            Destroy(old);
-        }
+        barFill = newStar = null;   // 2 Nov 2026: the star bar's, made again with Tonight or Franchise
+        starPopDue = false;
+        bounceTiles.Clear();
+        for (int i = 0; i < dockBadges.Length; i++) dockBadges[i] = "";
+        ClearChildren(content);
+        ClearChildren(dock);   // 2 Nov 2026: the dock's tiles are Tonight's, built with it
 
         // The status bar's time: the night's own while the night runs (the pause phone at night).
         NightWalk night = NightWalk.Instance != null && NightWalk.Instance.Active ? NightWalk.Instance : null;
@@ -1580,6 +1785,20 @@ public sealed class RecapPhone : MonoBehaviour
             RowsArrive();
         }
         SquishAgain();
+    }
+
+    // The last build's pieces go (switched off at once, so nothing reads them, and destroyed at the frame's end); a second rebuild
+    // in the same frame passes over the ones already going.
+    static void ClearChildren(RectTransform parent)
+    {
+        if (parent == null) return;
+        for (int i = parent.childCount - 1; i >= 0; i--)
+        {
+            GameObject old = parent.GetChild(i).gameObject;
+            if (!old.activeSelf) continue;
+            old.SetActive(false);
+            Destroy(old);
+        }
     }
 
     string SelectedKey()
@@ -1668,37 +1887,58 @@ public sealed class RecapPhone : MonoBehaviour
         ReputationLedger rep = Ledger;
         ShopInventory stock = ShopInventory.Instance;
         Notebook book = Book;
-        FranchiseDot = rep != null && rep.EarnedStarToday;
+        // 2 Nov 2026 (his D6): "a star on Franchise the day a star lands, '!' on Shop when stock is low", a number on Notes.
+        FranchiseStar = rep != null && rep.EarnedStarToday;
         ShopAlert = stock != null && (stock.CupsLow || stock.BeansLow);
-        NotesNew = book != null ? book.LearnedOn(Today).Count : 0;
+        NotesNew = NewLines(book, Today);
+        // 24 Oct 2026 (Furniture): on Day 1's evening a "!" says a first table waits to be placed. It was the Shop's; since 2 Nov
+        // 2026 it is the home's Café tile's (Arrange is one press from the home), so the Shop's "!" means the stock alone.
+        FirstTableBadge = Kind == Mode.Recap && FirstTableWaiting();
         Badge(App.Tonight, false, null);
         Badge(App.Reviews, false, null);
-        Badge(App.Franchise, FranchiseDot, null);
-        // 24 Oct 2026 (Furniture): on Day 1's evening the Shop's "!" also says a first table waits to be placed (YOUR CAFÉ).
-        ShopFirstTable = FirstTableWaiting();
-        Badge(App.Shop, ShopAlert || ShopFirstTable, "!");
-        Badge(App.Notes, NotesNew > 0, NotesNew > 9 ? "9+" : NotesNew.ToString());
+        Badge(App.Franchise, FranchiseStar, StarBadge);
+        Badge(App.Shop, ShopAlert, "!");
+        Badge(App.Notes, NotesNew > 0, NotesText(NotesNew));
         Badge(App.Settings, false, null);
+        Badge(App.Cafe, FirstTableBadge, "!");   // the Café has no tab: this is the truth the dock's tile reads (BadgeShowing)
     }
 
-    // A dot (no text) or a small count.
+    // A badge that is a star, not a word (Badge's text for it).
+    const string StarBadge = "star";
+
+    static string NotesText(int count) => count > 9 ? "9+" : count.ToString();
+
+    /// <summary>2 Nov 2026: Notes' number, how many lines are new today as Notes shows them (a fact said twice today is one line,
+    /// as the rows' "N new" count it: FreshLines), so the badge and the rows agree.</summary>
+    public static int NewLines(Notebook book, int day)
+    {
+        if (book == null) return 0;
+        int n = 0;
+        foreach (NotebookPerson person in NotebookRecap.People(book)) n += FreshLines(person, book, day);
+        return n;
+    }
+
+    // A dot (no text), a star (StarBadge, 2 Nov 2026) or a small count.
     void Badge(App app, bool show, string text)
     {
         int i = (int)app;
         if (badges[i] == null) return;
         badges[i].SetActive(show);
         if (!show) return;
-        bool dot = string.IsNullOrEmpty(text);
-        float size = dot ? 12f : 26f;   // 26 Oct 2026 (Readability): 20 to 26, the digits 14 to 20 px
-        ((RectTransform)badges[i].transform).sizeDelta = new Vector2(dot ? size : Mathf.Max(size, 14f + 10.5f * text.Length), size);
-        badgeTexts[i].gameObject.SetActive(!dot);
-        badgeTexts[i].text = dot ? "" : text;
+        bool starred = text == StarBadge, dot = !starred && string.IsNullOrEmpty(text);
+        float size = dot ? 12f : BadgeSize;   // 26 Oct 2026 (Readability): 20 to 26, the digits 14 to 20 px
+        ((RectTransform)badges[i].transform).sizeDelta = new Vector2(dot || starred ? size : Mathf.Max(size, 14f + 10.5f * text.Length), size);
+        badgeTexts[i].gameObject.SetActive(!dot && !starred);
+        badgeTexts[i].text = dot || starred ? "" : text;
+        if (badgeStars[i] != null) badgeStars[i].gameObject.SetActive(starred);
     }
 
     // ------------------------------------------------------------------ Tonight (the closing screen)
 
-    // One screen, no scrolling: the day's three numbers, the three review lines worth reading, one line of notebook, the
-    // stock only when it's low, and the way to the apps. Everything but the review lines is counted against the budget.
+    // THE HOME SCREEN (2 Nov 2026; the header): the day's money on the dark card, the star bar with the second café at its end,
+    // the three review lines worth reading, then the dock's five tiles with their badges (the phone's own, over Close up). No
+    // notebook line, no low-stock line and no More: Notes' number and the Shop's "!" say those. Everything but the review lines
+    // is counted against the budget, the dock's names too.
     float BuildTonight(float y)
     {
         TonightWords = 0;
@@ -1706,26 +1946,23 @@ public sealed class RecapPhone : MonoBehaviour
         DayClock clock = DayClock.Instance;
         ReputationLedger rep = Ledger;
         y = TonightCard(y, clock, rep);
+        y = StarCard(y, rep);
         List<ReviewCard> three = ReputationLedger.PickCards(CardsOf(rep));
         foreach (ReviewCard card in three)
         {
             y = ReviewLine(y, card);
             TonightLines++;
         }
-        NotebookFactData fact = NotebookRecap.Tonight(Book, Today);
-        if (fact != null) y = NotebookLine(y, fact);
-        ShopInventory stock = ShopInventory.Instance;
-        if (stock != null && (stock.CupsLow || stock.BeansLow)) y = StockLine(y, stock);
-        return MoreRow(y);
+        BuildDock();   // after the cards: the pad's way up from Close up is the dock, then the star bar
+        return y;
     }
 
-    // The day on a dark card: what it earned (counting up), the café's stars (a new one in gold), the reviews and
-    // what they did; and a failed save in red.
+    // The day on a dark card: what it earned (counting up), what it was made of, the thrift find and tomorrow, the reviews and
+    // what they did; and a failed save in red. (Its small stars, top right, are the star bar's now: StarCard.)
     float TonightCard(float y, DayClock clock, ReputationLedger rep)
     {
         RectTransform card = Box("Tonight", content, Pad, y, ContentWidth, 10f);
         Paint(card, Ink, 18f);
-        float right = ContentWidth - CardPadX;
         TMP_Text kicker = Counted(Words(card, clock != null ? Kicker(clock.Day) : "CLOSED", CardPadX, 14f, ContentWidth - 2f * CardPadX, TypeLabel, DarkFaint,
             style: FontStyles.Bold, rich: false, spacing: 4f));
         float top = Bottom(kicker.rectTransform) + 6f;
@@ -1738,45 +1975,18 @@ public sealed class RecapPhone : MonoBehaviour
         money.horizontalAlignment = HorizontalAlignmentOptions.Left;
         todayMoney = money;
         todayEarned = clock != null ? clock.Earned + finds : 0;
-        if (countDue)
-        {
-            countDue = false;
-            countSince = Time.unscaledTime + .25f;
-            todayShown = 0;
-        }
+        StartCount();
         if (countSince >= 0f) money.text = "$" + todayShown;
         Place(money.rectTransform, CardPadX, top, Mathf.Max(moneySize.x, 150f), moneySize.y);
         TonightWords += 1;
         TMP_Text earned = Counted(Words(card, "earned today", CardPadX, Bottom(money.rectTransform) - 2f, 260f, TypeBody, DarkFaint, rich: false));
-
-        // The café's stars, top right, and under them a new star or how many.
-        const float starSize = 20f, starGap = 3f;
-        float starsWidth = 5f * starSize + 4f * starGap;
-        int stars = rep != null ? Mathf.Clamp(rep.StarsEarned, 0, ReputationRules.MaxStars) : 0;
-        Stars(card, right - starsWidth, top + 8f, starSize, starGap, stars, dark: true);
-        float underStars = top + 8f + starSize + 7f;
-        if (rep != null && rep.EarnedStarToday)
-        {
-            RectTransform pill = Tag(card, "New star!", 0f, 0f, GoldSoft, GoldInk, TypeLabel);
-            Place(pill, right - pill.sizeDelta.x, underStars, pill.sizeDelta.x, pill.sizeDelta.y);
-            TonightWords += 2;
-            underStars += pill.sizeDelta.y;
-        }
-        else
-        {
-            // Before the first star, how much reputation it still needs (playtest 4: "no stars yet" said nothing about it).
-            TMP_Text count = Counted(Words(card, StarsLine(stars, rep != null ? rep.Reputation : 0), 0f, 0f, 0f, TypeBody, DarkFaint,
-                wrap: false, rich: false));
-            Place(count.rectTransform, right - count.rectTransform.sizeDelta.x, underStars, count.rectTransform.sizeDelta.x, count.rectTransform.sizeDelta.y);
-            underStars = Bottom(count.rectTransform);
-        }
 
         // What Ace's own work earned apart from the café's guests (12 Oct, his pick of the findings' §10.7: "$X from your work
         // · $Y from café guests" on Tonight too; the first hour's Day 1 read "$65 earned today" with nobody served, all of it
         // the guests'). Under "earned today", small, in the card's quiet colour: the same line, size and colour as on the
         // Reviews and Today cards. Nothing on an evening the guests paid nothing. Out of sight while the takings count up, it
         // lands with them (LandSplit). Its words count against the budget (8, always: two figures, six words).
-        float cy = Mathf.Max(Bottom(earned.rectTransform), underStars);
+        float cy = Bottom(earned.rectTransform);
         TonightSplit = clock != null ? TakingsSplit(clock.Earned, clock.PatronIncome, finds) : "";
         TonightSplitWords = 0;
         if (TonightSplit.Length > 0)
@@ -1812,7 +2022,7 @@ public sealed class RecapPhone : MonoBehaviour
     float ReviewLine(float y, ReviewCard review)
     {
         RectTransform card = CardBox("Review line", y);
-        Avatar(card, CardPadX, 12f, 32f, review.name);
+        Face(card, CardPadX, 12f, 32f, review.name);   // 1 Nov 2026 (N104): her picture, as on her row in Notes
         float x = CardPadX + 44f, width = ContentWidth - x - CardPadX;
         TMP_Text name = Words(card, review.name, x, 10f, 0f, TypeBody, Ink, wrap: false, style: FontStyles.Bold, rich: false);
         float nameWidth = name.rectTransform.sizeDelta.x;
@@ -1827,52 +2037,296 @@ public sealed class RecapPhone : MonoBehaviour
         return FinishCard(card, Mathf.Max(12f + 32f, Bottom(line.rectTransform)) + 11f, y);
     }
 
-    // The one line of notebook: today's newest fact (his pages first), under whose it is, like a review line under its
-    // name (the third playtest: a fact without a name was a riddle). Everything on Tonight is today's, so no NEW tag.
-    // Tap: Notes, open on that person.
-    float NotebookLine(float y, NotebookFactData fact)
+    // The evening's first build of the takings starts their count, once an evening (countDue). A day that earned nothing has
+    // nothing to count (2 Nov 2026): "counting" never shows the day's own total (CountUp).
+    void StartCount()
     {
-        RectTransform card = CardBox("Notebook line", y);
-        // What the fact is about, as a picture (23 Oct 2026, NotePhotos), where the purple note square was.
-        NotePhotos.Thumb(card, NoteSubjects.KeyOf(fact), CardPadX, 11f, 32f);
-        float x = CardPadX + 44f, width = ContentWidth - x - CardPadX;
-        bool his = fact.source == Notebook.Sources.Inherited;
-        string whose = string.IsNullOrWhiteSpace(fact.name) ? fact.who ?? "" : fact.name;
-        TMP_Text name = Counted(Words(card, whose, x, 10f, width, TypeBody, Ink, style: FontStyles.Bold, rich: false));
-        TMP_Text words = Counted(Words(card, NotebookRecap.Sentence(fact.text), x, Bottom(name.rectTransform) + 2f, width, TypeBody, Soft,
-            style: his ? FontStyles.Italic : FontStyles.Normal, rich: false));
-        string who = fact.who ?? "";
-        Pressable(card, card.GetComponent<Image>(), "notebook", () => OpenPersonIn(who), dark: false);
-        return FinishCard(card, Mathf.Max(11f + 32f, Bottom(words.rectTransform)) + 12f, y);
+        if (!countDue) return;
+        countDue = false;
+        countSince = todayEarned > 0 ? Time.unscaledTime + .25f : -1f;
+        todayShown = 0;
     }
 
-    // Only when the café is low: one line, and a tap opens the Shop.
-    float StockLine(float y, ShopInventory stock)
+    // ------------------------------------------------------------------ the star bar (2 Nov 2026; his D6 and D11)
+
+    /// <summary>The goal's line under the Franchise picture (his D11, the words he took).</summary>
+    public const string FranchiseLine = "Five stars, and HQ backs a second Ace's across town.";
+    /// <summary>At five stars. PLACEHOLDER COPY (his sister's to write): nothing more happens yet (no new mechanic this round).</summary>
+    public const string FranchiseDoneLine = "Five stars! HQ is backing a second Ace's across town.";
+
+    /// <summary>
+    /// How much of the star bar is filled for <paramref name="stars"/> stars and <paramref name="reputation"/>: five even
+    /// segments, one a star, each filling from its star's reputation to the next one's (ReputationRules.StarThresholds, read
+    /// here, never copied: the ladder is K's to tune). Two stars and 31 of the third's 80 is (2 + 1/50) / 5. Even segments,
+    /// not a scale of reputation, so the first stars aren't squeezed into the bar's first tenth.
+    /// </summary>
+    public static float StarShare(int stars, int reputation)
     {
-        string what = stock.CupsLow && stock.BeansLow ? "cups and beans" : stock.CupsLow ? "cups" : "beans";
-        RectTransform box = Box("Low stock", content, Pad, y, ContentWidth, 10f);
-        Image face = Paint(box, AccentSoft, 12f);
-        TMP_Text words = Counted(Words(box, $"Low on {what}. Restock in Shop.", 12f, 9f, ContentWidth - 24f, TypeBody, AccentText, rich: false));
-        box.sizeDelta = new Vector2(ContentWidth, Bottom(words.rectTransform) + 9f);
-        Pressable(box, face, "stock", () => Open(App.Shop), dark: false);   // its press taps and rumbles (Pressed), so not Tap
-        return y + box.sizeDelta.y + CardGap;
+        stars = Mathf.Clamp(stars, 0, ReputationRules.MaxStars);
+        if (stars >= ReputationRules.MaxStars) return 1f;
+        int from = ReputationRules.CurrentThreshold(stars), to = ReputationRules.NextThreshold(stars);
+        float part = to > from ? Mathf.Clamp01((reputation - from) / (float)(to - from)) : 0f;
+        return (stars + part) / ReputationRules.MaxStars;
     }
 
-    // The way to the apps, and what's waiting there (the low stock has its own line above, so it isn't said twice).
-    const float MoreHeight = 50f;   // 26 Oct 2026 (Readability): 44 to 50, for its 24 px words
-
-    float MoreRow(float y)
+    /// <summary>The star bar's line: "31 / 80 reputation" (the reputation, and the next star's; N053a: "22 to go" read as days, so
+    /// the unit is said), "All five stars" at five.</summary>
+    public static string StarLine(int stars, int reputation)
     {
-        string label = "More";
-        if (NotesNew > 0) label += $"  ·  {NotesNew} new note{(NotesNew == 1 ? "" : "s")}";
-        label += "  ›";
-        RectTransform rect = Box("Button: more", content, Pad, y + 2f, ContentWidth, MoreHeight);
-        Image face = Paint(rect, ButtonOff, 16f);
-        TMP_Text words = Counted(Words(rect, label, 0f, 0f, ContentWidth, TypeBody, Soft, TextAlignmentOptions.Center, wrap: false,
-            style: FontStyles.Bold, rich: false));
-        Place(words.rectTransform, 0f, 0f, ContentWidth, MoreHeight);
-        Pressable(rect, face, "more", () => Open(App.Reviews), dark: false);   // its press taps and rumbles (Pressed), so not Tap
-        return y + 2f + MoreHeight + CardGap;
+        stars = Mathf.Clamp(stars, 0, ReputationRules.MaxStars);
+        if (stars >= ReputationRules.MaxStars) return "All five stars";
+        return $"{Mathf.Max(0, reputation)} / {ReputationRules.NextThreshold(stars)} reputation";
+    }
+
+    // Tonight's star bar on a card of its own (N047: "It needs to say one, two, three, how many stars?"): the five stars along one
+    // bar, the second café's chip at its end (the goal, the picture Day 1's card and the star toasts wear), "31 / 80 reputation"
+    // under it and "New star!" on the day one lands. The bar fills with today's reputation as the money counts, and the new star
+    // pops as it lands. The whole card opens Franchise (the goal, explained).
+    float StarCard(float y, ReputationLedger rep)
+    {
+        RectTransform card = CardBox("Stars", y);
+        int stars = rep != null ? Mathf.Clamp(rep.StarsEarned, 0, ReputationRules.MaxStars) : 0;
+        int reputation = rep != null ? Mathf.Max(0, rep.Reputation) : 0;
+        const float chip = 46f, starSize = 30f, top = 12f;
+        float right = ContentWidth - CardPadX - chip - 10f - starSize / 2f;   // the fifth star's middle, the chip after it
+        // Where the bar began this morning (today's change undone), so its fill can grow as the money counts.
+        int morningStars = rep != null ? Mathf.Clamp(rep.StarsBefore, 0, stars) : stars;
+        int morning = rep != null ? Mathf.Max(0, rep.Reputation - rep.TodayChange) : reputation;
+        StarBar(card, CardPadX + 4f, right, top + chip / 2f, starSize, stars, reputation, true, morningStars, morning,
+            rep != null && rep.EarnedStarToday);
+        SecondCafeChip(card, ContentWidth - CardPadX - chip, top, chip);
+        float row = top + chip + 6f;
+        StarBarLine = StarLine(stars, reputation);
+        TMP_Text line = Counted(Words(card, StarBarLine, CardPadX, row, 0f, TypeBody, Soft, wrap: false, rich: false));
+        float bottom = Bottom(line.rectTransform);
+        if (rep != null && rep.EarnedStarToday)
+        {
+            RectTransform pill = Tag(card, "New star!", 0f, row + line.rectTransform.sizeDelta.y / 2f, GoldSoft, GoldInk, TypeLabel);
+            Place(pill, ContentWidth - CardPadX - pill.sizeDelta.x, row + line.rectTransform.sizeDelta.y / 2f - pill.sizeDelta.y / 2f,
+                pill.sizeDelta.x, pill.sizeDelta.y);
+            TonightWords += 2;
+            bottom = Mathf.Max(bottom, Bottom(pill));
+        }
+        Pressable(card, card.GetComponent<Image>(), "stars", () => Open(App.Franchise), dark: false);
+        return FinishCard(card, bottom + 12f, y);
+    }
+
+    // The bar itself, from x0 (its start) to x1 (the fifth star's middle), its middle at centreY: the track, the fill to the share
+    // (StarShare) and the five stars on it, the earned ones gold. Tonight's (animate) grows from this morning's share to tonight's
+    // as the money counts (CountUp), and the star that landed today pops as the money lands; a bar built once the count has
+    // landed is simply full.
+    void StarBar(RectTransform parent, float x0, float x1, float centreY, float starSize, int stars, int reputation,
+                 bool animate, int morningStars, int morning, bool newToday)
+    {
+        const float height = 10f;
+        float width = x1 - x0, share = StarShare(stars, reputation);
+        Paint(Box("Track", parent, x0, centreY - height / 2f, width, height), Track, height / 2f);
+        RectTransform fill = Box("Fill", parent, x0, centreY - height / 2f, Mathf.Max(height, width * share), height);
+        Paint(fill, Gold, height / 2f);
+        StarBarStars = stars;
+        StarBarShare = share;
+        if (animate)
+        {
+            barFill = fill;
+            barHeight = height;
+            barFrom = width * StarShare(morningStars, morning);
+            barTo = width * share;
+            if (countSince >= 0f) SetBarFill(barFrom);   // the count is still to land: it grows from this morning's
+        }
+        for (int i = 0; i < ReputationRules.MaxStars; i++)
+        {
+            RectTransform mark = StarMark(parent, x0 + width * (i + 1) / ReputationRules.MaxStars, centreY, starSize, i < stars, "Bar star " + (i + 1));
+            if (animate && newToday && i == stars - 1 && countSince >= 0f)
+            {
+                newStar = mark;      // pops as the money lands (PopNewStar)
+                starPopDue = true;
+            }
+        }
+    }
+
+    // One star, centred at (cx, cy): earned, gold with a deeper gold edge; still to come, white with a warm grey edge (the bar
+    // runs behind both). Its box turns about its middle, so it can pop.
+    RectTransform StarMark(RectTransform parent, float cx, float cy, float size, bool earned, string name)
+    {
+        float edge = size + 6f;
+        RectTransform box = Box(name, parent, cx - edge / 2f, cy - edge / 2f, edge, edge);
+        Image outline = box.gameObject.AddComponent<Image>();
+        outline.sprite = star;
+        outline.color = earned ? StarEdge : StarToCome;
+        outline.raycastTarget = false;
+        Picture(box, star, earned ? Gold : Color.white, 3f, 3f, size, size).name = earned ? "Earned" : "To come";
+        CentrePivot(box);
+        return box;
+    }
+
+    // The fill's width as the money counts (CountUp).
+    void SetBarFill(float width)
+    {
+        if (barFill == null) return;
+        barFill.sizeDelta = new Vector2(Mathf.Max(barHeight, width), barHeight);
+    }
+
+    // The star that landed today pops as the money lands (once).
+    void PopNewStar()
+    {
+        if (!starPopDue) return;
+        starPopDue = false;
+        if (newStar == null) return;
+        motions.Scale(newStar, 1f, 1.3f, Now(), .2f, UiTween.Ease.Pop);
+    }
+
+    // The second café as the goal's chip (NoteIcons.SecondCafe, the sheet's note_second_cafe): the end of the star bar. Without
+    // the sheet, the phone's own: a paper disc in a gold ring with the café's house in green.
+    void SecondCafeChip(RectTransform parent, float x, float y, float size)
+    {
+        Sprite chip = NoteIcons.SpriteOf(NoteIcons.SecondCafe);
+        if (chip != null)
+        {
+            Image image = Picture(parent, chip, Color.white, x, y, size, size);
+            image.preserveAspect = true;
+            image.name = "Second café";
+            return;
+        }
+        Image ring = Picture(parent, circle, Gold, x, y, size, size);
+        ring.name = "Second café";
+        Picture((RectTransform)ring.transform, circle, ScreenColour, 3f, 3f, size - 6f, size - 6f);
+        Picture((RectTransform)ring.transform, house, Green, size * .22f, size * .2f, size * .56f, size * .56f);
+    }
+
+    // ------------------------------------------------------------------ the dock (2 Nov 2026; his D6)
+
+    // The home's five tiles (DockApps), each a cell of the dock: its picture (the sheet's app_*, else the phone's own glyph on the
+    // app's colour), its name under it, and its badge on the tile's corner. One row for the pad; a click anywhere on the cell. On
+    // the first evening Franchise and Shop are armed to hop once as the money lands (Hop).
+    void BuildDock()
+    {
+        if (dock == null || Kind != Mode.Recap) return;
+        IReadOnlyList<App> apps = DockApps;
+        if (apps.Count == 0) return;
+        float cell = ContentWidth / apps.Count;
+        for (int i = 0; i < apps.Count; i++)
+        {
+            App app = apps[i];
+            RectTransform box = Box("App: " + AppNames[(int)app], dock, i * cell, 0f, cell, DockHeight);
+            Paint(box, new Color(1f, 1f, 1f, 0f), 0f, hits: true);   // the name under the tile takes the click too
+            RectTransform tile = Box("Tile", box, (cell - TileSize) / 2f, TileTop, TileSize, TileSize);
+            Image face = TileFace(tile, app);
+            TMP_Text name = Counted(Words(box, LabelOf(app), 0f, 0f, 0f, TypeTab, Soft, TextAlignmentOptions.Top, wrap: false,
+                style: FontStyles.Bold, rich: false));
+            Place(name.rectTransform, 0f, TileTop + TileSize + 3f, cell, name.rectTransform.sizeDelta.y);
+            DockBadgeOn(tile, app);
+            sameRow = i > 0;
+            App opens = app;
+            Pressable(box, face, DockKey(app), () => OpenFromDock(opens), dark: false);
+            sameRow = false;
+            if (app == App.Franchise || app == App.Shop) bounceTiles.Add(tile);
+        }
+        // The first evening's hop (N047's "bounce", his D6: "On the first evening, Shop and Franchise bounce once"): due once an
+        // evening, and only on Day 1's (a made-up day shown with Preview never hops).
+        if (bounceDue)
+        {
+            bounceDue = false;
+            bounceArmed = Today == 1 && preview == null;
+        }
+    }
+
+    // A tile's face: the sheet's picture (app_*), or the phone's own (its glyph in the app's colour on its soft colour, inside an
+    // ink edge, the sheet's look) when the sheet hasn't got it yet (Button icons - Make not run since the pull).
+    Image TileFace(RectTransform tile, App app)
+    {
+        AppLook(app, out Color soft, out Color tint, out Sprite glyph, out string sheetName);
+        Sprite drawn = NoteIcons.SpriteOf(sheetName);
+        if (drawn != null)
+        {
+            Image picture = tile.gameObject.AddComponent<Image>();
+            picture.sprite = drawn;
+            picture.preserveAspect = true;
+            picture.color = Color.white;
+            picture.raycastTarget = false;
+            return picture;
+        }
+        Image edge = Paint(tile, Ink, 16f);
+        Paint(Box("Face", tile, 2.5f, 2.5f, TileSize - 5f, TileSize - 5f), soft, 14f);
+        Picture(tile, glyph, tint, (TileSize - 36f) / 2f, (TileSize - 36f) / 2f, 36f, 36f);
+        return edge;
+    }
+
+    // Each app's colours, its glyph (the tab bar's) and its tile on the sheet: the app headers' colours.
+    void AppLook(App app, out Color soft, out Color tint, out Sprite glyph, out string sheetName)
+    {
+        switch (app)
+        {
+            case App.Reviews: soft = GoldSoft; tint = GoldInk; glyph = bubble; sheetName = NoteIcons.AppReviews; break;
+            case App.Franchise: soft = AccentSoft; tint = Accent; glyph = house; sheetName = NoteIcons.AppFranchise; break;
+            case App.Shop: soft = Hex(0xe5efe7); tint = Green; glyph = bag; sheetName = NoteIcons.AppShop; break;
+            case App.Notes: soft = Hex(0xece7f5); tint = Hex(0x6b5aa0); glyph = note; sheetName = NoteIcons.AppNotes; break;
+            default: soft = IconBox; tint = Green; glyph = chair; sheetName = NoteIcons.AppCafe; break;   // the Café
+        }
+    }
+
+    // A tile's badge on its top-right corner (the evening's, UpdateBadges): Franchise's star, the Shop's and the Café's "!",
+    // Notes' count. A pill in the badge's colour inside an ink rim (the sheet's look), its mark white.
+    void DockBadgeOn(RectTransform tile, App app)
+    {
+        string mark;
+        Color colour;
+        switch (app)
+        {
+            case App.Franchise: mark = FranchiseStar ? StarBadge : ""; colour = Gold; break;
+            case App.Shop: mark = ShopAlert ? "!" : ""; colour = Red; break;
+            case App.Notes: mark = NotesNew > 0 ? NotesText(NotesNew) : ""; colour = PriceOrange; break;
+            case App.Cafe: mark = FirstTableBadge ? "!" : ""; colour = Red; break;
+            default: mark = ""; colour = PriceOrange; break;
+        }
+        dockBadges[(int)app] = mark;
+        if (mark.Length == 0) return;
+        bool starred = mark == StarBadge;
+        float height = BadgeSize + 2f * BadgeRim, width = starred ? height : Mathf.Max(height, 14f + 10.5f * mark.Length + 2f * BadgeRim);
+        RectTransform badge = Box("Badge", tile, TileSize - 6f - width / 2f, 6f - height / 2f, width, height);
+        Paint(badge, Ink, height / 2f);
+        RectTransform inner = Box("Inside", badge, BadgeRim, BadgeRim, width - 2f * BadgeRim, BadgeSize);
+        Paint(inner, colour, BadgeSize / 2f);
+        if (starred)
+        {
+            Picture(inner, star, Color.white, (width - 2f * BadgeRim - 16f) / 2f, (BadgeSize - 16f) / 2f, 16f, 16f).name = "Star";
+            return;
+        }
+        TMP_Text count = Words(inner, mark, 0f, 0f, 0f, TypeBadge, Color.white, TextAlignmentOptions.Center, wrap: false,
+            style: FontStyles.Bold, rich: false);
+        Place(count.rectTransform, 0f, 0f, width - 2f * BadgeRim, BadgeSize);
+        TonightWords += WordBudget.Words(mark);   // a count is a word on the home ("2"); "!" isn't one
+    }
+
+    // A tile pressed (its squish, tap and rumble have played: Pressed): its app, or Arrange for the Café.
+    void OpenFromDock(App app)
+    {
+        if (app == App.Cafe) OpenCafe();
+        else Open(app);
+    }
+
+    // The Café tile (2 Nov 2026): Arrange the café, as the Shop's button opens it (the phone drops away, and comes back up on the
+    // Shop when Arrange is left: RecapUI.ReturnFromArrange). Where Arrange can't open, the tile shakes like a price out of reach.
+    void OpenCafe()
+    {
+        ArrangeMode arrange = ArrangeMode.Instance;
+        if (arrange != null && arrange.TryOpen()) return;
+        Button tile = ContentButton(DockKey(App.Cafe));
+        if (tile != null) Refuse((RectTransform)tile.transform);
+    }
+
+    // The first evening's hop: Franchise, then Shop a beat later, up HopHeight and back, each HopSeconds (the phone's 0.2 s rule).
+    void Hop()
+    {
+        float now = Now();
+        int n = 0;
+        foreach (RectTransform tile in bounceTiles)
+        {
+            if (tile == null) continue;
+            float y = tile.anchoredPosition.y;
+            motions.MoveY(tile, y, y + HopHeight, now + n * HopStagger, HopSeconds, UiTween.Ease.Pop);
+            n++;
+        }
+        Bounces = n;
     }
 
     // Words on the closing screen count against the budget (the review lines don't: they're the day's own words).
@@ -1905,6 +2359,11 @@ public sealed class RecapPhone : MonoBehaviour
         y = AppHeader(y, star, GoldSoft, Gold, "Ace's Café", "Repair café · Coffee · Reviews");
         ReputationLedger rep = Ledger;
         y = SummaryCard(y, rep);
+        // 2 Nov 2026: the day's lesson (its worst kind of review, in a line) was Franchise's "What changed today"; Franchise is a
+        // picture now (his D11), and the lesson is the reviews' own, so it sits under their bars. Only from real cards: a recap
+        // saved before them doesn't know why each review said what it said.
+        string lesson = rep != null && rep.Cards.Count > 0 ? ReputationRecap.Lesson(rep.Cards) : "";
+        if (!string.IsNullOrEmpty(lesson)) y = HintBox(y, lesson, "Lesson");
         List<ReviewCard> cards = CardsOf(rep);
         ReviewCardsShown = 0;
         for (int i = cards.Count - 1; i >= 0; i--)   // newest first
@@ -1959,12 +2418,7 @@ public sealed class RecapPhone : MonoBehaviour
         money.horizontalAlignment = HorizontalAlignmentOptions.Right;
         todayMoney = money;
         todayEarned = clock != null ? clock.Earned + finds : 0;
-        if (countDue)
-        {
-            countDue = false;
-            countSince = Time.unscaledTime + .25f;
-            todayShown = 0;
-        }
+        StartCount();
         if (countSince >= 0f) money.text = "$" + todayShown;
         Place(money.rectTransform, right - moneySize.x, 10f, moneySize.x, moneySize.y);
         Button details = Pill(card, DetailsOpen ? "Hide details" : "Details", right, Bottom(money.rectTransform) + 3f, TypeLabel,
@@ -2042,11 +2496,11 @@ public sealed class RecapPhone : MonoBehaviour
         return FinishCard(card, cy + 10f, y);
     }
 
-    // One review: an avatar with the initial, the name (and "regular"), its verdict, "today", the line.
+    // One review: the person's picture (or an avatar with the initial), the name (and "regular"), its verdict, "today", the line.
     float ReviewCardView(float y, ReviewCard review)
     {
         RectTransform card = CardBox("Review", y);
-        Avatar(card, CardPadX, 14f, 40f, review.name);
+        Face(card, CardPadX, 14f, 40f, review.name);   // 1 Nov 2026 (N104): one picture per person, here as in Notes
         float x = CardPadX + 52f, width = ContentWidth - x - CardPadX;
         TMP_Text name = Words(card, review.name, x, 12f, 0f, TypeBody, Ink, wrap: false, style: FontStyles.Bold, rich: false);
         if (review.regular)
@@ -2176,115 +2630,84 @@ public sealed class RecapPhone : MonoBehaviour
 
     // ------------------------------------------------------------------ Franchise
 
+    // 2 Nov 2026 (his D11, after N053/N054: "I'm clueless what that part means"; "What is franchising, as someone who doesn't know
+    // or is 12 or 13 or 14?"): the goal as a picture. Ace's café, the second Ace's greyed beside it, the five stars between them,
+    // the one line, and the bar's numbers. Until 2 Nov it was the stars' names ("Open for business"), HQ's requests ("Reach 30
+    // reputation for your second star · 22 to go", read as days, N053a) and what changed today (the lesson is Reviews' now).
     float BuildFranchise(float y)
     {
-        y = AppHeader(y, house, AccentSoft, Accent, "Franchise HQ", "Your café's standing");
+        y = AppHeader(y, house, AccentSoft, Accent, "Franchise", "");
         ReputationLedger rep = Ledger;
         if (rep == null) return MessageCard(y, "No word from HQ yet.");
-        y = StandingCard(y, rep);
-        y = Section(y, "REQUESTS FROM HQ");
-        y = RequestsCard(y, rep);
-        y = Section(y, "WHAT CHANGED TODAY");
-        return ChangesCard(y, rep);
+        return FranchisePicture(y, rep);
     }
 
-    // The café's stars, its level, and the bar to the next star.
-    float StandingCard(float y, ReputationLedger rep)
+    float FranchisePicture(float y, ReputationLedger rep)
     {
-        RectTransform card = CardBox("Standing", y);
+        RectTransform card = CardBox("Franchise picture", y);
         int stars = Mathf.Clamp(rep.StarsEarned, 0, ReputationRules.MaxStars);
-        const float size = 44f, gap = 8f;
-        Stars(card, (ContentWidth - (5f * size + 4f * gap)) / 2f, 16f, size, gap, stars);
-        float cy = 16f + size + 8f;
+        int reputation = Mathf.Max(0, rep.Reputation);
+        bool five = stars >= ReputationRules.MaxStars;
+        const float cafe = 150f, starSize = 32f, top = 14f;
+        CafePicture(card, false, false, CardPadX, top, cafe);
+        CafePicture(card, true, five, ContentWidth - CardPadX - cafe, top, cafe);   // greyed until all five stars
+        // The five stars between them, in a low arc from one café to the other (a road between the two).
+        float left = CardPadX + cafe, step = (ContentWidth - 2f * CardPadX - 2f * cafe) / ReputationRules.MaxStars;
+        for (int i = 0; i < ReputationRules.MaxStars; i++)
+        {
+            float arc = Mathf.Sin(Mathf.PI * (i + .5f) / ReputationRules.MaxStars);
+            StarMark(card, left + step * (i + .5f), top + cafe * .58f - arc * 16f, starSize, i < stars, "Picture star " + (i + 1));
+        }
+        float cy = top + cafe + 10f;
+        TMP_Text line = Words(card, five ? FranchiseDoneLine : FranchiseLine, CardPadX, cy, ContentWidth - 2f * CardPadX, TypeBody, Ink,
+            TextAlignmentOptions.Top, style: FontStyles.Bold, rich: false);
+        line.name = "The goal";
+        cy = Rule(card, Bottom(line.rectTransform) + 12f);
+        // The bar and its numbers, as on Tonight (without the chip: the picture above is the second café).
+        const float barStar = 26f;
+        StarBar(card, CardPadX + 4f, ContentWidth - CardPadX - barStar / 2f - 2f, cy + barStar / 2f + 2f, barStar, stars, reputation,
+            false, stars, reputation, false);
+        cy += barStar + 10f;
+        StarBarLine = StarLine(stars, reputation);
+        TMP_Text numbers = Words(card, StarBarLine, CardPadX, cy, 0f, TypeBody, Soft, wrap: false, rich: false);
+        float bottom = Bottom(numbers.rectTransform);
         if (rep.EarnedStarToday)
         {
             RectTransform pill = Tag(card, "New star!", 0f, 0f, GoldSoft, GoldInk, TypeLabel);
-            Place(pill, (ContentWidth - pill.sizeDelta.x) / 2f, cy, pill.sizeDelta.x, pill.sizeDelta.y);
-            cy += pill.sizeDelta.y + 6f;
+            Place(pill, ContentWidth - CardPadX - pill.sizeDelta.x, cy + numbers.rectTransform.sizeDelta.y / 2f - pill.sizeDelta.y / 2f,
+                pill.sizeDelta.x, pill.sizeDelta.y);
+            bottom = Mathf.Max(bottom, Bottom(pill));
         }
-        TMP_Text level = Words(card, ReputationRules.NameOf(stars), CardPadX, cy, ContentWidth - 2f * CardPadX, TypeLead, Ink,
-            TextAlignmentOptions.Top, style: FontStyles.Bold, rich: false);
-        cy = Bottom(level.rectTransform) + 10f;
-
-        int next = rep.NextThreshold;
-        float barWidth = ContentWidth - 2f * CardPadX;
-        float share = next < 0 ? 1f : Mathf.Clamp01(rep.Reputation / (float)next);
-        Paint(Box("Progress", card, CardPadX, cy, barWidth, 12f), Track, 6f);
-        if (share > 0f) Paint(Box("Done", card, CardPadX, cy, Mathf.Max(12f, barWidth * share), 12f), Accent, 6f);
-        cy += 12f + 7f;
-        TMP_Text left = Words(card, next < 0 ? $"Reputation {rep.Reputation}" : $"{rep.Reputation} / {next} reputation",
-            CardPadX, cy, 0f, TypeBody, Soft, wrap: false, rich: false);
-        TMP_Text right = Words(card, next < 0 ? "Five stars" : "Next: " + ReputationRules.NameOf(stars + 1), 0f, cy, 0f, TypeBody, Soft,
-            wrap: false, rich: false);
-        Vector2 rightSize = right.rectTransform.sizeDelta;
-        if (left.rectTransform.sizeDelta.x + 16f + rightSize.x <= barWidth)
-            Place(right.rectTransform, CardPadX + barWidth - rightSize.x, cy, rightSize.x, rightSize.y);
-        else
-            Place(right.rectTransform, CardPadX, Bottom(left.rectTransform) + 2f, rightSize.x, rightSize.y);   // no room beside it
-        cy = Mathf.Max(Bottom(left.rectTransform), Bottom(right.rectTransform));
-        return FinishCard(card, cy + 15f, y);
+        return FinishCard(card, bottom + 14f, y);
     }
 
-    float RequestsCard(float y, ReputationLedger rep)
+    // A café of the picture: Ace's (the sheet's cafe_ace) or the second one, greyed with its "2" (cafe_second) until it opens at
+    // five stars, when it is Ace's café in colour with a gold "2" on it. Without the sheet, the phone's own house in a box.
+    void CafePicture(RectTransform parent, bool second, bool open, float x, float y, float size)
     {
-        RectTransform card = CardBox("Requests", y);
-        int stars = Mathf.Clamp(rep.StarsEarned, 0, ReputationRules.MaxStars);
-        int next = rep.NextThreshold;
-        bool five = stars >= ReputationRules.MaxStars;
-        float cy = 12f;
-        cy = five
-            ? Request(card, cy, null, GreenSoft, Green, "All five stars earned.", $"Reputation {rep.Reputation}", false)
-            : Request(card, cy, (stars + 1).ToString(), AccentSoft, Accent, $"Reach <b>{next} reputation</b> for your {Ordinal(stars + 1)} star.",
-                $"{Mathf.Max(0, next - rep.Reputation)} to go · today {ReputationRecap.Signed(rep.TodayChange)}", false);
-        // Always met until getting caught at night is built (claude/reputation-spec.md §5).
-        cy = Request(card, cy, null, GreenSoft, Green, "Stay out of the papers: <b>no scandal</b> running.",
-            "A night-time catch puts a star on hold", true);
-        cy = five
-            ? Request(card, cy, null, GreenSoft, Green, "Five stars: HQ is putting the franchise offer together.", "", true)
-            : Request(card, cy, "5", Track, TabOff, "At <b>five stars</b>, HQ sends the franchise offer.", "With a fee to save for", true);
-        return FinishCard(card, cy + 2f, y);
-    }
-
-    // One of HQ's requests: a numbered (or ticked) circle, the request, and a smaller line under it.
-    float Request(RectTransform card, float y, string number, Color back, Color ink, string text, string under, bool ruleAbove)
-    {
-        if (ruleAbove) y = Rule(card, y);
-        RectTransform mark = Box("Mark", card, CardPadX, y + 1f, 30f, 30f);   // 26 Oct 2026 (Readability): 26 to 30, for 22 px digits
-        var disc = mark.gameObject.AddComponent<Image>();
-        disc.sprite = circle;
-        disc.color = back;
-        disc.raycastTarget = false;
-        if (number != null)
+        string key = second && !open ? NoteIcons.CafeSecond : NoteIcons.CafeAce;
+        Sprite drawn = NoteIcons.SpriteOf(key);
+        RectTransform frame;
+        if (drawn != null)
         {
-            TMP_Text digits = Words(mark, number, 0f, 0f, 30f, TypeLabel, TextOn(ink), TextAlignmentOptions.Center, wrap: false,
-                style: FontStyles.Bold, rich: false);
-            Place(digits.rectTransform, 0f, 0f, 30f, 30f);
+            Image picture = Picture(parent, drawn, Color.white, x, y, size, size);
+            picture.preserveAspect = true;
+            frame = picture.rectTransform;
         }
-        else Picture(mark, tick, ink, 7f, 7f, 16f, 16f);
-        float x = CardPadX + 42f, width = ContentWidth - x - CardPadX;
-        float bottom = Bottom(Words(card, text, x, y, width, TypeBody, Ink).rectTransform);
-        if (!string.IsNullOrEmpty(under)) bottom = Bottom(Words(card, under, x, bottom + 1f, width, TypeBody, Soft, rich: false).rectTransform);
-        return Mathf.Max(bottom, y + 32f) + 10f;
+        else
+        {
+            frame = Box("Café", parent, x, y, size, size);
+            Paint(frame, second && !open ? Track : AccentSoft, 18f);
+            Picture(frame, house, second && !open ? StarToCome : Accent, size * .2f, size * .18f, size * .6f, size * .6f);
+        }
+        frame.name = second ? "Second café" + (open ? " (open)" : " (to come)") : "Ace's café";
+        if (!second || (drawn != null && !open)) return;   // the sheet's second café wears its own "2"
+        // The phone's own "2": a gold disc on the top right.
+        Image disc = Picture(frame, circle, Gold, size - 40f, 2f, 36f, 36f);
+        TMP_Text two = Words((RectTransform)disc.transform, "2", 0f, 0f, 36f, TypeTitle * .8f, Ink, TextAlignmentOptions.Center, wrap: false,
+            style: FontStyles.Bold, rich: false);
+        Place(two.rectTransform, 0f, 0f, 36f, 36f);
     }
-
-    // The reviews and the reputation they made, a new star, and one line about the day's worst kind of review.
-    float ChangesCard(float y, ReputationLedger rep)
-    {
-        RectTransform card = CardBox("Today's changes", y);
-        float width = ContentWidth - 2f * CardPadX;
-        int n = rep.ReviewCount;
-        float cy = Bottom(Words(card, n == 0 ? "No reviews today."
-            : $"{n} review{(n == 1 ? "" : "s")}: <b>{ReputationRecap.Signed(rep.TodayChange)}</b> reputation",
-            CardPadX, 13f, width, TypeBody, Ink).rectTransform);
-        if (rep.EarnedStarToday)
-            cy = Bottom(Words(card, $"New star: <b>{ReputationRules.NameOf(rep.StarsEarned)}</b>", CardPadX, cy + 3f, width, TypeBody, Ink).rectTransform);
-        // Only from real cards: a recap saved before them doesn't know why each review said what it said.
-        string lesson = rep.Cards.Count > 0 ? ReputationRecap.Lesson(rep.Cards) : "";
-        if (!string.IsNullOrEmpty(lesson)) cy = Bottom(Words(card, lesson, CardPadX, cy + 3f, width, TypeBody, Soft, rich: false).rectTransform);
-        return FinishCard(card, cy + 13f, y);
-    }
-
-    static string Ordinal(int n) => n switch { 1 => "first", 2 => "second", 3 => "third", 4 => "fourth", 5 => "fifth", _ => n + "th" };
 
     // ------------------------------------------------------------------ Shop
 
@@ -2310,7 +2733,13 @@ public sealed class RecapPhone : MonoBehaviour
                 bool afford = till != null && till.Money >= find.buy;
                 float cy = BuyRow(card, 12f, "A thrift " + find.thing, $"{Capital(find.words)}. Sells for about ${find.sale}.", find.bought ? "Bought" : null,
                     find.bought ? "Bought" : find.buy > 0 ? "$" + find.buy : "Free", "thrift", BuyThriftFind, afford && !find.bought);
-                y = FinishCard(card, cy + 2f, y);
+                // 2 Nov 2026 (his N106 at 25:28: "'Phone frozen on start-up, sells for about $32.' I don't understand why we're doing
+                // this"; D11): one line of why, under a rule, in the card's quiet colour. The mortgage is the story's (his 24 Oct
+                // call), not a bill: no deadline.
+                cy = Rule(card, cy);
+                TMP_Text why = Words(card, ThriftWhy, CardPadX, cy - 2f, ContentWidth - 2f * CardPadX, TypeBody, Soft, rich: false);
+                why.name = "Why";
+                y = FinishCard(card, Bottom(why.rectTransform) + 12f, y);
             }
             else if (shelf.Find != null)
                 y = HintBox(y, $"Your thrift {shelf.Thing} waits on the shelf for tomorrow.");
@@ -2324,17 +2753,20 @@ public sealed class RecapPhone : MonoBehaviour
             float cy = 12f;
             cy = StockRow(card, cy, cupBody, cupLid, Accent, Hex(0x8f4d1d), "Paper cups", "One for every drink", stock.Cups, stock.CupsLow, false);
             cy = StockRow(card, cy, bean, beanCrease, Hex(0x6b3f1f), Hex(0xc9a27a), "Coffee beans", "For the coffee", stock.Beans, stock.BeansLow, true);
-            cy = Rule(card, cy);
-            bool afford = till != null && till.Money >= stock.RestockCost;
-            // 24 Oct 2026 (Days): a restock goes onto the back shelf (restock by hand, Designer P's §2.5).
-            cy = BuyRow(card, cy, "Restock cups & beans", $"+{stock.RestockAdds} each, on the back shelf", null,
-                "$" + stock.RestockCost, "restock", BuyRestock, afford);
-            y = FinishCard(card, cy + 2f, y);
-            if (stock.CupsLow || stock.BeansLow)
+            // 2 Nov 2026 (his N056 at 12:38: "I don't like that when you restock it just adds twenty... it needs to feel and have
+            // more logic"): two packs, things you'd buy, each its own button, at the price a drink's stock always had (ShopInventory's
+            // header). They go onto the back shelf, as the restock did (24 Oct 2026, Days: restock by hand, Designer P's §2.5).
+            foreach (ShopInventory.Pack pack in Packs)
             {
-                string what = stock.CupsLow && stock.BeansLow ? "cups and beans" : stock.CupsLow ? "cups" : "beans";
-                y = HintBox(y, $"Low on {what}. Restock here before tomorrow.");
+                cy = Rule(card, cy);
+                bool afford = till != null && till.Money >= stock.PackCost(pack);
+                ShopInventory.Pack bought = pack;
+                cy = BuyRow(card, cy, stock.PackName(pack), null, null, "$" + stock.PackCost(pack), PackKey(pack), () => BuyPack(bought), afford);
             }
+            TMP_Text goes = Words(card, PacksGoLine, CardPadX, cy - 4f, ContentWidth - 2f * CardPadX, TypeBody, Soft, rich: false);
+            y = FinishCard(card, Bottom(goes.rectTransform) + 12f, y);
+            if (stock.CupsLow || stock.BeansLow)
+                y = HintBox(y, LowStockHint(stock.CupsLow, stock.BeansLow), "Low stock");
         }
 
         if (upgrades != null && upgrades.Catalogue != null && upgrades.Catalogue.Length > 0)
@@ -2342,6 +2774,8 @@ public sealed class RecapPhone : MonoBehaviour
             y = Section(y, "UPGRADES");
             // Progression (13 Oct 2026): what today pointed at, in one line, so the first upgrade answers "what screwed me
             // today?" (the first hour's note). PLACEHOLDER COPY.
+            // 2 Nov 2026 (his N057 at 12:51: he read "Nobody lost today. Bigger Bench opens..." as "Nobody lost a bigger bench"):
+            // the quiet day says who it means, as the busy days do, and the upgrade's name stands apart from what it does.
             DayClock today = DayClock.Instance;
             if (today != null)
             {
@@ -2349,7 +2783,7 @@ public sealed class RecapPhone : MonoBehaviour
                     ? $"{today.Lost} walked out waiting today. Faster tools buy seconds; Shelf Space takes one more job."
                     : today.Declined > 0
                         ? $"{today.Declined} turned away today. Shelf Space takes one more repair at the till."
-                        : "Nobody lost today. Bigger Bench opens two devices at once.";
+                        : "Nobody walked out today. Bigger Bench: two devices at once.";
                 y = HintBox(y, pointer);
             }
             RectTransform card = CardBox("Upgrades", y);
@@ -2391,7 +2825,6 @@ public sealed class RecapPhone : MonoBehaviour
         ArrangeMode arrange = ArrangeMode.Instance;
         YourCafeIcons = "";
         if (Kind != Mode.Recap || layout == null || arrange == null) return y;
-        if (chair == null) chair = MakeSprite(Drawn("Chair", 64, Rectangle(6f, 3f, 9.5f, 21f), Rectangle(6f, 11.5f, 18f, 14.5f), Rectangle(14.5f, 14.5f, 18f, 21f)), 0f);
         y = Section(y, "YOUR CAFÉ");
         RectTransform card = CardBox("Your café", y);
         float cy = 14f;
@@ -2484,23 +2917,60 @@ public sealed class RecapPhone : MonoBehaviour
         var buttonRect = (RectTransform)button.transform;
         float width = ContentWidth - 2f * CardPadX - buttonRect.sizeDelta.x - 12f;
         TMP_Text name = Words(card, title, CardPadX, y, 0f, TypeBody, Ink, wrap: false, style: FontStyles.Bold, rich: false);
+        RectTransform tagged = null;
         if (name.rectTransform.sizeDelta.x > width)
         {
             Object.Destroy(name.gameObject);
             name = Words(card, title, CardPadX, y, width, TypeBody, Ink, style: FontStyles.Bold, rich: false);
         }
         else if (!string.IsNullOrEmpty(tag))
-            Tag(card, tag, CardPadX + name.rectTransform.sizeDelta.x + 8f, y + name.rectTransform.sizeDelta.y / 2f, AccentSoft, Accent);
+            tagged = Tag(card, tag, CardPadX + name.rectTransform.sizeDelta.x + 8f, y + name.rectTransform.sizeDelta.y / 2f, AccentSoft, Accent);
         float bottom = Bottom(name.rectTransform);
-        if (!string.IsNullOrEmpty(what)) bottom = Bottom(Words(card, what, CardPadX, bottom, width, TypeBody, Soft, rich: false).rectTransform);
-        float middle = (y + bottom) / 2f, height = buttonRect.sizeDelta.y;
+        TMP_Text sub = null;
+        if (!string.IsNullOrEmpty(what))
+        {
+            sub = Words(card, what, CardPadX, bottom, width, TypeBody, Soft, rich: false);
+            bottom = Bottom(sub.rectTransform);
+        }
+        float height = buttonRect.sizeDelta.y;
+        // 2 Nov 2026: a row of one line (a pack's: nothing under its name) is shorter than its price. Its words come down to the
+        // price's middle, so the price starts at the row's top instead of reaching up into the rule above it. (A row of two
+        // lines or more is as tall as its price already: nothing moves.)
+        float drop = Mathf.Max(0f, (height - (bottom - y)) / 2f);
+        if (drop > 0f)
+        {
+            Lower(name.rectTransform, drop);
+            if (tagged != null) Lower(tagged, drop);
+            if (sub != null) Lower(sub.rectTransform, drop);
+            bottom += drop;
+        }
+        float middle = (y + drop + bottom) / 2f;
         buttonRect.anchoredPosition = new Vector2(buttonRect.anchoredPosition.x, -(middle - height / 2f));
         return Mathf.Max(bottom, middle + height / 2f) + 10f;
     }
 
-    void BuyRestock()
+    // Moves a placed box down the card (Place's y grows downward; its anchored y the other way).
+    static void Lower(RectTransform rect, float by) => rect.anchoredPosition -= new Vector2(0f, by);
+
+    // ---------- 2 Nov 2026 (Round 2): the thrift card's why, the packs ----------
+
+    /// <summary>The thrift card's line of why (his D11, the words he took).</summary>
+    public const string ThriftWhy = "Junk Ace fixes and sells. Junk pays the mortgage.";
+    /// <summary>Under the packs: where they go (the refill brings them to the machine).</summary>
+    public const string PacksGoLine = "Packs go on the back shelf.";
+    static readonly ShopInventory.Pack[] Packs = { ShopInventory.Pack.Cups, ShopInventory.Pack.Beans };
+
+    /// <summary>A pack's button key: "restock:cups", "restock:beans".</summary>
+    public static string PackKey(ShopInventory.Pack pack) => pack == ShopInventory.Pack.Cups ? "restock:cups" : "restock:beans";
+
+    /// <summary>The Shop's low-stock line, in the packs' words: "Low on beans. Buy a bag for tomorrow."</summary>
+    public static string LowStockHint(bool cups, bool beans) =>
+        cups && beans ? "Low on cups and beans. Buy both packs for tomorrow."
+        : cups ? "Low on cups. Buy a sleeve for tomorrow." : "Low on beans. Buy a bag for tomorrow.";
+
+    void BuyPack(ShopInventory.Pack pack)
     {
-        if (UpgradeShopUI.TryRestock()) Sfx.Play2D("phone.tap");
+        if (ShopInventory.TryBuyPack(pack)) Sfx.Play2D("phone.tap");
         RebuildNow();
     }
 
@@ -2525,24 +2995,116 @@ public sealed class RecapPhone : MonoBehaviour
     float BuildNotes(float y)
     {
         y = AppHeader(y, note, Hex(0xece7f5), Hex(0x6b5aa0), "Notes", "Press a name for everything.");
-        List<NotebookPerson> people = NotebookRecap.People(Book);
+        Notebook book = Book;
+        List<NotebookPerson> people = NotebookRecap.People(book);
         PeopleListed = people.Count;
         if (people.Count == 0) return MessageCard(y, "Nothing written down yet.");
         int day = Today;
         foreach (NotebookPerson person in people)
-            y = person.who == OpenPerson ? PersonCard(y, person, day) : PersonRow(y, person, day);
+            y = person.who == OpenPerson ? PersonCard(y, person, book, day) : PersonRow(y, person, book, day);
         return y;
     }
 
     void TogglePerson(string who)
     {
         OpenPerson = OpenPerson == who ? "" : who ?? "";   // the row's press has tapped already (Pressed)
+        unfoldedPerson = "";                               // a person opens folded: three, and today's
         RebuildNow();
+    }
+
+    // "4 more": the folded facts too (2 Nov 2026), until the person is closed.
+    void Unfold(string who)
+    {
+        unfoldedPerson = who ?? "";   // its press has tapped already (Pressed)
+        RebuildNow();
+    }
+
+    /// <summary>2 Nov 2026 (N155): one line of a person's facts as Notes shows it: the fact (a twin's surer half), whether it is
+    /// new today (either twin learned today), and whether it is folded behind "N more".</summary>
+    public sealed class NoteLine
+    {
+        public NotebookFactData fact;
+        public bool fresh, folded;
+    }
+
+    /// <summary>At most this many of a person's facts show when Notes opens on them; today's always do (his D6: "three facts shown").</summary>
+    public const int NotesShown = 3;
+
+    // The kinds in the order a person's facts are grouped (the plan's "where, when, what they own, what they said", then who they
+    // are to someone and Ace's own secrets); a fact with no kind (an old save's) is what was said, as its chip says (NoteIcons).
+    static readonly string[] KindOrder =
+    {
+        Notebook.Kinds.Address, Notebook.Kinds.Schedule, Notebook.Kinds.Possession, Notebook.Kinds.Claim,
+        Notebook.Kinds.Relationship, Notebook.Kinds.Secret
+    };
+
+    static int KindRank(string kind)
+    {
+        int at = Array.IndexOf(KindOrder, kind ?? "");
+        return at >= 0 ? at : Array.IndexOf(KindOrder, Notebook.Kinds.Claim);
+    }
+
+    /// <summary>
+    /// 2 Nov 2026 (his N155, "this is just word vomit... I'm not reading all this as a player"; his D6, "Notes grouped and folded,
+    /// three facts shown"): <paramref name="person"/>'s facts as Notes shows them on <paramref name="day"/>. A fact that has
+    /// lapsed is left out ("Family reunion tomorrow" once her photo is back: NotebookEntries.Lapsed); a fact said twice shows
+    /// once, the surer of the two (NotebookEntries.Twin and Keep); the rest by kind (KindOrder: where they live first), newest
+    /// first within a kind. The first NotesShown are shown, and today's wherever they fall; the rest are folded. Public for the
+    /// checks; <paramref name="book"/> answers which facts the notebook knows (for a lapse's ending).
+    /// </summary>
+    public static List<NoteLine> NotesOf(NotebookPerson person, Notebook book, int day)
+    {
+        var lines = new List<NoteLine>();
+        if (person == null) return lines;
+        Func<string, bool> knows = book != null ? (Func<string, bool>)book.Knows : null;
+        var order = new Dictionary<NotebookFactData, int>();   // the order Ace learned them in (the notebook's), for ties
+        if (book != null)
+            for (int i = 0; i < book.Facts.Count; i++)
+                if (book.Facts[i] != null) order[book.Facts[i]] = i;
+        var kept = new List<NoteLine>();
+        foreach (NotebookFactData fact in person.facts)
+        {
+            if (fact == null || NotebookEntries.Lapsed(fact, day, knows)) continue;
+            string twin = NotebookEntries.Twin(fact.id);
+            NoteLine pair = twin.Length > 0 ? kept.Find(l => l.fact.id == twin) : null;
+            if (pair != null)
+            {
+                pair.fresh |= fact.day == day;
+                pair.fact = NotebookEntries.Keep(pair.fact, fact);
+                continue;
+            }
+            kept.Add(new NoteLine { fact = fact, fresh = fact.day == day });
+        }
+        int Learned(NotebookFactData f) => order.TryGetValue(f, out int at) ? at : 0;
+        kept.Sort((a, b) =>
+        {
+            int byKind = KindRank(a.fact.kind).CompareTo(KindRank(b.fact.kind));
+            if (byKind != 0) return byKind;
+            int byDay = b.fact.day.CompareTo(a.fact.day);   // newest first
+            return byDay != 0 ? byDay : Learned(b.fact).CompareTo(Learned(a.fact));
+        });
+        for (int i = 0; i < kept.Count; i++) kept[i].folded = i >= NotesShown && !kept[i].fresh;
+        lines.AddRange(kept);
+        return lines;
+    }
+
+    /// <summary>2 Nov 2026: the one fact on a person's row in Notes: their newest of today's, else their newest, of the facts Notes
+    /// would show (nothing lapsed, a twin once); null for none.</summary>
+    public static NotebookFactData NotesRowFact(NotebookPerson person, Notebook book, int day)
+    {
+        NotebookFactData latest = null, today = null;
+        foreach (NoteLine line in NotesOf(person, book, day))
+        {
+            NotebookFactData fact = line.fact;
+            if (latest == null || fact.day > latest.day) latest = fact;
+            if (line.fresh && (today == null || fact.day > today.day)) today = fact;
+        }
+        return today ?? latest;
     }
 
     // One person, one line: the avatar, the name and how much is new, the latest thing known (today's if there is one),
     // in his hand for his pages. The whole row is the button that opens them.
-    float PersonRow(float y, NotebookPerson person, int day)
+    float PersonRow(float y, NotebookPerson person, Notebook book, int day)
     {
         RectTransform card = CardBox("Person", y);
         // Who it is, as a picture (23 Oct 2026, the notebook's pictures, NotePhotos): Grace, the Officer, the man at the bins;
@@ -2552,10 +3114,10 @@ public sealed class RecapPhone : MonoBehaviour
         else Avatar(card, CardPadX, 12f, 36f, person.name);
         float x = CardPadX + 48f, width = ContentWidth - x - CardPadX - 18f;
         TMP_Text name = Words(card, person.name, x, 11f, 0f, TypeBody, Ink, wrap: false, style: FontStyles.Bold, rich: false);
-        int fresh = person.LearnedOn(day);
+        int fresh = FreshLines(person, book, day);
         if (fresh > 0) Tag(card, fresh + " new", x + name.rectTransform.sizeDelta.x + 8f, 11f + name.rectTransform.sizeDelta.y / 2f, AccentSoft, Accent);
         float bottom = Bottom(name.rectTransform);
-        NotebookFactData fact = NotebookRecap.OneLine(person, day);
+        NotebookFactData fact = NotesRowFact(person, book, day);
         if (fact != null)
         {
             bool his = fact.source == Notebook.Sources.Inherited;
@@ -2571,9 +3133,19 @@ public sealed class RecapPhone : MonoBehaviour
         return FinishCard(card, height, y);
     }
 
-    // One person, open: an avatar, the name (and how much is new today), then every fact, where they live first. The
+    // How many of a person's lines are new today, as Notes shows them (a twin heard again today is one line).
+    static int FreshLines(NotebookPerson person, Notebook book, int day)
+    {
+        int n = 0;
+        foreach (NoteLine line in NotesOf(person, book, day)) if (line.fresh) n++;
+        return n;
+    }
+
+    // One person, open (2 Nov 2026): an avatar, the name (and how much is new today), then their facts as NotesOf orders them,
+    // each with its kind's chip (the night page's mark: where, when, what they own, what was said, who to, a secret; his pages on
+    // his paper), today's marked NEW; three shown, and "N more" for the rest (its own button: the rest, in their places). The
     // card is the button that closes it again.
-    float PersonCard(float y, NotebookPerson person, int day)
+    float PersonCard(float y, NotebookPerson person, Notebook book, int day)
     {
         RectTransform card = CardBox("Person", y);
         string pictureKey = NoteSubjects.KeyOfPerson(person.who);   // as on the row (23 Oct 2026)
@@ -2583,34 +3155,66 @@ public sealed class RecapPhone : MonoBehaviour
         TMP_Text name = Words(card, person.name, x, 0f, 0f, TypeBody, Ink, wrap: false, style: FontStyles.Bold, rich: false);
         Vector2 nameSize = name.rectTransform.sizeDelta;
         Place(name.rectTransform, x, 34f - nameSize.y / 2f, nameSize.x, nameSize.y);
-        int fresh = person.LearnedOn(day);
+        List<NoteLine> lines = NotesOf(person, book, day);
+        int fresh = 0, folded = 0;
+        foreach (NoteLine line in lines)
+        {
+            if (line.fresh) fresh++;
+            if (line.folded) folded++;
+        }
         if (fresh > 0) Tag(card, fresh + " new", x + nameSize.x + 8f, 34f, AccentSoft, Accent);
         TMP_Text chevron = Words(card, "×", 0f, 0f, 0f, 22f, Soft, wrap: false, rich: false);
         Place(chevron.rectTransform, ContentWidth - CardPadX - chevron.rectTransform.sizeDelta.x + 2f, 34f - chevron.rectTransform.sizeDelta.y / 2f + 4f,
             chevron.rectTransform.sizeDelta.x, chevron.rectTransform.sizeDelta.y);
         float cy = 14f + 40f + 4f;
-        // A fact about something other than the person carries that thing's picture where the dot was (23 Oct 2026): Barnaby,
-        // Grace's house, the cups. The rest keep the dot.
-        const float factPicture = 28f;
-        float textX = CardPadX + factPicture + 10f, width = ContentWidth - textX - CardPadX;
-        for (int i = 0; i < person.facts.Count; i++)
+        bool unfolded = unfoldedPerson == person.who;
+        const float chipSize = 28f;
+        float textX = CardPadX + chipSize + 10f, width = ContentWidth - textX - CardPadX;
+        int drawn = 0;
+        foreach (NoteLine entry in lines)
         {
-            NotebookFactData fact = person.facts[i];
-            if (i > 0) cy = Rule(card, cy - 3f) - 3f;
+            if (entry.folded && !unfolded) continue;
+            NotebookFactData fact = entry.fact;
+            if (drawn++ > 0) cy = Rule(card, cy - 3f) - 3f;
             string text = "<noparse>" + NotebookRecap.Sentence(fact.text) + "</noparse>";
             string sure = NotebookRecap.Sureness(fact, day);
             if (sure.Length > 0) text += $" <color={FaintHex}>({sure})</color>";
-            if (fact.day == day) text += $"  <color={AccentHex}><size=85%><b>NEW</b></size></color>";
+            if (entry.fresh) text += $"  <color={AccentHex}><size=85%><b>NEW</b></size></color>";
             TMP_Text line = Words(card, text, textX, cy, width, TypeBody, Ink,
                 style: fact.source == Notebook.Sources.Inherited ? FontStyles.Italic : FontStyles.Normal);
-            string about = NoteSubjects.KeyOf(fact);
-            if (about != pictureKey && about != NoteSubjects.Someone) NotePhotos.Thumb(card, about, CardPadX, cy, factPicture);
-            else Picture(card, circle, Accent, CardPadX + (factPicture - 7f) / 2f, cy + 7.5f, 7f, 7f);
-            cy = Mathf.Max(Bottom(line.rectTransform), cy + factPicture) + 10f;
+            line.name = "Fact";
+            KindChip(card, fact, CardPadX, cy, chipSize);
+            cy = Mathf.Max(Bottom(line.rectTransform), cy + chipSize) + 10f;
         }
         string who = person.who;
         Pressable(card, card.GetComponent<Image>(), "person:" + who, () => TogglePerson(who), dark: false);
+        if (folded > 0 && !unfolded)
+        {
+            // The rest, behind one press: "4 more" (words that say what the press does), the pad's next stop after the card.
+            RectTransform more = Box("Button: fold:" + who, card, CardPadX, cy - 2f, ContentWidth - 2f * CardPadX, 46f);
+            Image face = Paint(more, ButtonOff, 14f);
+            TMP_Text words = Words(more, $"{folded} more", 0f, 0f, 0f, TypeBody, Soft, TextAlignmentOptions.Center, wrap: false,
+                style: FontStyles.Bold, rich: false);
+            Place(words.rectTransform, 0f, 0f, ContentWidth - 2f * CardPadX, 46f);
+            Pressable(more, face, "fold:" + who, () => Unfold(who), dark: false);
+            cy += 46f + 10f;
+        }
         return FinishCard(card, cy + 2f, y);
+    }
+
+    // A fact's kind chip, the night page's (NoteIcons.ForFact: where, owns, when, said, who, secret; his pages on his paper), as
+    // the line's bullet; without the sheet, the accent's dot where the chip would be.
+    void KindChip(RectTransform card, NotebookFactData fact, float x, float y, float size)
+    {
+        string chip = NoteIcons.ForFact(fact);
+        Sprite drawn = NoteIcons.SpriteOf(chip);
+        if (drawn != null)
+        {
+            Image picture = Picture(card, drawn, Color.white, x, y, size, size);
+            picture.preserveAspect = true;
+            picture.name = "Kind - " + chip;
+        }
+        else Picture(card, circle, Accent, x + (size - 7f) / 2f, y + 10.5f, 7f, 7f).name = "Kind - " + chip;
     }
 
     // ------------------------------------------------------------------ Today (the phone by day)
@@ -2633,8 +3237,18 @@ public sealed class RecapPhone : MonoBehaviour
         return y;
     }
 
-    // The day so far on the dark card: today's takings (the HUD's cash stack), what's in the till (the HUD shows only
-    // today's now), the café's stars as they stand, and the reviews so far (the time is the status bar's).
+    // 2 Nov 2026 (Round 2, builder W's request; the plan's "one money object with one meaning": the jar read $201 at night and $0
+    // the next morning, F0858 / F1060): the phone by day says the money as the HUD's jar does, the till big and "today +$X" under
+    // it, with no second till row. These are W's words, PausePhone.TillFigure and PausePhone.TodayLine (HudMoney.TodayWords) on
+    // r2-W, written out here the same so this branch compiles without W's; after the merge each can read W's (one line apiece).
+    // W's PauseCheck holds the card to W's words.
+    // Merged 2 Nov: the pause phone's words for the one money object (W), so the HUD and the phone can't drift apart.
+    static string LiveTill => PausePhone.TillFigure;
+    static string LiveToday => PausePhone.TodayLine;
+
+    // The day so far on the dark card: the till big with today's line under it (the HUD's jar's words, since 2 Nov 2026; until then
+    // today's takings big and the till in a row of its own), the café's stars as they stand, what Ace's work earned apart from the
+    // guests, and the reviews so far (the time is the status bar's).
     float LiveCard(float y)
     {
         DayClock clock = DayClock.Instance;
@@ -2645,9 +3259,8 @@ public sealed class RecapPhone : MonoBehaviour
         string when = clock != null ? Kicker(clock.Day) : "TODAY";   // the time is the status bar's, just above
         TMP_Text kicker = Words(card, when, CardPadX, 14f, width, TypeLabel, DarkFaint, style: FontStyles.Bold, rich: false, spacing: 4f);
         float top = Bottom(kicker.rectTransform) + 6f;
-        TMP_Text money = Words(card, "$" + (clock != null ? clock.Earned : 0), CardPadX, top, 0f, 40f, DarkText, wrap: false,
-            style: FontStyles.Bold, rich: false);
-        TMP_Text label = Words(card, "earned so far today", CardPadX, Bottom(money.rectTransform) - 2f, 300f, TypeBody, DarkFaint, rich: false);
+        TMP_Text money = Words(card, LiveTill, CardPadX, top, 0f, 40f, DarkText, wrap: false, style: FontStyles.Bold, rich: false);
+        TMP_Text label = Words(card, LiveToday, CardPadX, Bottom(money.rectTransform) - 2f, 300f, TypeBody, DarkFaint, rich: false);
 
         const float starSize = 20f, starGap = 3f;
         float starsWidth = 5f * starSize + 4f * starGap;
@@ -2663,10 +3276,7 @@ public sealed class RecapPhone : MonoBehaviour
         if (split.Length > 0) cy = Bottom(Words(card, split, CardPadX, cy - 6f, width, TypeBody, DarkFaint, rich: false).rectTransform) + 12f;
         Paint(Box("Rule", card, CardPadX, cy, width, 1f), DarkLine, 0f);
         cy += 10f;
-        int till = ShopEconomy.Instance != null ? ShopEconomy.Instance.Money : 0;
-        TMP_Text tillLabel = Words(card, "In the till", CardPadX, cy, width, TypeBody, DarkText, rich: false);
-        Words(card, "$" + till, CardPadX, cy, width, TypeBody, DarkText, TextAlignmentOptions.TopRight, style: FontStyles.Bold, rich: false);
-        cy = Bottom(tillLabel.rectTransform) + 4f;
+        // (2 Nov 2026: no "In the till" row: the till is the big figure now.)
         int n = rep != null ? rep.ReviewCount : 0;
         string reviews = n == 0 ? "No reviews yet: they come in as people leave."
             : $"{n} review{(n == 1 ? "" : "s")} so far  ·  {ReputationRecap.Signed(rep.TodayChange)} reputation";
@@ -2968,9 +3578,9 @@ public sealed class RecapPhone : MonoBehaviour
         return FinishCard(card, Bottom(words.rectTransform) + 15f, y);
     }
 
-    float HintBox(float y, string text)
+    float HintBox(float y, string text, string name = "Hint")
     {
-        RectTransform box = Box("Low stock", content, Pad, y, ContentWidth, 10f);
+        RectTransform box = Box(name, content, Pad, y, ContentWidth, 10f);
         Paint(box, AccentSoft, 12f);
         TMP_Text words = Words(box, text, 12f, 9f, ContentWidth - 24f, TypeBody, AccentText, rich: false);
         box.sizeDelta = new Vector2(ContentWidth, Bottom(words.rectTransform) + 9f);
@@ -3006,6 +3616,46 @@ public sealed class RecapPhone : MonoBehaviour
     void Stars(RectTransform parent, float x, float y, float size, float gap, int filled, bool dark = false)
     {
         for (int i = 0; i < 5; i++) Picture(parent, star, i < filled ? Gold : dark ? StarOffDark : StarOff, x + i * (size + gap), y, size, size);
+    }
+
+    // ONE PERSON, ONE PICTURE (1 Nov 2026, N104; the header). The picture for a person named on the phone: theirs when they have
+    // one (NotePhotos, by NoteSubjects' key), else the lettered disc. Every line about a person draws it through here.
+    void Face(RectTransform parent, float x, float y, float size, string name)
+    {
+        string key = PictureKeyOf(name);
+        if (key != NoteSubjects.Someone) NotePhotos.Thumb(parent, key, x, y, size);
+        else Avatar(parent, x, y, size, name);
+    }
+
+    /// <summary>
+    /// The picture key for a notebook line's person (profile id <paramref name="who"/>, shown as <paramref name="name"/>): by the
+    /// id first, as the Notes list finds a person's picture (NoteSubjects.KeyOfPerson: his pages are his), else by the name as
+    /// signed (PictureKeyOf); NoteSubjects.Someone for the lettered disc. Public for the checks.
+    /// </summary>
+    public static string NotebookFaceKey(string name, string who)
+    {
+        string key = NoteSubjects.KeyOfPerson(who);
+        return key != NoteSubjects.Someone ? key : PictureKeyOf(name);
+    }
+
+    /// <summary>
+    /// The picture key of the person <paramref name="name"/> names, as a review signs it ("Grace", "Officer") or a subject titles
+    /// it ("The man at the bins"): one of NoteSubjects' people with a picture of their own, else NoteSubjects.Someone (a walk-in,
+    /// "a customer", a regular with no picture yet: the lettered disc). Public for the checks.
+    /// </summary>
+    public static string PictureKeyOf(string name)
+    {
+        string said = (name ?? "").Trim();
+        if (said.Length == 0) return NoteSubjects.Someone;
+        foreach (NoteSubject s in NoteSubjects.All)
+        {
+            if (s.kind != NoteKind.Person || s.key == NoteSubjects.Someone || s.key == NoteSubjects.Neighbours) continue;
+            string title = s.title.StartsWith("The ", StringComparison.Ordinal) ? s.title.Substring(4) : s.title;
+            if (string.Equals(said, s.title, StringComparison.OrdinalIgnoreCase) || string.Equals(said, title, StringComparison.OrdinalIgnoreCase)
+                || s.profile.Length > 0 && string.Equals(said, s.profile, StringComparison.OrdinalIgnoreCase))
+                return s.key;
+        }
+        return NoteSubjects.Someone;
     }
 
     void Avatar(RectTransform parent, float x, float y, float size, string name)
@@ -3256,6 +3906,16 @@ public sealed class RecapPhone : MonoBehaviour
         }
         var hole = new List<Vector2>(Arc(12f, 12f, 3.6f, 0f, 360f, 28));
         gear = MakeSprite(Drawn("Gear", 64, teeth.ToArray(), hole.ToArray()), 0f);
+        // 2 Nov 2026: a speech bubble (Reviews: what people said; stars are the café's), its tail at the bottom left; and the
+        // Café's chair (made here with the rest now; YOUR CAFÉ's card drew it first).
+        var speech = new List<Vector2>();
+        speech.AddRange(Arc(7f, 7.5f, 4f, 180f, 270f, 6));
+        speech.AddRange(Arc(17f, 7.5f, 4f, 270f, 360f, 6));
+        speech.AddRange(Arc(17f, 13.5f, 4f, 0f, 90f, 6));
+        speech.AddRange(new[] { V(11.5f, 17.5f), V(6.5f, 21.5f), V(7.8f, 17.5f) });
+        speech.AddRange(Arc(7f, 13.5f, 4f, 90f, 180f, 6));
+        bubble = MakeSprite(Drawn("Bubble", 64, speech.ToArray()), 0f);
+        chair = MakeSprite(Drawn("Chair", 64, Rectangle(6f, 3f, 9.5f, 21f), Rectangle(6f, 11.5f, 18f, 14.5f), Rectangle(14.5f, 14.5f, 18f, 21f)), 0f);
     }
 
     Sprite MakeSprite(Texture2D texture, float border)

@@ -73,6 +73,11 @@ public class TicketRailUI : MonoBehaviour
     public float RightEdge { get; private set; }
     /// <summary>The tickets, in the order they came (labs).</summary>
     public IReadOnlyList<JobTicket> Tickets => ordered;
+    /// <summary>
+    /// 1 Nov 2026 (his playtest: words over the world drawn across the HUD): the rail's tickets on the screen, pixels from the
+    /// bottom left; empty with none up. What speech plates and customers' lines keep clear of (HudCorners.TopPieces).
+    /// </summary>
+    public Rect OnScreen => railRect != null && ordered.Count > 0 && railRect.gameObject.activeInHierarchy ? HudCorners.ScreenRectOf(railRect) : Rect.zero;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
@@ -162,7 +167,7 @@ public class TicketRailUI : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (railRect == null || canvas == null || !rail.gameObject.activeInHierarchy) { BottomEdge = 0f; return; }
+        if (railRect == null || canvas == null || !rail.gameObject.activeInHierarchy) { BottomEdge = 0f; Settled = true; return; }
         if (authoredLayout != null) authoredLayout.enabled = false;
         float dt = UiClock.Delta;
         var canvasRect = canvas.transform as RectTransform;
@@ -187,6 +192,7 @@ public class TicketRailUI : MonoBehaviour
         railRect.sizeDelta = new Vector2(Mathf.Max(0f, railWidth), cardHeight);
         BottomEdge = count == 0 ? 0f : topInset + cardHeight;
         RightEdge = count == 0 ? 0f : left + railWidth;
+        bool settled = true;
         for (int i = 0; i < count; i++)
         {
             if (ordered[i] == null) continue;
@@ -200,8 +206,18 @@ public class TicketRailUI : MonoBehaviour
             Vector2 slot = new Vector2(i * pitch, 0f);
             rect.anchoredPosition = Arrive(t, rect, slot, dt);
             t.SetCardSize(w, cardHeight);
+            if (born.ContainsKey(t) || rect.anchoredPosition != slot || Mathf.Abs(w - cardWidth) > .5f) settled = false;
         }
+        Settled = settled;
     }
+
+    /// <summary>
+    /// Every ticket is in its slot at its form's width, as this frame's LateUpdate put them: none still dropping onto the rail
+    /// (Arrive), sliding over or easing its width (the under-a-quarter pulse is a scale, not counted). The labs wait for it before
+    /// they read a ticket's place (the HUD lab, 1 Nov 2026: read straight after a long frame, the two dockets just added were
+    /// still dropping onto the row as the frame before it had placed them, and were counted as out of it).
+    /// </summary>
+    public bool Settled { get; private set; } = true;
 
     private readonly Dictionary<JobTicket, float> widths = new();
 

@@ -25,7 +25,10 @@ THE LOOK. The game's cozy, chunky, flat style (UiSkin's palette: Ink #1f1b17, Pa
   Keycaps        128 px paper rounded squares, an ink letter, a darker bottom edge: A-Z, 0-9, Esc, Tab, Space (wide), Ctrl,
                  Shift, Enter, the four arrows.
   Mouse          a simple body; the left, right or middle button, or the wheel, in Gold; "drag" with motion lines.
-  Drinks         a cup each in its own colour and mark, readable at 32 px.
+  Drinks         a cup each in its own colour and mark, readable at 32 px. 2 Nov 2026 (Round 1, his D3: "One picture per
+                 drink on the ticket, bubble and cap; its own shape and colour"): redrawn from Tools/UI/drink_pictures.py,
+                 the one drawing the machine's caps are built from too (Tools/Blender/drink_buttons.py), each its own
+                 vessel in the machine's own colour for it; same names, same rects on the sheet.
   Note chips     26 Oct 2026 (Icons on notes): ten 208 px paper chips with a gold rim (note_back_shelf, note_table,
                  note_thrift, note_gnome, note_cups_sleeve, note_cones, note_door, note_bins, note_house, note_machine):
                  the picture before a note's line and on the world pin over the place to go (NoteIcons.cs).
@@ -36,9 +39,40 @@ THE LOOK. The game's cozy, chunky, flat style (UiSkin's palette: Ink #1f1b17, Pa
                  item_watch, item_camera, item_clock; NoteIcons.ForDevice).
   Kind chips     26 Oct 2026 (Icons 2): a fact's kind on the night's notebook page, 144 px chips (kind_where, kind_owns,
                  kind_when, kind_said, kind_who, kind_secret), and each again on his paper with his rim (kind_*_his).
+  The phone's home 2 Nov 2026 (Round 2, his D6 and D11 after the 1 Nov playtest: "It needs to show everything right when
+                 you open the phone"; "What is franchising, as someone who doesn't know or is 12 or 13 or 14?"). Tonight is a
+                 home screen with app icons, and the goal is a picture of a second café:
+                   app_reviews, app_franchise, app_shop, app_notes, app_cafe  128 px tiles (a rounded square in the app's
+                     soft colour, an ink outline, its picture): a speech bubble with a heart (never a star: stars are the
+                     café's), two cafés (yours, and the next one greyed), a kraft bag, Ace's notebook and pencil, a bistro
+                     table and chair (Arrange). RecapPhone draws them 64 px on the home's dock.
+                   cafe_ace, cafe_second  176 px: Ace's café front (the green striped awning, the cream wall, the window
+                     with a cup, the green door, the sign) and the second one greyed with a gold "2": the Franchise app's
+                     picture, the five stars between them.
+                   note_second_cafe  the second café on a note chip (paper disc, gold rim, the "2"), for everyone: the end of
+                     Tonight's star bar, Day 1's card and the star toasts (NoteIcons.SecondCafe).
+                 The badges stay the phone's own drawing (a count changes every evening; one look for the star, the "!" and the
+                 numbers). cafe_ace sits at the free end of the note chips' first row and the rest after the word pills,
+                 so every older icon keeps its place.
 Letters are set in Baloo 2 Bold (Assets/Fonts/Baloo2, the UI font) when it is there, else Inter Bold (Tools/Blender/fonts).
 
 Every icon is drawn at 4x and shrunk (Lanczos) so the edges are smooth at any size. Requires Pillow.
+
+THE LABELS READ (1 Nov 2026, his playtest; N024, 05:26: "it's literally impossible for me to read L1 or R1 to take a cup";
+N037, 08:03: "I can't see what that button is for, what's left"). A line draws an icon at the line's own size: the sheet's
+128 px discs at 1.6 x the cap height, about 26 px tall beside 24 px words (ButtonIconSteps). So a pill's "L1" at 48 px on the
+sheet came out about 6 px tall on the screen, and "CREATE" at 30 about 4. Every pad label is sized by its letters' height now:
+  * the pills' labels (L1 R1 L2 R2, LB RB LT RT, L R ZL ZR) stand PILL_CAP px tall, filling most of the pill, in bold: 13 px
+    on the screen beside 22 px words (the HUD's smallest), 14 beside 24;
+  * OPTIONS, SHARE and CREATE are wide pills now with their word in big letters, "Options", "Share", "Create" (a word's
+    shape reads faster than capitals for a dyslexic reader: his girlfriend plays on this pad), WORD_CAP px tall;
+  * the face buttons' letters (Xbox's and the Switch's) and the sticks' L and R stand LETTER_CAP px tall; a pressed stick
+    shows its press as a gold rim and a gold letter, so the letter keeps its size.
+The rule the labs hold: every pad label at least 12 px tall beside the HUD's smallest words, 22 px (each label's height on
+the sheet is in the JSON as label_h). The keyboard's keycaps are not pad labels and keep their sizes.
+Every icon keeps its place on the sheet: the pills and discs are redrawn in their own rects, and the three word pills, wider
+now, go at the end, their old rects keeping the old pictures unnamed. So a sheet pulled without running the step after it
+(Fixit Fidget › UI › Button icons - Make ...) still shows every icon where the old asset looks for it.
 """
 import json
 import os
@@ -47,6 +81,8 @@ import sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)   # drink_pictures.py, the six drinks' pictures (2 Nov 2026)
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 OUT_DIR = os.path.join(REPO, "Assets", "Data", "Resources", "UI", "ButtonIcons")
 PNG_NAME, JSON_NAME = "button_icons.png", "button_icons.json"
@@ -150,7 +186,7 @@ def disc(symbol_fn):
     draw.ellipse([s(6), s(6), s(122), s(122)], fill=INK)
     soft_lip(img, lambda d, dy: d.ellipse([s(6), s(6) + dy, s(122), s(122) + dy], fill=255), w, h)
     symbol_fn(ImageDraw.Draw(img), img, cx, cy)
-    return finish(img, w, h), w, h
+    return finish(img, w, h), w, h, getattr(symbol_fn, "label_h", None)   # a letter's height (1 Nov 2026); a shape has none
 
 
 PS_STROKE = 12   # the symbols' stroke, sheet pixels: 3 px at the 32 px a line shows them at
@@ -187,25 +223,86 @@ def ps_triangle(draw, img, cx, cy):
     draw.line([pts[0], pts[1], pts[2], pts[0], pts[1]], fill=PS_TRIANGLE, width=thick, joint="curve")
 
 
-def letter(label, colour, size=66):
+# 1 Nov 2026 (THE LABELS READ, above): how tall a pad label's letters stand on the sheet, in sheet pixels above the baseline.
+# A line draws the sheet at (its text size / the sprite asset's point size, about 118.7): at 22 px, 66 px is 12.2 px.
+PILL_CAP = 72          # a pill's two characters (L1, ZR): the label fills most of the pill (its ink face is 100 tall)
+PILL_MAX_W = 140       # ... and stays clear of the pill's rounded ends
+WORD_CAP = 69          # a word pill's word (Options, Share, Create)
+LETTER_CAP = 69        # a face button's letter (A, B, X, Y) and a stick's (L, R)
+LETTER_MAX_W = 84      # inside the disc's ink and the stick's cap
+# The labs' rule: a label at least LABEL_FLOOR_PX tall beside SMALLEST_TEXT_PX words. POINT_SIZE is the sprite asset's
+# point size as ButtonIconSteps works it out for Baloo 2 (128 / (1.6 x 0.674)): the check in the editor reads the real one.
+LABEL_FLOOR_PX, SMALLEST_TEXT_PX, POINT_SIZE = 12, 22, 118.7
+
+
+def fitted(label, cap, max_w):
+    """The type size (sheet px) at which label's letters stand cap px above the baseline, made smaller to keep max_w wide."""
+    f = font(100)
+    left, top, right, bottom = f.getbbox(label, anchor="ls")
+    size = 100.0 * cap / max(1.0, -top)
+    if (right - left) * size / 100.0 > max_w:
+        size = 100.0 * max_w / max(1.0, right - left)
+    return size
+
+
+def caps_height(label, size):
+    """How tall label's letters stand above the baseline at size (sheet px): the height the labs read as the label's."""
+    left, top, right, bottom = font(size * SS).getbbox(label, anchor="ls")
+    return -top / SS
+
+
+def text_on_caps(draw, label, size, colour, cx, cy):
+    """A label centred on (cx, cy) (supersampled px) by its letters above the baseline: a descender (the p of Options) hangs
+    below and never pushes the word up."""
+    f = font(size * SS)
+    left, top, right, bottom = draw.textbbox((0, 0), label, font=f, anchor="ls")
+    draw.text((cx - left - (right - left) / 2, cy - top / 2), label, font=f, fill=colour, anchor="ls")
+
+
+def letter(label, colour, size=None):
+    # 1 Nov 2026: a face button's letter stands LETTER_CAP px tall (it was 66 px of type: about 8 px on the screen).
+    if size is None:
+        size = fitted(label, LETTER_CAP, LETTER_MAX_W)
+
     def fn(draw, img, cx, cy):
-        text_centred(draw, img, label, size, colour, cx, cy + s(1))
+        text_on_caps(draw, label, size, colour, cx, cy + s(1))
+    fn.label_h = caps_height(label, size)
     return fn
 
 
-def pill(label=None, symbol_fn=None, size=48):
-    """A 176 x 112 rounded pill: paper rim, ink face, soft lip, a label or a symbol."""
+def pill(label=None, symbol_fn=None, size=None):
+    """A 176 x 112 rounded pill: paper rim, ink face, soft lip, a label (PILL_CAP tall, bold) or a symbol."""
     w, h = 176, 112
     img, draw = canvas(w, h)
     draw.rounded_rectangle([s(0), s(0), s(176), s(112)], radius=s(44), fill=PAPER)
     draw.rounded_rectangle([s(6), s(6), s(170), s(106)], radius=s(38), fill=INK)
     soft_lip(img, lambda d, dy: d.rounded_rectangle([s(6), s(6) + dy, s(170), s(106) + dy], radius=s(38), fill=255), w, h)
     draw = ImageDraw.Draw(img)
+    label_h = None
     if label is not None:
-        text_centred(draw, img, label, size, PAPER, s(88), s(56) + s(1), max_width=140)
+        if size is None:
+            size = fitted(label, PILL_CAP, PILL_MAX_W)
+            text_on_caps(draw, label, size, PAPER, s(88), s(56) + s(1))
+        else:   # the old small pills, kept unnamed where the word pills were: drawn as they always were
+            text_centred(draw, img, label, size, PAPER, s(88), s(56) + s(1), max_width=140)
+        label_h = caps_height(label, size)
     if symbol_fn is not None:
         symbol_fn(draw, img, s(88), s(56))
-    return finish(img, w, h), w, h
+    return finish(img, w, h), w, h, label_h
+
+
+def word_pill(word):
+    """1 Nov 2026: a pill as wide as its word, the word WORD_CAP px tall in bold: OPTIONS, SHARE and CREATE that read."""
+    size = fitted(word, WORD_CAP, 10000)
+    left, top, right, bottom = font(size * SS).getbbox(word, anchor="ls")
+    w, h = int(round((right - left) / SS + 2 * 40)), 112   # 40 px each side: the rounded ends and a margin
+    img, draw = canvas(w, h)
+    draw.rounded_rectangle([s(0), s(0), s(w), s(h)], radius=s(44), fill=PAPER)
+    draw.rounded_rectangle([s(6), s(6), s(w - 6), s(h - 6)], radius=s(38), fill=INK)
+    soft_lip(img, lambda d, dy: d.rounded_rectangle([s(6), s(6) + dy, s(w - 6), s(h - 6) + dy], radius=s(38), fill=255), w, h)
+    draw = ImageDraw.Draw(img)
+    text_on_caps(draw, word, size, PAPER, s(w / 2), s(56) + s(1))
+    return finish(img, w, h), w, h, caps_height(word, size)
 
 
 def menu_lines(draw, img, cx, cy):
@@ -267,20 +364,21 @@ def dpad(pressed):
 
 
 def stick(label, pressed):
-    """A thumbstick seen from above: a paper ring, an ink cap with its letter; pressed: an inner gold ring."""
+    """A thumbstick seen from above: a paper ring, an ink cap with its letter, LETTER_CAP tall (1 Nov 2026: it was 54 px of
+    type, about 7 px on the screen); pressed: the ring round the cap in gold and the letter gold (the gold ring used to sit
+    inside the cap, and the letter shrank to 46 to fit inside it)."""
     w = h = 128
     img, draw = canvas(w, h)
     cx = cy = s(64)
     draw.ellipse([s(0), s(0), s(128), s(128)], fill=PAPER)
     draw.ellipse([s(6), s(6), s(122), s(122)], fill=INK)
-    draw.ellipse([s(16), s(16), s(112), s(112)], fill=INK_SHADE)
+    draw.ellipse([s(16), s(16), s(112), s(112)], fill=GOLD if pressed else INK_SHADE)
     draw.ellipse([s(22), s(22), s(106), s(106)], fill=INK)
-    if pressed:
-        draw.ellipse([s(24), s(24), s(104), s(104)], outline=GOLD, width=s(7))
     soft_lip(img, lambda d, dy: d.ellipse([s(22), s(22) + dy, s(106), s(106) + dy], fill=255), w, h)
     draw = ImageDraw.Draw(img)
-    text_centred(draw, img, label, 54 if not pressed else 46, GOLD if pressed else PAPER, cx, cy + s(1))
-    return finish(img, w, h), w, h
+    size = fitted(label, LETTER_CAP, LETTER_MAX_W)
+    text_on_caps(draw, label, size, GOLD if pressed else PAPER, cx, cy + s(1))
+    return finish(img, w, h), w, h, caps_height(label, size)
 
 
 def keycap(label, wide=False, size=66, arrow=None):
@@ -350,68 +448,13 @@ def mouse(part):
 
 
 def drink(kind):
-    """A cup per drink, each its own shape and colour, readable at 32 px."""
-    w = h = 128
-    img, draw = canvas(w, h)
-    cx = s(64)
-    outline = dict(outline=INK, width=s(5))
-    if kind == "latte":
-        # A tall glass: latte brown with a pale foam band and a steam curl.
-        draw.rounded_rectangle([s(36), s(26), s(92), s(116)], radius=s(10), fill=(0xc9, 0x9d, 0x6a, 255), **outline)
-        draw.rounded_rectangle([s(36), s(26), s(92), s(48)], radius=s(10), fill=PAPER, **outline)
-        draw.rectangle([s(39), s(40), s(89), s(50)], fill=PAPER)
-        draw.line([(s(39), s(50)), (s(89), s(50))], fill=INK, width=s(4))
-        steam(draw, cx, s(14))
-    elif kind == "coffee":
-        # A mug with a handle, dark coffee, steam.
-        draw.rounded_rectangle([s(28), s(34), s(90), s(114)], radius=s(12), fill=(0x6b, 0x3f, 0x1f, 255), **outline)
-        draw.ellipse([s(82), s(50), s(112), s(90)], outline=INK, width=s(9))
-        draw.rounded_rectangle([s(28), s(34), s(90), s(114)], radius=s(12), fill=(0x6b, 0x3f, 0x1f, 255), **outline)
-        draw.rounded_rectangle([s(34), s(40), s(84), s(54)], radius=s(6), fill=(0x3b, 0x23, 0x14, 255))
-        steam(draw, s(58), s(18))
-    elif kind == "tea":
-        # A teacup on a saucer, amber, a tea bag's tag over the rim.
-        draw.ellipse([s(14), s(96), s(114), s(118)], fill=PAPER, **outline)
-        draw.rounded_rectangle([s(28), s(44), s(96), s(102)], radius=s(16), fill=(0xe0, 0xa8, 0x3e, 255), **outline)
-        draw.ellipse([s(90), s(54), s(116), s(84)], outline=INK, width=s(8))
-        draw.rounded_rectangle([s(28), s(44), s(96), s(102)], radius=s(16), fill=(0xe0, 0xa8, 0x3e, 255), **outline)
-        draw.line([(s(56), s(46)), (s(44), s(22))], fill=INK, width=s(4))
-        draw.rounded_rectangle([s(30), s(10), s(54), s(28)], radius=s(4), fill=PAPER, **outline)
-    elif kind == "espresso":
-        # A small demitasse on a saucer, very dark, a tiny steam.
-        draw.ellipse([s(24), s(94), s(104), s(114)], fill=PAPER, **outline)
-        draw.rounded_rectangle([s(40), s(56), s(88), s(100)], radius=s(12), fill=(0x3a, 0x22, 0x12, 255), **outline)
-        draw.ellipse([s(82), s(62), s(104), s(86)], outline=INK, width=s(7))
-        draw.rounded_rectangle([s(40), s(56), s(88), s(100)], radius=s(12), fill=(0x3a, 0x22, 0x12, 255), **outline)
-        draw.rounded_rectangle([s(46), s(60), s(82), s(70)], radius=s(5), fill=(0xa8, 0x6a, 0x3a, 255))
-        steam(draw, cx, s(36), small=True)
-    elif kind == "hotchocolate":
-        # A mug of chocolate with a swirl of cream on top.
-        draw.rounded_rectangle([s(28), s(40), s(90), s(114)], radius=s(12), fill=(0x8a, 0x52, 0x30, 255), **outline)
-        draw.ellipse([s(82), s(56), s(112), s(94)], outline=INK, width=s(9))
-        draw.rounded_rectangle([s(28), s(40), s(90), s(114)], radius=s(12), fill=(0x8a, 0x52, 0x30, 255), **outline)
-        draw.ellipse([s(30), s(22), s(88), s(54)], fill=PAPER, **outline)
-        draw.ellipse([s(42), s(12), s(76), s(38)], fill=PAPER, **outline)
-        draw.ellipse([s(52), s(6), s(66), s(20)], fill=PAPER, **outline)
-    elif kind == "americano":
-        # A tall takeaway cup with a lid, a brown band.
-        draw.polygon([(s(34), s(40)), (s(94), s(40)), (s(86), s(118)), (s(42), s(118))], fill=PAPER, outline=INK)
-        draw.line([(s(34), s(40)), (s(42), s(118)), (s(86), s(118)), (s(94), s(40))], fill=INK, width=s(5))
-        draw.polygon([(s(37), s(62)), (s(91), s(62)), (s(87), s(92)), (s(41), s(92))], fill=(0x6b, 0x44, 0x23, 255))
-        draw.rounded_rectangle([s(28), s(26), s(100), s(42)], radius=s(6), fill=PAPER_EDGE, **outline)
-        draw.rounded_rectangle([s(50), s(14), s(78), s(28)], radius=s(5), fill=PAPER_EDGE, **outline)
-    return finish(img, w, h), w, h
-
-
-def steam(draw, cx, top, small=False):
-    import math
-    amp, height = (s(4), s(14)) if small else (s(6), s(22))
-    for dx in (-s(14), 0, s(14)) if not small else (-s(8), s(8)):
-        pts = []
-        for i in range(0, 11):
-            t = i / 10
-            pts.append((cx + dx + amp * math.sin(t * math.pi * 2), top + height - t * height))
-        draw.line(pts, fill=INK, width=s(4), joint="curve")
+    """A drink's picture (2 Nov 2026, Round 1, his D3): the one drawing the ticket, the speech bubble and the machine's cap
+    all show, from Tools/UI/drink_pictures.py (the caps are built in Blender from the same pieces). Each drink has its own
+    vessel and its own colour, the machine's: a tall mug (Coffee), a teacup with a tag (Tea), a squat mug under whipped cream
+    (Hot Chocolate), a tiny cup on a saucer (Espresso), a slim paper cup (Americano), a footed glass with a heart in its foam
+    (Latte). Drawn 128 px at SS x and shrunk, like every icon here, in the same rect it always had."""
+    import drink_pictures
+    return drink_pictures.draw(kind, 128, SS), 128, 128
 
 
 # ---------------------------------------------------------------- the note chips (26 Oct 2026 (Icons on notes))
@@ -898,14 +941,169 @@ def kind_chip(picture_fn, his):
     return out, KIND_CHIP, KIND_CHIP
 
 
+# ---------------------------------------------------------------- 2 Nov 2026 (Round 2): the phone's home and the second café
+# His D6 (1 Nov: "It needs to show everything right when you open the phone. It needs to say one, two, three, how many
+# stars?") and D11 ("The Franchise tab becomes a picture: Ace's café, a greyed second Ace's beside it, the five stars between
+# them"). In the note chips' and the furniture's style: ink outlines, flat fills, chunky. The café is the one NotePhotos
+# draws for "cafe" (a green striped awning on a cream wall, a blue window, a green door), with its sign.
+CAFE_PICTURE = 176
+CREAM = (0xf3, 0xe7, 0xd3, 255)            # NotePhotos' café wall
+HEART = (0xe0, 0x5a, 0x4e, 255)            # "Loved it"
+KRAFT = (0xc8, 0x9a, 0x62, 255)            # a paper shopping bag
+PAGE_LINE = (0xb6, 0xad, 0xc9, 255)        # the notebook's ruled lines, in the Notes app's lilac
+NOTES_INK = (0x6b, 0x5a, 0xa0, 255)        # RecapPhone's Notes header tint
+# The tiles' soft colours: RecapPhone's app headers' boxes (GoldSoft, AccentSoft, the Shop's, the Notes', IconBox).
+TILE_REVIEWS = (0xfd, 0xeb, 0xd0, 255)
+TILE_FRANCHISE = (0xf6, 0xe3, 0xd3, 255)
+TILE_SHOP = (0xe5, 0xef, 0xe7, 255)
+TILE_NOTES = (0xec, 0xe7, 0xf5, 255)
+TILE_CAFE = (0xf3, 0xed, 0xe6, 255)
+
+
+def shopfront(d, x0, y0, w, h, sign=True, two=False):
+    """A café front on the 128 grid, its box (x0, y0, w, h): the wall, the striped awning, a window with a cup, the door; the
+    sign over the awning ("ACE'S") when there is room for it; a gold "2" at its top right for the second one."""
+    k = w / 100.0
+    wall_top = y0 + h * .30
+    d.rounded_rectangle([s(x0), s(wall_top), s(x0 + w), s(y0 + h)], radius=s(4 * k), fill=CREAM, **O)
+    if sign:
+        d.rounded_rectangle([s(x0 + w * .16), s(y0), s(x0 + w * .84), s(y0 + h * .17)], radius=s(4 * k), fill=BRAND_DEEP, **O)
+        text_centred(d, None, "ACE'S", h * .13, PAPER, s(x0 + w * .5), s(y0 + h * .087), max_width=w * .62)
+    # The awning: scalloped stripes in the brand's green and paper, as NotePhotos' café wears them.
+    a_top, a_bottom, stripes = y0 + h * .19, y0 + h * .36, 6
+    sw = (w + 8 * k) / stripes
+    for i in range(stripes):
+        sx = x0 - 4 * k + i * sw
+        colour = BRAND if i % 2 == 0 else PAPER
+        d.rectangle([s(sx), s(a_top), s(sx + sw), s(a_bottom)], fill=colour)
+        d.pieslice([s(sx), s(a_bottom - sw * .5), s(sx + sw), s(a_bottom + sw * .5)], 0, 180, fill=colour)
+    d.line([(s(x0 - 4 * k), s(a_top)), (s(x0 + w + 4 * k), s(a_top))], fill=INK, width=s(5))
+    for i in range(stripes):
+        sx = x0 - 4 * k + i * sw
+        d.arc([s(sx), s(a_bottom - sw * .5), s(sx + sw), s(a_bottom + sw * .5)], 0, 180, fill=INK, width=s(4))
+    for ex in (x0 - 4 * k, x0 + w + 4 * k):
+        d.line([(s(ex), s(a_top)), (s(ex), s(a_bottom))], fill=INK, width=s(4))
+    # The window with a cup in it, and the door with its gold knob.
+    win = [x0 + w * .10, y0 + h * .50, x0 + w * .56, y0 + h * .86]
+    d.rounded_rectangle([s(v) for v in win], radius=s(3 * k), fill=GLASS, **O)
+    cx, cy = (win[0] + win[2]) / 2, (win[1] + win[3]) / 2 + h * .02
+    cw = (win[2] - win[0]) * .34
+    d.polygon([(s(cx - cw / 2), s(cy - cw * .45)), (s(cx + cw / 2), s(cy - cw * .45)), (s(cx + cw * .38), s(cy + cw * .55)),
+               (s(cx - cw * .38), s(cy + cw * .55))], fill=PAPER, outline=INK)
+    d.rectangle([s(cx - cw * .44), s(cy - cw * .1), s(cx + cw * .44), s(cy + cw * .1)], fill=COFFEE)
+    door = [x0 + w * .64, y0 + h * .48, x0 + w * .88, y0 + h]
+    d.rounded_rectangle([s(v) for v in door], radius=s(3 * k), fill=BRAND, **O)
+    d.ellipse([s(door[0] + (door[2] - door[0]) * .62), s(door[1] + (door[3] - door[1]) * .48),
+               s(door[0] + (door[2] - door[0]) * .86), s(door[1] + (door[3] - door[1]) * .62)], fill=GOLD)
+    if two:
+        r = w * (.17 if sign else .21)
+        bx, by = x0 + w - r * .55, y0 + r * .55
+        d.ellipse([s(bx - r), s(by - r), s(bx + r), s(by + r)], fill=GOLD, **O)
+        text_on_caps(d, "2", fitted("2", r * 1.05, r * 1.4), INK, s(bx), s(by + 1))
+
+
+def greyed(img):
+    """The same picture, not yours yet: its colours drained to warm greys and lifted, its shapes and outline kept."""
+    from PIL import ImageEnhance, ImageOps
+    alpha = img.getchannel("A")
+    grey = ImageEnhance.Contrast(ImageOps.grayscale(img.convert("RGB"))).enhance(.85).point(lambda v: int(70 + v * .70))
+    warm = Image.merge("RGB", (grey, grey.point(lambda v: int(v * .97)), grey.point(lambda v: int(v * .92)))).convert("RGBA")
+    warm.putalpha(alpha)
+    return warm
+
+
+def cafe_picture(two=False):
+    """cafe_ace / cafe_second: the café front, CAFE_PICTURE px; the second one greyed, with its "2"."""
+    img, d = canvas(128, 128)
+    shopfront(d, 10, 14, 108, 104, sign=True, two=two)
+    out = finish(img, CAFE_PICTURE, CAFE_PICTURE)
+    return (greyed(out) if two else out), CAFE_PICTURE, CAFE_PICTURE
+
+
+def second_cafe_inner():
+    """The second café inside a note chip: wider, no sign (it can't be read at a chip's size), its "2" bigger."""
+    img, d = canvas(128, 128)
+    shopfront(d, 8, 22, 112, 96, sign=False, two=True)
+    return note_finish(img)
+
+
+def app_tile(fill, picture_fn):
+    """A phone app's tile: a rounded square in the app's soft colour, an ink outline, its picture inside (128 px)."""
+    img, d = canvas(128, 128)
+    d.rounded_rectangle([s(4), s(4), s(124), s(124)], radius=s(30), fill=fill, outline=INK, width=s(5))
+    picture_fn(img, d)
+    return finish(img, 128, 128), 128, 128
+
+
+def pic_reviews(img, d):
+    # A speech bubble with a heart in it: what people said ("Loved it"). Never a star: stars are the café's (playtest 4).
+    d.polygon([(s(36), s(84)), (s(30), s(108)), (s(60), s(88))], fill=INK)
+    d.rounded_rectangle([s(20), s(26), s(108), s(92)], radius=s(18), fill=PAPER, **O)
+    d.polygon([(s(40), s(86)), (s(36), s(100)), (s(56), s(88))], fill=PAPER)
+    cx, cy = 64, 58
+    d.ellipse([s(cx - 21), s(cy - 16), s(cx + 1), s(cy + 6)], fill=HEART)
+    d.ellipse([s(cx - 1), s(cy - 16), s(cx + 21), s(cy + 6)], fill=HEART)
+    d.polygon([(s(cx - 20), s(cy - 2)), (s(cx + 20), s(cy - 2)), (s(cx), s(cy + 22))], fill=HEART)
+
+
+def pic_franchise(img, d):
+    # Two cafés: yours in front, the next one behind it, greyed (not yours yet): the Franchise picture in small.
+    back, bd = canvas(128, 128)
+    shopfront(bd, 54, 16, 62, 58, sign=False)
+    img.alpha_composite(greyed(back))
+    shopfront(ImageDraw.Draw(img), 14, 44, 74, 70, sign=False)
+
+
+def pic_shop(img, d):
+    # A kraft shopping bag, its handle, a coffee bean on its green band.
+    d.arc([s(42), s(18), s(86), s(62)], 180, 360, fill=INK, width=s(7))
+    d.polygon([(s(26), s(42)), (s(102), s(42)), (s(108), s(110)), (s(20), s(110))], fill=KRAFT)
+    d.line([(s(26), s(42)), (s(102), s(42)), (s(108), s(110)), (s(20), s(110)), (s(26), s(42)), (s(102), s(42))],
+           fill=INK, width=s(5), joint="curve")
+    d.rectangle([s(25), s(60), s(103), s(80)], fill=BRAND)
+    d.line([(s(25), s(60)), (s(103), s(60))], fill=INK, width=s(4))
+    d.line([(s(24), s(80)), (s(104), s(80))], fill=INK, width=s(4))
+    d.ellipse([s(54), s(56), s(74), s(84)], fill=COFFEE, outline=INK, width=s(3))
+    d.line([(s(64), s(59)), (s(64), s(81))], fill=PAPER, width=s(3))
+
+
+def pic_notes(img, d):
+    # Ace's notebook (a leather cover, ruled pages, a lilac band) and a pencil across it.
+    d.rounded_rectangle([s(30), s(18), s(98), s(112)], radius=s(8), fill=WOOD_DARK, **O)
+    d.rounded_rectangle([s(38), s(22), s(96), s(108)], radius=s(5), fill=PAPER, **O)
+    for y in (40, 54, 68, 82):
+        d.line([(s(46), s(y)), (s(88), s(y))], fill=PAGE_LINE, width=s(4))
+    d.rounded_rectangle([s(30), s(60), s(40), s(72)], radius=s(3), fill=NOTES_INK, **O)
+    d.polygon([(s(66), s(98)), (s(108), s(56)), (s(116), s(64)), (s(74), s(106))], fill=GOLD)
+    d.line([(s(66), s(98)), (s(108), s(56)), (s(116), s(64)), (s(74), s(106)), (s(66), s(98))], fill=INK, width=s(4), joint="curve")
+    d.polygon([(s(66), s(98)), (s(74), s(106)), (s(60), s(112))], fill=CREAM, outline=INK)
+    d.polygon([(s(63), s(107)), (s(65), s(109)), (s(60), s(112))], fill=INK)
+
+
+def pic_cafe(img, d):
+    # The furniture (Arrange the café): a bistro table with a cup on it, and a chair, as the Arrange strip draws them.
+    chair(d, 18, 44, w=26, h=66)
+    d.rounded_rectangle([s(70), s(64), s(78), s(104)], radius=s(3), fill=WOOD_DARK, **O)
+    d.ellipse([s(52), s(98), s(96), s(110)], fill=WOOD_DARK, **O)
+    d.ellipse([s(44), s(50), s(106), s(70)], fill=WOOD, **O)
+    paper_cup(d, 66, 84, 30, 54)
+
+
+APP_ICONS = (
+    ("app_reviews", TILE_REVIEWS, pic_reviews), ("app_franchise", TILE_FRANCHISE, pic_franchise),
+    ("app_shop", TILE_SHOP, pic_shop), ("app_notes", TILE_NOTES, pic_notes), ("app_cafe", TILE_CAFE, pic_cafe),
+)
+
+
 # ---------------------------------------------------------------- the list
 
 def all_icons():
     icons = []
 
     def add(name, made):
-        img, w, h = made
-        icons.append((name, img, w, h))
+        # (picture, w, h) or, for an icon whose identity is its label (1 Nov 2026), (picture, w, h, the label's height).
+        img, w, h = made[0], made[1], made[2]
+        icons.append((name, img, w, h, made[3] if len(made) > 3 else None))
 
     add("ps_cross", disc(ps_cross))
     add("ps_circle", disc(ps_circle))
@@ -913,9 +1111,11 @@ def all_icons():
     add("ps_triangle", disc(ps_triangle))
     for name, label in (("ps_l1", "L1"), ("ps_r1", "R1"), ("ps_l2", "L2"), ("ps_r2", "R2")):
         add(name, pill(label))
-    add("ps_options", pill("OPTIONS", size=30))
-    add("ps_share", pill("SHARE", size=30))
-    add("ps_create", pill("CREATE", size=30))
+    # 1 Nov 2026: OPTIONS, SHARE and CREATE are wide word pills at the end of the sheet now (THE LABELS READ). Their old
+    # places keep the old small pills, unnamed (not in the JSON), so every icon after them keeps its place.
+    add(None, pill("OPTIONS", size=30))
+    add(None, pill("SHARE", size=30))
+    add(None, pill("CREATE", size=30))
     add("ps_touchpad", pill(symbol_fn=touchpad_glyph))
 
     add("xb_a", disc(letter("A", XB_A)))
@@ -964,6 +1164,10 @@ def all_icons():
     # 26 Oct 2026 (Icons on notes): the ten note chips, last, so every older icon keeps its place on the sheet.
     for name, picture in NOTE_ICONS:
         add(name, note_chip(picture))
+        # 2 Nov 2026 (Round 2): Ace's café for the Franchise picture, in the 192 px left free at the end of the chips' first
+        # row (after note_table): note_thrift still starts the next row, so no icon after it moves.
+        if name == "note_table":
+            add("cafe_ace", cafe_picture())
     # 26 Oct 2026 (Icons 2): the furniture, the tickets' items and the facts' kinds, after them for the same reason.
     for name, picture in FURNITURE_ICONS:
         add(name, picture())
@@ -973,17 +1177,27 @@ def all_icons():
         add(name, kind_chip(picture, his=False))
     for name, picture in KIND_ICONS:
         add(name + "_his", kind_chip(picture, his=True))
+    # 1 Nov 2026 (THE LABELS READ): the word pills, last, so every older icon keeps its place on the sheet.
+    for name, word in (("ps_options", "Options"), ("ps_share", "Share"), ("ps_create", "Create")):
+        add(name, word_pill(word))
+    # 2 Nov 2026 (Round 2): the second café as a chip, the phone's app tiles and the greyed second café, after the word pills
+    # on their row (the sheet's last free space), so every older icon keeps its place.
+    add("note_second_cafe", note_chip(second_cafe_inner))
+    for name, tile, picture in APP_ICONS:
+        add(name, app_tile(tile, picture))
+    add("cafe_second", cafe_picture(two=True))
     return icons
 
 
 # ---------------------------------------------------------------- packing and writing
 
 def pack(icons):
-    """Rows, left to right, top to bottom, a gutter between; the rects are tight to each icon."""
+    """Rows, left to right, top to bottom, a gutter between; the rects are tight to each icon. An icon with no name keeps
+    its place on the sheet (its old picture) but isn't listed."""
     sheet = Image.new("RGBA", (SHEET, SHEET), (0, 0, 0, 0))
     entries = []
     x, y, row_h = GUTTER, GUTTER, 0
-    for name, img, w, h in icons:
+    for name, img, w, h, label_h in icons:
         if x + w + GUTTER > SHEET:
             x = GUTTER
             y += row_h + GUTTER
@@ -991,7 +1205,11 @@ def pack(icons):
         if y + h + GUTTER > SHEET:
             sys.exit("The icons don't fit on a %d px sheet." % SHEET)
         sheet.paste(img, (x, y), img)
-        entries.append({"name": name, "x": x, "y": y, "w": w, "h": h})
+        if name is not None:
+            entry = {"name": name, "x": x, "y": y, "w": w, "h": h}
+            if label_h is not None:
+                entry["label_h"] = round(label_h, 1)   # the label's letters' height on the sheet (the labs' rule)
+            entries.append(entry)
         x += w + GUTTER
         row_h = max(row_h, h)
     return sheet, entries
@@ -999,7 +1217,7 @@ def pack(icons):
 
 def main():
     icons = all_icons()
-    names = [n for n, *_ in icons]
+    names = [n for n, *_ in icons if n is not None]
     assert len(names) == len(set(names)), "duplicate icon names"
     sheet, entries = pack(icons)
     os.makedirs(OUT_DIR, exist_ok=True)
@@ -1016,6 +1234,12 @@ def main():
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1)
     print("Wrote %d icons to %s and %s (letters: %s)" % (len(entries), png_path, json_path, data["font"]))
+    # 1 Nov 2026: every pad label's height beside the HUD's smallest words, against the labs' floor.
+    small = [(e["name"], e["label_h"] * SMALLEST_TEXT_PX / POINT_SIZE) for e in entries if "label_h" in e]
+    under = [(n, px) for n, px in small if px < LABEL_FLOOR_PX]
+    print("Labels at %d px words: %d measured, smallest %.1f px (%s); %d under %d px%s" % (
+        SMALLEST_TEXT_PX, len(small), min(px for _, px in small), min(small, key=lambda p: p[1])[0], len(under), LABEL_FLOOR_PX,
+        (": " + ", ".join("%s %.1f" % u for u in under)) if under else ""))
 
 
 if __name__ == "__main__":

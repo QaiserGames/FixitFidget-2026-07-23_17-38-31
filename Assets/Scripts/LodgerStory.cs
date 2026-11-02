@@ -28,13 +28,25 @@ using System.Collections.Generic;
 //
 // EVERY WORD HERE IS A PLACEHOLDER: Mansoor and his sister write him. Keep the ids (saves hold them). Every line keeps to
 // the word budget (WordBudget: a note or a page 12 words; the Night rules check fails on more).
-// No Unity types: the Night rules (Fixit Fidget > Checks, and Tests/NightRules) compile this file.
+// No Unity types: the Night rules (Fixit Fidget > Checks, and Tests/NightRules) compile this file. Since 1 Nov 2026 it reads
+// Grace's bedtime from her plan (Bedtime: GraceNight.cs, and Weekdays.cs through it; both Unity-free), so a console build of
+// the Night rules lists those two files as well.
 //
 // PLAYTEST 7 (19 Oct 2026; his girlfriend, dyslexic, first time: "What's saffron how?" ... "Is this West Street or is that
 // West Street?"): Grace's house has one name everywhere the night names it: "12 West Street, the yellow house with the porch
 // light" (the street as a token, so a renamed street renames it here too). Colour alone didn't read at night, and West Street
 // had two saffron houses (Fixit Fidget › Night › Night guidance 1 repaints the other). Each favour also has a Now line (now),
 // the one objective line at the top left while the thing is still to take (NightCycle.NowLine), at most 10 words.
+//
+// 2 NOV 2026 (Round 2; his decision D10, "After Night 1 the addresses live only in the notebook; the Now line points at it").
+// His N067 (15:42): "I need the notes to be apparent of why we're opening the notebook ... I need the players to know why." The
+// plan's reading: the Now line repeated everything the notebook says, so nobody needed the notebook. So Night 1 keeps teaching as
+// it did (the gnome's Now line names her house, its note says where), and from the night after it (WhereInNotebook) the line names
+// the errand and points at the notebook, "Grace's cups: see notes" (seeNotes), with the notebook's key as its icon (NightCycle);
+// the note after his ask says Ace wrote down where (Hint with the night: NotedHint). Where it is, and when it's safest, live on the
+// notebook's page (NoteSubjects' errands: tonight's thing, then its house with its address and its map). His own lines still say
+// it ("Her kitchen. A box on the worktop.": the words Ace writes down). A player who never opens the notebook gets lost once, by
+// design. No new rule: the same facts, routed to the page.
 // ---------------------------------------------------------------------------
 public static class LodgerStory
 {
@@ -135,8 +147,19 @@ public static class LodgerStory
         /// <summary>The night's note once he has asked: where it is. {Thing} is its name as Ace knows it, capitalised.</summary>
         public string hint = "";
         /// <summary>The Now line while it is still to take (NightCycle.NowLine): where it is, in at most WordBudget.NowLine words.
-        /// {Thing} as in hint; a street as its token ("{street:west}").</summary>
+        /// {Thing} as in hint; a street as its token ("{street:west}"); {bed}, Grace's bedtime that night ("1:20": Bedtime).</summary>
         public string now = "";
+        /// <summary>
+        /// 2 Nov 2026 (his D10): the Now line while it is still to take once the night's addresses live only in the notebook
+        /// (WhereInNotebook: after Night 1): the errand, and that it's in the notes ("Grace's cups: see notes"; the notebook's key
+        /// is its icon, NightCycle). At most WordBudget.DayNowLine words, no address. PLACEHOLDER COPY, for his sister.
+        /// </summary>
+        public string seeNotes = "";
+        /// <summary>
+        /// What her door says while Ace holds it (GraceHouse: the way in isn't offered with something in hand, playtest 4's
+        /// rule, kept by his answer a8 on 1 Nov): why not. {thing} is its name as Ace knows it, as written ("Barnaby").
+        /// </summary>
+        public string door = "";
         /// <summary>His note on the counter the morning of the third skip in a row (with the review and the officer's word).</summary>
         public string note = "";
         /// <summary>What stands in his corner once he has it (NightZeroSet: "gnome", "cups").</summary>
@@ -166,6 +189,8 @@ public static class LodgerStory
             // 10 words with "Barnaby", 12 with "the garden gnome": the note's budget.
             hint = "{Thing}: Grace's step, 12 " + StreetNames.Token(GraceStreet) + ". Yellow house, porch light.",
             now = "{Thing}: Grace's step, 12 " + StreetNames.Token(GraceStreet),
+            seeNotes = "Grace's gnome: see notes",   // asked again after a skip, on a later night (D10)
+            door = "Hands full: {thing} goes to the man first.",
             note = "Reviews are easy. Bring the gnome.", corner = "gnome",
         },
         new Favour
@@ -178,8 +203,17 @@ public static class LodgerStory
             teaches = Feet, pageId = "lodger.page.grace.photos", pageText = "Grace's photos. She's in none of them.",
             pageNeeds = GracePhotos, aceLine = "ace.line.night2",
             // "Her front door opens" read as a riddle (the reviewers): say when to go in.
-            hint = "{Thing}: Grace's kitchen worktop. Go in once she's asleep.",
-            now = "{Thing}: Grace's kitchen. Go in once she's asleep.",
+            // Playtest 1 Nov (observe-B #7; his notes: "She caught me, I guess. No. Whatever."): "Go in once she's asleep" read as a
+            // rule, but her door opens all night by design (going in while she's up is the risky way: GraceHouse, GraceAtHome), so
+            // he went in at 11:32 PM, she heard him in 2 s, and nothing said why. Said as advice now, with her real bedtime that
+            // night ({bed}: GraceNight's plan; 1:20 on a usual night, 1:50 on her Thursday). "Once she's asleep (bed about 1:20)"
+            // was the plan's wording; it reads 12 words with the cups' name, over the Now line's 10 (WordBudget.NowLine).
+            hint = "{Thing}: Grace's kitchen worktop. Safest after her bedtime.",
+            now = "{Thing}: Grace's kitchen. Safest after her bedtime ({bed}).",
+            // 2 Nov 2026 (his D10; the plan's own words, "Grace's cups: see notes"): asked on Night 2 at the earliest, so this is
+            // the line the player reads; the house, the kitchen and her bedtime are on the notebook's page.
+            seeNotes = "Grace's cups: see notes",
+            door = "Hands full: the cups go to the man first.",
             note = "Reviews are easy. Bring the cups.", corner = "cups",
         },
         new Favour
@@ -187,6 +221,8 @@ public static class LodgerStory
             id = Cones, ask = "night3.ask", askWarm = "", firstLine = "", remind = "lodger.remind.cones", returnScene = "",
             teaches = "routines", aceLine = "ace.line.night3", hint = "Two spots on West Street. The road works have cones.",
             now = "The cones: the road works on " + StreetNames.Token(GraceStreet),
+            seeNotes = "The cones: see notes",
+            door = "Hands full: the cones go to the man first.",
             note = "Reviews are easy. Bring the cones.", corner = "cones",
         },
     };
@@ -260,15 +296,66 @@ public static class LodgerStory
     public static string VisitPool(int warmth) => warmth >= WarmFrom ? VisitWarm : warmth <= ColdFrom ? VisitCold : Visit;
 
     /// <summary>The night's note: where the thing is, named as Ace knows it ("Barnaby", "the reunion cups"); streets by name.</summary>
-    public static string Hint(Favour favour, string thingName) => Said(favour?.hint, thingName);
+    public static string Hint(Favour favour, string thingName) => Said(favour?.hint, thingName, 0);
 
-    /// <summary>The Now line while the thing is still to take (NightCycle.NowLine): "Barnaby: Grace's step, 12 West Street".</summary>
-    public static string Now(Favour favour, string thingName) => Said(favour?.now, thingName);
+    // ---------- 2 Nov 2026 (his D10): after Night 1, where it is lives in the notebook ----------
 
-    static string Said(string words, string thingName)
+    /// <summary>The nights that still teach where things are on the Now line and in its note: Night 1 (the deal and the gnome).</summary>
+    public const int TeachingNights = 1;
+
+    /// <summary>
+    /// On the night after day <paramref name="night"/>, the night's addresses live only in the notebook (his D10: "After Night 1
+    /// the addresses live only in the notebook; the Now line points at it"): from Night 2. 0 (no day: a bare scene) still teaches.
+    /// </summary>
+    public static bool WhereInNotebook(int night) => night > TeachingNights;
+
+    /// <summary>The Now line while the thing is still to take, once where it is lives in the notebook: "Grace's cups: see notes".</summary>
+    public static string SeeNotes(Favour favour) => favour == null || string.IsNullOrEmpty(favour.seeNotes) ? "" : StreetNames.Resolve(favour.seeNotes);
+
+    /// <summary>The note after his ask on such a night: where it is went into the notebook, said as Ace writing it down (his N067:
+    /// "Ace likes to open his notes to jot down other things"). {Thing} as in hint. PLACEHOLDER COPY, for his sister.</summary>
+    public const string NotedHint = "{Thing}: Ace wrote down where. See notes.";
+
+    /// <summary>
+    /// The night's note once he has asked, on the night after day <paramref name="night"/>: where the thing is (Hint) while the
+    /// night still teaches it; from Night 2 that Ace wrote down where (NotedHint), the address on the notebook's page alone.
+    /// </summary>
+    public static string Hint(Favour favour, string thingName, int night) =>
+        favour == null ? "" : WhereInNotebook(night) ? Said(NotedHint, thingName, night) : Said(favour.hint, thingName, night);
+
+    /// <summary>The Now line while the thing is still to take (NightCycle.NowLine): "Barnaby: Grace's step, 12 West Street".
+    /// Her bedtime in it is her usual night's; NightCycle passes the night (the overload below).</summary>
+    public static string Now(Favour favour, string thingName) => Said(favour?.now, thingName, 0);
+
+    /// <summary>The Now line on the night after day <paramref name="night"/>: her bedtime that night ({bed}, Bedtime).</summary>
+    public static string Now(Favour favour, string thingName, int night) => Said(favour?.now, thingName, night);
+
+    /// <summary>What her door says while Ace holds <paramref name="favour"/>'s thing ("Hands full: the cups go to the man
+    /// first."), its name as Ace knows it, as written; "" for none.</summary>
+    public static string Door(Favour favour, string thingName)
+    {
+        if (favour == null || string.IsNullOrEmpty(favour.door)) return "";
+        return StreetNames.Resolve(favour.door.Replace("{thing}", string.IsNullOrEmpty(thingName) ? "it" : thingName));
+    }
+
+    /// <summary>
+    /// Grace's bedtime on the night after day <paramref name="night"/>, as a line says it: "1:20" (her usual night), "1:50"
+    /// (her Thursday). Read from her plan (GraceNight), never a number of its own, so tuning her night retunes the words.
+    /// </summary>
+    public static string Bedtime(int night)
+    {
+        float bed = GraceNight.At(GraceNight.For(night), GraceNight.Act.Bed);
+        if (bed < 0f) bed = GraceNight.UsualBed;
+        string clock = GraceNight.Clock(bed);   // "1:20 AM": the HUD's clock says AM or PM, and the line's budget is tight
+        int space = clock.IndexOf(' ');
+        return space > 0 ? clock.Substring(0, space) : clock;
+    }
+
+    static string Said(string words, string thingName, int night)
     {
         if (string.IsNullOrEmpty(words)) return "";
         string name = string.IsNullOrEmpty(thingName) ? "It" : char.ToUpperInvariant(thingName[0]) + thingName.Substring(1);
+        if (words.IndexOf("{bed}", StringComparison.Ordinal) >= 0) words = words.Replace("{bed}", Bedtime(night));
         return StreetNames.Resolve(words.Replace("{Thing}", name));
     }
 

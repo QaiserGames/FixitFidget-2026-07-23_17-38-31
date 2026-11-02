@@ -15,14 +15,59 @@ using UnityEngine;
 // §5): stalling costs the day by skips in a row (his table, his mess, the planted review and the officer's word) and
 // the favour stays; his pages are gated to what is in the game; every note, page, hint and lesson keeps to the word
 // budget (WordBudget).
+// 2 Nov 2026 (Round 2, his D10: "After Night 1 the addresses live only in the notebook; the Now line points at it"): Night 1 still
+// teaches where; from Night 2 each favour's Now line points at the notebook ("Grace's cups: see notes") and the note after his ask
+// says Ace wrote down where, neither naming a house, street, room or hour; and (editor only) the notebook's page holds every
+// errand's address, on an empty notebook as on one that heard of the thing.
 public static class NightRuleChecks
 {
 #if UNITY_EDITOR
     [MenuItem("Fixit Fidget/Checks/Night 1 rules")]
     public static void Run()
     {
-        int count = RunAll() + CheckUnityJson() + HerFrontWindow();
+        int count = RunAll() + CheckUnityJson() + HerFrontWindow() + TheCaughtCard() + TheNotebookHoldsWhere();
         Debug.Log("[Night 1 rules] PASS: " + count + " assertions. No scene, save or asset changes.");
+    }
+
+    // 2 Nov 2026 (Round 2, his D10: "After Night 1 the addresses live only in the notebook; the Now line points at it"): so the
+    // notebook's page must hold where every errand is, whatever Ace has written down. For each of his favours that is a thing in
+    // the game, still to take, the page's tonight entries are the thing first, its line opening with the Now line's own words
+    // ("Grace's cups. Bring him a sleeve." under "Grace's cups: see notes"), then its house titled with its address ("12 West
+    // Street") and where in it. Editor only: NoteSubjects isn't in the console build of the Night rules.
+    static int TheNotebookHoldsWhere()
+    {
+        int n = 0;
+        void Check(bool ok, string why) { n++; if (!ok) throw new InvalidOperationException(why); }
+        string address = StreetNames.Resolve("12 " + StreetNames.Token(LodgerStory.GraceStreet));
+        int favours = 0;
+        foreach (LodgerStory.Favour f in LodgerStory.Favours)
+        {
+            NightThing thing = NightThings.Find(f.id);
+            if (thing == null) continue;   // the cones: not a thing in the game yet, nothing to take
+            favours++;
+            string see = LodgerStory.SeeNotes(f);
+            string subject = see.IndexOf(':') > 0 ? see.Substring(0, see.IndexOf(':')) : see;
+            foreach (Notebook book in new[] { new Notebook(), WithMention(thing) })
+            {
+                List<NoteEntry> page = NoteSubjects.Entries(book, new NightLedger(), NoteStage.ToTake, f.id);
+                NoteEntry first = page.Count > 0 ? page[0] : null, where = page.Count > 1 ? page[1] : null;
+                string kind = book.Count == 0 ? "an empty notebook" : "a notebook that heard of it";
+                Check(first != null && first.now && first.key == NoteSubjects.KeyOfThing(f.id) && NoteSubjects.Plain(first.line).StartsWith(subject, StringComparison.Ordinal),
+                    $"Favour '{f.id}', {kind}: tonight's first entry is the thing, its line opening with the Now line's \"{subject}\" (\"{NoteSubjects.Plain(first?.line)}\").");
+                Check(where != null && where.now && where.subject != null && where.subject.kind == NoteKind.Place && where.title == address
+                      && NoteSubjects.Plain(where.line).Length > 0,
+                    $"Favour '{f.id}', {kind}: then its house, titled with the address (\"{where?.title}\", wanted \"{address}\"), and where in it (\"{NoteSubjects.Plain(where?.line)}\").");
+            }
+        }
+        Check(favours >= 2, $"The gnome and the cups are both checked ({favours} favour(s) that are things in the game).");
+        return n;
+    }
+
+    static Notebook WithMention(NightThing thing)
+    {
+        var book = new Notebook();
+        book.Learn(NightThings.Mentioned(thing, NotebookEntries.GraceName), 1);
+        return book;
     }
 
     // Her front window (12 Oct 2026, playtest 4's ★1): the geometry her eyes work with, as GraceAtHome has it from the scene
@@ -141,6 +186,24 @@ public static class NightRuleChecks
         Check(SameFavours(favours, favoursAgain), "His favours, the skips, the visit and note days and the officer's question survive Unity's JSON.");
         Check(old.night.favour == "" && old.night.skips == 0 && old.night.visitDay == 0 && old.night.dropped.Length == 0 && old.night.questions.Length == 0,
             "A save from before the favours: none of them.");
+        return n;
+    }
+
+    // Playtest 1 Nov (observe-B #7, page-check #12: caught at 11:32 PM, two hours before her bedtime, and the card never said
+    // why): the "Caught." card says she was still up when her night hadn't reached its bedtime (NightCycle.StillUp), and not
+    // when she was asleep and woke, or up for her glass of water. Editor only: NightCycle is a MonoBehaviour.
+    static int TheCaughtCard()
+    {
+        int n = 0;
+        void Check(bool ok, string why) { n++; if (!ok) throw new InvalidOperationException(why); }
+        Check(NightCycle.CaughtLine("in her house", true) == "Grace was still up and saw Ace in her house. Whatever Ace took tonight goes back.",
+            "The Caught card, still up: \"" + NightCycle.CaughtLine("in her house", true) + "\".");
+        Check(NightCycle.CaughtLine("from her front window", false) == "Grace saw Ace from her front window. Whatever Ace took tonight goes back.",
+            "The Caught card, woken: as before (\"" + NightCycle.CaughtLine("from her front window", false) + "\").");
+        foreach (GraceNight.Act act in new[] { GraceNight.Act.Sit, GraceNight.Act.Tea, GraceNight.Act.ComeHome, GraceNight.Act.Bed })
+            Check(NightCycle.StillUp(act), $"Caught during her {act}: she was still up.");
+        foreach (GraceNight.Act act in new[] { GraceNight.Act.Sleep, GraceNight.Act.Water, GraceNight.Act.Out })
+            Check(!NightCycle.StillUp(act), $"Caught during her {act}: not \"still up\" (asleep and woken, up for water, or out).");
         return n;
     }
 #endif
@@ -651,6 +714,52 @@ public static class NightRuleChecks
             Check(!WordBudget.Over(LodgerStory.Hint(f, "the reunion cups"), WordBudget.Note), $"Favour '{f.id}': its hint keeps to the budget ({WordBudget.Report(LodgerStory.Hint(f, "the reunion cups"), WordBudget.Note)}).");
             Check(!WordBudget.Over(f.note, WordBudget.Note), $"Favour '{f.id}': his note on the counter keeps to the budget.");
             Check(string.IsNullOrEmpty(f.pageText) || !WordBudget.Over(f.pageText, WordBudget.Page), $"Favour '{f.id}': its page keeps to the budget.");
+            // Playtest 1 Nov: the Now line as it reads with the longest name Ace knows a thing by ("the reunion cups"), on a usual
+            // night and on her Thursday; and her door's words while Ace holds it (GraceHouse), within a note's budget.
+            foreach (int night in new[] { 2, 4 })
+            {
+                string nowLine = LodgerStory.Now(f, "the reunion cups", night);
+                Check(!WordBudget.Over(nowLine, WordBudget.NowLine),
+                    $"Favour '{f.id}': its Now line keeps to {WordBudget.NowLine} words on Night {night} (\"{nowLine}\": {WordBudget.Report(nowLine, WordBudget.NowLine)}).");
+                Check(nowLine.IndexOf('{') < 0, $"Favour '{f.id}': its Now line has no token left (\"{nowLine}\").");
+            }
+            string doorLine = LodgerStory.Door(f, "the garden gnome");
+            Check(doorLine.Length > 0 && !WordBudget.Over(doorLine, WordBudget.Note) && doorLine.IndexOf('{') < 0,
+                $"Favour '{f.id}': her door says why with it in hand, within the budget (\"{doorLine}\").");
+            foreach (string line in new[] { f.hint, f.now })
+                Check(line.IndexOf("Go in once", StringComparison.OrdinalIgnoreCase) < 0, $"Favour '{f.id}': no line reads as a rule (\"{line}\").");
+        }
+        // Playtest 1 Nov (observe-B #7): the cups' line is advice with her real bedtime, read from her plan (GraceNight). (2 Nov 2026,
+        // his D10: the cups are asked from Night 2, when the Now line points at the notebook instead: this where-line is shown only
+        // where a night still teaches, a scene with no day; the page's where-line says the same, NoteSubjects' errands.)
+        string usualNow = LodgerStory.Now(cups, "the reunion cups", 2), thursdayNow = LodgerStory.Now(cups, "the reunion cups", 4);
+        string usualBed = GraceNight.Clock(GraceNight.At(GraceNight.Usual, GraceNight.Act.Bed)).Split(' ')[0];
+        string thursdayBed = GraceNight.Clock(GraceNight.At(GraceNight.Thursday, GraceNight.Act.Bed)).Split(' ')[0];
+        Check(usualNow == "The reunion cups: Grace's kitchen. Safest after her bedtime (" + usualBed + ").",
+            $"The cups' Now line is advice with her bedtime on a usual night (\"{usualNow}\").");
+        Check(thursdayNow.Contains("(" + thursdayBed + ")") && usualBed != thursdayBed && LodgerStory.Now(cups, "the reunion cups") == usualNow,
+            $"...her Thursday's bedtime on a Thursday night (\"{thursdayNow}\"); with no night given, her usual one.");
+        Check(LodgerStory.Door(cups, "the reunion cups") == "Hands full: the cups go to the man first."
+              && LodgerStory.Door(LodgerStory.Favours[0], "Barnaby") == "Hands full: Barnaby goes to the man first.",
+            "Her door says why with the cups, or Barnaby, in hand.");
+        // 2 Nov 2026 (Round 2, his D10: "After Night 1 the addresses live only in the notebook; the Now line points at it"; N067):
+        // Night 1 teaches where (the gnome's line and note name her house); from Night 2 the Now line names the errand and points
+        // at the notebook, and the note after his ask says Ace wrote down where. Neither names a house, a street, a room or an hour:
+        // those are on the notebook's page (the editor's TheNotebookHoldsWhere checks the page holds them).
+        Check(!LodgerStory.WhereInNotebook(0) && !LodgerStory.WhereInNotebook(1) && LodgerStory.WhereInNotebook(2) && LodgerStory.WhereInNotebook(7),
+            "Night 1 still teaches where things are; from Night 2 where they are lives in the notebook.");
+        Check(LodgerStory.SeeNotes(cups) == "Grace's cups: see notes", $"The cups' Now line from Night 2 is the plan's words: \"{LodgerStory.SeeNotes(cups)}\".");
+        foreach (LodgerStory.Favour f in LodgerStory.Favours)
+        {
+            string see = LodgerStory.SeeNotes(f), noted = LodgerStory.Hint(f, "the reunion cups", 2), taught = LodgerStory.Hint(f, "the reunion cups", 1);
+            Check(see.EndsWith(": see notes", StringComparison.Ordinal) && !WordBudget.Over(see, WordBudget.DayNowLine) && see.IndexOf('{') < 0,
+                $"Favour '{f.id}': from Night 2 its Now line points at the notebook in six words at most (\"{see}\").");
+            Check(noted == "The reunion cups: Ace wrote down where. See notes." && !WordBudget.Over(noted, WordBudget.Note),
+                $"Favour '{f.id}': from Night 2 the note after his ask says Ace wrote down where (\"{noted}\").");
+            foreach (string line in new[] { see, noted })
+                Check(NoWhere(line), $"Favour '{f.id}': \"{line}\" names no house, street, room or hour (the notebook's page does).");
+            Check(taught == LodgerStory.Hint(f, "the reunion cups") && LodgerStory.Hint(null, "x", 2) == "",
+                $"Favour '{f.id}': on Night 1 its note still says where (\"{taught}\").");
         }
         foreach (LodgerStory.Lesson l in LodgerStory.Lessons)
             Check(!WordBudget.Over(l.learned, WordBudget.Note), $"Lesson '{l.id}': its note keeps to the budget ({WordBudget.Report(l.learned, WordBudget.Note)}).");
@@ -705,6 +814,18 @@ public static class NightRuleChecks
         Check(sleeve.green < gnome.green && sleeve.sweepSeconds < gnome.sweepSeconds && sleeve.patience >= 3f * sleeve.sweepSeconds,
             "Narrower and quicker than the gnome's, with time for a few sweeps before Ace cracks anyway.");
         return count;
+    }
+
+    // 2 Nov 2026 (his D10): a line that leaves where to the notebook names no house, no street, no room, no hour, no number.
+    static bool NoWhere(string line)
+    {
+        if (string.IsNullOrEmpty(line)) return false;
+        string lower = line.ToLowerInvariant();
+        foreach (char c in line) if (char.IsDigit(c)) return false;
+        foreach (string word in new[] { "street", "house", "kitchen", "worktop", "step", "porch", "yellow", "bedtime", "road", "alley",
+                     StreetNames.Name(LodgerStory.GraceStreet).ToLowerInvariant() })
+            if (lower.Contains(word)) return false;
+        return true;
     }
 
     // ---------- the officer's question (session 3) ----------

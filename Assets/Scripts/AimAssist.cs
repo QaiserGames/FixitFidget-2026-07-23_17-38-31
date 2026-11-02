@@ -41,6 +41,25 @@ using UnityEngine;
 // The settle stays whole at both strengths: a small nudge that stops a few degrees short of a target still lands on it. That
 // is the help his girlfriend found useful on a pad once it was on (19 Oct: "Better? Yeah.").
 //
+// THE HELP THAT LOCKED (1 Nov 2026, his playtest; his D1 "Help on (Light), plus: step between nozzles at the machine, no
+// settling while you walk, a hold to pour away"). Seven notes in 42 minutes: "if I'm walking right here, I don't want it to
+// just get locked like that" (N042, 09:03), "Why does it lock in so hard?" (N043), "it just feels so clunky. It doesn't feel
+// like an actual game" (N099), "I accidentally threw it away because the aim helper is thinking that I'm doing that" (N123,
+// 29:55: the help settled on the cup return beside the Latte nozzle, F1767), "Bro, I'm a hater with these aim helpers, bro"
+// (N173). What the frames and the code said (E1 B3, verify Part 2 #7): the settle landed on anything within its half-size
+// plus 4° and ran every frame while he walked; a target counted up to 8° each side, and anything but the machine's things
+// was sized by its collider's smallest extent (a dirty cup's 0.2 m reach sphere: 7-8°); six nozzles 0.151 m wide 0.158 m
+// apart, with a one-press "Put the cup back" tray beside the last. So now:
+//   * NO HELP WHILE WALKING, and the settle only at a station (the machine, the bench, the counter): the view tells the help
+//     each frame (State.SetContext: PlayerMovement's walk intent and velocity; PlayerInteractor.AtAStation). A thumb going
+//     somewhere isn't aiming;
+//   * TARGETS AS THE EYE SEES THEM, at most 3° each side (MaxSize: it was 8): PlayerInteractor.TargetOf measures everything
+//     but a person across the line of sight (SeenHalfWidth), as it already did the machine's things;
+//   * NEVER THE RETURN TRAY: it is not a target at all (PlayerInteractor.AimTargets leaves it out), so nothing slows, pulls
+//     or settles onto it; its one-press verbs are holds now (D16, BeverageCupSupply);
+//   * AT THE MACHINE, STEP, DON'T AIM: with a cup in hand the nozzles aren't targets either; the D-pad steps a selection
+//     between them (NozzleSelection), and the help has nothing to fight over.
+//
 // The bench's pointer has its own help (PadCursor: it settles on the nearest part, tool or grime within about 60 px,
 // never undoing a push, and the D-pad steps through the item's parts in the order the work goes; ItemInspector).
 //
@@ -188,8 +207,11 @@ public static class AimAssist
     public const float SettleSeconds = .05f;
     /// <summary>A D-pad step's time constant, seconds.</summary>
     public const float StepSeconds = .045f;
-    /// <summary>A target's angular half-size counts for at most this many degrees.</summary>
-    public const float MaxSize = 8f;
+    /// <summary>
+    /// A target's angular half-size counts for at most this many degrees. 8 until 1 Nov 2026 (his D1: "targets sized by what you
+    /// see"): a cup on a table counted 8° each side plus the 4° settle, and the view locked onto it from a stride away (N042).
+    /// </summary>
+    public const float MaxSize = 3f;
 
     // ---- the push's intent (23 Oct 2026) ----
     // His note: "helpful, but not so overpowering that it's like fighting me to like for it to move the analog stick". A thumb
@@ -290,6 +312,26 @@ public static class AimAssist
         // What the help did this frame (and the last settle), for the checks.
         internal float help = 1f, slow = 1f;
         internal UnityEngine.Object slowing, pulling, settling;
+        // Where Ace is, as the view tells it each frame (1 Nov 2026, D1): walking, there is no help at all; the settle is only at
+        // a station. A D-pad step's glide is the player's own ask and finishes wherever he is (stepping).
+        internal bool walking, atStation = true, stepping;
+
+        /// <summary>
+        /// Where Ace is this frame (1 Nov 2026, his D1 "no settling while you walk"): <paramref name="walking"/>, the walk's intent
+        /// or his velocity is not nil, and the help does nothing; <paramref name="atStation"/>, he stands at the drinks machine,
+        /// behind the counter or behind the bench, the only places letting go of the stick settles onto a target. The views call
+        /// it before Steer (CafeViewMode; the drinks close-up is always at its station and never walking).
+        /// </summary>
+        public void SetContext(bool walking, bool atStation)
+        {
+            this.walking = walking;
+            this.atStation = atStation;
+        }
+
+        /// <summary>Ace is walking, so the help stands aside (checks).</summary>
+        public bool Walking => walking;
+        /// <summary>Ace stands at a station, so letting go may settle (checks).</summary>
+        public bool AtStation => atStation;
 
         /// <summary>A settle or a step is under way (checks).</summary>
         public bool Gliding => gliding;
@@ -312,6 +354,7 @@ public static class AimAssist
         {
             turning = false;
             gliding = false;
+            stepping = false;
             hasLeaving = false;
             leavingCount = 0;
             help = slow = 1f;
@@ -325,6 +368,7 @@ public static class AimAssist
         public void StepTo(Vector3 point)
         {
             gliding = true;
+            stepping = true;
             turning = false;
             hasLeaving = false;
             leavingCount = 0;
@@ -427,8 +471,10 @@ public static class AimAssist
             }
             state.turning = true;
             state.gliding = false;
+            state.stepping = false;
             state.way = way;
-            float help = Intent(stick);
+            // 1 Nov 2026 (N042: "if I'm walking right here, I don't want it to just get locked"): walking, no help at all.
+            float help = state.walking ? 0f : Intent(stick);
             state.help = help;
 
             // Friction: from the nearest target by its edge, but never from one being left while its middle is behind the push
@@ -463,23 +509,29 @@ public static class AimAssist
         if (state.turning)
         {
             // The stick has just let go: near a target, settle onto it (never back the way the push came, but for an overshoot).
+            // Only standing at a station (1 Nov 2026, his D1): walking past the tables, or stopping anywhere else, the view stays
+            // where the thumb left it.
             state.turning = false;
-            int s = SettleTarget(eye, view, targets, state, tune.settleCone);
+            int s = state.walking || !state.atStation ? -1 : SettleTarget(eye, view, targets, state, tune.settleCone);
             if (s >= 0)
             {
                 state.gliding = true;
+                state.stepping = false;
                 state.glideTo = targets[s].point;
                 state.glideSeconds = SettleSeconds;
                 state.settling = targets[s].thing;
             }
             state.hasLeaving = false;
         }
+        // A settle under way when the legs start moving is let go of (a D-pad step, the player's own ask, finishes).
+        if (state.gliding && state.walking && !state.stepping) state.gliding = false;
         if (state.gliding)
         {
             Vector2 off = Offset(view, Angles(eye, state.glideTo));
             if (off.magnitude < .08f)
             {
                 state.gliding = false;
+                state.stepping = false;
                 return view + off;
             }
             float k = 1f - Mathf.Exp(-dt / Mathf.Max(.005f, state.glideSeconds));

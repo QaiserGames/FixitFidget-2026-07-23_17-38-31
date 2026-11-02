@@ -52,6 +52,24 @@ using UnityEngine.InputSystem.LowLevel;
 //      stops 2.5° off the paddle still settles on it from below, the left and the right, and one that went just past it settles
 //      back (her case: the help she found useful on 19 Oct). The words on the drinks machine are never read here (they change
 //      on 23 Oct 2026).
+//
+// ROUND 1 (1 Nov 2026; his D1 "Help on (Light), plus: step between nozzles at the machine, no settling while you walk, a hold to
+// pour away, and a one-time 'Aim help: Light. Change it in Settings.'" and D16). The 1b legs that aimed at nozzles with cups in
+// hand are gone with the aiming: at the machine a cup in hand SELECTS a nozzle (NozzleSelection), the D-pad steps it, and the
+// nozzles aren't targets then. What this check adds, from the frames the help failed in (E1 B3, "why the labs missed it: it never
+// walks past things, stops between two nozzles, or aims at Latte with the tray beside it"):
+//   0. the one-time line: the first pad use by day shows "Aim help: Light. Change it in Settings." for five seconds, once (the
+//      lab asks for it: AimHelpNotice.ForgetForLab; his own settings are never written);
+//   1b. walking past: strafing past the machine, a nudge toward a cup pad let go never settles, the help's share is 0 on every
+//      frame, and the help knows he is walking; standing away from every station it knows that too;
+//   1c. the close-up with a cup in hand: the selection starts on the nozzle nearest the crosshair (no order), the stack offers no
+//      second cup (one cup, no order), each D-pad step lands on the next nozzle with "(A) Pour <drink>", the cap glowing and
+//      "D-pad  Other drinks" under it, the ends don't wrap; nothing in his hands, no nozzle and never the tray is a target; a
+//      nudge toward the tray let go beside it never settles on it; at the tray a tap doesn't put the cup back and a hold does;
+//      with a drink ordered the selection starts on that drink, A pours in one press, the pour done A takes it; a tap doesn't
+//      pour it away and a hold does; on a paddle with nothing under it a tap doesn't pour and a hold does (the lock stands);
+//      her small nudges still settle on a paddle with empty hands; full pushes are free; with a second order open the stack
+//      offers another cup.
 // ---------------------------------------------------------------------------
 public sealed class AimHelpCheck : PlayLab
 {
@@ -117,10 +135,28 @@ public sealed class AimHelpCheck : PlayLab
         AimAssist.Enabled = true;
         AimAssist.Strength = AimHelpLevel.Light;   // 23 Oct 2026: the default, what a player has; Strong where a check says so
         PlugInPad("Aim help check pad");
+        // ---------- 0. the one-time line (Round 1, D1) ----------
+        // The lab asks for it (in a lab the line counts as said unless asked: his own settings are never written), then the first
+        // touch of the pad by day shows it, once.
+        bool toldKeyThere = PlayerPrefs.HasKey(AimHelpNotice.ToldKey);
+        int toldKeyWas = PlayerPrefs.GetInt(AimHelpNotice.ToldKey, 0);
+        AimHelpNotice.ForgetForLab();
+        Check(!AimHelpNotice.Told && !AimHelpNotice.Showing, "the one-time aim help line is to be said (the lab asked; nothing on screen yet)");
         // A touch of the pad: the game now takes it as the one in hand (the help is for a pad only).
         yield return PadPress(GamepadButton.LeftShoulder);
         yield return Frames(3);
         Check(PadInput.UsingPad && AimAssist.Active, "the pad is the one in hand and aim help is on");
+        yield return Await(() => AimHelpNotice.Showing, 1f);
+        Check(AimHelpNotice.Showing && AimHelpNotice.Text == AimHelpNotice.Words(AimHelpLevel.Light) && AimHelpNotice.Told,
+            $"the first pad use by day says the one-time line, and it counts as said: \"{AimHelpNotice.Text}\" (wanted \"{AimHelpNotice.Words(AimHelpLevel.Light)}\")");
+        yield return Photo("00-aim-help-once");
+        Check(PlayerPrefs.HasKey(AimHelpNotice.ToldKey) == toldKeyThere && PlayerPrefs.GetInt(AimHelpNotice.ToldKey, 0) == toldKeyWas,
+            "the lab left his own settings' key as it was (a lab never writes his settings)");
+        yield return Await(() => !AimHelpNotice.Showing, AimHelpNotice.Seconds + 1f);
+        Check(!AimHelpNotice.Showing, $"the line goes by itself within {AimHelpNotice.Seconds:0} s");
+        yield return PadPress(GamepadButton.LeftShoulder);
+        yield return Seconds(.4f);
+        Check(!AimHelpNotice.Showing, "another pad press doesn't bring it back: once");
         view.SetFirstPerson(true);
         yield return AfterBlend();
 
@@ -153,7 +189,10 @@ public sealed class AimHelpCheck : PlayLab
         Check(stepped, $"D-pad right steps to the next control to the right ({Name(was)} to {Name(now)})");
         yield return Photo("02-dpad-stepped");
 
-        // ---------- 1b. the drinks close-up, a cup in hand (23 Oct 2026) ----------
+        // ---------- 1b. walking past: no help (Round 1, D1) ----------
+        yield return WalkPast(pad1, padPoint, drinks);
+
+        // ---------- 1c. the drinks close-up, a cup in hand: step, don't aim; the holds; never the tray (Round 1, D1 and D16) ----------
         yield return Drinks(drinks);
         if (interactor.IsAtStation) interactor.ExitStation();
         // Had the drinks part stopped early, whatever it left in Ace's hands goes back (the bench part needs a free hand).
@@ -163,6 +202,7 @@ public sealed class AimHelpCheck : PlayLab
             if (((DrinkJob)carry.Carried).IsEmpty && ShopInventory.Instance != null) ShopInventory.Instance.ReturnCup();
             carry.Consume();
         }
+        foreach (CustomerBrain c in FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude)) Destroy(c.gameObject);   // the drink customer of 1c
         yield return AfterBlend();
         view.SetFirstPerson(true);
         yield return AfterBlend();
@@ -536,32 +576,90 @@ public sealed class AimHelpCheck : PlayLab
         return 3f;
     }
 
-    // ---------- 1b. the drinks close-up, a cup in hand (23 Oct 2026) ----------
+    // ---------- 1b. walking past: no help (Round 1, 1 Nov 2026; his D1 "no settling while you walk") ----------
 
-    // One push in the close-up, as Thumb measures it.
-    sealed class Push
+    // N042 (09:03, F0524-F0548): walking from the counter to the machine the view kept swinging onto the bar, a customer's back,
+    // the machine ("if I'm walking right here, I don't want it to just get locked like that"). The settle ran every frame with
+    // no walking exception (CafeViewMode.cs 388, verify Part 2 #7). Now: strafing past the machine (the lab's scripted walk,
+    // PlayerMovement.ScriptedInput), the same nudge toward the cup pad that settled in part 1, let go, never settles, the help's
+    // own share is 0 on every frame of the push, and the help knows he is walking; standing away from every station, it knows
+    // that too (the settle is for the machine, the counter and the bench only).
+    IEnumerator WalkPast(Interactable pad, Vector3 padPoint, StationInteractable drinks)
     {
-        public bool landed;
-        public float seconds = -1f, pushed = -1f, letGo, end;
-        public int frames, against, bent, held, back;
+        // A step back from the stand point, so the strafe runs along the machine with the pad in reach the whole way.
+        Vector3 start = drinks.StandPoint.position - drinks.StandPoint.right * .9f;
+        PutAce(start, drinks.StandPoint.eulerAngles.y);
+        yield return Frames(4);
+        Look(padPoint, new Vector2(-5f, 0f));
+        yield return Frames(2);
+        movement.ScriptedInput = new Vector2(1f, 0f);   // strafing right, past the machine
+        yield return Frames(3);
+        Check(view.Walking && view.Aim.Walking, $"strafing past the machine: the view knows Ace is walking (walking {view.Walking}, the help told {view.Aim.Walking})");
+        var push = new Rate();
+        yield return PushRate(new Vector2(Nudge, 0f), .35f, null, null, push);
+        float letGo = Time.realtimeSinceStartup;
+        bool settled = false, glided = false;
+        while (Time.realtimeSinceStartup - letGo < .5f)
+        {
+            yield return null;
+            if (view.Aim.Settling != null) settled = true;
+            if (view.Aim.Gliding) glided = true;
+        }
+        movement.ScriptedInput = null;
+        yield return Frames(3);
+        Check(push.frames > 0 && push.helpedFrames == 0 && !settled && !glided,
+            $"walking past, a nudge toward the cup pad gets no help and settles on nothing (the help's share above 0 on {push.helpedFrames} of {push.frames} frames; " +
+            $"settled on {(settled ? "something" : "nothing")}, glided: {glided})");
+        yield return Photo("02b-walking-past-no-settle");
+
+        // Standing still, 4 m off the machine: the help is told he is standing, and whether he is at a station at all (the settle
+        // is for the machine, the counter and the bench only: PlayerInteractor.AtAStation).
+        // 2 Nov 2026 (the lab's first run on his Mac: "walking True" here): the legs brake for a tenth of a second after the stick
+        // lets go (PlayerMovement: 50 m/s² from 5 m/s), and that tail counts as walking by design (CafeViewMode.Walking: "his legs
+        // still carrying him"). A player standing still has stopped, so the check waits for the game's own word that he has.
+        Vector3 room = drinks.StandPoint.position - drinks.StandPoint.forward * 4f;
+        PutAce(room, drinks.StandPoint.eulerAngles.y);
+        yield return Frames(3);
+        yield return Await(() => !view.Walking, 1f);
+        Check(!view.Walking, $"off the machine, the stick let go: the legs have stopped within a second (walking {view.Walking})");
+        PadHold(new GamepadState { rightStick = new Vector2(Nudge, 0f) });
+        yield return Frames(2);
+        PadRelease();
+        yield return Frames(2);
+        Check(!view.Aim.Walking && view.Aim.AtStation == interactor.AtAStation,
+            $"standing 4 m off the machine: the help is told he stands (walking {view.Aim.Walking}) and that he is " +
+            $"{(interactor.AtAStation ? "at a station" : "at no station (so letting go settles nowhere)")}");
+
+        // Back at the machine, standing: the same nudge settles (part 1's case, once more as the contrast).
+        PutAce(drinks.StandPoint.position, drinks.StandPoint.eulerAngles.y);
+        yield return Frames(4);
+        Check(interactor.AtAStation, "back at the machine's stand point: at a station");
+        yield return Settles(pad, padPoint, new Vector2(-5f, 0f), "standing at the machine again, a cup pad from 5° to its left");
     }
 
-    // The thumb lets go this many degrees from the goal's middle (the 7 Oct pushes let go at 3).
-    const float LetGoAt = 2.5f;
+    // ---------- 1c. the drinks close-up, a cup in hand: step, don't aim; the holds; never the tray (Round 1) ----------
 
-    // His note: "I grab the cup and I go to the espresso machine, I'm like locked to the cup ... hard for me to even look to
-    // press the nozzle". From above, A beside the dispenser opens its close-up (as a player gets there); LB and RB take a cup in
-    // each hand at the cup stack. Then: the thumb from the stack to Espresso's place under its nozzle; A sets a cup down there;
-    // the thumb from that cup up to Espresso's paddle, the button that pours (and again at Strong); two nudges up off the cup
-    // let go short of the paddle; full pushes across the nozzles; small nudges onto the paddle (Light and Strong). Then the
-    // cups go back (the one under the nozzle into the free hand, both into the cup return), so the bench part has free hands.
+    // His 1 Nov notes at the machine: the help landed on Tea, then Espresso, before Coffee (23:49-23:53); it sat on the cup return
+    // beside the Latte nozzle and A sent his cup back (29:55: "I accidentally threw it away because the aim helper is thinking that
+    // I'm doing that"); an Espresso poured into the empty grate (09:36); "Pour away the Hot Chocolate" was one press from losing an
+    // order (09:51); a spare cup for one latte rode along for 3 min 17 s. From above, A beside the dispenser opens its close-up (as
+    // a player gets there); then, in order: no second cup with no order; the selection starts on the nozzle nearest the crosshair;
+    // the D-pad steps it, each step named and lit, the ends not wrapping; nothing in his hands, no nozzle and never the tray is a
+    // target; a nudge toward the tray never settles on it; a tap at the tray keeps the cup, a hold puts it back; with a drink
+    // ordered the selection starts on it and A pours in one press; the pour done, A takes it; a tap doesn't pour it away, a hold
+    // does; a paddle with nothing under it: a tap pours nothing, a hold pours (the lock); her small nudges still settle on a paddle
+    // with empty hands; full pushes are free; with another order open the stack offers another cup.
     IEnumerator Drinks(StationInteractable drinks)
     {
         DispenserFrameCheck.Face face = DispenserFrameCheck.Face.Of(drinks);
-        BeverageControl place = Espresso(face.places), paddle = Espresso(face.paddles);
+        BeverageControl paddle = Espresso(face.paddles);
         BeverageLook look = drinks.GetComponentInChildren<BeverageLook>();
-        bool whole = place != null && place.slot != null && paddle != null && face.stack != null && face.basin != null && look != null;
-        Check(whole, $"the dispenser has Espresso's place and paddle ({Name(place)}, {Name(paddle)}), the cup stack, the cup return and the close-up's look");
+        NozzleSelection nozzles = interactor.Nozzles;
+        BeverageStation line = drinks.GetComponent<BeverageStation>();
+        bool whole = paddle != null && paddle.slot != null && face.stack != null && face.basin != null && look != null && nozzles != null
+                     && nozzles.Slots.Count == 6 && line != null;
+        Check(whole, $"the dispenser has Espresso's paddle ({Name(paddle)}), the cup stack, the cup return, the close-up's look, its line and a selection " +
+                     $"over {(nozzles != null ? nozzles.Slots.Count : 0)} nozzles");
         if (!whole) yield break;
 
         view.SetFirstPerson(false);
@@ -578,49 +676,209 @@ public sealed class AimHelpCheck : PlayLab
         yield return Frames(3);
         Check(interactor.CurrentStation == drinks && AimAssist.Active, "from above, A beside the dispenser opens its close-up; the pad in hand, the help on (Light)");
         if (interactor.CurrentStation != drinks) yield break;
+        ShopInventory stock = ShopInventory.Instance;
+        int cupsBefore = stock != null ? stock.MachineCups : -1;
 
+        // ---- no order: one cup, no second; the selection starts on the nozzle nearest the crosshair ----
         Vector3 stackPoint = Centre(face.stack.transform);
+        yield return Glide(look, stackPoint);
+        Check(interactor.Focused == face.stack && !interactor.SelectingNozzle, $"on the cup stack with empty hands: the stack is the crosshair's ({Name(interactor.Focused)}), no nozzle chosen yet");
+        yield return PadPress(GamepadButton.LeftShoulder);
+        yield return Frames(3);
+        DrinkJob first = carry.GetHandItem(0) as DrinkJob;
+        Check(first != null && first.IsEmpty && carry.Count == 1, $"at the cup stack LB takes a cup in the left hand (in hand: {carry.Summary})");
+        if (first == null) yield break;
+        yield return Frames(2);
+        BeverageSlot nearest = NearestNozzle(nozzles, look.transform);
+        Check(interactor.SelectingNozzle && interactor.Focused == nozzles && nozzles.Selected == nearest,
+            $"a cup in hand, nobody waiting: the nozzle selection is on, E is its, and it starts on the nozzle nearest the crosshair " +
+            $"({SlotName(nozzles.Selected)}; nearest {SlotName(nearest)})");
+        Check(!face.stack.IsAvailable && DrinkOrders.CupsStillWanted() == 0,
+            $"one cup in hand and no drink ordered: the stack offers no second cup (available {face.stack.IsAvailable}; cups still wanted {DrinkOrders.CupsStillWanted()})");
+        // 2 Nov 2026 (the lab's first run on his Mac): R1 here POURED the left hand's cup (NozzleSelection fell back from the empty
+        // right hand to the other), and twenty checks fell with it. R1 names the right hand: empty, it does nothing.
+        yield return PadPress(GamepadButton.RightShoulder);
+        yield return Frames(3);
+        Check(carry.Count == 1 && carry.Contains(first) && first.IsEmpty && !first.Locked && !nearest.IsPouring,
+            $"RB on the stack takes no second cup, and pours nothing with the empty right hand (in hand: {(carry.Count == 0 ? "nothing" : carry.Summary)}; " +
+            $"{SlotName(nearest)} {(nearest.IsPouring ? "POURING" : "idle")})");
+        yield return Photo("06-one-cup-the-nozzle-chosen");
+        // Whatever happened above, the legs below need exactly one empty cup in hand and nothing pouring: put back by the lab's hand.
+        yield return OneEmptyCup(face, nozzles);
+        first = carry.GetHandItem(0) as DrinkJob;
+        if (first == null) yield break;
+
+        // ---- the D-pad steps the selection: each step the next nozzle, named, lit; the ends don't wrap ----
+        yield return Glide(look, Centre(paddle.transform));   // the crosshair on a paddle: on a pad that picks no nozzle
+        yield return Frames(2);
+        Check(interactor.Focused == nozzles && nozzles.Selected == nearest,
+            $"on a pad the crosshair on {Name(paddle)} picks no nozzle: still {SlotName(nozzles.Selected)}");
+        int from = nozzles.Index;
+        int direction = from <= 2 ? 1 : -1;   // toward the far end
+        var landed = new List<string>();
+        var heldWrong = 0;
+        for (int step = 1; step <= 5; step++)
+        {
+            int want = Mathf.Clamp(from + direction * step, 0, 5);
+            yield return PadPress(direction > 0 ? GamepadButton.DpadRight : GamepadButton.DpadLeft);
+            yield return Await(() => !look.Aim.Gliding, 1f);
+            yield return Frames(2);
+            BeverageSlot at = nozzles.Selected;
+            string drink = at != null && at.drink != null ? at.drink.drinkName : "?";
+            bool named = line.ActionText == ControlHints.Interact + "  Pour " + drink;
+            bool hint = line.ControlsText.Contains(BeverageStation.StepsWords);
+            landed.Add($"{SlotName(at)}{(nozzles.Index == want ? "" : " (WRONG: wanted " + SlotName(nozzles.Slots[want]) + ")")}{(named ? "" : " (line: " + RecapPhone.Plain(line.ActionText) + ")")}{(nozzles.Glowing ? "" : " (NOT lit)")}{(hint ? "" : " (no steps hint)")}");
+            Check(nozzles.Index == want && named && nozzles.Glowing && hint && interactor.Focused == nozzles,
+                $"D-pad {(direction > 0 ? "right" : "left")} {step}: the selection is {SlotName(at)}, the line \"{RecapPhone.Plain(line.ActionText)}\" with \"{RecapPhone.Plain(line.ControlsText)}\" under it, the cap lit");
+            if (HeldHelped(look.Aim)) heldWrong++;
+            if (step == 2) yield return Photo("07-stepped-to-the-third-nozzle");
+        }
+        Note("stepped: " + string.Join(" > ", landed));
+        yield return PadPress(direction > 0 ? GamepadButton.DpadRight : GamepadButton.DpadLeft);
+        yield return Frames(3);
+        Check(nozzles.Index == (direction > 0 ? 5 : 0), $"at the end a further step stays (the ends don't wrap): {SlotName(nozzles.Selected)}");
+        yield return PadPress(direction > 0 ? GamepadButton.DpadLeft : GamepadButton.DpadRight);
+        yield return Await(() => !look.Aim.Gliding, 1f);
+        yield return Frames(2);
+        Check(nozzles.Index == (direction > 0 ? 4 : 1), $"and a step back goes back one: {SlotName(nozzles.Selected)}");
+        yield return Photo("08-at-the-far-nozzle");
+
+        // ---- nothing in his hands, no nozzle and never the tray is a target while a nozzle is chosen ----
+        interactor.AimTargets(scratch);
+        int nozzleTargets = 0, trayTargets = 0, heldTargets = 0;
+        foreach (AimAssist.Target t in scratch)
+        {
+            if (t.thing is BeverageControl) nozzleTargets++;
+            if (t.thing is BeverageCupSupply s && s.discard) trayTargets++;
+            if (Holds(t.thing)) heldTargets++;
+        }
+        Check(nozzleTargets == 0 && trayTargets == 0 && heldTargets == 0 && heldWrong == 0,
+            $"with a nozzle chosen the help's targets hold no nozzle ({nozzleTargets}), never the tray ({trayTargets}), nothing in his hands ({heldTargets}; " +
+            $"on {heldWrong} of the steps' frames); {scratch.Count} target(s) left: {string.Join(", ", scratch.Select(t => t.thing != null ? t.thing.name : "?"))}");
+
+        // ---- never the tray: a nudge toward the cup return, let go beside its edge, never settles on it ----
+        Vector3 trayPoint = Centre(face.basin.transform);
+        float traySize = Mathf.Max(1f, Mathf.Atan2(SmallestHalfWidth(face.basin), (trayPoint - look.transform.position).magnitude) * Mathf.Rad2Deg);
+        yield return Glide(look, Beside(look.transform.position, trayPoint, new Vector2(-(traySize + 5f), 0f)));
+        look.Aim.Reset();
+        Vector2 way = StickToward(look, LookAngles(look.transform), trayPoint);
+        float until = Time.realtimeSinceStartup + 2f / LookSpeed;
+        while (Time.realtimeSinceStartup < until && AngleOf(look, trayPoint) > traySize + 1.5f)
+        {
+            PadHold(new GamepadState { rightStick = way * Nudge });
+            yield return null;
+        }
+        PadRelease();
+        float letGoTray = AngleOf(look, trayPoint);
+        bool ontoTray = false;
+        float stop = Time.realtimeSinceStartup + .6f;
+        while (Time.realtimeSinceStartup < stop)
+        {
+            yield return null;
+            if (look.Aim.Settling == face.basin || look.Aim.Pulling == face.basin || interactor.Focused == face.basin) ontoTray = true;
+        }
+        Check(!ontoTray && letGoTray > traySize,
+            $"a nudge toward the cup return let go {letGoTray:0.0}° from its middle ({letGoTray - traySize:0.0}° off its {traySize:0.0}° edge, inside the 4° settle) " +
+            $"never settles, pulls or lands on it (now {AngleOf(look, trayPoint):0.0}° off, on {Name(interactor.Focused)})");
+        yield return Photo("09-beside-the-tray-not-on-it");
+
+        // ---- the tray: a tap keeps the cup, a hold puts it back ----
+        yield return Glide(look, trayPoint);
+        yield return Frames(2);
+        Check(interactor.Focused == face.basin && face.basin.NeedsHold && line.ActionText == ControlHints.Interact + "  " + BeverageStation.HoldPutBackWords,
+            $"the crosshair on the cup return with an empty cup: the tray is the crosshair's own, a hold, \"{RecapPhone.Plain(line.ActionText)}\"");
+        yield return PadPress(GamepadButton.South);
+        yield return Frames(3);
+        Check(carry.Count == 1 && carry.Contains(first), $"a tap on the return keeps the cup (in hand: {carry.Summary})");
+        yield return HoldSouth(PlayerInteractor.HoldSeconds * .5f, true);
+        Check(interactor.HoldProgress > .2f && interactor.HoldProgress < .95f && HoldRing.Fill > .2f && HoldRing.Who == null
+              && (HoldRing.At - trayPoint).magnitude < .3f,
+            $"half a hold: the ring fills on the tray itself ({interactor.HoldProgress:P0}; ring {HoldRing.Fill:P0}, {(HoldRing.At - trayPoint).magnitude:0.00} m from it)");
+        yield return Photo("10-half-a-hold-at-the-tray");
+        PadRelease();
+        yield return Frames(3);
+        Check(carry.Count == 1 && interactor.HoldProgress == 0f && HoldRing.Fill == 0f, "let go half way: nothing happened, the ring is gone");
+        yield return HoldSouth(PlayerInteractor.HoldSeconds + .4f, false);
+        Check(carry.Count == 0 && stock != null && stock.MachineCups == cupsBefore,
+            $"a hold on the return puts the cup back (in hand: {(carry.Count == 0 ? "nothing" : carry.Summary)}; the machine has {(stock != null ? stock.MachineCups : -1)} cups, {cupsBefore} before)");
+
+        // ---- a drink ordered: the selection starts on it, A pours in one press, the pour done A takes it ----
+        interactor.ExitStation();
+        yield return AfterBlend();
+        CustomerBrain who = null;
+        yield return OrderADrink(c => who = c);
+        DrinkDefinition wanted = who != null ? who.WantedDrink : null;
+        BeverageSlot wantedSlot = wanted != null ? nozzles.SlotFor(wanted) : null;
+        Check(who != null && wantedSlot != null, $"a customer has ordered a drink the machine pours ({(who != null ? who.CustomerName : "nobody")}: {(wanted != null ? wanted.drinkName : "nothing")})");
+        if (wantedSlot == null) yield break;
+        DrinkOrders.Refresh();
+        PutAce(drinks.StandPoint.position, drinks.StandPoint.eulerAngles.y);
+        yield return Frames(4);
+        interactor.EnterStation(drinks);
+        yield return AfterBlend();
+        yield return Frames(3);
         yield return Glide(look, stackPoint);
         yield return PadPress(GamepadButton.LeftShoulder);
         yield return Frames(3);
-        yield return PadPress(GamepadButton.RightShoulder);
+        DrinkJob cup = carry.GetHandItem(0) as DrinkJob;
+        Check(cup != null && cup.IsEmpty, $"a cup taken for the order (in hand: {carry.Summary})");
+        if (cup == null) yield break;
+        yield return Glide(look, Centre(paddle.transform));   // anywhere on the machine: the chosen nozzle's line
+        yield return Frames(2);
+        Check(interactor.SelectingNozzle && nozzles.Selected == wantedSlot && line.ActionText == ControlHints.Interact + "  Pour " + wanted.drinkName,
+            $"with {who.CustomerName}'s {wanted.drinkName} ordered the selection starts on its nozzle ({SlotName(nozzles.Selected)}): \"{RecapPhone.Plain(line.ActionText)}\"");
+        Check(!face.stack.IsAvailable, "one cup in hand, one drink ordered: no second cup is offered");
+        yield return Photo("11-the-ordered-drink-chosen");
+        int beansBeforePour = stock != null ? stock.MachineBeans : -1;
+        yield return PadPress(GamepadButton.South);
+        yield return Until(() => wantedSlot.Cup == cup && wantedSlot.IsPouring, 2f, $"A puts the cup under the {wanted.drinkName} nozzle and pours, one press");
+        yield return Frames(2);
+        Check(carry.Count == 0 && line.RingShowing && line.ActionText == "Pouring " + wanted.drinkName,
+            $"the cup is under the nozzle, the line \"{RecapPhone.Plain(line.ActionText)}\" with the ring ({line.RingFill:P0})");
+        yield return Photo("12-pouring-in-one-press");
+        yield return Until(() => !wantedSlot.IsPouring && cup != null && !cup.IsEmpty, wanted.brewSeconds * 1.6f + 6f, "the drink is poured");
         yield return Frames(3);
-        bool both = carry.GetHandItem(0) is DrinkJob && carry.GetHandItem(1) is DrinkJob;
-        Check(both, $"at the cup stack LB and RB take a cup in each hand (in hand: {carry.Summary})");
-        if (!both) yield break;
-        yield return Photo("06-close-up-a-cup-in-each-hand");
+        Check(interactor.SelectingNozzle && interactor.Focused == nozzles && line.ActionText == ControlHints.Interact + "  Take the " + wanted.drinkName,
+            $"the pour done, the selection stays on it to take it: \"{RecapPhone.Plain(line.ActionText)}\"");
+        yield return PadPress(GamepadButton.South);
+        yield return Until(() => carry.Contains(cup) && !cup.IsEmpty, 2f, "A takes the poured drink into a free hand");
+        yield return Frames(2);
+        Check(RecapPhone.Plain(line.ActionText).Contains($"Take the {wanted.drinkName} to "), $"the drink in hand, who it is for: \"{RecapPhone.Plain(line.ActionText)}\"");
+        yield return Photo("13-the-drink-made");
 
-        // From the cup stack to Espresso's place, under its nozzle; A sets a cup down there.
-        yield return Leg(look, face.stack, stackPoint, place, "a cup in each hand, from the cup stack to Espresso's place under its nozzle",
-            "07-landed-on-espresso-place", true);
-        yield return Glide(look, Centre(place.transform));
+        // ---- a tap doesn't pour it away; a hold does ----
+        yield return Glide(look, trayPoint);
+        yield return Frames(2);
+        Check(interactor.Focused == face.basin && face.basin.NeedsHold && line.ActionText == ControlHints.Interact + "  " + BeverageStation.HoldPourAwayWords(wanted.drinkName),
+            $"the drink in hand, the crosshair on the return: a hold, \"{RecapPhone.Plain(line.ActionText)}\"");
         yield return PadPress(GamepadButton.South);
         yield return Frames(3);
-        DrinkJob under = place.slot.Cup;
-        ItemInteractable cup = under != null ? under.GetComponentInChildren<ItemInteractable>() : null;
-        bool placed = cup != null && carry.Count == 1 && carry.Carried is DrinkJob;
-        Check(placed, $"A sets a cup down under Espresso's nozzle, the other still in hand (under it: {(under != null ? under.name : "nothing")}; in hand: {carry.Summary})");
-        if (!placed) yield break;
-        yield return Photo("08-a-cup-under-espresso");
+        Check(carry.Contains(cup), $"a tap on the return keeps the drink (in hand: {carry.Summary})");
+        yield return HoldSouth(PlayerInteractor.HoldSeconds + .4f, false);
+        Check(carry.Count == 0 && stock != null && stock.MachineBeans == beansBeforePour - wanted.beansCost,
+            $"a hold pours it away (in hand: {(carry.Count == 0 ? "nothing" : carry.Summary)}; the beans stay spent: {(stock != null ? stock.MachineBeans : -1)})");
+        yield return Photo("14-poured-away-on-a-hold");
+        if (who != null) { Destroy(who.gameObject); yield return Frames(2); }
+        DrinkOrders.Refresh();
 
-        // From that cup up to Espresso's paddle: at Light (against the same thumb with no help), then at Strong.
-        Vector3 cupPoint = Centre(cup.transform);
-        yield return Leg(look, cup, cupPoint, paddle, "a cup in hand, from the cup under the nozzle up to Espresso's paddle",
-            "09-landed-on-espresso-paddle", true);
-        AimAssist.Strength = AimHelpLevel.Strong;
-        yield return Leg(look, cup, cupPoint, paddle, "a cup in hand, from the cup under the nozzle up to Espresso's paddle", null, false);
-        AimAssist.Strength = AimHelpLevel.Light;
+        // ---- a paddle with nothing under it: a tap pours nothing, a hold pours (the lock stands) ----
+        yield return Glide(look, Centre(paddle.transform));
+        yield return Frames(2);
+        string espresso = paddle.slot.drink.drinkName;
+        Check(interactor.Focused == paddle && paddle.NeedsHold && line.ActionText == ControlHints.Interact + "  " + BeverageStation.HoldPourNoCupWords(espresso),
+            $"empty hands, the crosshair on {Name(paddle)} with nothing under it: a hold, \"{RecapPhone.Plain(line.ActionText)}\"");
+        int beansBeforeWaste = stock != null ? stock.MachineBeans : -1;
+        yield return PadPress(GamepadButton.South);
+        yield return Frames(3);
+        Check(!paddle.slot.IsPouring && stock != null && stock.MachineBeans == beansBeforeWaste, $"a tap pours nothing (beans {(stock != null ? stock.MachineBeans : -1)})");
+        yield return HoldSouth(PlayerInteractor.HoldSeconds + .4f, false);
+        Check(paddle.slot.IsPouring && stock != null && stock.MachineBeans == beansBeforeWaste - paddle.slot.drink.beansCost,
+            $"a hold pours with no cup (the lock stands; beans {(stock != null ? stock.MachineBeans : -1)}, {beansBeforeWaste} before)");
+        yield return Photo("15-a-hold-pours-with-no-cup");
+        paddle.slot.CancelForDayClose();   // the lab's hand stops the waste (nothing to strand)
+        yield return Frames(3);
 
-        // Nudges up off the cup, let go short of the paddle: nothing glides back to the cup.
-        yield return LetGoShort(look, cup, cupPoint, paddle, 4f);
-        yield return LetGoShort(look, cup, cupPoint, paddle, 9f);
-        yield return Photo("10-let-go-short-of-the-paddle");
-
-        // Strong pushes are free.
-        yield return FullPushCloseUp(look, stackPoint);
-        yield return Photo("11-after-a-full-push-across-the-nozzles");
-
-        // Help still helps: her case.
+        // ---- help still helps: her case, with empty hands (a paddle is a target then) ----
         foreach (AimHelpLevel level in new[] { AimHelpLevel.Light, AimHelpLevel.Strong })
         {
             AimAssist.Strength = level;
@@ -630,20 +888,161 @@ public sealed class AimHelpCheck : PlayLab
             yield return JustPast(look, paddle, level);
         }
         AimAssist.Strength = AimHelpLevel.Light;
-        yield return Photo("12-a-small-nudge-settled-on-the-paddle");
+        yield return Photo("16-a-small-nudge-settled-on-the-paddle");
 
-        // The cups go back: the one under the nozzle into the free hand (A), then both into the cup return (A, A).
-        yield return Glide(look, Centre(place.transform));
-        yield return PadPress(GamepadButton.South);
-        yield return Frames(3);
-        yield return Glide(look, Centre(face.basin.transform));
+        // Strong pushes are free.
+        yield return FullPushCloseUp(look, stackPoint);
+
+        // ---- two orders open: the stack offers another cup ----
+        interactor.ExitStation();
+        yield return AfterBlend();
+        CustomerBrain second = null, third = null;
+        yield return OrderADrink(c => second = c);
+        if (second != null) yield return OrderADrink(c => third = c);
+        DrinkOrders.Refresh();
+        if (second != null && third != null)
+        {
+            PutAce(drinks.StandPoint.position, drinks.StandPoint.eulerAngles.y);
+            yield return Frames(4);
+            interactor.EnterStation(drinks);
+            yield return AfterBlend();
+            yield return Frames(3);
+            yield return Glide(look, stackPoint);
+            yield return PadPress(GamepadButton.LeftShoulder);
+            yield return Frames(3);
+            yield return Glide(look, stackPoint);
+            yield return Frames(2);
+            Check(carry.Count == 1 && DrinkOrders.CupsStillWanted() == 2 && face.stack.IsAvailable && interactor.Focused == face.stack
+                  && line.ActionText == ControlHints.Interact + "  Take another cup",
+                $"one cup in hand, two drinks ordered ({second.WantedDrinkName}, {third.WantedDrinkName}): the stack offers another (\"{RecapPhone.Plain(line.ActionText)}\"; " +
+                $"cups still wanted {DrinkOrders.CupsStillWanted()})");
+            yield return PadPress(GamepadButton.RightShoulder);
+            yield return Frames(3);
+            Check(carry.Count == 2, $"RB takes the second cup (in hand: {carry.Summary})");
+            yield return Photo("17-another-cup-for-another-order");
+            interactor.ExitStation();
+            yield return AfterBlend();
+        }
+        else Note("no second drink customer could be had: 'another cup for another order' isn't checked");
+        if (second != null) Destroy(second.gameObject);
+        if (third != null) Destroy(third.gameObject);
+        yield return Frames(2);
+        DrinkOrders.Refresh();
+        // The cups go back (the lab's hand: the bench part needs free hands).
         for (int i = 0; i < 2 && carry.Count > 0; i++)
         {
-            yield return PadPress(GamepadButton.South);
-            yield return Frames(3);
+            carry.UseAutomaticHand();
+            if (carry.Carried is DrinkJob spare && spare.IsEmpty && stock != null) stock.ReturnCup();
+            carry.Consume();
         }
-        Check(carry.Count == 0 && place.slot.Cup == null,
-            $"the cups go back: the one under the nozzle taken up, both into the cup return (in hand: {(carry.Count == 0 ? "nothing" : carry.Summary)})");
+        Check(carry.Count == 0, $"the cups went back (in hand: {(carry.Count == 0 ? "nothing" : carry.Summary)})");
+    }
+
+    // Exactly one empty cup in the left hand, nothing pouring, nothing standing in a pad: the state the legs that follow need. When
+    // it is already so, nothing happens; otherwise the lab's hand puts it so (a slip above then costs its own check, not twenty: the
+    // first run on his Mac, 2 Nov 2026, lost a cup to R1 at 24.7 s and every check after read a machine the lab never meant to make).
+    IEnumerator OneEmptyCup(DispenserFrameCheck.Face face, NozzleSelection nozzles)
+    {
+        ShopInventory stock = ShopInventory.Instance;
+        bool cupsInPads = false, pouring = false;
+        foreach (BeverageSlot s in nozzles.Slots) { if (s == null) continue; if (s.IsPouring) pouring = true; if (s.Cup != null) cupsInPads = true; }
+        bool one = carry.Count == 1 && carry.GetHandItem(0) is DrinkJob held && held.IsEmpty && !held.Locked;
+        if (one && !cupsInPads && !pouring) yield break;
+        Note($"the lab's hand puts the machine back to one empty cup in hand (had: {(carry.Count == 0 ? "nothing" : carry.Summary)}; " +
+             $"pouring {pouring}; cups in pads {cupsInPads})");
+        foreach (BeverageSlot s in nozzles.Slots)
+        {
+            if (s == null) continue;
+            DrinkJob standing = s.Cup;
+            if (s.IsPouring || standing != null) s.CancelForDayClose();
+            if (standing != null)
+            {
+                if (standing.IsEmpty && stock != null) stock.ReturnCup();
+                Destroy(standing.gameObject);
+            }
+        }
+        while (carry.Count > 0)
+        {
+            carry.UseAutomaticHand();
+            if (carry.Carried is DrinkJob spare && spare.IsEmpty && stock != null) stock.ReturnCup();
+            carry.Consume();
+        }
+        yield return Frames(2);
+        DrinkOrders.Refresh();
+        if (face.stack != null) face.stack.Interact(interactor);
+        yield return Frames(2);
+        Check(carry.Count == 1 && carry.GetHandItem(0) is DrinkJob, $"one empty cup in the left hand again (in hand: {(carry.Count == 0 ? "nothing" : carry.Summary)})");
+    }
+
+    // The nozzle nearest the look's crosshair, as the selection reckons it (the angle from the look to each cup pad's middle).
+    static BeverageSlot NearestNozzle(NozzleSelection nozzles, Transform look)
+    {
+        BeverageSlot best = null;
+        float bestAngle = float.PositiveInfinity;
+        foreach (BeverageSlot s in nozzles.Slots)
+        {
+            float a = Vector3.Angle(look.forward, nozzles.PointOf(s) - look.position);
+            if (a < bestAngle) { bestAngle = a; best = s; }
+        }
+        return best;
+    }
+
+    static string SlotName(BeverageSlot slot) => slot == null ? "none" : slot.drink != null ? slot.drink.drinkName : slot.name;
+
+    // Half the smallest width of a thing's hit box (metres), for an edge in degrees.
+    static float SmallestHalfWidth(Component thing)
+    {
+        Collider c = thing.GetComponentInChildren<Collider>();
+        if (c == null) return .05f;
+        Vector3 e = c.bounds.extents;
+        return Mathf.Min(e.x, Mathf.Min(e.y, e.z));
+    }
+
+    // A / Cross held for `seconds`; `keep` leaves it down (the caller lets go), else it is let go and a few frames pass.
+    IEnumerator HoldSouth(float seconds, bool keep)
+    {
+        PadHold(new GamepadState().WithButton(GamepadButton.South));
+        yield return Seconds(seconds);
+        if (keep) yield break;
+        PadRelease();
+        yield return Frames(3);
+    }
+
+    // A customer who orders a drink: the opening's drink lesson spawns one (the spawner's own Spawn, as part 2 does for the
+    // repair), they walk to the counter, and the check's hand takes the order through the conversation (this check is about
+    // aiming). Up to 90 s for the walk.
+    IEnumerator OrderADrink(Action<CustomerBrain> got)
+    {
+        DayOneOpening opening = (DayOneOpening)typeof(CustomerSpawner).GetField("opening", Any).GetValue(spawner);
+        CustomerBrain who = null;
+        for (int attempt = 0; attempt < 6 && who == null; attempt++)
+        {
+            opening.Reset(true);   // the lesson's first visit: a drink
+            typeof(CustomerSpawner).GetMethod("Spawn", Any).Invoke(spawner, null);
+            CustomerBrain c = spawner.OpeningCustomer;
+            if (c == null) break;
+            if (c.Record != null && c.Record.kind == JobKind.Drink && c.WantedDrink != null) who = c;
+            else { Destroy(c.gameObject); yield return Frames(2); }
+        }
+        Check(who != null, $"a customer comes in for a drink ({(who != null ? who.CustomerName + ", " + who.WantedDrinkName : "none")})");
+        if (who == null) yield break;
+        yield return Until(() => who == null || who.CanHearIntake, 90f, "they reach the counter");
+        if (!lastWait || who == null) yield break;
+        Transform till = interactor.CounterStation.StandPoint;
+        PutAce(till.position, till.eulerAngles.y);
+        yield return Frames(4);
+        conversation.Begin(who);
+        for (int i = 0; i < 12 && conversation.InConversation && who != null && !who.WasAccepted; i++)
+        {
+            conversation.Advance();
+            yield return Seconds(.35f);
+        }
+        yield return Await(() => !conversation.InConversation, 6f);
+        if (conversation.InConversation) conversation.Advance();
+        yield return Await(() => !conversation.InConversation, 2f);
+        if (conversation.InConversation) conversation.End();
+        Check(who != null && who.WasAccepted && who.HasDrinkOrder, $"their order is taken ({(who != null ? who.WantedDrinkName : "?")})");
+        if (who != null && who.HasDrinkOrder) got(who);
     }
 
     // Espresso's control in a row of the face (its places or its paddles, left to right): by the drink's name, or the fourth from
@@ -656,87 +1055,6 @@ public sealed class AimHelpCheck : PlayLab
         return row.Count == 6 ? row[3].thing as BeverageControl : null;
     }
 
-    // One push: the thumb with the help, then (bareToo) the same thumb from the same place with the help off, for the time it
-    // takes with none. It lands (on it and settled, within Thumb's 0.8 s of letting go), and its push, from the stick's first
-    // touch to letting go, is no slower than with no help but for 30% and 0.15 s. The settle is left out of that sum: it takes
-    // about four frames whatever the look's speed (0.27 s at 15 fps), so at pad look x2 it was most of the help's time and a
-    // bar on the whole landing passed by 0.07 s. Outside Unity at 60 fps, from the stack to the nozzle area: the 7 Oct help landed
-    // in 2.47 s, the same thumb with no help let go after 1.10 s, and the help now lets go after 1.15 s and lands in 1.35 s. And
-    // on every frame the view never moved against the stick, nor more than 15° off the stick's own way (the bend he felt as
-    // "pushing me": up to 32° on that leg under the 7 Oct help, under 4° now), nothing in Ace's hands was a target, pulled to,
-    // slowed by, settled on or picked, and after letting go nothing went back toward what the push left.
-    IEnumerator Leg(BeverageLook look, Interactable from, Vector3 fromPoint, Interactable goal, string what, string photo, bool bareToo)
-    {
-        string level = AimAssist.Strength.ToString();
-        yield return Glide(look, fromPoint);
-        var helped = new Push();
-        yield return Thumb(look, goal, from, fromPoint, helped);
-        if (photo != null) yield return Photo(photo);
-        var bare = new Push();
-        if (bareToo)
-        {
-            yield return Glide(look, fromPoint);
-            AimAssist.Enabled = false;
-            yield return Thumb(look, goal, from, fromPoint, bare);
-            AimAssist.Enabled = true;
-        }
-        bool inTime = helped.landed && (!bareToo || bare.pushed < 0f || helped.pushed <= bare.pushed * 1.3f + .15f);
-        Check(inTime, $"{level}, {what}: lands on it in {Took(helped)}, let go after {helped.pushed:0.00} s" +
-                      (bareToo ? $" (the same thumb with no help let go after {bare.pushed:0.00} s)" : "") +
-                      $"; let go {helped.letGo:0.0}° from its middle, {helped.end:0.00}° after the settle");
-        Check(helped.frames > 0 && helped.against == 0 && helped.bent == 0 && helped.held == 0 && helped.back == 0,
-            $"{level}, {what}: of {helped.frames} frames pushed, the view moved against the stick on {helped.against} and bent more than 15° off it " +
-            $"on {helped.bent}; something in Ace's hands was a target, pulled to, slowed by, settled on or picked on {helped.held}; after letting go " +
-            $"it went back toward what it left on {helped.back}");
-    }
-
-    static string Took(Push p) => p.landed ? $"{p.seconds:0.00} s" : "never";
-
-    // A thumb on the right stick in the close-up, the way a player aims: every frame it points at the goal's middle (the stick's
-    // way mapped through the look's own speeds and the player's invert), firm while far (0.7 of the way) and easing to a nudge
-    // (0.45) from 15° to 3° off, and it lets go LetGoAt from it; then the view has 0.8 s to settle. Landed: the crosshair on the
-    // goal (what A would use) and still, within 1° of its middle with the help on (with it off, on it is enough: nothing centres
-    // it). Every frame pushed is watched (Watch); after letting go, `back` counts the frames the view turned back toward `from`
-    // and any settle onto it.
-    IEnumerator Thumb(BeverageLook look, Interactable goal, Interactable from, Vector3 fromPoint, Push result)
-    {
-        Vector3 goalPoint = Centre(goal.transform);
-        bool helpOn = AimAssist.Enabled;
-        look.Aim.Reset();
-        float started = Time.realtimeSinceStartup;
-        while (Time.realtimeSinceStartup - started < 4f)
-        {
-            Transform t = look.transform;
-            float remaining = Vector3.Angle(t.forward, goalPoint - t.position);
-            if (remaining <= LetGoAt) break;
-            Vector2 at = LookAngles(t);
-            float raw = Mathf.Lerp(Nudge, .7f, Mathf.InverseLerp(3f, 15f, remaining));
-            PadHold(new GamepadState { rightStick = StickToward(look, at, goalPoint) * raw });
-            yield return null;
-            Watch(look, at, result);
-        }
-        PadRelease();
-        result.pushed = Time.realtimeSinceStartup - started;
-        result.letGo = AngleOf(look, goalPoint);
-        float fromBefore = AngleOf(look, fromPoint);
-        float letGo = Time.realtimeSinceStartup;
-        while (Time.realtimeSinceStartup - letGo < .8f)
-        {
-            yield return null;
-            float fromNow = AngleOf(look, fromPoint);
-            if (fromNow < fromBefore - .01f || from != null && look.Aim.Settling == from) result.back++;
-            fromBefore = fromNow;
-            if (HeldHelped(look.Aim)) result.held++;
-            if (interactor.Focused == goal && !look.Aim.Gliding && (!helpOn || AngleOf(look, goalPoint) < 1f))
-            {
-                result.landed = true;
-                result.seconds = Time.realtimeSinceStartup - started;
-                break;
-            }
-        }
-        result.end = AngleOf(look, goalPoint);
-    }
-
     // The stick's way (a unit vector) that turns the close-up's look from `at` toward `point`: the look turns stickSpeed.x a
     // second sideways and stickSpeed.y up and down at full stick, up and down turned over with invert Y (BeverageLook).
     static Vector2 StickToward(BeverageLook look, Vector2 at, Vector3 point)
@@ -747,24 +1065,7 @@ public sealed class AimHelpCheck : PlayLab
         return way.sqrMagnitude > 1e-12f ? way.normalized : Vector2.zero;
     }
 
-    // One frame of a push in the close-up: did the view move against the stick (against the way the stick alone turns it, from
-    // the stick as the game read it this frame), or bend more than 15° off that way? The bend is what tells the 7 Oct help from
-    // today's on his note ("it's like pushing me"): its pull could never turn the view backward, but it bent it up to 32° from
-    // the stack to the nozzle area (the review found 47° on a long diagonal); now under 4° on the lab's legs (the review's worst
-    // over random pushes: 3° at Light, 7° at Strong). And was anything in Ace's hands a target of the help, what it pulled
-    // toward, slowed by or settled on, or the pick?
-    void Watch(BeverageLook look, Vector2 before, Push result)
-    {
-        result.frames++;
-        Vector2 after = LookAngles(look.transform);
-        Vector2 moved = new Vector2(Mathf.DeltaAngle(before.x, after.x), after.y - before.y);
-        Vector2 s = PadInput.RightStick;
-        Vector2 alone = new Vector2(s.x * look.stickSpeed.x, -s.y * look.stickSpeed.y * GameSettings.YSign);
-        if (alone.sqrMagnitude > 1e-8f && moved.sqrMagnitude > 1e-10f && Vector2.Dot(moved, alone.normalized) < -1e-3f) result.against++;
-        if (alone.sqrMagnitude > 1e-8f && moved.sqrMagnitude > 1e-6f && Vector2.Angle(moved, alone) > 15f) result.bent++;
-        if (HeldHelped(look.Aim)) result.held++;
-    }
-
+    // Anything in Ace's hands a target of the help, what it pulled toward, slowed by or settled on, or the pick (23 Oct 2026)?
     bool HeldHelped(AimAssist.State aim)
     {
         interactor.AimTargets(scratch);
@@ -780,39 +1081,6 @@ public sealed class AimHelpCheck : PlayLab
         Component part = thing as Component;
         JobBase job = part != null ? part.GetComponentInParent<JobBase>() : null;
         return job != null && carry.Contains(job);
-    }
-
-    // A nudge up off the cup toward the paddle, let go `above` degrees from the cup's middle, short of the paddle: nothing glides
-    // back to the cup. At 4° the crosshair is still under the middle of the cup's nozzle area (it may slide on up to it); at 9° it
-    // is past that middle, still on the area (it stays where it is). The 7 Oct help glided back down onto the cup from both.
-    IEnumerator LetGoShort(BeverageLook look, Interactable cup, Vector3 cupPoint, Interactable paddle, float above)
-    {
-        yield return Glide(look, cupPoint);
-        look.Aim.Reset();
-        Vector2 way = StickToward(look, LookAngles(look.transform), Centre(paddle.transform));
-        var push = new Push();
-        float until = Time.realtimeSinceStartup + 3f / LookSpeed;
-        while (Time.realtimeSinceStartup < until && AngleOf(look, cupPoint) < above)
-        {
-            Vector2 at = LookAngles(look.transform);
-            PadHold(new GamepadState { rightStick = way * Nudge });
-            yield return null;
-            Watch(look, at, push);
-        }
-        PadRelease();
-        float letGo = AngleOf(look, cupPoint), before = letGo;
-        int back = 0;
-        float stop = Time.realtimeSinceStartup + .6f;
-        while (Time.realtimeSinceStartup < stop)
-        {
-            yield return null;
-            float now = AngleOf(look, cupPoint);
-            if (now < before - .01f || look.Aim.Settling == cup) back++;
-            before = now;
-        }
-        Check(push.frames > 0 && back == 0 && push.against == 0 && push.held == 0,
-            $"a nudge up off the cup, let go {letGo:0.0}° above it (short of the paddle): it never goes back to the cup ({back} frames; now " +
-            $"{AngleOf(look, cupPoint):0.0}° above it, on {Name(interactor.Focused)}; against the stick on {push.against} of {push.frames} frames)");
     }
 
     // STRONG PUSHES ARE FREE in the close-up: full stick from the cup stack across the nozzles, frame by frame, with the help on

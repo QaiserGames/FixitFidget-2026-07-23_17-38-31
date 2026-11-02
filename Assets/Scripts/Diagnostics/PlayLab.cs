@@ -15,17 +15,37 @@ using UnityEngine.InputSystem.LowLevel;
 // photos, waits with a time limit, a virtual gamepad pressed the way a player would (nothing to hold, nothing saved), and
 // a count of anything that logs an error while it runs. Each check is a subclass; the report and photos go to its folder.
 // Nothing is saved in the scene; the lab's own save is the only file the game writes.
+//
+// THE LAB RULE (1 Nov 2026, Round 0): a warning fails a lab too, not only an error. His playtest logged "BoxCollider does not
+// support negative scale or size" twice at the bench, and no lab had failed on it. LabConsole hears every warning and error
+// while the check runs (any thread) and the last check lists them; the engine's own notes pass (LabConsole.EngineNotes). It
+// never logs or throws, keeps a bounded list, and judges once, at the end. One switch turns the rule off for every lab:
+// Fixit Fidget › Checks › Lab rule - a warning fails a lab (LabConsole.RuleOn; errors still fail). A lab that must provoke a
+// warning turns its own WarningsFail off around that step.
 // ---------------------------------------------------------------------------
 public abstract class PlayLab : MonoBehaviour
 {
     public string folder;
 
     protected readonly StringBuilder report = new StringBuilder();
-    readonly List<string> errorLines = new List<string>();
-    protected int checks, failures, photos, errors;
+    LabConsole console;
+    protected int checks, failures, photos;
+    /// <summary>Errors logged while the check runs (its own lines aside): the labs that compare runs read it.</summary>
+    protected int errors => console != null ? console.Errors : 0;
     protected float started;
     protected bool lastWait;
     protected Gamepad pad;
+
+    /// <summary>
+    /// This lab's own switch for the lab rule (1 Nov 2026): true, a warning logged while the check runs fails it at the end
+    /// (unless the rule is off for every lab: LabConsole.RuleOn); false, warnings are only counted and listed (an error still
+    /// fails). Set it false around a step that provokes a warning on purpose, and back to true after.
+    /// </summary>
+    protected bool WarningsFail
+    {
+        get => console == null || console.WarningsFail;
+        set { if (console != null) console.WarningsFail = value; }
+    }
 
     /// <summary>The check's name, as its report and log lines say it.</summary>
     protected abstract string Title { get; }
@@ -36,16 +56,17 @@ public abstract class PlayLab : MonoBehaviour
     /// <summary>Put back whatever the check changed (always runs, before the report).</summary>
     protected virtual void Restore() { }
 
-    protected virtual void OnEnable() => Application.logMessageReceived += Heard;
-    protected virtual void OnDisable() => Application.logMessageReceived -= Heard;
-
-    // Anything that logs an error while the check runs is counted (the check's own lines aside).
-    void Heard(string message, string stack, LogType type)
+    // Anything that logs a warning or an error while the check runs is heard (the check's own lines aside): LabConsole.
+    protected virtual void OnEnable()
     {
-        if (type != LogType.Error && type != LogType.Exception && type != LogType.Assert) return;
-        if (message != null && message.StartsWith(Tag, StringComparison.Ordinal)) return;
-        errors++;
-        if (errorLines.Count < 6) errorLines.Add(Short((message ?? "").Split('\n')[0]));
+        if (console == null) console = new LabConsole(Tag);
+    }
+
+    protected virtual void OnDisable()
+    {
+        if (console == null) return;
+        console.Dispose();
+        console = null;
     }
 
     IEnumerator Start()
@@ -83,7 +104,13 @@ public abstract class PlayLab : MonoBehaviour
         catch (Exception e) { Note("putting things back failed: " + e.Message); }
         if (pad != null && pad.added) InputSystem.RemoveDevice(pad);
         pad = null;
-        Check(errors == 0, $"nothing logged an error while the check ran ({errors}" + (errorLines.Count > 0 ? ": " + string.Join(" | ", errorLines) : "") + ")");
+        // The lab rule (1 Nov 2026): warnings as well as errors, judged once, here.
+        if (console != null)
+        {
+            Check(console.Clean, console.Verdict());
+            foreach (string line in console.Lines()) Note("console: " + line);
+        }
+        else Check(false, "the console was heard while the check ran (the lab's listener was missing)");
         report.AppendLine();
         report.AppendLine($"{checks} checks, {failures} failed; {photos} photos; {Time.realtimeSinceStartup - started:0} s.");
         string text = report.ToString();
@@ -111,11 +138,20 @@ public abstract class PlayLab : MonoBehaviour
         return one.Length <= 110 ? one : one.Substring(0, 107) + "...";
     }
 
+    // ReviewScreen.Result's rawTags (Builder C2, Round 0), read by name so this compiles before and after C2's count lands: 0
+    // without it. Once both are in, this can read words.rawTags directly.
+    static readonly System.Reflection.FieldInfo rawTagsField = typeof(ReviewScreen.Result).GetField("rawTags");
+    static int RawTags(ReviewScreen.Result words) => rawTagsField != null && rawTagsField.GetValue(words) is int n ? n : 0;
+
     protected IEnumerator Photo(string name)
     {
         yield return new WaitForEndOfFrame();
         Texture2D shot = ScreenCapture.CaptureScreenshotAsTexture();
-        ReviewScreen.Scan(shot, folder, name);   // Review 2: the words in this photo, measured (reads the shot only; never throws)
+        // Review 2: the words in this photo, measured (reads the shot only; never throws).
+        ReviewScreen.Result words = ReviewScreen.Scan(shot, folder, name);
+        // 1 Nov 2026 (N081, Builder C2's ask): a text that draws a rich-text tag as letters fails the lab that photographs it.
+        int rawTags = RawTags(words);
+        if (rawTags > 0) Check(false, $"{name}: {rawTags} text(s) draw a rich-text tag as letters (Review screen: rawTag)");
         photos++;
         File.WriteAllBytes(Path.Combine(folder, name + ".jpg"), shot.EncodeToJPG(88));
         Destroy(shot);

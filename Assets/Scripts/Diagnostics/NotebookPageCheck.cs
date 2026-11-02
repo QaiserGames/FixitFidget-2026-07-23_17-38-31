@@ -27,6 +27,9 @@ using UnityEngine.InputSystem.LowLevel;
 //   * 26 Oct 2026 (Icons 2): tonight's first entry wears the Now line's chip for the page's stage (the gnome to take, the
 //     bins in hand, the cups, the door for the bag), the second none; behind the press every note starts with its kind's
 //     chip (his pages on his paper), the chip never a word; the words read the same with it (Shown.Words).
+//   * 2 Nov 2026 (Round 2, his D10: "After Night 1 the addresses live only in the notebook; the Now line points at it"): on Night 2
+//     the Now line is "Grace's cups: see notes"; the page's first line opens with those words, and where the cups are (her house,
+//     titled "12 West Street", its map, and where in it) is the page's alone.
 // By day, in the café lab (the page draws over the café the same as over the street: it is its own dark card).
 // Photos and the report: Logs/Night/notebook-page-<time>/.
 // ---------------------------------------------------------------------------
@@ -173,9 +176,13 @@ public sealed class NotebookPageCheck : PlayLab
         night2.Learn(NightThings.Mentioned(NightThings.CupsOfGrace, NotebookEntries.GraceName), 2);
         page.UseForChecks(night2, ledger, NoteStage.ToTake, errand);
         yield return Frames(2);
-        now = LodgerStory.Now(LodgerStory.FindFavour(errand), NightThings.CupsOfGrace.name);
-        Note("the Now line for this moment reads: \"" + now + "\"");
-        CheckTop(NoteSubjects.Cups, Capital(NightThings.CupsOfGrace.name), NoteSubjects.GraceHouse, "12 " + west, now, NoteIcons.Cups);
+        // 2 Nov 2026 (Round 2, his D10: "After Night 1 the addresses live only in the notebook; the Now line points at it"): on
+        // Night 2 the Now line names the errand and points here, "Grace's cups: see notes"; the page holds where (her house, titled
+        // with its address, and its map) and its first line opens with the Now line's own words.
+        Check(LodgerStory.WhereInNotebook(2), "on Night 2 where things are lives in the notebook (LodgerStory.WhereInNotebook)");
+        now = LodgerStory.SeeNotes(LodgerStory.FindFavour(errand));
+        Note("the Now line for this moment (Night 2) reads: \"" + now + "\"");
+        CheckTop(NoteSubjects.Cups, Capital(NightThings.CupsOfGrace.name), NoteSubjects.GraceHouse, "12 " + west, now, NoteIcons.Cups, pointsHere: true);
         NoteEntry barnaby = page.Entries.FirstOrDefault(e => e.key == NoteSubjects.Barnaby);
         Check(barnaby != null && barnaby.group == NoteGroup.PlacesAndThings && barnaby.line == NoteSubjects.GivenLine,
             $"Barnaby, given, is with the man at the bins now (\"{Plain(barnaby?.line)}\")");
@@ -245,8 +252,10 @@ public sealed class NotebookPageCheck : PlayLab
 
     // ---------- checks ----------
 
-    // Tonight's two on top, in amber: the thing (named as the Now line names it) and where it is (the address).
-    void CheckTop(string thingKey, string thingTitle, string placeKey, string placeTitle, string nowLine, string chip)
+    // Tonight's two on top, in amber: the thing (named as the Now line names it) and where it is (the address). 2 Nov 2026 (his
+    // D10), pointsHere: a night whose Now line says "see notes" instead of where: the page's first line opens with the Now line's
+    // words, and the address is the page's alone.
+    void CheckTop(string thingKey, string thingTitle, string placeKey, string placeTitle, string nowLine, string chip, bool pointsHere = false)
     {
         Shown(0, out NightNotebook.Shown a);
         Shown(1, out NightNotebook.Shown b);
@@ -254,8 +263,18 @@ public sealed class NotebookPageCheck : PlayLab
             $"tonight's errand is on top: {a?.entry.key} \"{a?.entry.title}\", tonight's: {a?.entry.now}");
         Check(b != null && b.entry.key == placeKey && b.entry.now && b.entry.title == placeTitle,
             $"...then where it is: {b?.entry.key} \"{b?.entry.title}\"");
-        Check(nowLine.Contains(thingTitle) || nowLine.Contains(thingTitle.ToLowerInvariant()),
-            $"...named as the Now line names it (\"{thingTitle}\" in \"{nowLine}\")");
+        if (pointsHere)
+        {
+            string subject = nowLine.IndexOf(':') > 0 ? nowLine.Substring(0, nowLine.IndexOf(':')) : nowLine;
+            Check(nowLine.EndsWith(": see notes", StringComparison.Ordinal) && a != null && Words(a.line).StartsWith(subject, StringComparison.Ordinal),
+                $"...the Now line points here (\"{nowLine}\") and the page's first line opens with its words (\"{Words(a?.line)}\")");
+            Check(b != null && Words(b.line).Length > 0 && nowLine.IndexOf(placeTitle, StringComparison.OrdinalIgnoreCase) < 0
+                  && nowLine.IndexOf("kitchen", StringComparison.OrdinalIgnoreCase) < 0,
+                $"...where it is is the page's alone: \"{b?.entry.title}\", \"{Words(b?.line)}\" (the Now line names neither)");
+        }
+        else
+            Check(nowLine.Contains(thingTitle) || nowLine.Contains(thingTitle.ToLowerInvariant()),
+                $"...named as the Now line names it (\"{thingTitle}\" in \"{nowLine}\")");
         Check(page.Headings.Count > 0 && page.Headings[0].text == "Tonight" && page.Headings[0].color == NotePhotos.Next,
             "...under \"Tonight\", in the bench's amber");
         Check(a != null && a.row.Find("Now bar") != null && a.row.Find("Polaroid - " + thingKey) != null,

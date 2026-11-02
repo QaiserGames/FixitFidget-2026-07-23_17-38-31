@@ -32,6 +32,16 @@ using UnityEngine.TextCore;
 //
 // Why a sprite asset and not images beside the text: a tag inside the string goes everywhere a word went (the prompt line,
 // the strip, the replies' plates, the tickets, the phone's hint), in one change, and scales with the text.
+//
+// THE LABELS READ (1 Nov 2026, his playtest; N024: "it's literally impossible for me to read L1 or R1 to take a cup"; N037:
+// "I can't see what that button is for, what's left"). The sheet draws every pad label by its letters' height now and the
+// three word pills wide (draw_button_icons.py, its header). After pulling a new sheet, run the Make step above again: it
+// rebuilds the asset from the JSON, and the JSON's rects for Options, Share and Create have moved.
+//   Fixit Fidget › UI › Button icons - Check the pad labels' height (edit mode, photographed)
+//     reads the JSON's label heights and the asset's point size: every pad label at least LabelFloor px tall beside
+//     SmallestText px words (the HUD's smallest), and the asset the same as the sheet (no stale rect). It writes
+//     Logs/ButtonIcons/labels-<time>/labels.png (every labelled icon at its size beside 22, 24 and 30 px words, a 12 px gold
+//     bar beside each for scale) and report.txt. Last line: "[Button icons] Labels: All N checks passed." or "... FAILED.".
 // ---------------------------------------------------------------------------
 public static class ButtonIconSteps
 {
@@ -54,9 +64,14 @@ public static class ButtonIconSteps
     const string PreviousDefaultKey = "FixitFidget.ButtonIcons.PreviousDefault";
     const string PreviousDefaultKnownKey = "FixitFidget.ButtonIcons.PreviousDefaultKnown";
 
-    // The JSON the Python script writes: the sheet's size and one entry per icon, top-left origin.
-    [Serializable] class Entry { public string name; public int x, y, w, h; }
+    // The JSON the Python script writes: the sheet's size and one entry per icon, top-left origin; a pad label's letters' height
+    // on the sheet (label_h, 1 Nov 2026), 0 for an icon that is a shape.
+    [Serializable] class Entry { public string name; public int x, y, w, h; public float label_h; }
     [Serializable] class Sheet { public string png; public int width, height; public Entry[] icons; }
+
+    const string CheckMenu = "Fixit Fidget/UI/Button icons - Check the pad labels' height (edit mode, photographed)";
+    /// <summary>1 Nov 2026: a pad label is at least this tall (px on a 1080p screen) beside the HUD's smallest words.</summary>
+    public const float LabelFloor = 12f, SmallestText = 22f;
 
     [MenuItem(MakeMenu)]
     static void Make()
@@ -242,6 +257,153 @@ public static class ButtonIconSteps
 
     [MenuItem(UndoMenu, true)]
     static bool CanUndo() => !Application.isPlaying && AssetDatabase.LoadAssetAtPath<TMP_SpriteAsset>(AssetPath) != null;
+
+    // ------------------------------------------------------------------ 1 Nov 2026: the pad labels' height
+
+    [MenuItem(CheckMenu)]
+    static void CheckLabels()
+    {
+        const string tag = "[Button icons] Labels: ";
+        int checks = 0, failures = 0;
+        var report = new StringBuilder();
+        void Check(bool ok, string what)
+        {
+            checks++;
+            if (!ok) failures++;
+            report.AppendLine((ok ? "PASS  " : "FAIL  ") + what);
+        }
+        string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "ButtonIcons", "labels-" + DateTime.Now.ToString("yyyy-MM-dd_HHmmss")));
+        try
+        {
+            Directory.CreateDirectory(folder);
+            Sheet sheet = File.Exists(JsonPath) ? JsonUtility.FromJson<Sheet>(File.ReadAllText(JsonPath)) : null;
+            Check(sheet != null && sheet.icons != null && sheet.icons.Length > 0, $"the sheet's JSON reads ({JsonPath})");
+            var asset = AssetDatabase.LoadAssetAtPath<TMP_SpriteAsset>(AssetPath);
+            Check(asset != null && asset.faceInfo.pointSize > 0f, $"the sprite asset is made ({AssetPath}: Button icons - Make)");
+            if (sheet == null || sheet.icons == null || asset == null || asset.faceInfo.pointSize <= 0f) { Finish(); return; }
+            float pointSize = asset.faceInfo.pointSize;
+            report.AppendLine($"note  the asset's point size {pointSize:0.0}: a sheet pixel is {SmallestText / pointSize:0.000} px beside {SmallestText:0} px words");
+
+            // The asset is the sheet as drawn (a sheet pulled without running Make shows old rects' pictures).
+            var stale = new List<string>();
+            foreach (Entry e in sheet.icons)
+            {
+                if (e == null || string.IsNullOrEmpty(e.name)) continue;
+                int i = asset.GetSpriteIndexFromName(e.name);
+                if (i < 0) { stale.Add(e.name + " (missing)"); continue; }
+                GlyphRect r = asset.spriteCharacterTable[i].glyph.glyphRect;
+                if (r.x != e.x || r.width != e.w || r.height != e.h || r.y != sheet.height - (e.y + e.h)) stale.Add(e.name);
+            }
+            Check(stale.Count == 0, "the sprite asset is the sheet as drawn" + (stale.Count > 0 ? $": {stale.Count} differ ({string.Join(", ", stale.GetRange(0, Math.Min(8, stale.Count)))}): run Button icons - Make" : ""));
+
+            // Every pad label at least LabelFloor px tall beside SmallestText px words.
+            var labelled = new List<Entry>();
+            foreach (Entry e in sheet.icons) if (e != null && e.label_h > 0f) labelled.Add(e);
+            Check(labelled.Count >= 20, $"the sheet says how tall each pad label is ({labelled.Count} labels)");
+            var under = new List<string>();
+            float smallest = float.MaxValue;
+            string smallestName = "";
+            foreach (Entry e in labelled)
+            {
+                float px = e.label_h * SmallestText / pointSize;
+                report.AppendLine($"note  {e.name,-12} label {px:0.0} px at {SmallestText:0}, {e.label_h * 24f / pointSize:0.0} at 24, {e.label_h * 30f / pointSize:0.0} at 30");
+                if (px < smallest) { smallest = px; smallestName = e.name; }
+                if (px < LabelFloor) under.Add($"{e.name} {px:0.0}");
+            }
+            Check(under.Count == 0 && labelled.Count > 0, $"every pad label is at least {LabelFloor:0} px tall beside {SmallestText:0} px words (smallest {smallest:0.0} px, {smallestName})" +
+                (under.Count > 0 ? "; under: " + string.Join(", ", under) : ""));
+            foreach (string name in new[] { "ps_l1", "ps_r1", "ps_create" })
+                Check(labelled.Exists(e => e.name == name), $"{name} is a labelled pill (the three he couldn't read)");
+
+            // The photo: every labelled icon at its size beside 22, 24 and 30 px words, from the sheet's own pixels.
+            if (File.Exists(PngPath))
+            {
+                var source = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                source.LoadImage(File.ReadAllBytes(PngPath));
+                string png = Path.Combine(folder, "labels.png");
+                File.WriteAllBytes(png, Preview(source, sheet, labelled, pointSize));
+                UnityEngine.Object.DestroyImmediate(source);
+                report.AppendLine("note  photographed: " + png);
+            }
+        }
+        catch (Exception e)
+        {
+            Check(false, "the check ran to its end (" + e.Message + ")");
+            Debug.LogException(e);
+        }
+        Finish();
+
+        void Finish()
+        {
+            report.AppendLine();
+            report.AppendLine($"{checks} checks, {failures} failed.");
+            try { File.WriteAllText(Path.Combine(folder, "report.txt"), report.ToString()); }
+            catch (Exception e) { Debug.LogWarning(tag + "the report could not be written: " + e.Message); }
+            if (failures == 0) Debug.Log($"{tag}All {checks} checks passed. {folder}\n{report}");
+            else Debug.LogError($"{tag}{failures} of {checks} checks FAILED. {folder}\n{report}");
+        }
+    }
+
+    [MenuItem(CheckMenu, true)]
+    static bool CanCheckLabels() => !Application.isPlaying;
+
+    // Each labelled icon shrunk to its size beside 22, 24 and 30 px words (an area average of the sheet's pixels: what a line
+    // draws, near enough), on the HUD's dark band, with a 12 px gold bar beside each for scale. Rows of 3 columns.
+    static byte[] Preview(Texture2D source, Sheet sheet, List<Entry> labelled, float pointSize)
+    {
+        float[] sizes = { SmallestText, 24f, 30f };
+        const int columnWidth = 260, rowHeight = 56, pad = 16;
+        int width = pad + sizes.Length * columnWidth, height = pad + labelled.Count * rowHeight;
+        var pixels = new Color32[width * height];
+        var band = new Color32(0x26, 0x22, 0x1E, 255);
+        var gold = new Color32(0xF2, 0xA6, 0x1F, 255);
+        for (int i = 0; i < pixels.Length; i++) pixels[i] = band;
+        for (int row = 0; row < labelled.Count; row++)
+        {
+            Entry e = labelled[row];
+            for (int col = 0; col < sizes.Length; col++)
+            {
+                float k = sizes[col] / pointSize;
+                int w = Mathf.Max(1, Mathf.RoundToInt(e.w * k)), h = Mathf.Max(1, Mathf.RoundToInt(e.h * k));
+                int left = pad + col * columnWidth, bottom = height - pad - (row + 1) * rowHeight + (rowHeight - h) / 2;
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        // The sheet's pixels under this one (the JSON's y is from the top; the texture's from the bottom).
+                        float sx0 = e.x + x / k, sx1 = e.x + (x + 1) / k;
+                        float syTop0 = e.y + (h - 1 - y) / k, syTop1 = e.y + (h - y) / k;
+                        Color sum = Color.clear;
+                        int n = 0;
+                        for (int sy = Mathf.FloorToInt(syTop0); sy < Mathf.CeilToInt(syTop1); sy++)
+                            for (int sx = Mathf.FloorToInt(sx0); sx < Mathf.CeilToInt(sx1); sx++)
+                            {
+                                sum += source.GetPixel(sx, sheet.height - 1 - sy);
+                                n++;
+                            }
+                        if (n == 0) continue;
+                        Color c = sum / n;
+                        int at = (bottom + y) * width + left + x;
+                        if (at < 0 || at >= pixels.Length) continue;
+                        Color under = pixels[at];
+                        pixels[at] = Color.Lerp(under, new Color(c.r, c.g, c.b, 1f), c.a);
+                    }
+                // A 12 px gold bar beside it: the floor, for the eye.
+                int barX = left + w + 8, barBottom = bottom + (h - (int)LabelFloor) / 2;
+                for (int y = 0; y < (int)LabelFloor; y++)
+                    for (int x = 0; x < 3; x++)
+                    {
+                        int at = (barBottom + y) * width + barX + x;
+                        if (at >= 0 && at < pixels.Length) pixels[at] = gold;
+                    }
+            }
+        }
+        var picture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        picture.SetPixels32(pixels);
+        picture.Apply();
+        byte[] bytes = picture.EncodeToPNG();
+        UnityEngine.Object.DestroyImmediate(picture);
+        return bytes;
+    }
 
     // The sheet as a flat 2D texture: no compression (flat colours and hard edges would ring), no mipmaps (it is drawn
     // near its size; TMP's sprite shader has none), its alpha the icons' edges, never read back by code.

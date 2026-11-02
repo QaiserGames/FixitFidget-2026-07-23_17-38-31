@@ -17,6 +17,11 @@ using UnityEngine;
 //     featured visit says something true, the impatience card says how to reassure. Read from DayOneGuideUI, where the
 //     cards get them.
 //   - Arrival times, patience and the customer cap are the Systems lead's numbers: not asserted here any more.
+//
+// 2 NOV 2026 (Round 2, his decision D11 "the goal as a picture"; N054): the first card is the goal with the second café,
+// "[second café] Five stars for a second Ace's." (TheGoal, the same words as the HUD's Day 1 hint and the star toasts), no
+// "franchise"; who is coming is its second line. The chip rides in the card's words, so the card's settled line ("Grace is on
+// her way.") wears none. Until the sheet carries the chip (builder P's this round) the card is the words alone, no tag in them.
 public static class DayOneOnboardingChecks
 {
     private const string DayFolder = "Assets/Data/Days/";
@@ -51,8 +56,9 @@ public static class DayOneOnboardingChecks
         }
         Debug.Log("[Day 1 onboarding] PASS: sequence, failure-safe progression, day isolation, cards that stay until their " +
                   $"step is done (compact, then back in full when stuck), the scene's own Day 1 ({scheduled}), Grace's visit " +
-                  "cards, pending drink guidance, the cards' words (who you are, the intake tray, a true end of the visit, " +
-                  "reassuring), and opening job selection. Still run the Day 1 guide lab for the cards and pins on screen.");
+                  "cards, pending drink guidance, the cards' words (the goal, a second Ace's, with its chip; who is coming; the " +
+                  "intake tray, a true end of the visit, reassuring), and opening job selection. Still run the Day 1 guide lab " +
+                  "for the cards and pins on screen.");
     }
 
     private static void CheckHintTiming()
@@ -140,9 +146,13 @@ public static class DayOneOnboardingChecks
         {
             Require(!first.GuidesFeaturedVisitOn(2), path + ": its featured hints don't repeat on a later day.");
             string name = first.featuredRegular.characterName;
-            string card = DayOneGuideUI.FirstCard(name, true);
-            Require(card.StartsWith("Five stars") && card.Contains("franchise") && card.Contains(name) && card.Length <= 90,
-                $"{path}: the first card says the goal and who is coming (\"{card}\", {card.Length} characters).");
+            // 2 Nov 2026 (Round 2, his D11): the first card is the goal with the second café; who is coming is its second line
+            // (Round 1 moved the name there, and this assert still asked the card for it: it threw on his Mac's run of 1 Nov).
+            string card = DayOneGuideUI.FirstCard(name, true), also = DayOneGuideUI.FirstAlso(name, true);
+            string words = Plain(card);
+            Require(words == TheGoal.Words + "." && words.Contains(TheGoal.Prize) && !words.ToLowerInvariant().Contains("franchise")
+                    && !WordBudget.Over(card, WordBudget.DayNowLine) && words.Length <= 90 && also.Contains(name),
+                $"{path}: the first card says the goal, a second Ace's, and its second line who is coming (\"{words}\" / \"{also}\", {words.Length} characters).");
         }
         // Whoever else comes in on a story visit that day is guided too (the Officer's coffee): said, for the report.
         foreach (StoryVisit visit in first.StoryVisitsOn(1))
@@ -176,7 +186,12 @@ public static class DayOneOnboardingChecks
             typeof(DayOneGuideUI).GetField("hintDay", PrivateInstance).SetValue(guide, 1);
             string welcome = (string)featuredAction.Invoke(guide, new object[] { null, grace });
             Require(welcome == DayOneGuideUI.FirstCard(grace.characterName, false),
-                $"Day 1's first card, before Grace comes in, names Ace (\"{welcome}\").");
+                $"Day 1's first card, before Grace comes in, is the goal (\"{Plain(welcome)}\").");
+            // 2 Nov 2026 (Round 2): the second café's chip is in the card's words, never the step's own picture, which would sit
+            // on the settled line too ("Go behind the counter." is no goal).
+            string ownPicture = (string)typeof(DayOneGuideUI).GetField("stepIcon", PrivateInstance).GetValue(guide);
+            Require(string.IsNullOrEmpty(ownPicture),
+                $"...and its settled line (\"{DayOneGuideUI.FirstNow(grace.characterName, false)}\") wears no goal chip (the step's own picture is \"{ownPicture}\").");
             typeof(DayOneGuideUI).GetField("hintDay", PrivateInstance).SetValue(guide, -1);
 
             var customer = host.AddComponent<CustomerBrain>();
@@ -211,32 +226,62 @@ public static class DayOneOnboardingChecks
     {
         // Playtest 7 (19 Oct 2026): the first card says the goal; "Go behind the counter" only away from the staff's side; the
         // button is the icon contract's helper (ControlHints), never a spelled-out key; one step a line, no semicolons.
+        // 2 Nov 2026 (his decision D5): every line at most six words (WordBudget.DayNowLine); who is coming and where to stand
+        // are the first card's second line (FirstAlso); the device by one word; the mark says where.
+        // 2 Nov 2026 (Round 2, his D11 "the goal as a picture"; N054 "What is franchising, as someone who doesn't know or is 12 or
+        // 13 or 14?"): the goal is a second Ace's, no "franchise", in the words the HUD's hint and the star toasts use (TheGoal).
         string there = DayOneGuideUI.FirstCard("Grace", true), away = DayOneGuideUI.FirstCard("Grace", false);
-        Require(there.StartsWith("Five stars") && there.Contains("franchise") && there.Contains("Grace") && !there.Contains("behind the counter")
-                && WordBudget.Words(there) <= 12 && there.Length <= 90,
-            $"On the staff's side already, the first card says the goal and doesn't send Ace behind the counter (\"{there}\").");
-        Require(away.StartsWith("Five stars") && away.Contains("behind the counter") && away.Length <= 90,
-            $"Elsewhere, it does (\"{away}\").");
+        string goal = Plain(there);
+        Require(goal == TheGoal.Words + "." && TheGoal.Words.StartsWith("Five stars") && goal.Contains(TheGoal.Prize)
+                && !goal.ToLowerInvariant().Contains("franchise") && !there.Contains("behind the counter")
+                && !WordBudget.Over(there, WordBudget.DayNowLine) && goal.Length <= 90,
+            $"The first card says the goal in six words, a second Ace's and no \"franchise\", and doesn't send Ace behind the counter (\"{goal}\").");
+        // The second café's chip (builder P's, on the sheet this round): first on the step once the sheet carries it, else the
+        // words alone with no tag in them (never a raw tag, never a warning).
+        string chip = NoteIcons.Tag(TheGoal.Chip);
+        Require(chip.Length > 0
+                ? there.StartsWith(chip + " ", StringComparison.Ordinal) && there.IndexOf("<sprite", chip.Length, StringComparison.Ordinal) < 0
+                : there == goal && there.IndexOf('<') < 0,
+            chip.Length > 0 ? $"...with the second café's chip first ({TheGoal.Chip})"
+                            : $"...the words alone until the sheet carries {TheGoal.Chip} (no tag in them: \"{there}\")");
+        Require(Plain(TheGoal.StarsToGo(4)) == "4 more for " + TheGoal.Prize && !TheGoal.StarsToGo(0).ToLowerInvariant().Contains("franchise")
+                && !WordBudget.Over(TheGoal.StarsToGo(4), WordBudget.DayNowLine) && !WordBudget.Over(TheGoal.StarsToGo(0), WordBudget.DayNowLine),
+            $"The star toasts say the same goal, six words at most (\"{TheGoal.StarsToGo(4)}\" / \"{TheGoal.StarsToGo(0)}\").");
+        string alsoThere = DayOneGuideUI.FirstAlso("Grace", true), alsoAway = DayOneGuideUI.FirstAlso("Grace", false);
+        Require(alsoThere.Contains("Grace") && !alsoThere.Contains("behind the counter") && alsoAway.Contains("behind the counter") && alsoAway.Contains("Grace")
+                && !WordBudget.Over(alsoThere, WordBudget.DayNowLine) && !WordBudget.Over(alsoAway, WordBudget.DayNowLine) && away == there,
+            $"Its second line says who is coming, and \"Go behind the counter.\" only away from the staff's side (\"{alsoThere}\" / \"{alsoAway}\").");
         string nowThere = DayOneGuideUI.FirstNow("Grace", true), nowAway = DayOneGuideUI.FirstNow("Grace", false);
-        Require(!WordBudget.Over(nowThere, WordBudget.NowLine) && !WordBudget.Over(nowAway, WordBudget.NowLine) && nowAway.Contains("behind the counter"),
-            $"Settled, the first card's line is one step within the Now line's budget (\"{nowThere}\" / \"{nowAway}\").");
+        Require(!WordBudget.Over(nowThere, WordBudget.DayNowLine) && !WordBudget.Over(nowAway, WordBudget.DayNowLine) && nowAway.Contains("behind the counter") && nowThere.Contains("Grace"),
+            $"Settled, the first card's line is one step within six words (\"{nowThere}\" / \"{nowAway}\").");
         string over = DayOneGuideUI.VisitOver("Grace", 0), open = DayOneGuideUI.VisitOver("Grace", 2);
-        Require(!over.Contains("request") && !over.Contains("order") && over.Length <= 90,
+        Require(!over.Contains("request") && !over.Contains("order") && over.Length <= 90 && !WordBudget.Over(over, WordBudget.DayNowLine),
             $"With nothing open, the card after the visit says nothing about requests (\"{over}\").");
-        Require(open.Contains("open orders") && !open.Contains(";") && open.Length <= 90, $"With orders open, it says to finish them (\"{open}\").");
-        string tray = DayOneGuideUI.PickUpFromTray("Grace", "reunion film camera");
-        Require(tray.Contains("intake tray") && !tray.Contains("shelf") && tray.StartsWith(ControlHints.Interact) && !tray.Contains("Press ") && tray.Length <= 90,
-            $"The device waits on the intake tray, the button as its icon (\"{tray}\").");
-        string calm = DayOneGuideUI.ReassureWords("Walter");
-        Require(calm.Contains("Walter") && calm.Contains(ControlHints.Interact) && !calm.Contains("press ") && calm.Length <= 90,
-            $"The impatience card says how to reassure (\"{calm}\").");
+        Require(open.Contains("open orders") && !open.Contains(";") && open.Length <= 90 && !WordBudget.Over(open, WordBudget.DayNowLine), $"With orders open, it says to finish them (\"{open}\").");
+        string tray = DayOneGuideUI.PickUpFromTray("the Officer", DayOneGuideUI.ShortDevice("reunion film camera"));
+        Require(tray.Contains("the Officer's camera") && !tray.Contains("shelf") && !tray.Contains("tray") && tray.StartsWith(ControlHints.Interact) && !tray.Contains("Press ")
+                && tray.Length <= 90 && !WordBudget.Over(tray, WordBudget.DayNowLine),
+            $"The device on the intake tray: pick it up, by one word, the button as its icon, six words at most (\"{tray}\").");
+        Require(DayOneGuideUI.ShortDevice("reunion film camera") == "camera" && DayOneGuideUI.ShortDevice("pocket watch") == "watch"
+                && DayOneGuideUI.ShortDevice("Phone") == "phone" && DayOneGuideUI.ShortDevice("") == "device",
+            "A device is named by one word: camera, watch, phone; \"device\" with no name.");
+        string calm = DayOneGuideUI.ReassureWords("Walter"), walk = DayOneGuideUI.WalkOverReassureWords("the Officer");
+        Require(calm.Contains("Walter") && calm.Contains(ControlHints.Interact) && !calm.Contains("press ") && calm.Length <= 90 && !WordBudget.Over(calm, WordBudget.DayNowLine)
+                && walk.Contains("the Officer") && !WordBudget.Over(walk, WordBudget.DayNowLine),
+            $"The impatience card says how to reassure, in six words (\"{calm}\" / \"{walk}\").");
         string atBench = DayOneGuideUI.BenchReassureWords("Walter");
         Require(atBench.Contains("Walter") && atBench.Contains(ControlHints.Cancel) && atBench.Contains(ControlHints.Interact) && !atBench.Contains("[")
                 && WordBudget.Words(atBench) <= WordBudget.BenchAlert,
             $"At the bench the impatience card says to step back first, in the bench's keys as icons (\"{atBench}\").");
-        string drink = DayOneGuideUI.TakeDrinkWords("latte", "Grace");
-        Require(drink.StartsWith("Take the latte to Grace") && !WordBudget.Over(drink, WordBudget.NowLine),
-            $"With a filled cup in hand the drink step says to take it to them (\"{drink}\").");
+        string drink = DayOneGuideUI.TakeDrinkWords("hot chocolate", "the Officer");
+        Require(drink.StartsWith(ControlHints.Interact) && drink.Contains("Serve the Officer the hot chocolate") && !WordBudget.Over(drink, WordBudget.DayNowLine),
+            $"With a filled cup in hand the drink step says to serve it to them, six words with the longest drink and name (\"{drink}\").");
+        Require(DayOneGuideUI.OnTheWay("Grace") == "Grace is on her way." && DayOneGuideUI.OnTheWay("the Officer") == "The Officer is on the way.",
+            "The wait while they walk in: \"Grace is on her way.\" / \"The Officer is on the way.\"");
+        Require(!WordBudget.Over(DayOneGuideUI.HandsFullWords, WordBudget.DayNowLine) && !WordBudget.Over(DayOneGuideUI.ClosingWords, WordBudget.DayNowLine)
+                && !WordBudget.Over(DayOneGuideUI.CarryCrateWords, WordBudget.DayNowLine) && !WordBudget.Over(DayOneGuideUI.NoCupsLeftWords, WordBudget.DayNowLine)
+                && !WordBudget.Over(DayOneGuideUI.NoBeansLeftWords, WordBudget.DayNowLine),
+            "Hands full, closing time, the crate and the empty machine: six words each.");
         Require(DropInteractable.TrayWords(DropSpot.SpotKind.Counter, true, true) == DropInteractable.PutBackWords
                 && DropInteractable.TrayWords(DropSpot.SpotKind.Counter, true, false) == DropInteractable.IntakeTrayWords,
             "At the intake tray a device lifted from it reads \"Put it back\", any other \"Put it on the intake tray\".");
@@ -247,8 +292,10 @@ public static class DayOneOnboardingChecks
             "The talk step is one step, the button as its icon, in the words of the view in use (taking the job is the conversation's).");
         Require(DayOneGuideUI.Possessive("Grace") == "Grace's" && DayOneGuideUI.Possessive("the Officer") == "the Officer's"
                 && DayOneGuideUI.Possessive("Agnes") == "Agnes'", "Names take their possessive.");
-        Require(FocusNameUI.BenchName == "Repair bench" && FocusNameUI.TrayName == "Intake tray" && FocusNameUI.DrinksName == "Drinks",
-            "The stations' names are words a player knows.");
+        Require(FocusNameUI.BenchName == "Bench" && FocusNameUI.TrayName == "Tray" && FocusNameUI.DrinksName == "Drinks"
+                && WordBudget.Words(DayOneGuideUI.BehindCounterName) == 1 && WordBudget.Words(DayOneGuideUI.BackShelfName) == 1
+                && WordBudget.Words(DayOneGuideUI.TableName) == 1 && WordBudget.Words(DayOneGuideUI.GuestName) == 1 && WordBudget.Words(DayOneGuideUI.ThriftName) == 1,
+            "The pins' names are one word each (2 Nov 2026, D5: an icon and one word).");
     }
 
     private static DayDefinition DayOne() =>
@@ -327,6 +374,10 @@ public static class DayOneOnboardingChecks
 
     private static object Call(object target, string method, params object[] args) =>
         typeof(CustomerSpawner).GetMethod(method, PrivateInstance).Invoke(target, args);
+
+    // A line's words as read: its tags (an icon, a chip, bold) dropped, the space after a leading icon too.
+    private static string Plain(string rich) =>
+        string.IsNullOrEmpty(rich) ? "" : System.Text.RegularExpressions.Regex.Replace(rich, "<[^>]*>", "").Trim();
 
     private static void Require(bool condition, string message)
     {

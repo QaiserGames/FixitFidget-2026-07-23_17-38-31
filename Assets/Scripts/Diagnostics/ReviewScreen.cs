@@ -33,6 +33,11 @@ using UnityEngine;
 //     text-check.txt, and saves <name>.text.jpg: the photo with a 2 px box round each flagged text (red S1, amber S2,
 //     yellow S3).
 //
+// 1 NOV 2026 (his playtest, N081: Grace's order read `<sprite name="drink_latte"> A latte, please. No sugar. Life p…`). A text
+// drawn with rich text off shows every tag in it as letters, and no lab looked: the bark check never sent an order, and the
+// word checks read the words with the tags stripped. Now every photo, in every lab, flags a rich-text tag drawn as letters on
+// any text (rawTag): S1, whatever its size.
+//
 // Fixit Fidget › Review › Screens 1 gathers every photo's JSON into one ranked report (ReviewScreenGather, editor);
 // Screens 2 photographs the Game view now (SnapNow) for a sweep by hand. Off for a session with the PlayerPrefs key
 // FixitFidget.ReviewScreen.Off = 1. It never throws (one warning tagged [Review screen] and an empty result), never
@@ -56,7 +61,8 @@ public static class ReviewScreen
     const int Margin = 3;                // px round each text's words, sampled and boxed
     const long SampleBudget = 120000;    // pixels sampled per text at most: a huge block is stepped (a median needs no more)
 
-    public struct Result { public int texts, s1, s2, s3; }
+    /// <summary>One photo's counts. rawTags (1 Nov 2026, N081): texts drawing a rich-text tag as letters (each is an S1 too).</summary>
+    public struct Result { public int texts, s1, s2, s3, rawTags; }
 
     /// <summary>One text as it was on the screen in one photo. Written by JsonUtility, read back by the gather.</summary>
     [Serializable]
@@ -77,6 +83,7 @@ public static class ReviewScreen
         public float glyphShare;          // the share of the rect's pixels that were the text's own ink (0: covered?)
         public string buttonWords = "";   // "R2, Square": pad buttons written as words
         public bool buttonLowConfidence;  // only Menu / View matched, and those may be ordinary words
+        public string rawTag = "";        // 1 Nov 2026: a rich-text tag drawn as letters (rich text off): `<sprite name="drink_latte">`
         public int severity;              // 0 fine, 1-3 as the header says
         public string reasons = "";
         public string owner = "";         // the nearest script up the parents that isn't TMP's or Unity's UI
@@ -160,6 +167,7 @@ public static class ReviewScreen
                 if (m.severity == 1) photo.s1++;
                 else if (m.severity == 2) photo.s2++;
                 else if (m.severity == 3) photo.s3++;
+                if (!string.IsNullOrEmpty(m.rawTag)) result.rawTags++;   // 1 Nov 2026 (N081): a lab can fail on these by the count
             }
 
             Directory.CreateDirectory(folder);
@@ -301,6 +309,8 @@ public static class ReviewScreen
         }
         m.buttonWords = string.Join(", ", found);
         m.buttonLowConfidence = found.Count > 0 && !sure;
+        // 1 Nov 2026 (N081): with rich text off, a tag in the text is drawn as its letters.
+        if (!text.richText) m.rawTag = RawTag(rich);
 
         // The colour behind the words, from the photo: the rect grown by 3 px, the text's own ink dropped, the median of
         // the rest per channel. The words as the eye gets them are the ink blended by its alpha over that background.
@@ -327,6 +337,7 @@ public static class ReviewScreen
             if (severity == 0 || level < severity) severity = level;
             why.Add(reason);
         }
+        if (!string.IsNullOrEmpty(m.rawTag)) Flag(1, "a rich-text tag drawn as letters: " + m.rawTag);   // 1 Nov 2026 (N081)
         if (m.px1080 < TinyPx) Flag(1, Inv($"{m.px1080:0} px at 1080p (under {TinyPx:0})"));
         else if (m.px1080 < SmallPx) Flag(2, Inv($"{m.px1080:0} px at 1080p (under XAG 101's {SmallPx:0})"));
         if (m.backgroundKnown && m.contrast > 0f && !m.outlined)
@@ -349,6 +360,18 @@ public static class ReviewScreen
     static readonly Regex WholeBold = new Regex(@"^\s*<b>(.*)</b>\s*$", RegexOptions.Compiled | RegexOptions.Singleline);
     static readonly Regex HeavyName = new Regex("Bold|Black|Heavy|SemiBold|Semibold|Medium|ExtraBold", RegexOptions.Compiled);
     static readonly Regex Buttons = new Regex(@"\b(Square|Triangle|Cross|Circle|R1|R2|R3|L1|L2|L3|Options|Share|Touchpad|LB|RB|LT|RT|Menu|View)\b", RegexOptions.Compiled);
+
+    // 1 Nov 2026 (N081): a rich-text tag as TextMesh Pro writes one (<sprite name="...">, <b>, </color>, <#ff0000>, <size=80%>):
+    // drawn as letters by a text with rich text off. A "<" before a space or a digit ("< 3 left") is a word, not a tag.
+    static readonly Regex TagLike = new Regex(@"<\/?[A-Za-z#][^<>]{0,80}>", RegexOptions.Compiled);
+
+    /// <summary>The first rich-text tag in <paramref name="text"/> ("" for none): drawn as letters where rich text is off.</summary>
+    public static string RawTag(string text)
+    {
+        if (string.IsNullOrEmpty(text) || text.IndexOf('<') < 0) return "";
+        Match m = TagLike.Match(text);
+        return m.Success ? m.Value : "";
+    }
 
     // Rich text stripped: a tag is nothing on the screen, except a line break, which is a space between words.
     static string Strip(string rich) =>

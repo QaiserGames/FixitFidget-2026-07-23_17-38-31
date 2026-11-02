@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -33,6 +34,15 @@ using UnityEngine.InputSystem;
 // cell (FurnitureRules.Snap); a wall piece slides along the nearest side wall, and a bay snaps to join a bay.
 // LEAVING (○ with nothing in hand, or Close): what's in hand goes back, the layout is already saved, what remembers the room
 // looks again (CafeLayout.AfterArranging), the camera eases back, the phone comes back up on the Shop app.
+//
+// FROM FIRST PERSON (1 Nov 2026, his playtest, N107 at 25:52): "So now it's stuck. You see, I can't move around the camera. I can
+// see that it's moving. I can't even get out of first-person view." (Nights 2 and 3; N113: "I can't even see what I'm doing…
+// just hope to God that I did a good job.") Putting first person away hands the screen from the first-person camera to the
+// overhead through Cinemachine's brain, and the brain blended on game time (Main Camera: Ignore Time Scale off, EaseInOut
+// 0.75 s); at closing the world holds still (time scale 0, DayClock.EndDay), so the blend never got past its first frame and
+// the screen kept the first-person view while everything here moved on real time. Now the brain runs on real time while
+// Arrange is up, and on after Close until its blend back (to first person) is over; then it has its own setting back
+// (LendTheBrainRealTime, GiveTheBrainBack). From the overhead there's no change of camera and nothing differs.
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public sealed class ArrangeMode : MonoBehaviour
@@ -81,6 +91,8 @@ public sealed class ArrangeMode : MonoBehaviour
     public int Placed { get; private set; }
     /// <summary>The hold on sell: 0 to 1.</summary>
     public float SellProgress => Mathf.Clamp01(sellHeld / SellHoldSeconds);
+    /// <summary>1 Nov 2026: the brain is on real time for Arrange (open, or still blending back after Close).</summary>
+    public bool BrainOnRealTime => brainLent;
 
     bool open;
     int openedFrame = -1;   // 26 Oct 2026 (review fix): the frame Arrange came up (see Update)
@@ -103,6 +115,11 @@ public sealed class ArrangeMode : MonoBehaviour
     bool mouseSeen;
     FurnitureRules.Shape homeShape;
     readonly List<FurnitureRules.Shape> scratch = new List<FurnitureRules.Shape>();
+    // 1 Nov 2026 (N107): Main Camera's brain, lent real time while arranging (see the header); its own setting to give back,
+    // and the frame Close came (the brain takes Close's change of camera in its LateUpdate, after this frame's Update).
+    CinemachineBrain brain;
+    bool brainLent, brainRealTimeBefore;
+    int closedFrame = -1;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() => Instance = null;
@@ -112,9 +129,13 @@ public sealed class ArrangeMode : MonoBehaviour
     void OnDestroy()
     {
         if (Instance == this) Instance = null;
+        GiveTheBrainBack(true);
         if (ui != null) Destroy(ui.gameObject);
         if (ghost != null) Destroy(ghost.gameObject);
     }
+
+    // Switched off (or the scene going): the brain has its own setting back at once.
+    void OnDisable() => GiveTheBrainBack(true);
 
     // ------------------------------------------------------------------ in and out
 
@@ -127,6 +148,8 @@ public sealed class ArrangeMode : MonoBehaviour
         openedFrame = Time.frameCount;
         Placed = 0;
         nowAfter = "";
+        // 1 Nov 2026 (N107): before first person goes, so the brain's blend to the overhead runs on real time (see the header).
+        LendTheBrainRealTime();
         view = FindAnyObjectByType<CafeViewMode>();
         if (view != null)
         {
@@ -195,6 +218,9 @@ public sealed class ArrangeMode : MonoBehaviour
             }
             else EaseTo(view.OverheadAngle, angleBefore);
         }
+        // 1 Nov 2026 (N107): the brain keeps real time until its blend back to first person is over (GiveTheBrainBack): the
+        // recap comes back up with the world still held, and a blend on game time would stop on its first frame again.
+        closedFrame = Time.frameCount;
         open = false;
         RecapUI.ReturnFromArrange();
         Sfx.Play2D("phone.open");
@@ -208,6 +234,7 @@ public sealed class ArrangeMode : MonoBehaviour
     void Update()
     {
         StepEase();
+        GiveTheBrainBack(false);
         if (!open) return;
         CafeLayout layout = CafeLayout.Instance;
         if (layout == null || !CafeLayout.Closed) { Close(); return; }
@@ -690,6 +717,39 @@ public sealed class ArrangeMode : MonoBehaviour
     }
 
     // ------------------------------------------------------------------ the camera
+
+    // 1 Nov 2026 (N107, "So now it's stuck."): the brain on real time while Arrange is up (see the header). Its own setting is
+    // kept to give back; opened again before it was given back, the one first kept still stands.
+    void LendTheBrainRealTime()
+    {
+        if (brain == null)
+        {
+            Camera main = Camera.main;
+            brain = main != null ? main.GetComponent<CinemachineBrain>() : null;
+        }
+        if (brain == null) return;
+        if (!brainLent)
+        {
+            brainRealTimeBefore = brain.IgnoreTimeScale;
+            brainLent = true;
+        }
+        brain.IgnoreTimeScale = true;
+    }
+
+    // Every frame once Arrange is closed (and at once when this goes away: now): the brain has its own setting back once it has
+    // taken Close's change of camera (the frame after Close) and has finished blending, or once the world runs again (a blend on
+    // game time then carries on by itself). Never while the world holds still mid-blend: that blend would stop where it is.
+    void GiveTheBrainBack(bool now)
+    {
+        if (!brainLent || open && !now) return;
+        if (!now && brain != null)
+        {
+            if (Time.frameCount <= closedFrame + 1) return;
+            if (brain.IsBlending && Time.timeScale <= 0f) return;
+        }
+        if (brain != null) brain.IgnoreTimeScale = brainRealTimeBefore;
+        brainLent = false;
+    }
 
     void EaseTo(Vector3 from, Vector3 to)
     {

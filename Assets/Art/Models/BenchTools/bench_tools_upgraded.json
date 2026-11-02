@@ -1,0 +1,257 @@
+{
+ "version": 1,
+ "pieces": [
+  {
+   "name": "BT_ScrewdriverMagnetic_1",
+   "tool": "Screwdriver",
+   "what": "the Magnetic Driver, level 1: the old driver's blade and tip, a red handle, a screw-holder sleeve of 1 ring magnet above the tip; the blade's point is the origin",
+   "tris": 1182,
+   "meshes": 1,
+   "children": [],
+   "size": [
+    0.017,
+    0.134,
+    0.017
+   ],
+   "bottom": 0.0,
+   "materials": [
+    "BT_Steel",
+    "BT_SteelDark",
+    "BT_SteelBright",
+    "BT_Magnet_Red",
+    "BT_Handle_Red",
+    "BT_Grip_Black",
+    "BT_White"
+   ],
+   "islands": 15,
+   "replaces": "BT_Screwdriver",
+   "upgrade_type": "ScrewSpeed",
+   "level": 1,
+   "fit_gaps_mm": {
+    "near": 0.0,
+    "far": 0.0,
+    "other": 1.2
+   },
+   "nearest_neighbour_mm": {
+    "Pry": 9.5,
+    "Tweezers": 39.04,
+    "Brush": 60.29
+   }
+  },
+  {
+   "name": "BT_ScrewdriverMagnetic_2",
+   "tool": "Screwdriver",
+   "what": "the Magnetic Driver, level 2: the old driver's blade and tip, a red handle, a screw-holder sleeve of 2 ring magnets above the tip; the blade's point is the origin",
+   "tris": 1302,
+   "meshes": 1,
+   "children": [],
+   "size": [
+    0.017,
+    0.134,
+    0.017
+   ],
+   "bottom": 0.0,
+   "materials": [
+    "BT_Steel",
+    "BT_SteelDark",
+    "BT_SteelBright",
+    "BT_Magnet_Red",
+    "BT_Handle_Red",
+    "BT_Grip_Black",
+    "BT_White"
+   ],
+   "islands": 17,
+   "replaces": "BT_Screwdriver",
+   "upgrade_type": "ScrewSpeed",
+   "level": 2,
+   "fit_gaps_mm": {
+    "near": 0.0,
+    "far": 0.0,
+    "other": 1.2
+   },
+   "nearest_neighbour_mm": {
+    "Pry": 9.5,
+    "Tweezers": 39.04,
+    "Brush": 60.29
+   }
+  },
+  {
+   "name": "BT_ScrewdriverMagnetic_3",
+   "tool": "Screwdriver",
+   "what": "the Magnetic Driver, level 3: the old driver's blade and tip, a red handle, a screw-holder sleeve of 3 ring magnets above the tip; the blade's point is the origin",
+   "tris": 1422,
+   "meshes": 1,
+   "children": [],
+   "size": [
+    0.017,
+    0.134,
+    0.017
+   ],
+   "bottom": 0.0,
+   "materials": [
+    "BT_Steel",
+    "BT_SteelDark",
+    "BT_SteelBright",
+    "BT_Magnet_Red",
+    "BT_Handle_Red",
+    "BT_Grip_Black",
+    "BT_White"
+   ],
+   "islands": 19,
+   "replaces": "BT_Screwdriver",
+   "upgrade_type": "ScrewSpeed",
+   "level": 3,
+   "fit_gaps_mm": {
+    "near": 0.0,
+    "far": 0.0,
+    "other": 1.2
+   },
+   "nearest_neighbour_mm": {
+    "Pry": 9.5,
+    "Tweezers": 39.04,
+    "Brush": 60.18
+   }
+  },
+  {
+   "name": "BT_BrushWide_1",
+   "tool": "Brush",
+   "what": "the Wide Brush, level 1: a flat wash brush 1.35 times the old brush's width on a walnut handle; the bristles' ends are the origin; key Bend",
+   "tris": 2124,
+   "meshes": 1,
+   "children": [],
+   "size": [
+    0.032,
+    0.14,
+    0.009
+   ],
+   "bottom": 0.0,
+   "materials": [
+    "BT_Bristle",
+    "BT_Steel",
+    "BT_Wood_Walnut"
+   ],
+   "islands": 3,
+   "replaces": "BT_Brush",
+   "upgrade_type": "ScrubSpeed",
+   "level": 1,
+   "fit_gaps_mm": {
+    "near": -0.0,
+    "far": 0.01,
+    "other": 6.88
+   },
+   "nearest_neighbour_mm": {
+    "Screwdriver": 57.83,
+    "Pry": 30.84,
+    "Tweezers": 6.58
+   },
+   "blend_shapes_order": [
+    "Bend"
+   ],
+   "stroke_axis_unity": [
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "BT_BrushWide_2",
+   "tool": "Brush",
+   "what": "the Wide Brush, level 2: a flat wash brush 1.60 times the old brush's width on a walnut handle; the bristles' ends are the origin; key Bend",
+   "tris": 2444,
+   "meshes": 1,
+   "children": [],
+   "size": [
+    0.038,
+    0.14,
+    0.009
+   ],
+   "bottom": 0.0,
+   "materials": [
+    "BT_Bristle",
+    "BT_Steel",
+    "BT_Wood_Walnut"
+   ],
+   "islands": 3,
+   "replaces": "BT_Brush",
+   "upgrade_type": "ScrubSpeed",
+   "level": 2,
+   "fit_gaps_mm": {
+    "near": -0.0,
+    "far": 0.01,
+    "other": 6.88
+   },
+   "nearest_neighbour_mm": {
+    "Screwdriver": 54.87,
+    "Pry": 27.99,
+    "Tweezers": 3.98
+   },
+   "blend_shapes_order": [
+    "Bend"
+   ],
+   "stroke_axis_unity": [
+    1,
+    0,
+    0
+   ]
+  }
+ ],
+ "materials": {
+  "BT_Bristle": {
+   "hex": "CFA253",
+   "smoothness": 0.1,
+   "metallic": 0.0
+  },
+  "BT_Grip_Black": {
+   "hex": "2B2724",
+   "smoothness": 0.26,
+   "metallic": 0.0
+  },
+  "BT_Handle_Red": {
+   "hex": "B23A2B",
+   "smoothness": 0.3,
+   "metallic": 0.0
+  },
+  "BT_Magnet_Red": {
+   "hex": "CE3B2C",
+   "smoothness": 0.55,
+   "metallic": 0.0
+  },
+  "BT_Steel": {
+   "hex": "B9B5AD",
+   "smoothness": 0.5,
+   "metallic": 0.0
+  },
+  "BT_SteelBright": {
+   "hex": "DAD7D0",
+   "smoothness": 0.62,
+   "metallic": 0.0
+  },
+  "BT_SteelDark": {
+   "hex": "6B6862",
+   "smoothness": 0.4,
+   "metallic": 0.0
+  },
+  "BT_White": {
+   "hex": "F2EFE8",
+   "smoothness": 0.3,
+   "metallic": 0.0
+  },
+  "BT_Wood_Walnut": {
+   "hex": "6B4A2E",
+   "smoothness": 0.4,
+   "metallic": 0.0
+  }
+ },
+ "fit": {
+  "rest": "BT_ToolRest as exported (bench_tools.json notch_bottoms_mm [8.26, 10.46, 13.94, 17.58])",
+  "old_tools": [
+   "BT_Screwdriver (the old one) Seat_Screwdriver  near +0.00 far +0.00 other +2.70 mm (bench_tools.json: [0.0, 0.0, 2.7])",
+   "BT_PryTool (the old one)   Seat_Pry          near +0.00 far -0.00 other +3.07 mm (bench_tools.json: [0.0, 0.0, 3.08])",
+   "BT_Tweezers (the old one)  Seat_Tweezers     near +0.01 far +0.00 other +7.06 mm (bench_tools.json: [0.0, 0.0, 7.06])",
+   "BT_Brush (the old one)     Seat_Brush        near -0.00 far -0.00 other +6.50 mm (bench_tools.json: [0.0, 0.0, 6.5])"
+  ],
+  "tolerance_mm": 0.3,
+  "neighbour_mm": 0.5
+ },
+ "note": "Unity (x, y, z) = Blender (-x, z, -y). A tool's origin is its working tip; each model lies in its old tool's Seat_* on BT_ToolRest. Loaded at run time from Resources/BenchTools by name (UpgradedToolLook): a model's name is its look's identity, as the Upgrade_ assets' names are the saves'. Shape keys: import with importBlendShapes = true (the step does, from blend_shapes_order)."
+}

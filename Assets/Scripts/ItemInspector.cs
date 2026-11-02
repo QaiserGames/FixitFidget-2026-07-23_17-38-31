@@ -257,6 +257,29 @@ public class ItemInspector : MonoBehaviour
     /// <summary>The close-up camera was placed from the device's layout (false: the scene's framing kept).</summary>
     public bool Framed => framed;
 
+    /// <summary>
+    /// The close-up is what the screen shows: its camera is the brain's live camera and no blend is under way (it has landed).
+    /// His playtest of 1 Nov 2026 (the verifier's r4216, r4056 k0193 and k0211): the circuit board, placed in front of whatever
+    /// the main camera saw, floated over the café while the camera flew in, and showed for one frame over first person when
+    /// the close-up opened and was shut at once. What draws only in the close-up waits for this (CircuitPuzzle). Without a
+    /// brain on the main camera (an editor check), the main camera is the view: true while something is in the close-up.
+    /// </summary>
+    public bool CloseUpLive
+    {
+        get
+        {
+            if (focusedItem == null || inspectCam == null) return false;
+            if (brain == null)
+            {
+                Camera main = cam != null ? cam : Camera.main;
+                brain = main != null ? main.GetComponent<CinemachineBrain>() : null;
+                if (brain == null) return true;
+            }
+            return !brain.IsBlending && ReferenceEquals(brain.ActiveVirtualCamera, inspectCam);
+        }
+    }
+    private CinemachineBrain brain;   // the main camera's (CloseUpLive), looked for once it is first asked
+
     private void Awake()
     {
         cam = Camera.main;

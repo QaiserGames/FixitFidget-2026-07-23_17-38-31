@@ -39,6 +39,12 @@ using UnityEngine.UI;
 // the lab save is the only file written (by the game).
 // 26 Oct 2026 (Icons 2), Cups: after his ask the real notebook page is opened: tonight's entry wears the Now line's chip,
 // the cups, first in its line (photo 04c-notebook-the-cups); then closed. Two checks more.
+// 2 Nov 2026 (Round 2, his D10: "After Night 1 the addresses live only in the notebook; the Now line points at it"). Night 2 is
+// the first such night. After his ask (every mode) the note says Ace wrote down where and names no place; Cups: the Now line is
+// "Grace's cups: see notes" with the notebook's key as its icon (no nudge, no place, no hour), from above and in first person
+// (photos 04d, 04e), and with a pad in hand the pad's notebook button instead of N (04f, a virtual pad); the page, opened, holds
+// where (its second tonight entry is her house, titled "12 West Street", with where in it), its first entry still wearing the
+// cups' chip while the line wears the key.
 // ---------------------------------------------------------------------------
 public sealed class NightTwoCheck : MonoBehaviour
 {
@@ -262,12 +268,30 @@ public sealed class NightTwoCheck : MonoBehaviour
         Check(!NightWalk.Instance.ClockHeld, "the night's clock runs");
         yield return Until(() => man.Hidden && set.LidOpen(set.farLid) < .01f, 3f, "his say done, he ducks back into the dumpster and the lid drops");
         yield return Seconds(1f);
-        Check(NoteShowing().Contains("kitchen"), $"the note says where the cups are (\"{Short(NoteShowing())}\")");
+        // 2 Nov 2026 (Round 2, his D10: "After Night 1 the addresses live only in the notebook; the Now line points at it"): Night 2 is
+        // the first night whose where lives in the notebook. The note after his ask says Ace wrote down where, and names no place
+        // (Night 1's note still says where: NightZeroCheck).
+        int tonight = DayClock.Instance != null ? DayClock.Instance.Day : 2;
+        Check(LodgerStory.WhereInNotebook(tonight), $"Night {tonight}: where things are lives in the notebook (his D10)");
+        Check(NoteShowing().Contains("wrote down where") && NoteShowing().Contains("See notes") && !NoteShowing().Contains("kitchen")
+              && !NoteShowing().Contains(StreetNames.Name(LodgerStory.GraceStreet)),
+            $"the note says Ace wrote down where the cups are, and names no place (\"{Short(NoteShowing())}\")");
         if (mode == Mode.Cups)
-            yield return NowLine("The reunion cups: Grace's kitchen. Go in once she's asleep.", "the Now line says where the cups are, and when to go in", NoteIcons.Cups);
+        {
+            // The Now line names the errand and points at the notebook, the notebook's key as its icon, no nudge after it, no place in
+            // it. Her bedtime is still her plan's (GraceNight: 1:20 on a usual night); it's on the notebook's page now ("Safest after
+            // her bedtime", and her hours behind the press), and her door opens all night either way.
+            yield return NowLine(LodgerStory.SeeNotes(favour), "the Now line names the errand and points at the notebook (his D10)", NightCycle.NotebookKeyIcon);
+            Check(guide.NowText == LodgerStory.SeeNotes(favour) && !guide.NowText.Contains(" · ") && !guide.NowText.Contains("kitchen")
+                  && !guide.NowText.Contains(StreetNames.Name(LodgerStory.GraceStreet)) && !guide.NowText.Contains(LodgerStory.Bedtime(tonight)),
+                $"...and no more: no place, no hour, no second nudge (\"{Short(guide.NowText)}\")");
+        }
         yield return Photo("04-after-his-ask");
-        // 26 Oct 2026 (Icons 2): the real page, opened: tonight's entry wears the Now line's chip (the cups), then closed.
-        if (mode == Mode.Cups) yield return PageMatches(NoteIcons.Cups, "04c-notebook-the-cups");
+        // 26 Oct 2026 (Icons 2): the real page, opened: tonight's entry wears the cups' chip, then closed. 2 Nov 2026 (his D10): the
+        // Now line wears the notebook's key instead, and the page holds where they are (her house, titled with its address).
+        if (mode == Mode.Cups) yield return PageMatches(NoteIcons.Cups, NightCycle.NotebookKeyIcon, "04c-notebook-the-cups");
+        // 2 Nov 2026 (his D10): the Now line points at the notebook from above and in first person alike (the line is the HUD's).
+        if (mode == Mode.Cups) yield return SeeNotesInBothViews(favour);
 
         if (mode != Mode.Cups)
         {
@@ -303,6 +327,12 @@ public sealed class NightTwoCheck : MonoBehaviour
             Check(atHome.Home && !atHome.Asleep, $"Grace is home and up ({atHome.Doing}; {atHome.LightsNow()}; from the street: {atHome.Outside()})");
             yield return Photo("04b-her-front-window-lit");
             yield return Walk(Plan(house, (OnHerStep.x, OnHerStep.y)), new List<float> { .2f }, "up onto her step, pressed to her door (out of her window's sight)");
+            // Playtest 1 Nov (observe-B #7: in at 11:32 PM, heard in 2 s, and nothing at her door had said she was up): at her
+            // door while she's up, her door says so; and the way in is still offered (going in while she's up is the risky way).
+            yield return Until(() => house.DoorLine == GraceHouse.LightsOnLine, 3f, $"at her door while she's up it says \"{GraceHouse.LightsOnLine}\" (it said \"{house.DoorLine}\")");
+            Check(house.DoorPromptShown && house.DoorPrompt == "Let yourself in" && interactor.CurrentPrompt == house.DoorPrompt,
+                $"...and the way in is still offered (\"{interactor.CurrentPrompt}\"): the door opens while she's up, by design");
+            int doorLinesWaiting = house.DoorLines;
             Note($"her front window is watched {atHome.WindowHours()} (GraceAtHome.windowSeconds {atHome.windowSeconds:0.0} s at the glass each time)");
             // Playtest 4: she's up till 1:20 and her lamp goes off about 1:40 (GraceNight), so waiting her out costs about two
             // minutes of the night's four. The limit is her plan's, at the night's own speed, with a margin.
@@ -330,6 +360,7 @@ public sealed class NightTwoCheck : MonoBehaviour
                 yield return null;
             }
             Check(atHome.Asleep, $"Ace waits at her door until she's asleep (her bedroom window goes dark){(atHome.Asleep ? "" : $" (gave up; {atHome.Doing})")}");
+            Check(house.DoorLines <= doorLinesWaiting + 2, $"...her door said it once a visit, not over and over ({house.DoorLines - doorLinesWaiting} more line(s) while he waited)");
             float waited = Time.realtimeSinceStartup - waitFrom, minutes = (walk.Hour - arrived) * 60f;
             Note($"she was asleep {waited:0} s later, at {GraceNight.Clock(walk.Hour)}: {minutes:0} minutes of the night " +
                  $"(her front window went dark after {frontDarkAfter:0} s); her glass of water at 2:40 is {(GraceNight.UsualWater - walk.Hour) / walk.HoursPerSecond:0} s away");
@@ -384,6 +415,13 @@ public sealed class NightTwoCheck : MonoBehaviour
         yield return null;
         Check(NightCarry.Current != null && NightCarry.Current.Holding && house.AceOnStoop && !house.DoorPromptShown && interactor.CurrentPrompt != house.DoorPrompt,
             $"on her stoop with the cups in hand the way back in isn't offered (on the stoop: {house.AceOnStoop}; the prompt: \"{interactor.CurrentPrompt}\")");
+        // Playtest 1 Nov (his Night 3, 40:05: "Now I can't even go back into her house, which is weird."; his answer a8: keep the
+        // rule, and say why at the door): her door says why, in the cups' own words.
+        string handsFull = LodgerStory.Door(LodgerStory.FindFavour(cups.id), cups.name);
+        yield return Until(() => house.DoorLine == handsFull, 3f, $"...and her door says why: \"{handsFull}\" (it said \"{house.DoorLine}\")");
+        Check(handsFull == "Hands full: the cups go to the man first.", $"...in the cups' own words (\"{handsFull}\")");
+        yield return Until(() => NoteShowing() == handsFull, 12f, "...a note on screen, after any note already up");
+        yield return Photo("06b-hands-full-at-her-door");
         // Playtest 4 (N3): inside her house each sound was a ring at its radius; outside, nobody heard, nothing was drawn.
         NoiseRings rings = NightWalk.Instance != null ? NightWalk.Instance.Rings : null;
         Check(rings != null && rings.ShownByKind[(int)NoiseKind.SneakStep] > 0 && rings.ShownByKind[(int)NoiseKind.Step] == 0
@@ -807,9 +845,11 @@ public sealed class NightTwoCheck : MonoBehaviour
         yield return null;
     }
 
-    // 26 Oct 2026 (Icons 2): the night's real notebook page (NightWalk's), opened: tonight's entry wears the chip the Now line
-    // wears right now (NightCycle.NowIcon), first in its line; a photo; closed again. Words only without the icon sheet.
-    IEnumerator PageMatches(string icon, string photo)
+    // 26 Oct 2026 (Icons 2): the night's real notebook page (NightWalk's), opened: tonight's entry wears its thing's chip, first in
+    // its line; a photo; closed again. Words only without the icon sheet. 2 Nov 2026 (his D10): the Now line wears lineIcon (on
+    // Night 2, the notebook's key: it points here), and the page holds where the thing is: its second tonight entry is her house,
+    // titled with its address, with where in it.
+    IEnumerator PageMatches(string icon, string lineIcon, string photo)
     {
         NightNotebook page = NightWalk.Instance != null ? NightWalk.Instance.NotebookPage : null;
         if (page == null) { Check(false, "the night has its notebook page (NightWalk.NotebookPage)"); yield break; }
@@ -817,16 +857,61 @@ public sealed class NightTwoCheck : MonoBehaviour
         yield return null;
         yield return null;
         NightNotebook.Shown top = page.Visible.Count > 0 ? page.Visible[0] : null;
+        NightNotebook.Shown where = page.Visible.Count > 1 ? page.Visible[1] : null;
         if (PadInput.IconsAvailable)
-            Check(page.Open && top != null && top.entry.now && top.chip == icon && page.TonightChip == NightCycle.NowIcon && NightCycle.NowIcon == icon
+            Check(page.Open && top != null && top.entry.now && top.chip == icon && page.TonightChip == icon && NightCycle.NowIcon == lineIcon
                   && top.line.text.StartsWith(NoteIcons.Tag(icon) + " ", StringComparison.Ordinal),
-                $"the notebook page, opened: tonight's entry ({top?.entry.key}) wears the Now line's chip, {icon} (the page: \"{page.TonightChip}\", the line: \"{NightCycle.NowIcon}\")");
+                $"the notebook page, opened: tonight's entry ({top?.entry.key}) wears its thing's chip, {icon} (the page: \"{page.TonightChip}\"); the Now line wears {lineIcon} (\"{NightCycle.NowIcon}\")");
         else
             Check(page.Open && top != null && top.entry.now && top.chip == "", "the notebook page, opened: no icon sheet, so tonight's entry is words alone");
+        string address = "12 " + StreetNames.Name(LodgerStory.GraceStreet);
+        Check(where != null && where.entry.now && where.entry.key == NoteSubjects.GraceHouse && NightNotebook.Shown.Words(where.title) == address
+              && NightNotebook.Shown.Words(where.line).Length > 0,
+            $"...and it holds where they are: \"{NightNotebook.Shown.Words(where?.title)}\" (her house, the address), \"{NightNotebook.Shown.Words(where?.line)}\"");
         yield return Photo(photo);
         page.Show(false);
         yield return null;
         Check(!page.Open, "...and closed again");
+    }
+
+    // 2 Nov 2026 (his D10): the Now line points at the notebook from above and in first person alike: the same words, the notebook's
+    // key first, drawn (it is the HUD's line, not the world's). Photographed in both.
+    IEnumerator SeeNotesInBothViews(LodgerStory.Favour favour)
+    {
+        string words = LodgerStory.SeeNotes(favour), key = NightCycle.NotebookKeyIcon;
+        if (view == null || guide == null) { Check(false, "the Now line in both views (no view or no guide in the scene)"); yield break; }
+        bool wasFirstPerson = view.FirstPersonSelected;
+        foreach (bool firstPerson in new[] { false, true })
+        {
+            if (view.FirstPersonSelected != firstPerson) view.SetFirstPerson(firstPerson);
+            yield return Seconds(1.2f);
+            string how = firstPerson ? "in first person" : "from above";
+            Check(view.FirstPersonSelected == firstPerson && guide.CardShowing && guide.NightLine && guide.NowText == words
+                  && (!PadInput.IconsAvailable || key.Length > 0 && guide.NowChip == key),
+                $"{how}: the Now line reads \"{Short(guide.NowText)}\", the notebook's key first ({guide.NowChip})");
+            yield return Photo(firstPerson ? "04e-see-notes-first-person" : "04d-see-notes-from-above");
+        }
+        if (view.FirstPersonSelected != wasFirstPerson) { view.SetFirstPerson(wasFirstPerson); yield return Seconds(1f); }
+
+        // ...and with a pad in hand: the same words, the pad's own notebook button first (ControlHints.NotebookPage), never the
+        // keyboard's N. A virtual pad is plugged in first (with none connected PadInput puts its flag back on the next frame, as
+        // BenchWordsCheck found), then the flag is set; both are put back.
+        MethodInfo setPad = typeof(PadInput).GetProperty("UsingPad", BindingFlags.Static | BindingFlags.Public)?.GetSetMethod(true);
+        if (setPad == null || !PadInput.IconsAvailable || PadInput.UsingPad)
+        {
+            Note("the pad's look of the line isn't checked (" + (setPad == null ? "PadInput's flag can't be set" : !PadInput.IconsAvailable ? "no icon sheet" : "a pad was already in hand") + ")");
+            yield break;
+        }
+        Gamepad labPad = InputSystem.AddDevice<Gamepad>("Night 2 lab pad");
+        setPad.Invoke(null, new object[] { true });
+        yield return Seconds(.4f);
+        string padKey = NightCycle.NotebookKeyIcon;
+        Check(PadInput.UsingPad && padKey.Length > 0 && padKey != key && guide.NowText == words && guide.NowChip == padKey,
+            $"with a pad in hand: \"{Short(guide.NowText)}\", the pad's notebook button first ({guide.NowChip}; the keyboard's is {key})");
+        yield return Photo("04f-see-notes-pad");
+        setPad.Invoke(null, new object[] { false });
+        InputSystem.RemoveDevice(labPad);
+        yield return Seconds(.3f);
     }
 
     // The Now line (DayOneGuideUI, top left) says this, within its budget, at the line's size.
@@ -978,6 +1063,12 @@ public sealed class NightTwoCheck : MonoBehaviour
     void Finish()
     {
         if (movement != null) { movement.ScriptedInput = null; movement.ScriptedSneak = null; }
+        // The lab rule (1 Nov 2026): a warning or an error logged while the check ran fails it (LabConsole; the engine's notes pass).
+        if (console != null)
+        {
+            Check(console.Clean, console.Verdict());
+            foreach (string line in console.Lines()) Note("console: " + line);
+        }
         report.AppendLine();
         if (NightCycle.Instance != null) report.AppendLine(NightCycle.Instance.Describe());
         if (LodgerDay.Instance != null) report.AppendLine(LodgerDay.Instance.Describe());
@@ -990,8 +1081,13 @@ public sealed class NightTwoCheck : MonoBehaviour
         Destroy(gameObject);
     }
 
+    // The lab rule (1 Nov 2026, LabConsole): every warning and error logged while the check runs is heard, from the start.
+    LabConsole console;
+    void OnEnable() { if (console == null) console = new LabConsole("[Night 2 check]"); }
+
     void OnDestroy()
     {
         if (movement != null) { movement.ScriptedInput = null; movement.ScriptedSneak = null; }
+        if (console != null) { console.Dispose(); console = null; }
     }
 }

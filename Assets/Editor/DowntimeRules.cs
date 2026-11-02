@@ -12,7 +12,7 @@ using UnityEngine;
 // The rules of the four things to do while waiting and the arrivals around them, checked without Play, a scene, a save or an
 // asset change (each fixture is made in memory and thrown away):
 //   * the Now line's order (a refill, a dirty table, a guest with gossip, the find) and its words: each line within
-//     WordBudget.NowLine (10), the button as its icon, never "[E]" or "Press"; Day 1's find "clean it while you wait" (his p1);
+//     WordBudget.DayNowLine (6 since 2 Nov 2026; it was NowLine's 10), the button as its icon, never "[E]" or "Press"; Day 1's find a clean (his p1);
 //   * the cap's retry only with one customer step or fewer; the quiet nudge never in the opening, before the featured visit
 //     is over, or after last orders (P's §3.1);
 //   * the gossip: ids, budgets (the line 10 words, the fact 7 so "(likely)" fits the page's 8), filed under who it's about
@@ -81,16 +81,17 @@ public static class DowntimeRules
         }
         foreach ((string what, string line) in words)
         {
-            Check(WordBudget.Words(line) > 0 && !WordBudget.Over(line, WordBudget.NowLine),
-                $"the Now line's {what}: \"{line}\" is {WordBudget.Report(line, WordBudget.NowLine)}");
+            // 2 Nov 2026 (D5): six words a line by day (WordBudget.DayNowLine).
+            Check(WordBudget.Words(line) > 0 && !WordBudget.Over(line, WordBudget.DayNowLine),
+                $"the Now line's {what}: \"{line}\" is {WordBudget.Report(line, WordBudget.DayNowLine)}");
             Check(!line.Contains("[") && !line.Contains("Press "), $"the Now line's {what} names no button in words (icons only)");
         }
         foreach (SeatTag t in tags)
             Check(DayOneGuideUI.GossipWords(t).Contains(ControlHints.Interact), $"the chat line ({t}) shows the interact button as its icon");
-        Check(DayOneGuideUI.FindWords(1, "watch") == "Your thrift watch: clean it while you wait.",
-            "his p1: Day 1's find is a clean, \"Your thrift watch: clean it while you wait.\"");
+        Check(DayOneGuideUI.FindWords(1, "watch") == "Between customers: clean your thrift watch.",
+            "his p1: Day 1's find is a clean, \"Between customers: clean your thrift watch.\" (2 Nov 2026: it says when, N100)");
         Check(WordBudget.Words(DayOneGuideUI.OnTheWayWords("Valentina")) == 4 && WordBudget.Words(DayOneGuideUI.OnHoldLead) == 2,
-            "the leads are short: \"Valentina's on the way.\" (4 words), \"On hold.\" (2); a line keeps its lead only when both fit 10");
+            "the leads are short: \"Valentina's on the way.\" (4 words), \"On hold.\" (2); a line keeps its lead only when both fit six (2 Nov 2026: so the lead rarely shows)");
         Check(DayOneGuideUI.QuietTitle == DayOneGuideUI.QuietTitle.ToUpperInvariant() && WordBudget.Words(DayOneGuideUI.QuietTitle) <= 4,
             $"the first time each shows, the card's title is \"{DayOneGuideUI.QuietTitle}\"");
 

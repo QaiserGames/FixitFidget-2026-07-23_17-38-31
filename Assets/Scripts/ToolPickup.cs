@@ -45,6 +45,15 @@ public enum ToolType { Hand, Brush, Screwdriver, Pry, Tweezers, Cloth }
 // wad), and on a quick stroke Bunch ran to 1.0 (the whole wad gathered to its leading edge). Now Press is 0.55 in the air and
 // Bunch never passes 0.45 while rubbing (BunchMost): flatter and more spread on the glass. What is left is the model's: the
 // held cloth was rebuilt on 26 Oct (art audit a02): the folded cloth, pinched where the fingers hold it.
+//
+// A BOUGHT UPGRADE CHANGES THE TOOL ON THE REST (2 Nov 2026, Round 2; his playtest of 1 Nov, N162: "Let's buy it just to see
+// how it would look in the game", then on Day 4 the rest looked the same, F2416). The driver and the brush show the model of
+// their upgrade's level (UpgradedToolLook: the Magnetic Driver's red driver with its ring magnets, the Wide Brush's wider
+// brush), from the save's levels as the scene starts and at once when one is bought. Only the model changes: the mesh and its
+// materials on the tool's own renderer, then what is measured from them (RestBox, the hover's and the glow's box; the solid's
+// box; the brush's Bend key; the outline's hulls, made again). The models were built to lie in the old tool's seat at the
+// same pose with the working tip at the origin, so its place, its grip, its hover rule and its flight home don't change. In
+// the hand or flying home it changes as it lands, never mid-stroke.
 // ---------------------------------------------------------------------------
 public class ToolPickup : MonoBehaviour
 {
@@ -111,6 +120,15 @@ public class ToolPickup : MonoBehaviour
     private Vector3 strokeAxis;            // the stroke's axis on the surface (direction modulo 180°), eased
     private float brushTilt;
     private Bounds restBox = new Bounds(Vector3.zero, Vector3.one * .01f);
+    // The look a bought upgrade gives it (2 Nov 2026; the header): its own model kept to come back to, the model shown.
+    private Mesh ownMesh;
+    private Material[] ownMaterials;
+    private Bounds ownLocalBounds, ownRestBox;
+    private BoxCollider solidBox;
+    private Vector3 ownBoxSize, ownBoxCentre;
+    private bool ownKept, lookPending;
+    private string lookShown;
+    private UpgradeManager upgradesHeard;
 
     private void Awake()
     {
@@ -152,6 +170,170 @@ public class ToolPickup : MonoBehaviour
         }
     }
 
+    // The save's levels are in by now (GameBootstrap restores them in its Start, which runs first); a purchase later is heard.
+    private void Start()
+    {
+        upgradesHeard = UpgradeManager.Instance;
+        if (upgradesHeard != null) upgradesHeard.LevelsChanged += RefreshLook;
+        RefreshLook();
+    }
+
+    private void OnDestroy()
+    {
+        if (upgradesHeard != null) upgradesHeard.LevelsChanged -= RefreshLook;
+        upgradesHeard = null;
+    }
+
+    // ---------- the look a bought upgrade gives it (2 Nov 2026; the header) ----------
+
+    /// <summary>The model a bought upgrade puts on it now (e.g. "BT_ScrewdriverMagnetic_1"), or null: its own (labs).</summary>
+    public string LookShown => lookShown;
+    /// <summary>The upgrade's level its model shows (0: its own) (labs).</summary>
+    public int LookLevel { get; private set; }
+    /// <summary>A look is waiting for it to land (it changed while it was in the hand or flying home) (labs).</summary>
+    public bool LookPending => lookPending;
+    /// <summary>The model it shows has its Bend key (the brush) (labs).</summary>
+    public bool BendKeyFound => bendIndex >= 0;
+    /// <summary>The mesh it shows now (labs: its own model's, or the upgrade's).</summary>
+    public Mesh ShownMesh
+    {
+        get
+        {
+            if (rend is SkinnedMeshRenderer skinned) return skinned.sharedMesh;
+            MeshFilter filter = GetComponent<MeshFilter>();
+            return filter != null ? filter.sharedMesh : null;
+        }
+    }
+
+    /// <summary>
+    /// Shows the model of the level owned of the upgrade that shows on it (UpgradedToolLook), or its own at none. At home only:
+    /// in the hand or flying home it waits and changes as it lands (Home). Nothing but the model changes (the header).
+    /// </summary>
+    public void RefreshLook()
+    {
+        if (legacyTint || rend == null || !UpgradedToolLook.UpgradeFor(tool, out _)) return;
+        int level = UpgradedToolLook.LevelFor(tool);
+        string want = null;
+        Mesh mesh = null;
+        Material[] materials = null;
+        if (level > 0 && !UpgradedToolLook.TryFind(tool, level, out want, out mesh, out materials)) want = null;
+        if (want == lookShown) { lookPending = false; return; }
+        if (InHand || Returning) { lookPending = true; return; }
+        lookPending = false;
+        KeepOwn();
+        if (!ownKept) return;
+        if (want == null) Dress(ownMesh, ownMaterials, true);
+        else Dress(mesh, materials, false);
+        lookShown = want;
+        LookLevel = want == null ? 0 : level;
+    }
+
+    // Its own model, once, before the first change: to come back to (a level put back to 0: a lab, an old save).
+    private void KeepOwn()
+    {
+        if (ownKept) return;
+        ownMesh = ShownMesh;
+        if (ownMesh == null) return;
+        ownMaterials = rend.sharedMaterials;
+        ownRestBox = restBox;
+        if (rend is SkinnedMeshRenderer skinned) ownLocalBounds = skinned.localBounds;
+        solidBox = GetComponent<BoxCollider>();
+        if (solidBox != null) { ownBoxSize = solidBox.size; ownBoxCentre = solidBox.center; }
+        ownKept = true;
+    }
+
+    // The model on its own renderer, and what is measured from it. The flat-colour tools' materials match their meshes'
+    // sub-meshes one for one (the model's own renderer's), so the two go on together.
+    private void Dress(Mesh mesh, Material[] materials, bool own)
+    {
+        if (rend is SkinnedMeshRenderer skinned)
+        {
+            skinned.sharedMesh = mesh;
+            // Its own keeps the scene's box (the bend's reach in it); a model's mesh box takes in its keys' reach (Unity's).
+            skinned.localBounds = own ? ownLocalBounds : mesh.bounds;
+        }
+        else
+        {
+            MeshFilter filter = GetComponent<MeshFilter>();
+            if (filter == null) return;
+            filter.sharedMesh = mesh;
+        }
+        rend.sharedMaterials = materials;
+        // The keys on the mesh now shown (the brush's Bend), from 0.
+        if (keyed != null && keyed.sharedMesh != null)
+        {
+            pressIndex = keyed.sharedMesh.GetBlendShapeIndex("Press");
+            bunchIndex = keyed.sharedMesh.GetBlendShapeIndex("Bunch");
+            bendIndex = keyed.sharedMesh.GetBlendShapeIndex("Bend");
+            pressKey = bunchKey = bendKey = 0f;
+            ApplyKeys();
+        }
+        // The outline's hulls are copies of the old mesh: made again on the next hover or glow. They go at the frame's end
+        // (Destroy), so they are switched off now, out of every measure of the tool.
+        foreach (BenchOutlineHull hull in GetComponentsInChildren<BenchOutlineHull>(true)) hull.gameObject.SetActive(false);
+        BenchOutline.Forget(gameObject);
+        // Its box as it lies at home (the picker's and the glow's): its own model's exactly as Awake measured it; a model's as
+        // Awake would have (it is at home now).
+        restBox = own ? ownRestBox : MeasureAtHome();
+        // Its solid: the model's own box (as built where the mesh can be read; its keys' reach in it where it can't), its own
+        // box back with its own model.
+        if (solidBox != null)
+        {
+            Bounds built = own ? new Bounds(ownBoxCentre, ownBoxSize) : AsBuilt(mesh);
+            solidBox.center = built.center;
+            solidBox.size = built.size;
+        }
+    }
+
+    // BenchStage.Measure's box (what Awake measured), from what each renderer draws now: a skinned renderer's world box made
+    // from the local box just set, as Unity makes it (Measure reads Renderer.bounds, which need not have caught up yet), and
+    // the outline's hulls left out.
+    private Bounds MeasureAtHome()
+    {
+        Vector3 min = Vector3.positiveInfinity, max = Vector3.negativeInfinity;
+        Quaternion unturn = Quaternion.Inverse(transform.rotation);
+        foreach (Renderer r in GetComponentsInChildren<Renderer>())
+        {
+            if (!DeviceBounds.Counts(r) || r.GetComponent<BenchOutlineHull>() != null) continue;
+            MeshFilter filter = r.GetComponent<MeshFilter>();
+            if (filter != null && filter.sharedMesh != null)
+            {
+                Bounds mb = filter.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++) Grow(unturn * (r.transform.TransformPoint(Corner(mb, i)) - transform.position), ref min, ref max);
+                continue;
+            }
+            Bounds lb = r is SkinnedMeshRenderer skinned ? skinned.localBounds : r.localBounds;
+            Vector3 wmin = Vector3.positiveInfinity, wmax = Vector3.negativeInfinity;
+            for (int i = 0; i < 8; i++) Grow(r.transform.TransformPoint(Corner(lb, i)), ref wmin, ref wmax);
+            var world = new Bounds();
+            world.SetMinMax(wmin, wmax);
+            for (int i = 0; i < 8; i++) Grow(unturn * (Corner(world, i) - transform.position), ref min, ref max);
+        }
+        if (float.IsInfinity(min.x)) return new Bounds(Vector3.zero, Vector3.one * .01f);
+        var box = new Bounds();
+        box.SetMinMax(min, max);
+        return box;
+    }
+
+    private static Vector3 Corner(Bounds b, int i) =>
+        b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
+
+    private static void Grow(Vector3 p, ref Vector3 min, ref Vector3 max)
+    {
+        min = Vector3.Min(min, p);
+        max = Vector3.Max(max, p);
+    }
+
+    private static Bounds AsBuilt(Mesh mesh)
+    {
+        if (mesh.blendShapeCount == 0 || !mesh.isReadable) return mesh.bounds;
+        Vector3[] v = mesh.vertices;
+        if (v.Length == 0) return mesh.bounds;
+        var b = new Bounds(v[0], Vector3.zero);
+        for (int i = 1; i < v.Length; i++) b.Encapsulate(v[i]);
+        return b;
+    }
+
     /// <summary>The old tinted stand-ins (one of Unity's primitives) stay on their rail; every modelled tool is held.</summary>
     public bool IsStandIn => legacyTint;
 
@@ -176,6 +358,15 @@ public class ToolPickup : MonoBehaviour
         {
             transform.localScale = on ? baseScale * 1.25f : baseScale;
             if (rend != null) rend.material.color = on ? Color.Lerp(tint, Color.white, 0.5f) : tint;
+        }
+        // Going down, the mirror comes off before the colliders come back on. His playtest of 1 Nov 2026 (the console, 04:34 and
+        // 21:14; E1's B13): "BoxCollider does not support negative scale or size" on Tool_Cloth and Tool_Brush. In the hand the
+        // cloth and the brush are mirrored on a reversed stroke (a negative x scale, HoldAt), and their colliders were switched
+        // on while they still were; GoHome undid the mirror a step later. Only the signs change here: GoHome sets its size.
+        if (!on && was && !legacyTint)
+        {
+            Vector3 s = transform.localScale;
+            if (s.x < 0f || s.y < 0f || s.z < 0f) transform.localScale = new Vector3(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z));
         }
         // In the hand its colliders are off: the cursor's ray must reach the part under the tip, not the tool over it. On the
         // rest they're on, so it can be picked again.
@@ -226,6 +417,7 @@ public class ToolPickup : MonoBehaviour
         if (!legacyTint) transform.localScale = baseScale;
         spin = 0f;
         mirror = 1f;
+        if (lookPending) RefreshLook();   // an upgrade's look that changed while it was away (the header)
     }
 
     // ---------- in the hand ----------

@@ -66,19 +66,29 @@ public class ItemInteractable : Interactable
         : !HandFree ? "Hands full"
         : OnBench && Fixed ? "Pick up (Fixed)" : "Pick up";
 
-    /// <summary>"Work on your thrift watch" (24 Oct 2026).</summary>
+    /// <summary>
+    /// The words are a reason, not an action (1 Nov 2026): the find with someone waiting at the counter (it would give way at
+    /// once: ThriftShelf), or "Hands full" for a thing that wants a free hand.
+    /// </summary>
+    public override bool PromptIsReason => IsFind ? ThriftShelf.CustomerWaiting != null
+        : !(job is DrinkJob cup && !cup.IsEmpty) && !HandFree;
+
+    /// <summary>"Work on your thrift watch" (24 Oct 2026); with someone waiting at the counter, why not (1 Nov 2026, N170).</summary>
     static string WorkOnFindWords(JobBase find)
     {
+        CustomerBrain waiting = ThriftShelf.CustomerWaiting;
+        if (waiting != null) return ThriftShelf.WaitingWords(waiting);
         SideProject marker = SideProject.Of(find);
         return "Work on " + (marker != null ? marker.YourThing.Replace("Your", "your") : "your thrift find");
     }
 
     public override void Interact(PlayerInteractor player)
     {
-        // 24 Oct 2026 (Days): a find is never carried: E on it works on it, in either view.
+        // 24 Oct 2026 (Days): a find is never carried: E on it works on it, in either view. 1 Nov 2026 (N170): not while someone
+        // waits at the counter (the close-up would open for a frame and give way; WorkOn refuses it too).
         if (IsFind)
         {
-            if (OnBench && !Fixed) player.WorkOn(this);
+            if (OnBench && !Fixed && ThriftShelf.CustomerWaiting == null) player.WorkOn(this);
             return;
         }
 

@@ -7,6 +7,22 @@ using UnityEngine.Rendering;
 using UnityEngine.InputSystem;
 
 // A diagnostic projection belonging to one device. The run persists when its view closes.
+//
+// HIS PLAYTEST OF 1 NOV 2026 (N170 at 40:48, "I can't work on it. Alright, that's a bug."; N176 at 42:25, "Alright, I guess
+// frozen boot sequences don't work."; E1's B1, the verifier's r4216). The board stood 0.6 m in front of the camera, but the
+// close-up's camera stands 0.445-0.496 m from the mat (each device's benchLayout.cameraDistance), so the board sat about 11 cm
+// under the bench top: it floated over the café while the camera flew in, and the mat and the tools drew over it once the
+// camera landed. Every circuit job was blocked. Now:
+//   * it stands BoardShare (70 %) of the way from the camera to the nearest thing behind it on screen (the mat's top, or
+//     anything solid standing on it), never past it, and never farther than the 0.6 m it stood at before. Its size is worked
+//     out from its depth, so on screen it is the same board at any depth, and the tiles' hover (TileAtScreenPoint, on the
+//     board's own plane) and its box on screen (ContainsBoardPoint) still line up with what is drawn;
+//   * it and its card are drawn only while the close-up is the live view and has landed (ItemInspector.CloseUpLive): never
+//     over the café during the fly-in, never for a frame over first person when the close-up opens and is shut at once
+//     (r4056 k0193, k0211). The charge waits for it, so it never moves while the board can't be seen; with the game in the
+//     background the board stays drawn and the charge waits;
+//   * the card gives no verdict before the charge has checked a tile: "Repair result: Rejected" and "Verified 0 / 7" stood
+//     on it before he had done anything (F2416 at 40:50, F2502 at 42:18). They come with the first check.
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(1000)]
 public sealed class CircuitPuzzle : MonoBehaviour
@@ -57,6 +73,32 @@ public sealed class CircuitPuzzle : MonoBehaviour
     private bool boostRequiresRelease = true;
     public bool IsBoosting { get; private set; }
 
+    /// <summary>The board stands this share of the way from the camera to the nearest thing behind it (1 Nov: the header).</summary>
+    public const float BoardShare = .7f;
+    // Never farther than it stood before 1 Nov (where nothing is nearer it stands where it did), its front (the marker and the
+    // numbers stand about 2 % of its depth proud of it) always past the near clip, and the lines that look for what is behind
+    // it this long. Its middle on screen (viewport), as it always was.
+    private const float FarthestDepth = .6f, NearClipMargin = .05f, SightReach = 3f;
+    private const float BoardMiddleX = .5f, BoardMiddleY = .58f;
+    private static readonly RaycastHit[] behind = new RaycastHit[16];
+
+    // ---------- what the labs read (1 Nov; Bench 10, the circuit board on screen) ----------
+    /// <summary>The board and its card are drawn now (the close-up is the live view, landed).</summary>
+    public bool BoardShowing => visible;
+    /// <summary>The board (null until it was first shown): the labs measure its depth and find its tiles.</summary>
+    public Transform Board => panel;
+    /// <summary>The board's box on screen, pixels from the bottom left, as last placed.</summary>
+    public Rect BoardOnScreen => boardScreenRect;
+    /// <summary>How far in front of the camera the board stands (along its forward, metres), as last placed.</summary>
+    public float BoardDepthNow { get; private set; }
+    /// <summary>The nearest thing behind the board it was placed from (metres along the camera's forward; infinity: none).</summary>
+    public float NearestBehindBoard { get; private set; } = float.PositiveInfinity;
+    /// <summary>Frames the board has been drawn, all told (a close-up opened and shut at once must add none).</summary>
+    public int FramesDrawn { get; private set; }
+    /// <summary>The card's verdict and its count as shown ("" until the charge has checked a tile).</summary>
+    public string ResultShown => resultLabel != null ? resultLabel.text : "";
+    public string VerifiedShown => progressLabel != null ? progressLabel.text : "";
+
     public CircuitRun Run { get { EnsureInitialized(); return run; } }
     public int TotalTasks => Run.Count;
     public int RemainingTasks => Run.RemainingTasks;
@@ -84,16 +126,20 @@ public sealed class CircuitPuzzle : MonoBehaviour
     {
         if (inspector == null) inspector = FindAnyObjectByType<ItemInspector>();
         if (viewCamera == null) viewCamera = Camera.main;
-        bool watching = IsBeingInspected && viewCamera != null && Application.isFocused;
-        if (watching && panel == null) BuildView();
-        watching &= panel != null && hud != null;
-        SetVisible(watching);
-        if (!watching) return;
+        // Drawn only while the close-up is the live view and has landed (1 Nov: the header).
+        bool shown = IsBeingInspected && viewCamera != null && inspector.CloseUpLive;
+        if (shown && panel == null) BuildView();
+        shown &= panel != null && hud != null;
+        SetVisible(shown);
+        if (!shown) return;
+        FramesDrawn++;
         PlaceProjection();
+        // The charge runs, and the keys count, only with the game in front (as before); in the background it waits, drawn.
+        bool focused = Application.isFocused;
         // Space, or LT held on a controller. Y retries a blocked signal.
         UpdateBoost(BoostHeld);
-        if (run.Halted && PadInput.Pressed(PadButton.North)) RetryFromButton();
-        run.Tick(Time.deltaTime, true, IsBoosting ? fastForwardMultiplier : 1f);
+        if (focused && run.Halted && PadInput.Pressed(PadButton.North)) RetryFromButton();
+        run.Tick(Time.deltaTime, focused, IsBoosting ? fastForwardMultiplier : 1f);
         // The charge moving on, stopping at a bad joint, or getting through (before Refresh notes the change).
         if (lastReached >= 0 && run.Reached > lastReached) Sfx.Play(run.Finished ? "circuit.done" : "circuit.step", transform.position);
         if (run.Halted && !lastHalted) Sfx.Play("circuit.fizzle", transform.position);
@@ -226,19 +272,69 @@ public sealed class CircuitPuzzle : MonoBehaviour
         return new Vector3(cell.X - (gridWidth - 1) * 0.5f, cell.Y - (gridHeight - 1) * 0.5f, 0f);
     }
 
-    // Camera-facing projection, independent of the device's imported scale and rotation.
+    // Camera-facing projection, independent of the device's imported scale and rotation. Its depth: between the camera and
+    // the nearest thing behind it (1 Nov: the header); its size follows its depth, so on screen it is the same at any depth.
     private void PlaceProjection()
     {
-        float depth = Mathf.Max(viewCamera.nearClipPlane + 0.25f, 0.6f);
+        float depth = BoardDepth();
         float worldHeight = viewCamera.orthographic ? viewCamera.orthographicSize * 2f
             : 2f * depth * Mathf.Tan(viewCamera.fieldOfView * Mathf.Deg2Rad * 0.5f);
         float tileScale = Mathf.Min(worldHeight * viewportHeight / (gridHeight + 0.8f),
             worldHeight * viewCamera.aspect * 0.62f / (gridWidth + 1.8f));
-        panel.SetPositionAndRotation(viewCamera.ViewportToWorldPoint(new Vector3(0.5f, 0.58f, depth)), viewCamera.transform.rotation);
+        panel.SetPositionAndRotation(viewCamera.ViewportToWorldPoint(new Vector3(BoardMiddleX, BoardMiddleY, depth)), viewCamera.transform.rotation);
         panel.localScale = Vector3.one * tileScale;
         Vector3 lo = viewCamera.WorldToScreenPoint(panel.TransformPoint(new Vector3(-(gridWidth + 1.8f) / 2f, -(gridHeight + 0.8f) / 2f, 0f)));
         Vector3 hi = viewCamera.WorldToScreenPoint(panel.TransformPoint(new Vector3((gridWidth + 1.8f) / 2f, (gridHeight + 0.8f) / 2f, 0f)));
         boardScreenRect = Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y);
+    }
+
+    // BoardShare of the way to the nearest thing behind the board, never farther than it stood before, never into the near clip.
+    private float BoardDepth()
+    {
+        float nearest = NearestBehind();
+        float depth = Mathf.Min(FarthestDepth, nearest * BoardShare);
+        depth = Mathf.Max(depth, viewCamera.nearClipPlane + NearClipMargin);
+        NearestBehindBoard = nearest;
+        BoardDepthNow = depth;
+        return depth;
+    }
+
+    // The nearest thing behind the board on screen, as a depth along the camera's forward: the mat's top (BenchStage) where the
+    // lines through the board's corners, edges and middle meet it, and anything solid those lines meet first (the device, a
+    // tool, the tray; the board's own tiles left out). Infinity when nothing is there. The mat's top is a plane, so its nearest
+    // point under the board is one of its corners; the edges and the middle are for things standing on it.
+    private float NearestBehind()
+    {
+        Vector2 half = BoardHalfViewport();
+        Vector3 eye = viewCamera.transform.position, forward = viewCamera.transform.forward;
+        BenchStage stage = BenchStage.Instance;
+        bool onMat = stage != null;
+        Plane matTop = onMat ? new Plane(stage.MatUp, stage.MatToWorld(Vector2.zero, BenchStage.MatTop)) : default;
+        float nearest = float.PositiveInfinity;
+        for (int i = -1; i <= 1; i++)
+            for (int j = -1; j <= 1; j++)
+            {
+                Ray ray = viewCamera.ViewportPointToRay(new Vector3(BoardMiddleX + i * half.x, BoardMiddleY + j * half.y, 0f));
+                if (onMat && matTop.Raycast(ray, out float enter))
+                    nearest = Mathf.Min(nearest, Vector3.Dot(ray.GetPoint(enter) - eye, forward));
+                int hits = Physics.RaycastNonAlloc(ray, behind, SightReach, ~0, QueryTriggerInteraction.Ignore);
+                for (int h = 0; h < hits; h++)
+                {
+                    Collider solid = behind[h].collider;
+                    if (solid == null || panel != null && solid.transform.IsChildOf(panel)) continue;
+                    nearest = Mathf.Min(nearest, Vector3.Dot(behind[h].point - eye, forward));
+                }
+            }
+        return nearest;
+    }
+
+    // Half the board's size on screen, as shares of the screen's width and height: PlaceProjection's sums without the depth
+    // (its size follows its depth, so this is the same at any depth).
+    private Vector2 BoardHalfViewport()
+    {
+        float aspect = Mathf.Max(.01f, viewCamera.aspect);
+        float tile = Mathf.Min(viewportHeight / (gridHeight + 0.8f), aspect * 0.62f / (gridWidth + 1.8f));
+        return new Vector2(tile * (gridWidth + 1.8f) * .5f / aspect, tile * (gridHeight + 0.8f) * .5f);
     }
 
     private Renderer MakeBlock(Transform parent, Vector3 pos, Vector3 size, Color color)
@@ -390,13 +486,16 @@ public sealed class CircuitPuzzle : MonoBehaviour
             : run.RouteClear ? $"Wires all connected. Hold {BoostKey} to speed up the charge."
             : run.Reached < run.BestReached ? "Rechecking locked wires. Prepare the next connection."
             : $"Aim at a wire and press {ControlHints.Use} to connect the white ports.";
-        progressLabel.text = $"Verified {run.BestReached} / {run.Count}";
+        // No verdict before the charge has checked a tile (1 Nov: the header): "Repair result: Rejected" and "Verified 0 / 7"
+        // stood on the card before he had done anything. A tile let through, a stop at a bad joint, or a retry is a check.
+        bool checkedOnce = run.BestReached > 0 || run.Halted || run.Retries > 0;
+        progressLabel.text = checkedOnce ? $"Verified {run.BestReached} / {run.Count}" : "";
         boostLabel.text = run.Finished || run.Halted ? ""
             : IsBoosting ? $"{BoostKey}  Fast-forwarding"
             : boostRequiresRelease && BoostHeld
                 ? $"Release {BoostKey}, then hold to speed up" : $"Hold {BoostKey} to speed up the pulse";
         boostLabel.color = IsBoosting ? UiSkin.Gold : UiSkin.BandFaint;
-        resultLabel.text = $"Repair result: {job.Grade}";
+        resultLabel.text = checkedOnce && job != null ? $"Repair result: {job.Grade}" : "";
         progressFill.anchorMax = new Vector2((float)run.BestReached / run.Count, 1);
         hudRect.sizeDelta = new Vector2(760, run.Halted ? 208 : 148);
         retry.gameObject.SetActive(run.Halted);

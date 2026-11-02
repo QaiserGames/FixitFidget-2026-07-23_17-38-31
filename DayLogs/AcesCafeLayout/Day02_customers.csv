@@ -1,6 +1,6 @@
 ﻿name,regular,character,kind,subject,fault,fault_family,drink_wish,arrived_s,left_s,in_shop_s,service_s,accepted,served,outcome,grade,patience_at_exit,wait_kind,base_pay,tip,story_lines,focus_requested,remembered_focus,story_episode,camera_grade,photo_variant,review
-"Grace",yes,"Grace","Repair","reunion film camera","Jammed Shutter","Mechanical","Latte",3.4,172.9,169.5,126.8,yes,yes,"Served","Perfect",0.3,"Seat",81,27,0,no,no,"grace_reunion_camera_v1","Perfect",,"Loved it"
-"Nina",no,"Sentimental","Drink","Americano",,,,227.2,297.6,70.4,,no,no,"StormedOutInQueue",,0.0,,0,0,0,no,no,,,,"Let down"
-"Deshawn",no,"Chatty","Repair","Phone","Gunked Up, Won't Charge","Cleaning","Latte",99.5,321.0,221.5,174.2,yes,yes,"Served","Perfect",0.3,"Seat",62,17,0,no,no,,,,"Loved it"
-"Ingrid",no,"Cheerful","Drink","Tea",,,,350.1,439.8,89.7,58.2,yes,yes,"Served",,0.7,"Seat",3,1,0,no,no,,,,"Loved it"
-"Priya",no,"Sentimental","Drink","Tea",,,,381.0,458.2,77.1,26.6,yes,yes,"Served",,1.0,"Seat",3,2,0,no,no,,,,"Loved it"
+"Grace",yes,"Grace","Repair","reunion film camera","Jammed Shutter","Mechanical","Latte",3.6,127.4,123.8,68.7,yes,yes,"Served","Perfect",0.9,"Seat",81,52,0,no,yes,"grace_reunion_camera_v1","Perfect",,"Loved it"
+"Saamin",no,"Cheerful","Repair","Pocket Watch","Debris Inside, Won't Tell Time","Cleaning","Americano",100.8,258.0,157.2,126.1,yes,yes,"Served","Perfect",0.5,"Seat",98,39,0,no,no,,,,"Loved it"
+"Ingrid",no,"Sentimental","Drink","Hot Chocolate",,,,158.9,263.8,104.8,31.4,yes,yes,"Served",,1.0,"Seat",5,3,0,no,no,,,,"Loved it"
+"Omar",no,"Sentimental","Drink","Americano",,,,292.7,344.2,51.6,28.9,yes,yes,"Served",,1.0,"Seat",4,3,0,no,no,,,,"Loved it"
+"Yuki",no,"Cheerful","Drink","Coffee",,,,325.4,359.4,34.0,19.9,yes,yes,"Served",,1.0,"Seat",3,2,0,no,no,,,,"Loved it"

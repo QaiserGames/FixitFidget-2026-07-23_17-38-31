@@ -205,6 +205,20 @@ public sealed class PausePhone : MonoBehaviour
         if (events != null && target != null && target.gameObject.activeInHierarchy) events.SetSelectedGameObject(target.gameObject);
     }
 
+    // ------------------------------------------------------------------ the money line (2 Nov 2026, Round 2)
+    //
+    // One money object, one meaning (the plan's Theme 6, on his decision page of 1 Nov). The jar read $201 at night and $0 the
+    // next morning (F0858, F1060), and the phone by day said a third thing: "$X earned so far today" big, and "In the till" as
+    // a small row lower down. The HUD's jar is the till always now, with "today +$X" small under it (HudMoney), and the phone
+    // says the same in the same order: the till big, "today +$X" under it, no second till row. The card is drawn by the recap
+    // phone (RecapPhone.LiveCard, builder P's file this round): these are its words, so the HUD and the phone can't drift apart.
+
+    /// <summary>The till, as the phone by day shows it big ("$241"): the HUD's figure.</summary>
+    public static string TillFigure => "$" + (ShopEconomy.Instance != null ? Mathf.Max(0, ShopEconomy.Instance.Money) : 0);
+
+    /// <summary>Under it, the HUD's own words for today's takings ("today +$12").</summary>
+    public static string TodayLine => HudMoney.TodayWords(DayClock.Instance != null ? DayClock.Instance.Earned : 0);
+
     public string Describe() =>
         $"Pause phone: {(open ? "up" : "away")}, came up {Opened} time(s); {(phone != null ? phone.Describe() : "not built")} {GameSettings.Describe()}";
 }

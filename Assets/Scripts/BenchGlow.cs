@@ -48,21 +48,48 @@ using UnityEngine.UI;
 // it still shows from the overhead, where the whole mat is a few pixels. Both breathe with the guide. It goes the moment the
 // device is set down or the close-up opens.
 //
+// THE MARK AT SCREEN SIZE (2 Nov 2026; his playtest of 1 Nov: "I have no idea what I'm trying to lift up" (N145, 12 s over the
+// watch with the tweezers), "the highlighting needs to be more apparent. Like, on the brush, it's good. On other tools, it's
+// not so good" (N142), "the screw, like the highlight needs to come out a little bit more" (N087), 17 s hunting the fresh
+// shutter mechanism on its pad (observer A, 19:17); his decision D5: one mark on the thing, "the current step's target glows
+// steadily until that step is done"). The hull outline cracks on the hero models (their meshes aren't readable: E1 B9) and a
+// 4 px line round a 4 mm mainspring is nothing, so every target of the current step now wears a RING ON THE SCREEN as well as
+// its outline: its projected size plus RingPad, never under RingMin (24 px) and never over RingLargest (72): a screw, a spot,
+// the mainspring, the fresh part on its pad get a ring round them; a cover or a tool in its stand, too big to circle, gets a
+// ring of RingLargest at its middle (a beacon: "this one") over the outline. The stroke is 4 px of amber over 2.5 of ink. It
+// stays until the step is done, breathing; the Help press pulses it (BenchCards.HelpPulseAt) the way being stuck does. The
+// seat ring of 19 Oct is that beacon now (SeatRinged still says so).
+//
+// DASHED ONLY WITH THE WORDS (2 Nov 2026; N132-N133: "every time I press help, what's happening on that glass? ... these dotted
+// lines", a dashed line on the new-screen pad, and nothing said why; E1 N6). A target is drawn dashed only when it lies on the
+// far side of the device from the camera (underneath), and then the words "Underneath: flip it" stand beside its ring
+// (UnderneathWords). A target merely behind the tool or a pad's wall is drawn whole, where it is.
+//
+// THE HELP PRESS (2 Nov 2026, D5 "nothing else bounces"): "what's left" lights the CURRENT step's things (BenchWork.Flash
+// flashes its spots), not every spot of every step; with every step ticked and the job unfinished, everything left, as before.
+//
 // Made while playing, on a canvas of its own under the cards (15 < 20). Nothing is saved; nothing is allocated per frame once
 // the targets' renderers are known (lists and rings are kept and reused). Timed on UiClock, a pure function of the time, so
-// 15 fps breathes as 60 does.
+// 15 fps breathes as 60 does. The put-down ring on the screen (19 Oct) is the guide's one mark now (GuideMark draws it at the
+// put-down point); the mark on the mat itself stays this file's (the destination lights in the world).
 // ---------------------------------------------------------------------------
 public sealed class BenchGlow : MonoBehaviour
 {
     const int SortingOrder = 15;
     const float Breath = 1f, WaitAfterTick = .3f, KindsEvery = .5f, SeenEvery = .1f;
-    const float RingStroke = 3f, RingInner = 2f, RingPad = 10f, RingMin = 14f, RingBreathe = 3f, RingSmallest = 22f;
+    // 2 Nov 2026: the ring 4 px of amber over 2.5 of ink (3 over 2), at least 24 px (14) and at most RingLargest; a target
+    // bigger than that on the screen gets the beacon of RingLargest at its middle.
+    const float RingStroke = 4f, RingInner = 2.5f, RingPad = 10f, RingMin = 24f, RingBreathe = 3f, RingSmallest = 22f;
+    public const float RingLargest = 72f;
     const float PulseSeconds = .5f, PulseWidth = 2.2f, BreathWidth = 2f, RingAlphaLow = .7f;
+    /// <summary>The words beside a dashed ring (2 Nov 2026): the target lies underneath; the words' size and their gap from the ring.</summary>
+    public const string UnderneathWords = "Underneath: flip it";
+    const float UnderneathSize = 24f, UnderneathGap = 8f, UnderneathPadX = 12f, UnderneathPadY = 6f;
+    /// <summary>A target this far (metres) past the device's middle, away from the camera, lies underneath.</summary>
+    const float UnderneathPast = .004f;
     const float FadeFrom = .5f, WaveFrom = .1f, WaveSeconds = .5f, SecondWave = .5f, NothingLeftSeconds = .4f;
     /// <summary>The seat ring round a tool on the rest: its box on screen + this (1080p px).</summary>
     const float SeatPad = 12f;
-    /// <summary>The put-down ring: at least this radius on the screen (the overhead draws the whole mat at 20-odd px).</summary>
-    const float PutDownRingMin = 26f;
     /// <summary>The put-down mark on the mat: the device's footprint grown by this (metres), the ink band and the amber band.</summary>
     const float PutDownMargin = .02f, PutDownInk = .004f, PutDownAmber = .007f, PutDownBreathe = .003f, PutDownLift = .0008f;
 
@@ -76,8 +103,23 @@ public sealed class BenchGlow : MonoBehaviour
     public static IReadOnlyList<Component> Glowing => Instance != null ? Instance.glowing : null;
     /// <summary>Whether <paramref name="thing"/> (or the thing it is part of) glows now.</summary>
     public static bool IsGlowing(Component thing) => Instance != null && thing != null && Instance.glowing.Contains(thing);
-    /// <summary>How many of the glows are drawn dashed (hidden behind something) now.</summary>
+    /// <summary>How many of the glows are drawn dashed (underneath: on the face turned away) now.</summary>
     public static int DashedCount => Instance != null ? Instance.dashed : 0;
+    /// <summary>"Underneath: flip it" stands beside a dashed ring now (2 Nov 2026: never a dash without the words).</summary>
+    public static bool UnderneathShowing => Instance != null && Instance.underneath != null && Instance.underneath.gameObject.activeSelf;
+    /// <summary>How many rings are on the screen now (the step's targets, the tool's beacon, the Help press's; the put-down ring is the guide's).</summary>
+    public static int RingsShowing => Instance != null ? Instance.ringsUsed : 0;
+    /// <summary>Whether <paramref name="thing"/> has a ring on the screen now, and where (screen pixels, its middle) and how big (its radius).</summary>
+    public static bool TryGetRing(Component thing, out Vector2 centre, out float radius)
+    {
+        centre = default;
+        radius = 0f;
+        if (Instance == null || thing == null || !Instance.ringOf.TryGetValue(thing, out BenchRing ring) || ring == null || !ring.gameObject.activeSelf) return false;
+        float scale = Instance.canvas != null && Instance.canvas.scaleFactor > 0f ? Instance.canvas.scaleFactor : 1f;
+        centre = ring.rectTransform.anchoredPosition * scale;
+        radius = ring.Radius * scale;
+        return true;
+    }
     /// <summary>The tool glowing in its stand (the step's tool, not yet in hand), or null.</summary>
     public static ToolPickup GlowingTool => Instance != null ? Instance.tool : null;
     /// <summary>The tool on the rest has its seat ringed on the screen too (19 Oct).</summary>
@@ -91,6 +133,8 @@ public sealed class BenchGlow : MonoBehaviour
     /// <summary>The device's place on the mat is marked for a carried device (19 Oct), and where (the mark's middle, world).</summary>
     public static bool PutDownShowing => Instance != null && Instance.putDownShown;
     public static Vector3 PutDownPoint => Instance != null ? Instance.putDownAt : Vector3.zero;
+    /// <summary>The mark's half-diagonal on the mat (metres): the guide's ring takes its size from it (2 Nov 2026).</summary>
+    public static float PutDownRadius => Instance != null ? Instance.putDownHalf : .1f;
     /// <summary>The guide's two tones now, as drawn this frame (labs: the inner ink, the outer amber).</summary>
     public static Color GuideInnerNow => Instance != null ? Instance.innerNow : BenchOutline.GuideInk;
     public static Color GuideOuterNow => Instance != null ? Instance.outerNow : BenchOutline.Guide;
@@ -130,6 +174,11 @@ public sealed class BenchGlow : MonoBehaviour
     readonly List<GameObject> hullsNow = new(), hullsShown = new();
     readonly List<BenchRing> rings = new();
     int ringsUsed;
+    // 2 Nov 2026: which ring is whose this frame (labs), and the words beside a dashed ring.
+    readonly Dictionary<Component, BenchRing> ringOf = new();
+    RectTransform underneath;
+    TMPro.TextMeshProUGUI underneathText;
+    Vector3 deviceMiddle;
 
     readonly List<BenchWork.Item> work = new();
     readonly Dictionary<Component, BenchWork.Kind> kinds = new();
@@ -143,10 +192,10 @@ public sealed class BenchGlow : MonoBehaviour
     readonly List<FlashItem> flashItems = new();
 
     // The put-down mark (the carried device's place on the mat): its own ring on the screen and its mark in the world.
-    BenchRing putDownRing;
     MatMark putDownMark;
     bool putDownShown;
     Vector3 putDownAt;
+    float putDownHalf = .1f;
 
     void Awake() => Instance = this;
 
@@ -179,8 +228,14 @@ public sealed class BenchGlow : MonoBehaviour
         flashFor = Mathf.Max(.5f, seconds);
         flashItems.Clear();
         BenchWork.WorkLeft(flashed, work);
+        // 2 Nov 2026 (D5): the current step's things only; everything left when no step is current ("look it over").
+        RepairChecklist.Step current = BenchCards.CurrentStep;
         foreach (BenchWork.Item item in work)
-            if (item.target != null) flashItems.Add(new FlashItem { target = item.target, kind = item.kind, hidden = item.hidden });
+        {
+            if (item.target == null) continue;
+            if (current != null && (current.targets == null || !current.targets.Contains(item.target))) continue;
+            flashItems.Add(new FlashItem { target = item.target, kind = item.kind, hidden = item.hidden });
+        }
         nothingLeftAt = flashItems.Count == 0 ? now : -10f;
     }
 
@@ -209,27 +264,37 @@ public sealed class BenchGlow : MonoBehaviour
 
         glowing.Clear();
         hullsNow.Clear();
+        ringOf.Clear();
         ringsUsed = 0;
         dashed = 0;
         tool = null;
         deviceGlow = false;
         seatRinged = false;
+        underneathWanted = false;
 
         if (now - kindsAt >= KindsEvery) Kinds(focused, now);
 
+        // FIX 2 (2 Nov 2026; Bench 3 on his Mac, 16.6 s: "the screwdriver on the rest: wears a ring on the screen (no ring)", then
+        // 2 s later it did). The first repair's own "what's left" fires by itself 12 s with no progress (BenchCards.Stuck, T17),
+        // and for its 1.5 s the flash was drawn INSTEAD of the steady mark: the tool's beacon blinked out. D5: the mark stays
+        // until the step is done. So the steady mark is drawn whenever the step is on, and the flash (and the "nothing left"
+        // white) over it.
         bool flashing = flashJob == focused && now - flashAt < flashFor;
+        if (on) Guide(inspector, focused, now);
         if (flashing) WhatsLeft(focused, now);
         else if (now - nothingLeftAt < NothingLeftSeconds) NothingLeft(focused, now);
-        else if (on) Guide(inspector, focused, now);
 
-        // Outlines lit last frame and not this one go out; rings past the ones used are hidden.
+        // Outlines lit last frame and not this one go out; rings past the ones used are hidden; the words beside a dashed ring.
         foreach (GameObject go in hullsShown)
             if (go != null && !hullsNow.Contains(go)) BenchOutline.Glow(go, false, BenchOutline.Guide, 1f, false);
         hullsShown.Clear();
         hullsShown.AddRange(hullsNow);
         for (int i = ringsUsed; i < rings.Count; i++)
             if (rings[i].gameObject.activeSelf) rings[i].gameObject.SetActive(false);
+        if (underneath != null && underneath.gameObject.activeSelf != underneathWanted) underneath.gameObject.SetActive(underneathWanted);
     }
+
+    bool underneathWanted;
 
     // The guide's breath this frame: the amber brightening toward its soft end once a second, the outer line widening a
     // little with it. The ink inside never changes.
@@ -264,7 +329,10 @@ public sealed class BenchGlow : MonoBehaviour
         foreach (GameObject go in hullsShown) if (go != null) BenchOutline.Glow(go, false, BenchOutline.Guide, 1f, false);
         hullsShown.Clear();
         foreach (BenchRing ring in rings) if (ring != null && ring.gameObject.activeSelf) ring.gameObject.SetActive(false);
+        if (underneath != null && underneath.gameObject.activeSelf) underneath.gameObject.SetActive(false);
         glowing.Clear();
+        ringOf.Clear();
+        ringsUsed = 0;
         tool = null;
         deviceGlow = false;
         seatRinged = false;
@@ -277,6 +345,8 @@ public sealed class BenchGlow : MonoBehaviour
     {
         kindsAt = now;
         kinds.Clear();
+        // The device's middle, for "underneath" (2 Nov): it turns about its middle, so twice a second is enough (no allocation a frame).
+        deviceMiddle = DeviceBounds.Centre(focused.gameObject);
         BenchWork.WorkLeft(focused, work);
         foreach (BenchWork.Item item in work)
             if (item.target != null) kinds[item.target] = item.kind;
@@ -289,11 +359,11 @@ public sealed class BenchGlow : MonoBehaviour
         RepairChecklist.Step step = BenchCards.CurrentStep;
         if (step == null || now - BenchCards.StepSince < WaitAfterTick) return;
 
-        // The breath (once a second) and the stuck pulse (one, 0.5 s, 2.2x and white to amber).
+        // The breath (once a second) and the pulse (one, 0.5 s, 2.2x and white to amber): stuck 12 s, or the Help press (2 Nov).
         Color inner = innerNow, outer = outerNow;
         float outerWidth = breathWidth;
         float ringAlpha = breathRingAlpha, ringGrow = breathRingGrow, stroke = RingStroke;
-        float pulse = (now - BenchCards.StuckPulseAt) / PulseSeconds;
+        float pulse = (now - Mathf.Max(BenchCards.StuckPulseAt, BenchCards.HelpPulseAt)) / PulseSeconds;
         if (pulse >= 0f && pulse < 1f)
         {
             outer = Color.Lerp(Color.white, outer, pulse);
@@ -310,8 +380,9 @@ public sealed class BenchGlow : MonoBehaviour
             return;
         }
 
-        // The step's tool, until it is in hand (on a pad, whichever LB / RB has picked is in hand): the tool itself, and its
-        // seat on the rest ringed on the screen, so a tray's walls can't hide it (19 Oct).
+        // The step's tool, until it is in hand (on a pad, whichever LB / RB has picked is in hand): the tool itself outlined,
+        // and the beacon at its middle on the screen, so a tray's walls can't hide it (19 Oct; 2 Nov: the beacon, not a ring
+        // round its whole length).
         if (step.tool != ToolType.Hand && inspector.CurrentTool != step.tool)
         {
             tool = ToolFor(step.tool, focused);
@@ -328,21 +399,82 @@ public sealed class BenchGlow : MonoBehaviour
         foreach (Component target in step.targets)
         {
             if (target == null || !target.gameObject.activeInHierarchy) continue;
-            bool hidden = Hidden(inspector, target, now);
+            // Dashed only underneath (the face turned away), with the words; behind the tool or a wall it is drawn whole (2 Nov).
+            bool hidden = Hidden(inspector, target, now) && Underneath(target);
+            // The cursor's white hover, or a hold under way, stands in for the ring on its own target: only when the cursor is
+            // really on the thing. FIX 2 (2 Nov 2026; Bench 3 on his Mac, 28.4 s: "the fresh screen on its pad: wears a ring on
+            // the screen (no ring)"): the cursor over the EMPTY SEAT hovers the fresh part by its alias (ItemInspector: a press
+            // on the seat acts on the part on its pad), and the pointer's line went onto the part on the pad, so the ring stood
+            // aside with the cursor nowhere near it: the very moment he hunted the seat for the part (N079, 17 s). The ring
+            // stands aside only while the cursor is inside it.
+            bool pointed = (BenchOutline.PointerOn(target.gameObject) || held != null && held.gameObject == target.gameObject) && CursorOn(target);
             if (IsRing(target))
             {
-                // The cursor's white hover, or a hold under way, stands in for the ring on its own target.
-                if (BenchOutline.PointerOn(target.gameObject) || held != null && held.gameObject == target.gameObject) continue;
+                if (pointed) continue;
                 if (!Ring(target, WithAlpha(outer, ringAlpha), WithAlpha(inner, ringAlpha), stroke, ringGrow, hidden)) continue;
-                glowing.Add(target);
-                if (hidden) dashed++;
+                if (!glowing.Contains(target)) glowing.Add(target);
             }
             else
             {
                 Hull(target, target.gameObject, inner, outer, outerWidth, hidden);
-                if (hidden) dashed++;
+                // 2 Nov 2026: a part gets a ring on the screen as well (its outline cracks on the hero models, and a small part's
+                // line is nothing): round it when it is small, the beacon at its middle when it is big.
+                if (!pointed) Ring(target, WithAlpha(outer, ringAlpha), WithAlpha(inner, ringAlpha), stroke, ringGrow, hidden);
             }
+            if (hidden) { dashed++; Underneath(target, hidden); }
         }
+    }
+
+    // The cursor (the mouse, or the pad's cursor) is inside the ring the target would wear: on the thing itself, not on an alias
+    // of it elsewhere (FIX 2, 2 Nov 2026).
+    bool CursorOn(Component target)
+    {
+        if (canvas == null || !Project(target, out Vector2 centre, out float radius)) return true;
+        float scale = canvas.scaleFactor > 0f ? canvas.scaleFactor : 1f;
+        float ring = (Mathf.Clamp(radius + RingPad, RingMin, RingLargest) + RingBreathe + RingStroke) * scale;
+        return (GamePointer.Position - centre * scale).sqrMagnitude <= ring * ring;
+    }
+
+    // The target lies on the far side of the device from the camera (underneath): past the device's middle, away from the camera.
+    bool Underneath(Component target)
+    {
+        if (cam == null || target == null) return false;
+        Vector3 centre = Project(target, out _, out _, out Vector3 world) ? world : BenchInteractable.BoundsCentre(target.transform);
+        return Vector3.Dot(centre - deviceMiddle, cam.transform.forward) > UnderneathPast;
+    }
+
+    // "Underneath: flip it" beside the dashed ring (its right, else its left when that runs off the screen), once a frame.
+    void Underneath(Component target, bool hidden)
+    {
+        if (!hidden || canvas == null || underneathWanted) return;
+        if (!Project(target, out Vector2 centre, out float radius)) return;
+        if (underneath == null) BuildUnderneath();
+        float scale = canvas.scaleFactor > 0f ? canvas.scaleFactor : 1f;
+        float ringRadius = Mathf.Max(RingMin, Mathf.Min(RingLargest, radius + RingPad));
+        Vector2 size = underneath.sizeDelta;
+        float x = centre.x + ringRadius + UnderneathGap;
+        if ((x + size.x) * scale > Screen.width) x = centre.x - ringRadius - UnderneathGap - size.x;
+        float y = Mathf.Clamp(centre.y - size.y * .5f, UnderneathGap, Mathf.Max(UnderneathGap, Screen.height / scale - size.y - UnderneathGap));
+        underneath.anchoredPosition = new Vector2(x, y);
+        underneathWanted = true;
+    }
+
+    void BuildUnderneath()
+    {
+        underneath = new GameObject("Underneath: flip it", typeof(RectTransform)).GetComponent<RectTransform>();
+        underneath.SetParent(root, false);
+        underneath.anchorMin = underneath.anchorMax = Vector2.zero;
+        underneath.pivot = Vector2.zero;
+        UiSkin.Paint(underneath, UiSkin.Band, UiSkin.Radius);
+        underneathText = UiSkin.Text("Words", underneath, UnderneathSize, UiSkin.BandText, TMPro.TextAlignmentOptions.Center, TMPro.FontStyles.Bold);
+        RectTransform t = underneathText.rectTransform;
+        t.anchorMin = Vector2.zero;
+        t.anchorMax = Vector2.one;
+        t.offsetMin = t.offsetMax = Vector2.zero;
+        underneathText.text = UnderneathWords;
+        Vector2 words = underneathText.GetPreferredValues(UnderneathWords, 999f, 999f);
+        underneath.sizeDelta = new Vector2(Mathf.Ceil(words.x) + 2f * UnderneathPadX, Mathf.Ceil(words.y) + 2f * UnderneathPadY);
+        underneath.gameObject.SetActive(false);
     }
 
     static Color WithAlpha(Color colour, float alpha) => new Color(colour.r, colour.g, colour.b, alpha);
@@ -360,26 +492,28 @@ public sealed class BenchGlow : MonoBehaviour
         {
             Component target = item.target;
             if (target == null || !target.gameObject.activeInHierarchy) continue;
-            bool hidden = item.hidden || inspector != null && Hidden(inspector, target, now);
+            // Dashed only underneath, with the words (2 Nov 2026: a dashed line on the new-screen pad meant nothing to him).
+            bool hidden = (item.hidden || inspector != null && Hidden(inspector, target, now)) && Underneath(target);
             switch (item.kind)
             {
                 case BenchWork.Kind.Spot:
                     // Two rings from the spot's edge out to twice its size, the second half a second after the first.
                     Wave(target, t - WaveFrom, hidden);
                     Wave(target, t - WaveFrom - SecondWave, hidden);
-                    glowing.Add(target);
+                    if (!glowing.Contains(target)) glowing.Add(target);
                     break;
                 case BenchWork.Kind.Screw:
                 case BenchWork.Kind.Hole:
-                    if (Ring(target, WithAlpha(BenchOutline.Left, fade), WithAlpha(BenchOutline.GuideInk, fade), RingStroke, 0f, hidden)) glowing.Add(target);
+                    if (Ring(target, WithAlpha(BenchOutline.Left, fade), WithAlpha(BenchOutline.GuideInk, fade), RingStroke, 0f, hidden) && !glowing.Contains(target)) glowing.Add(target);
                     break;
                 default:
                     // An opaque outline can't fade: it thins out instead (the ink line thins with it).
                     Hull(target, target.gameObject, BenchOutline.GuideInk, BenchOutline.Left, Mathf.Max(.1f, BenchOutline.GuideOuterWidth * fade), hidden,
                         Mathf.Max(.05f, BenchOutline.GuideInnerWidth * fade));
+                    Ring(target, WithAlpha(BenchOutline.Left, fade), WithAlpha(BenchOutline.GuideInk, fade), RingStroke, 0f, hidden);
                     break;
             }
-            if (hidden) dashed++;
+            if (hidden) { dashed++; Underneath(target, hidden); }
         }
     }
 
@@ -410,7 +544,7 @@ public sealed class BenchGlow : MonoBehaviour
         if (go == null) return;
         BenchOutline.Glow(go, true, inner, innerWidth, outer, outerWidth, hidden);
         if (!hullsNow.Contains(go)) hullsNow.Add(go);
-        glowing.Add(target);
+        if (!glowing.Contains(target)) glowing.Add(target);   // the flash draws over the steady mark (fix 2): once in the list
     }
 
     // One line (the white flash for "nothing left").
@@ -419,22 +553,25 @@ public sealed class BenchGlow : MonoBehaviour
         if (go == null) return;
         BenchOutline.Glow(go, true, colour, width, hidden);
         if (!hullsNow.Contains(go)) hullsNow.Add(go);
-        glowing.Add(target);
+        if (!glowing.Contains(target)) glowing.Add(target);
     }
 
-    // A two-tone ring round the target's projected size + 10 px (at least 14), grown by `grow` px; false when it isn't on screen.
+    // A two-tone ring round the target's projected size + 10 px (at least 24), grown by `grow` px; a target bigger than
+    // RingLargest gets the beacon of that size at its middle (2 Nov 2026); false when it isn't on screen.
     bool Ring(Component target, Color outer, Color inner, float stroke, float grow, bool dashedRing)
     {
         if (!Project(target, out Vector2 centre, out float radius)) return false;
         BenchRing ring = NextRing();
-        ring.Shape(Mathf.Max(RingMin, radius + RingPad) + grow, stroke, dashedRing, RingInner, inner);
+        ring.Shape(Mathf.Clamp(radius + RingPad, RingMin, RingLargest) + grow, stroke, dashedRing, RingInner, inner);
         ring.color = dashedRing ? new Color(outer.r, outer.g, outer.b, outer.a * .7f) : outer;
         ring.rectTransform.anchoredPosition = centre;
+        ringOf[target] = ring;
         return true;
     }
 
-    // The ring round a tool's seat on the rest: its box as it lies at home, projected, + 12 px; so the cloth's tray walls can't
-    // hide the sign that the cloth is next (19 Oct). False when the seat isn't on screen.
+    // The beacon at a tool's seat on the rest: its box as it lies at home, projected, + 12 px, never over RingLargest (2 Nov
+    // 2026: a ring round the whole tweezers was a ring round half the rest); so the cloth's tray walls can't hide the sign
+    // that the cloth is next (19 Oct). False when the seat isn't on screen.
     bool SeatRing(ToolPickup tool, Color outer, Color inner, float stroke, float grow)
     {
         if (cam == null || canvas == null || tool == null) return false;
@@ -453,9 +590,10 @@ public sealed class BenchGlow : MonoBehaviour
         float scale = canvas.scaleFactor > 0f ? canvas.scaleFactor : 1f;
         if (middle.x < 0f || middle.y < 0f || middle.x > Screen.width || middle.y > Screen.height) return false;
         BenchRing ring = NextRing();
-        ring.Shape(Mathf.Max(RingMin, most / scale + SeatPad) + grow, stroke, false, RingInner, inner);
+        ring.Shape(Mathf.Clamp(most / scale + SeatPad, RingMin, RingLargest) + grow, stroke, false, RingInner, inner);
         ring.color = outer;
         ring.rectTransform.anchoredPosition = new Vector2(middle.x / scale, middle.y / scale);
+        ringOf[tool] = ring;
         return true;
     }
 
@@ -480,10 +618,13 @@ public sealed class BenchGlow : MonoBehaviour
     }
 
     // The target's middle on the canvas and its radius there (canvas units: 1080p pixels), from its own renderers' bounds.
-    bool Project(Component target, out Vector2 centre, out float radius)
+    bool Project(Component target, out Vector2 centre, out float radius) => Project(target, out centre, out radius, out _);
+
+    bool Project(Component target, out Vector2 centre, out float radius, out Vector3 world)
     {
         centre = Vector2.zero;
         radius = 0f;
+        world = target != null ? target.transform.position : Vector3.zero;
         if (cam == null || canvas == null) return false;
         if (!renderers.TryGetValue(target, out List<Renderer> list))
         {
@@ -503,6 +644,7 @@ public sealed class BenchGlow : MonoBehaviour
             if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
         }
         if (!any) b = new Bounds(target.transform.position, Vector3.one * .004f);
+        world = b.center;
         Vector3 middle = cam.WorldToScreenPoint(b.center);
         if (middle.z <= cam.nearClipPlane) return false;
         float most = 0f;
@@ -582,28 +724,8 @@ public sealed class BenchGlow : MonoBehaviour
         putDownMark.Show(centre, turn, halfX, halfZ, PutDownInk, amber, WithAlpha(innerNow, .9f), WithAlpha(outerNow, Mathf.Lerp(.8f, 1f, breath)));
         putDownShown = true;
         putDownAt = centre;
-
-        // The ring on the screen: the mark's own size there, and never under 26 px (from the overhead the mat is tiny).
-        Vector3 s = cam.WorldToScreenPoint(centre);
-        bool onScreen = s.z > cam.nearClipPlane && s.x >= 0f && s.y >= 0f && s.x <= Screen.width && s.y <= Screen.height;
-        if (putDownRing == null) putDownRing = MakeRing("Put-down ring");
-        if (!onScreen)
-        {
-            if (putDownRing.gameObject.activeSelf) putDownRing.gameObject.SetActive(false);
-            return;
-        }
-        float scale = canvas.scaleFactor > 0f ? canvas.scaleFactor : 1f;
-        float most = 0f;
-        for (int i = 0; i < 4; i++)
-        {
-            Vector3 corner = centre + turn * new Vector3((i & 1) == 0 ? -halfX : halfX, 0f, (i & 2) == 0 ? -halfZ : halfZ);
-            Vector3 p = cam.WorldToScreenPoint(corner);
-            if (p.z > 0f) most = Mathf.Max(most, new Vector2(p.x - s.x, p.y - s.y).magnitude / scale);
-        }
-        if (!putDownRing.gameObject.activeSelf) putDownRing.gameObject.SetActive(true);
-        putDownRing.Shape(Mathf.Max(PutDownRingMin, most + RingPad) + breathRingGrow, RingStroke, false, RingInner, WithAlpha(innerNow, breathRingAlpha));
-        putDownRing.color = WithAlpha(outerNow, breathRingAlpha);
-        putDownRing.rectTransform.anchoredPosition = new Vector2(s.x / scale, s.y / scale);
+        putDownHalf = Mathf.Sqrt(halfX * halfX + halfZ * halfZ);
+        // The ring on the screen over it is the guide's one mark now (GuideMark, 2 Nov 2026: DayOneGuideUI points it here).
     }
 
     void PutDownOff()
@@ -611,7 +733,6 @@ public sealed class BenchGlow : MonoBehaviour
         if (!putDownShown) return;
         putDownShown = false;
         if (putDownMark != null) putDownMark.Hide();
-        if (putDownRing != null && putDownRing.gameObject.activeSelf) putDownRing.gameObject.SetActive(false);
     }
 
     void Build()
@@ -749,6 +870,10 @@ public sealed class BenchRing : MaskableGraphic
     float radius = 20f, stroke = 3f, innerStroke;
     bool dashed;
     Color innerColour = Color.clear;
+
+    /// <summary>The ring's radius (to the middle of its stroke, canvas units) and whether it is dashed, as last shaped (labs).</summary>
+    public float Radius => radius;
+    public bool Dashed => dashed;
 
     /// <summary>The ring's radius (to the middle of its stroke) and stroke, in canvas units, and whether it is dashed.</summary>
     public void Shape(float r, float s, bool d) => Shape(r, s, d, 0f, Color.clear);

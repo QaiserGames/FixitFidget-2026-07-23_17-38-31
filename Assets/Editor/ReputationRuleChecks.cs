@@ -17,8 +17,16 @@ public static class ReputationRuleChecks
     [MenuItem("Fixit Fidget/Checks/Reputation rules")]
     public static void Run()
     {
-        int count = RunAll() + CheckUnityJson() + CheckPhoneWords();
-        Debug.Log("[Reputation rules] PASS: " + count + " assertions. No scene, save or asset changes.");
+        // 2 Nov 2026 (Round 2): a failed assertion says so under the check's own tag, so the lab queue reads PASS or FAIL.
+        try
+        {
+            int count = RunAll() + CheckUnityJson() + CheckPhoneWords();
+            Debug.Log("[Reputation rules] PASS: " + count + " assertions. No scene, save or asset changes.");
+        }
+        catch (Exception e)
+        {
+            Debug.LogError("[Reputation rules] FAIL: " + e.Message + "\n" + e);
+        }
     }
 
     // The phone's words for the reviews and the stars (RecapPhone), read from where the phone gets them.
@@ -179,15 +187,38 @@ public static class ReputationRuleChecks
             && ReputationRules.Points(Review.NeverAgain) == -2 && ReputationRules.Points(Review.None) == 0, "Review points are +2..-2.");
 
         // ---------- stars ----------
+        // Rescaled 2 Nov 2026 (Round 2; his pick: Chapter 1 in "About 25 to 30 days"; ReputationRules.StarThresholds says why).
         int[] t = ReputationRules.StarThresholds;
-        Check(t.Length == 5 && t[0] == 5 && t[4] == 580, "Thresholds as decided: 5, 30, 120, 300, 580.");
+        Check(t.Length == 5 && t[0] == 5 && t[1] == 30 && t[2] == 80 && t[3] == 200 && t[4] == 350,
+            "Thresholds as rescaled on 2 Nov 2026 for a Chapter 1 of 25-30 days: 5, 30, 80, 200, 350.");
         for (int i = 1; i < t.Length; i++) Check(t[i] > t[i - 1], "Thresholds climb.");
         Check(ReputationRules.StarsFor(0, 0) == 0 && ReputationRules.StarsFor(4, 0) == 0 && ReputationRules.StarsFor(5, 0) == 1, "First star at 5.");
-        Check(ReputationRules.StarsFor(299, 0) == 3 && ReputationRules.StarsFor(300, 0) == 4 && ReputationRules.StarsFor(99999, 0) == 5, "Stars follow the thresholds.");
+        Check(ReputationRules.StarsFor(t[3] - 1, 0) == 3 && ReputationRules.StarsFor(t[3], 0) == 4 && ReputationRules.StarsFor(99999, 0) == 5, "Stars follow the thresholds.");
         Check(ReputationRules.StarsFor(0, 3) == 3 && ReputationRules.StarsFor(-10, 2) == 2, "Earned stars stay earned.");
         Check(ReputationRules.StarsFor(0, 9) == 5 && ReputationRules.StarsFor(0, -3) == 0, "Stars stay within 0..5.");
-        Check(ReputationRules.NextThreshold(0) == 5 && ReputationRules.NextThreshold(4) == 580 && ReputationRules.NextThreshold(5) == -1, "Next threshold.");
-        Check(ReputationRules.CurrentThreshold(0) == 0 && ReputationRules.CurrentThreshold(3) == 120, "Current threshold.");
+        Check(ReputationRules.NextThreshold(0) == 5 && ReputationRules.NextThreshold(4) == 350 && ReputationRules.NextThreshold(5) == -1, "Next threshold.");
+        Check(ReputationRules.CurrentThreshold(0) == 0 && ReputationRules.CurrentThreshold(3) == 80, "Current threshold.");
+
+        // ---------- the ladder against his days (2 Nov 2026) ----------
+        // His DayLogs of 1 Nov (+8, +10, +9), then the 2 Nov projection for a player like him: the day simulation played at
+        // his Day 3 pace (the café lab's human speed x1.2) on Day 3, reaching the simulation's good pace by Day 15 (Round 2,
+        // builder K's report). Once he has played Rounds 0-2, put his own DayLogs here. A retune that moves a star off these
+        // days is a decision for him (Chapter 1's length), not a number to nudge until this passes.
+        int[] his = { 8, 18, 27 };                                       // his reputation after Days 1-3
+        int[] projected = { 8, 18, 27, 38, 48, 58, 68, 79, 88, 100, 113, 125, 137, 152, 166, 181, 196, 213, 227, 241,
+                            258, 276, 291, 308, 325, 340, 357, 372, 386, 403 };   // after Days 1-30
+        int StarDay(int threshold)
+        {
+            for (int day = 0; day < projected.Length; day++) if (projected[day] >= threshold) return day + 1;
+            return 0;
+        }
+        Check(ReputationRules.StarsFor(his[0], 0) == 1, "His Day 1 (+8) earns the first star.");
+        Check(ReputationRules.StarsFor(his[2], 1) == 1 && ReputationRules.StarsFor(projected[3], 1) == 2,
+            "His Day 3 closes at 27, short of the second star; it comes on Day 4.");
+        Check(StarDay(t[1]) == 4 && StarDay(t[2]) == 9 && StarDay(t[3]) == 18,
+            "For a player like him the middle stars land on Days 4, 9 and 18: one every few days early on.");
+        int fifthDay = StarDay(t[4]);
+        Check(fifthDay >= 25 && fifthDay <= 30, $"...and the fifth on Day {fifthDay}: his pick, Chapter 1 in \"About 25 to 30 days\".");
         Check(ReputationRules.NameOf(0) == "Just opened" && ReputationRules.NameOf(7) == ReputationRules.NameOf(5), "Star names clamp.");
         Check(ReputationRules.Fill("My {thing}, {name}, {drink}", "Alex", "radio", "") == "My radio, Alex, coffee", "Tokens fill, with fallbacks.");
         Check(ReputationRules.Fill("Took my {thing}, then forgot I existed.", "Grace", "Pocket Watch", "") == "Took my pocket watch, then forgot I existed."
@@ -292,13 +323,15 @@ public static class ReputationRuleChecks
         fresh.Restore(0, 0, 1, true, new RecapSaveData { day = 1 });
         string text = ReputationRecap.Build(fresh);
         Check(text.Contains("Just opened") && text.Contains("none") && text.Contains("0 / 5"), "An empty first recap reads sensibly.");
+        // Three stars and close to the fourth (290 of 300 until the 2 Nov rescale; the threshold's own value since).
+        int busyFrom = t[3] - 10;
         var busy = new ReputationLedger();
-        busy.Restore(290, 3, 9, false, null);
+        busy.Restore(busyFrom, 3, 9, false, null);
         busy.Record(E(Review.LovedIt, "Tomas")); busy.Record(E(Review.LovedIt, "Priya")); busy.Record(E(Review.LetDown, "Saamin"));
         busy.Record(new ReviewEntry { review = Review.LikedIt, reason = ReviewReason.WaitedLong, name = "Grace", regular = true });
         busy.Settle(9, (e, i) => "“" + e.name + " line”");
         text = ReputationRecap.Build(busy);
-        Check(busy.Reputation == 294 && busy.StarsEarned == 3 && text.Contains("Neighbourhood favourite") && text.Contains("+4") && text.Contains("Loved 2")
+        Check(busy.Reputation == busyFrom + 4 && busy.StarsEarned == 3 && text.Contains("Neighbourhood favourite") && text.Contains("+4") && text.Contains("Loved 2")
             && text.Contains("Never again 0") && text.Contains("Tomas line") && text.Contains("Saamin line") && text.Contains("Grace line"),
             "A busy recap names the star, today's change, the counts and the quotes.");
         Check(Count(text, "<indent=") == busy.Quotes.Count && Count(text, "</indent>") == busy.Quotes.Count,

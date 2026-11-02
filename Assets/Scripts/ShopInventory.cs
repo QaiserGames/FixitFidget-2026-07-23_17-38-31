@@ -12,10 +12,20 @@ using UnityEngine;
 //
 // Cups and Beans stay the café's WHOLE stock (the machine and the shelf together), so the recap's Shop, the HUD's stock chips,
 // the save and the labs read what they always read; MachineCups / MachineBeans are what's in the machine, ShelfCups / ShelfBeans
-// what's on the shelf. CupsLow / BeansLow stay the whole stock's "low" (the recap's "Low on cups. Restock in Shop."); MachineLow
+// what's on the shelf. CupsLow / BeansLow stay the whole stock's "low" (the recap phone's Shop "!"); MachineLow
 // is the machine's. The save keeps the whole stock in cups / beans as before, plus the machine's share (SaveData.machineCups,
 // additive: an older save fills the machine from its stock at load, ApplyTheSavedSplit). CanMake (can this order be taken, or
 // must Ace apologise) reads the whole stock: a refill brings the shelf's to the machine.
+//
+// PACKS (2 Nov 2026, Round 2; his playtest, N056 at 12:38: "I don't like that when you restock it just adds twenty. It's plus
+// twenty. No, it needs to feel and have more logic"). The restock is two things you'd buy, not "+20 each": a sleeve of cups and
+// a bag of beans, each on its own button in the phone's Shop ("A sleeve of 20 cups · $12", "A 1 kg bag of beans · $18", the
+// plan he took). Both onto the back shelf, as before. The cost of a drink's stock stays exactly where it was: a drink takes one
+// cup and one bean (every DrinkDefinition), $30 bought 20 of each, $1.50 a drink; now $12 / 20 = $0.60 a cup and $18 / 20 =
+// $0.90 a bean, $1.50 a drink. What changes is the choice: buy only what is low. Bulk Restock (UpgradeManager.ExtraRestock,
+// +5 a level) makes each pack bigger at the same price (a sleeve of 25, a 1.25 kg bag; then 30 and 1.5 kg): a bag's weight
+// is its beans at 20 to the kilo. BuyRestock (both packs, RestockCost $30) stays for the scene's old three-column shop
+// (UpgradeShopUI). No new resource and no new rule: the same two stocks, bought at closing, saved at once.
 public class ShopInventory : MonoBehaviour
 {
     public static ShopInventory Instance { get; private set; }
@@ -23,9 +33,17 @@ public class ShopInventory : MonoBehaviour
     [SerializeField] private int cups = 20;
     [SerializeField] private int beans = 20;
 
-    [Header("Restocking")]
+    [Header("Restocking: a pack each (2 Nov 2026)")]
+    [Tooltip("What one pack holds before Bulk Restock: the sleeve's cups, the bag's beans (20 = a 1 kg bag).")]
     [SerializeField] private int restockAmount = 20;
-    [SerializeField] private int restockCost = 30;
+    [SerializeField] private int cupsPackCost = 12;
+    [SerializeField] private int beansPackCost = 18;
+
+    /// <summary>A bag of beans' beans to the kilo: the 1 kg bag holds the 20 a restock always added.</summary>
+    public const int BeansPerKilo = 20;
+
+    /// <summary>The two packs the Shop sells.</summary>
+    public enum Pack { Cups, Beans }
 
     /// <summary>What the drinks machine holds when it's full, cups and shots of beans (§2.5).</summary>
     public const int MachineHolds = 12;
@@ -43,12 +61,28 @@ public class ShopInventory : MonoBehaviour
     /// <summary>What waits on the back shelf: what a refill brings to the machine.</summary>
     public int ShelfCups { get { Split(); return shelfCups; } }
     public int ShelfBeans { get { Split(); return shelfBeans; } }
-    public int RestockCost => restockCost;
+    /// <summary>Both packs together (the old restock's $30): the scene's three-column shop (UpgradeShopUI) still sells them as one.</summary>
+    public int RestockCost => cupsPackCost + beansPackCost;
     public int RestockAmount => restockAmount;
 
-    /// <summary>What one restock adds to the cups and to the beans: the amount, plus the Bulk Restock
-    /// upgrade's bonus. The recap phone shows this number, and BuyRestock adds it.</summary>
+    /// <summary>What one pack holds (the sleeve's cups, the bag's beans): the amount, plus the Bulk Restock upgrade's bonus.
+    /// The recap phone's Shop names it ("A sleeve of 20 cups"), and BuyPack adds it.</summary>
     public int RestockAdds => restockAmount + (UpgradeManager.Instance != null ? UpgradeManager.Instance.ExtraRestock : 0);
+
+    /// <summary>What a pack costs (2 Nov 2026): the sleeve of cups $12, the bag of beans $18.</summary>
+    public int PackCost(Pack pack) => pack == Pack.Cups ? cupsPackCost : beansPackCost;
+
+    /// <summary>
+    /// A pack as the phone's Shop names it: "A sleeve of 20 cups", "A 1 kg bag of beans" (Bulk Restock's bigger bag: "A 1.25 kg
+    /// bag of beans"). The weight is the bag's beans at BeansPerKilo, so it grows with the pack.
+    /// </summary>
+    public string PackName(Pack pack)
+    {
+        int adds = RestockAdds;
+        if (pack == Pack.Cups) return $"A sleeve of {adds} cups";
+        float kilos = adds / (float)BeansPerKilo;
+        return $"A {kilos.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} kg bag of beans";
+    }
 
     /// <summary>Under this many is "low" (the recap phone marks it, and its Shop tab gets a "!").</summary>
     public const int LowStock = 10;
@@ -193,18 +227,47 @@ public class ShopInventory : MonoBehaviour
         return cupsIn + beansIn > 0;
     }
 
+    /// <summary>Both packs at once for RestockCost (the scene's three-column shop, UpgradeShopUI.TryRestock). False if the till
+    /// can't pay for both.</summary>
     public bool BuyRestock()
     {
         if (ShopEconomy.Instance == null) return false;
-        if (ShopEconomy.Instance.Money < restockCost) return false;
+        if (ShopEconomy.Instance.Money < RestockCost) return false;
 
-        ShopEconomy.Instance.AddMoney(-restockCost);
+        ShopEconomy.Instance.AddMoney(-RestockCost);
 
         // 24 Oct 2026 (Days): onto the back shelf (P's §2.5): the machine is filled from it by hand.
         Split();
         int adds = RestockAdds;
         shelfCups += adds;
         shelfBeans += adds;
+        return true;
+    }
+
+    /// <summary>One pack (2 Nov 2026): its price from the till, its cups or beans onto the back shelf. False if the till can't pay.</summary>
+    public bool BuyPack(Pack pack)
+    {
+        if (ShopEconomy.Instance == null) return false;
+        int cost = PackCost(pack);
+        if (ShopEconomy.Instance.Money < cost) return false;
+
+        ShopEconomy.Instance.AddMoney(-cost);
+        Split();
+        if (pack == Pack.Cups) shelfCups += RestockAdds;
+        else shelfBeans += RestockAdds;
+        return true;
+    }
+
+    /// <summary>
+    /// The phone's Shop buys a pack: only while the day is over (the recap's purchases, as UpgradeShopUI.TryBuy), and saved at
+    /// once, with both the money gone and the pack on the shelf. False if it couldn't.
+    /// </summary>
+    public static bool TryBuyPack(Pack pack)
+    {
+        if (DayClock.Instance == null || !DayClock.Instance.DayOver) return false;
+        if (Instance == null || !Instance.BuyPack(pack)) return false;
+        if (SaveManager.Instance != null) SaveManager.Instance.TrySaveRecap();
+        else Debug.LogError("[Save] Purchase could not be saved: no SaveManager.");
         return true;
     }
 }

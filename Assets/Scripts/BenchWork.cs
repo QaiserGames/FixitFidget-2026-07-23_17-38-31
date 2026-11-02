@@ -10,8 +10,10 @@ using UnityEngine;
 //     or a step done), at most four times a second: the stuck timer's "something happened";
 //   * TargetDone(job, target): the frame a target finishes (a screw out or home, a cover off or on, a part out or in, a spot
 //     clean), so the card ticks without waiting for its poll;
-//   * Flash(job): PowerWash's dirt indicator, his "what's left" (Tab / View): every spot still dirty and not under a cover lights
-//     gold for 1.5 s with its tiniest specks raised, Flashed tells the glow, bench.showleft plays;
+//   * Flash(job): the Help press (Tab / View): the CURRENT STEP's spots light gold for 1.5 s with their tiniest specks raised
+//     (2 Nov 2026, his decision D5: "nothing else bounces": it was every spot still dirty, PowerWash's dirt indicator, his
+//     "what's left"; with every step ticked and the job not finished, it is still everything left), Flashed tells the glow,
+//     bench.showleft plays;
 //   * WorkLeft(job, into): every target with work left in any step, where it is on screen and whether it is hidden.
 // ---------------------------------------------------------------------------
 public static class BenchWork
@@ -80,18 +82,24 @@ public static class BenchWork
     // ---------- "what's left" (§4.5) ----------
 
     /// <summary>
-    /// "What's left" (§4.5; UI/UX's Tab / View): every spot of <paramref name="job"/> not clean and not under a seated or popped
-    /// cover lights gold for <paramref name="seconds"/> (GrimeSpot.Flash: its faintest specks raised to be seen), Flashed tells
-    /// the glow (UI/UX's BenchGlow draws the rings and outlines), and bench.showleft plays on this, the press's, frame. A second
-    /// call restarts it.
+    /// The Help press (§4.5; UI/UX's Tab / View): the current step's spots (BenchCards.CurrentStep; every spot of
+    /// <paramref name="job"/> not clean and not under a seated or popped cover when no step is current: "look it over") light
+    /// gold for <paramref name="seconds"/> (GrimeSpot.Flash: its faintest specks raised to be seen), Flashed tells the glow
+    /// (BenchGlow draws the rings and outlines on the same step's things), and bench.showleft plays on this, the press's,
+    /// frame. A second call restarts it. 2 Nov 2026 (D5): it lit every spot of every step; one step's things light now.
     /// </summary>
     public static void Flash(JobBase job, float seconds = 1.5f)
     {
         if (job == null) return;
         seconds = Mathf.Max(.6f, seconds);
+        RepairChecklist.Step current = BenchCards.CurrentStep;
         job.GetComponentsInChildren(spots);
         foreach (GrimeSpot spot in spots)
-            if (spot != null && spot.isActiveAndEnabled && !spot.IsClean && spot.CoveredBy == null) spot.Flash(seconds);
+        {
+            if (spot == null || !spot.isActiveAndEnabled || spot.IsClean || spot.CoveredBy != null) continue;
+            if (current != null && (current.targets == null || !current.targets.Contains(spot))) continue;
+            spot.Flash(seconds);
+        }
         spots.Clear();
         LastFlashAt = Time.unscaledTime;
         Flashes++;

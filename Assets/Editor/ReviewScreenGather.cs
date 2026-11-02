@@ -60,6 +60,7 @@ static class ReviewScreenGather
         public readonly List<float> sizes = new List<float>(), contrasts = new List<float>();
         public bool thin, outlined, lowConfidence;
         public string buttonWords = "";
+        public string rawTag = "";                // 1 Nov 2026 (N081): a rich-text tag seen drawn as letters
         public int words;
         public readonly SortedSet<string> owners = new SortedSet<string>(StringComparer.Ordinal);
         public readonly List<string> photos = new List<string>();   // marked photos where it was flagged, up to PhotosListed
@@ -166,6 +167,7 @@ static class ReviewScreenGather
                 f.outlined |= m.outlined;
                 if (m.words > f.words) f.words = m.words;
                 if (!string.IsNullOrEmpty(m.buttonWords)) { f.buttonWords = m.buttonWords; f.lowConfidence = m.buttonLowConfidence; }
+                if (!string.IsNullOrEmpty(m.rawTag)) f.rawTag = m.rawTag;   // 1 Nov 2026 (N081): a tag drawn as letters, in any photo
                 f.owners.Add(!string.IsNullOrEmpty(m.owner) ? m.owner : "no script above it: " + (!string.IsNullOrEmpty(m.root) ? m.root : "?"));
                 if (m.severity > 0 && f.photos.Count < PhotosListed && !f.photos.Contains(marked)) f.photos.Add(marked);
             }
@@ -181,6 +183,7 @@ static class ReviewScreenGather
                 px1080 = f.px < float.MaxValue ? f.px : 999f,
                 contrast = f.contrast < float.MaxValue ? f.contrast : -1f, backgroundKnown = f.contrast < float.MaxValue,
                 thin = f.thin, outlined = f.outlined, buttonWords = f.buttonWords, buttonLowConfidence = f.lowConfidence,
+                rawTag = f.rawTag,
             };
             ReviewScreen.Grade(worst);
             f.severity = worst.severity;

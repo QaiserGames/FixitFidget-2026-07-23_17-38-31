@@ -1,6 +1,9 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+// ROUND 1 (1 Nov 2026, his D16): putting a cup back or pouring a drink away here takes a HOLD of E / A (NeedsHold, FinishHold;
+// the ring fills on the stack), a tap does nothing: at 29:55 one press on "Put the cup back" sent his cup back while he was lining
+// up the Latte nozzle ("I accidentally threw it away because the aim helper is thinking that I'm doing that").
 public class CupStack : Interactable
 {
     [SerializeField] private GameObject cupPrefab;
@@ -23,6 +26,16 @@ public class CupStack : Interactable
             if (carry.IsCarrying) return HeldCup(carry) != null;
 
             return ShopInventory.Instance != null && ShopInventory.Instance.MachineCups > 0;
+        }
+    }
+
+    /// <summary>A cup in hand goes back here on a hold, never a tap (Round 1, D16).</summary>
+    public override bool NeedsHold
+    {
+        get
+        {
+            PlayerCarry carry = PlayerCarry.Current;
+            return carry != null && StockCrate.InHand(carry) == null && carry.IsCarrying && HeldCup(carry) != null;
         }
     }
 
@@ -55,9 +68,10 @@ public class CupStack : Interactable
                 DrinkJob cup = HeldCup(carry);
                 if (cup == null) return "Hands full";
 
+                // Round 1 (D16): a hold, and the words say so.
                 return cup.IsEmpty
-                    ? "Put the cup back"
-                    : $"Pour away the {cup.Drink.drinkName}";
+                    ? BeverageStation.HoldPutBackWords
+                    : BeverageStation.HoldPourAwayWords(cup.Drink.drinkName);
             }
 
             if (ShopInventory.Instance != null && ShopInventory.Instance.MachineCups <= 0)
@@ -77,26 +91,16 @@ public class CupStack : Interactable
         PlayerCarry carry = player.GetComponent<PlayerCarry>();
         if (carry == null) return;
 
-        // 24 Oct 2026 (Days): the crate from the back shelf fills the machine back to 12 of each.
-        StockCrate crate = StockCrate.InHand(carry);
-        if (crate != null)
+        // 24 Oct 2026 (Days): the crate from the back shelf fills the machine back to 12 of each. 1 Nov 2026: through the one
+        // refill every spot on the machine shares, with its moment (BeverageCupSupply.RefillFrom).
+        if (StockCrate.InHand(carry) != null)
         {
-            if (ShopInventory.Instance != null) ShopInventory.Instance.Refill();
-            Destroy(crate.gameObject);
-            Sfx.Play("cup.return", transform.position);
+            BeverageCupSupply.RefillFrom(player, transform.position);
             return;
         }
 
-        // Putting an unwanted one back, or pouring one away. Either way the cup
-        // itself returns to stock — it's the beans that are gone.
-        if (HeldCup(carry) != null)
-        {
-            bool returnStock = HeldCup(carry).IsEmpty;
-            carry.Consume();
-            Sfx.Play("cup.return", transform.position);
-            if (returnStock && ShopInventory.Instance != null) ShopInventory.Instance.ReturnCup();
-            return;
-        }
+        // Putting an unwanted one back, or pouring one away: a hold, never a tap (Round 1, D16: FinishHold).
+        if (HeldCup(carry) != null) return;
 
         // Taking one.
         if (!carry.HasSpace || cupPrefab == null || cupPrefab.GetComponent<DrinkJob>() == null) return;
@@ -105,6 +109,23 @@ public class CupStack : Interactable
         GameObject cup = Instantiate(cupPrefab, transform.position, transform.rotation);
         DrinkJob job = cup.GetComponent<DrinkJob>();
         if (job != null) carry.PickUp(job);
+    }
+
+    /// <summary>
+    /// The hold, held long enough (Round 1, D16): the held cup goes back. Either way the cup itself returns to stock; it's the
+    /// beans that are gone when a drink is poured away.
+    /// </summary>
+    public override bool FinishHold(PlayerInteractor player)
+    {
+        PlayerCarry carry = player != null ? player.GetComponent<PlayerCarry>() : null;
+        if (carry == null || StockCrate.InHand(carry) != null || Time.timeScale <= 0 || DayClock.Instance != null && DayClock.Instance.DayOver) return false;
+        DrinkJob held = HeldCup(carry);
+        if (held == null) return false;
+        bool returnStock = held.IsEmpty;
+        carry.Consume();
+        Sfx.Play("cup.return", transform.position);
+        if (returnStock && ShopInventory.Instance != null) ShopInventory.Instance.ReturnCup();
+        return true;
     }
 
     // ------------------------------------------------------------------ the glow (19 Oct 2026, playtest 7)

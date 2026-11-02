@@ -61,7 +61,11 @@ using UnityEngine.InputSystem;
 // the drape: she looks out through the window's two clear middle lights, toward the pavement in front of her door and the
 // road beyond it (StreetAhead, about 32° off straight out), and her 110° cone takes in the pavement from the north end of
 // her bay to well past her door. Pressed against her door, Ace is out of her sight; out on the pavement in front of it,
-// "Hm?" in about 0.7 s and caught in about 2 s standing, twice that crouched. Her ears are unchanged (inside her walls only:
+// "Hm?" in about 0.7 s and caught in about 2 s standing, twice that crouched where the glass shows him. (By the geometry, a
+// step back from her door the line from her eye to a crouched head meets her window's transom rail, about 1.3 m up, unless
+// her eye is over about 1.75 m, and the line to a crouched chest meets the rail too or runs through her railing's bars: at her
+// eye's usual 1.67-1.71 m a crouched Ace there is hidden, or glimpsed between the bars. About 2 m out the glass shows his
+// head over the rail. The window lab, 1 Nov 2026.) Her ears are unchanged (inside her walls only:
 // her step is 4.0-4.3 m from her chair, at the very edge
 // of a walking step's 4 m, so hearing it would be luck, not a rule). Seen outside at "Hm?" she looks toward the window as
 // she looks toward anything; past half she comes to the glass to look (her existing search, from the window spot); full,
@@ -626,6 +630,11 @@ public sealed class GraceAtHome : MonoBehaviour
     }
 
     // One frame of a stack of steps (a step may hand over to another by yielding it).
+    // A step may also empty or restart its own stack while it runs: the caught beat's last line (SayItAndEnd) clears the beat it
+    // is the last step of, and EndNight and Settle clear all three. Then the step that just ran is no longer the one on top
+    // (the stack is empty, or a new step is there), so it is left alone this frame: popping it anyway threw "Stack empty" at the
+    // end of every catch through her window or her door (since 12 Oct; the window lab, 1 Nov 2026, once a logged error failed
+    // a lab), and a new step would have lost its turn or been handed the old one's.
     static void Advance(Stack<IEnumerator> steps)
     {
         for (int guard = 0; steps.Count > 0 && guard < 32; guard++)
@@ -639,6 +648,7 @@ public sealed class GraceAtHome : MonoBehaviour
                 steps.Clear();
                 return;
             }
+            if (steps.Count == 0 || !object.ReferenceEquals(steps.Peek(), step)) return;   // the step changed its own stack (above)
             if (!more) { steps.Pop(); continue; }
             if (step.Current is IEnumerator nested) { steps.Push(nested); continue; }
             return;   // a frame's wait
@@ -2152,6 +2162,13 @@ public sealed class GraceAtHome : MonoBehaviour
     public bool LitByHerOutsideLights(Vector3 point) => LitOutside(point);
 
     /// <summary>
+    /// Her rays from an eye to a point (world), as her looks use them (Clear): nothing solid between but Ace's own capsule, her
+    /// own body and her front window's clear glass. For the checks, which try a place against her eye a little higher and lower
+    /// before they put Ace there (the window lab's crouched trial, 1 Nov 2026: the glass's frame and her railing are solid).
+    /// </summary>
+    public bool LineClear(Vector3 eye, Vector3 point) => Clear(eye, point);
+
+    /// <summary>
     /// Whether her eyes, as they are this moment (where her eye is, which way she looks, how wide), could take in a point
     /// outside, by the geometry alone: in front of her house, through the clear glass or her open doorway (ThroughTheFrontWall),
     /// inside her cone, and within her reach for how her outside lights light it (no torch). <paramref name="why"/> says what
@@ -2267,6 +2284,8 @@ public sealed class GraceAtHome : MonoBehaviour
     }
 
     // The end of the beat: her line from where she stands, and the night ends on "Caught.", saying where she saw Ace from.
+    // Called as the last line of the beat itself (ComeToTheGlass, run by Advance(beat)) and from Settle (a jump in the clock
+    // mid-beat): either way the beat is over, so it is cleared here; Advance leaves a stack its step has cleared alone.
     void SayItAndEnd()
     {
         if (!catching) return;

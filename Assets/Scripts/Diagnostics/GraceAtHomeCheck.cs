@@ -39,10 +39,27 @@ using UnityEngine;
 // her step is behind the pier from everywhere, the window is 66°-145° off her TV); then Ace in front of her door under the porch
 // light while she watches TV (nothing); her pause at the glass with her tea on the way back from the kettle (11:49); Ace on her
 // step then (out of her sight), at the foot of her steps (seen: how fast, "Hm?", and the nervous player stepping back against
-// her door loses her), crouched there (seen at half the rate: a crouched head is 4.5 cm over her sill), beside the pier and out
-// on the road (where the geometry says); and, staying at the foot of her steps, caught: Ace held from the moment she saw him,
-// her line from the glass, "Caught." naming her window, the night over, the morning. Her night's own mode now checks her two
-// pauses at the window on the way back from the kettle, with Ace parked across the street (out of her reach) meanwhile.
+// her door loses her), crouched in front of her door where her glass shows a crouched Ace (seen at half the rate; see 1 Nov
+// below), beside the pier and out on the road (where the geometry says); and, staying at the foot of her steps, caught: Ace
+// held from the moment she saw him, her line from the glass, "Caught." naming her window, the night over, the morning. Her
+// night's own mode now checks her two pauses at the window on the way back from the kettle, with Ace parked across the street
+// (out of her reach) meanwhile.
+//
+// Playtest 1 Nov 2026 (observe-B #7; his answer a8): her door says why. Walking up to it from the pavement while she's up:
+// "Her lights are still on." and the way in still offered (photo 00a); walking up to it with Barnaby in hand: "Hands full:
+// Barnaby goes to the man first." and no way in (00b). Caught in her armchair at 11:09, and from her window with her tea, the
+// card says she was still up ("Grace was still up and saw Ace in her house."). And the lab rule: a warning or an error logged
+// while it runs fails it (LabConsole).
+//
+// The window lab, 1 Nov 2026 (4 of 52 failed). One was the game: "Stack empty" as she said it from the glass (her caught beat
+// cleared its own stack; GraceAtHome.Advance now allows for that). Three were this lab, all reading zeros ("her eye at plan
+// (0.00, 0.00), 0.00 m up"): the crouched trial stood Ace where a standing Ace is seen and took it that a crouched one is too,
+// "a crouched head is 4.5 cm over her sill". The sill isn't on the line: from her eye at the glass the line down to a crouched
+// head or chest a step back from her door crosses her window about 1.3 m up, at its transom rail, or runs through her
+// railing's bars. Her eye was 1.71 m up as she saw him standing there 3 s before, inside the band of eye heights from which
+// the rail hides both points at that spot (1.69-1.77 m): never seen in 6 s, and the empty sighting was printed as numbers.
+// So the crouched trial now stands where her own rays reach a crouched head or chest from her eye as it is and a little
+// higher and lower (CrouchedSpot), and a trial that sees nothing says so, with what hid him.
 // ---------------------------------------------------------------------------
 public sealed class GraceAtHomeCheck : MonoBehaviour
 {
@@ -387,15 +404,30 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
     // N5 (playtest 4; the first-hour playtester, Night 1 11:24 PM: "[E] Let yourself in" at her step with Barnaby in hand while
     // the note said to bring him back): on her stoop the way in is offered; with something in Ace's hand it isn't; once the
     // hand is empty, it is again.
+    // Playtest 1 Nov (observe-B #7; his answer a8, "keep the rule, and say why at the door"): and her door says why. Walking up
+    // to it while she's up: "Her lights are still on." (the way in still offered: going in while she's up is the risky way,
+    // by design); walking up to it with Barnaby in hand: "Hands full: Barnaby goes to the man first."
     IEnumerator TheWayInWhileCarrying()
     {
         Vector3 outward = house.door.Outward;
         Vector3 stoop = house.door.DoorwayPoint + outward * 1.0f;
         if (Physics.Raycast(stoop + Vector3.up * 2f, Vector3.down, out RaycastHit step, 4f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             stoop.y = step.point.y;
-        PutAce(stoop);
+        // The pavement a few steps out from her door, beyond her stoop: where Ace walks up to it from.
+        Vector3 street = house.door.DoorwayPoint + outward * 2.6f;
+        if (Physics.Raycast(street + Vector3.up * 2f, Vector3.down, out RaycastHit kerb, 4f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            street.y = kerb.point.y;
+        PutAce(street);
+        yield return Seconds(.4f);
+        int linesBefore = house.DoorLines;
+        yield return Walk(new List<Vector3> { stoop }, .2f, $"up to her door from the pavement while she's up ({grace.Doing}; {grace.LightsNow()})");
+        yield return Until(() => house.DoorLines > linesBefore && house.DoorLine == GraceHouse.LightsOnLine, 2f,
+            $"her door says \"{GraceHouse.LightsOnLine}\" (it said \"{house.DoorLine}\")");
+        Check(house.ResidentUp && grace.Home && !grace.Asleep, $"...because she is up ({grace.Doing})");
+        yield return Until(() => NightCycle.NoteShowing == GraceHouse.LightsOnLine, 8f, "...a note on screen");
         yield return Until(() => house.AceOnStoop && house.DoorPromptShown && interactor.CurrentPrompt == house.DoorPrompt, 3f,
-            $"on her stoop, empty-handed, the way in is offered (\"{interactor.CurrentPrompt}\")");
+            $"on her stoop, empty-handed, the way in is still offered: the door still opens (\"{interactor.CurrentPrompt}\")");
+        yield return Photo("00a-her-lights-are-still-on");
         NightCarry carry = NightCarry.Ensure();
         NightTrophy gnome = FindObjectsByType<NightTrophy>(FindObjectsInactive.Include).FirstOrDefault(t => t.thingId == NightThings.GraceGnome);
         GameObject prop = gnome != null && gnome.visual != null ? gnome.visual : null;
@@ -408,11 +440,29 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
             stand.SetActive(false);
             prop = stand;
         }
+        int linesAtTaking = house.DoorLines;
         Check(carry != null && carry.Hold(prop, NightThings.GraceGnome) != null && carry.Holding, "Barnaby in Ace's hand, on her stoop (as on Night 1, after the deal)");
         yield return Seconds(.3f);
         Check(!house.DoorPromptShown && interactor.CurrentPrompt != house.DoorPrompt,
             $"with Barnaby in hand her step doesn't offer the way in: the errand's way wins (the prompt: \"{interactor.CurrentPrompt}\")");
+        // Taking him off her step is the errand going right: her door says nothing then (only walking up to it with him, or E).
+        Check(house.DoorLines == linesAtTaking, $"taking him on her stoop, her door says nothing (it said \"{house.DoorLine}\")");
         yield return Photo("00-barnaby-in-hand-at-her-door-no-way-in");
+        // ...and says why, as Ace walks up to it with him (his Night 3: "Now I can't even go back into her house, which is weird.").
+        NightThing gnomeThing = NightThings.GnomeOfGrace;
+        string gnomeName = saves.Notebook != null && saves.Notebook.Knows(gnomeThing.id) ? gnomeThing.name : gnomeThing.unknownName;
+        string handsFull = LodgerStory.Door(LodgerStory.FindFavour(NightThings.GraceGnome), gnomeName);
+        PutAce(street);
+        yield return Seconds(.4f);
+        linesBefore = house.DoorLines;
+        yield return Walk(new List<Vector3> { stoop }, .2f, "back up to her door with Barnaby in hand");
+        yield return Until(() => house.DoorLines > linesBefore && house.DoorLine == handsFull, 2f,
+            $"her door says \"{handsFull}\" (it said \"{house.DoorLine}\")");
+        Check(handsFull.StartsWith("Hands full: ", StringComparison.Ordinal) && handsFull.EndsWith(" goes to the man first.", StringComparison.Ordinal)
+              && !house.DoorPromptShown,
+            "...the favour's own words, and still no way in while he's in hand (his answer a8: keep the rule, say why)");
+        yield return Until(() => NightCycle.NoteShowing == handsFull, 10f, "...a note on screen (after any note already up)");
+        yield return Photo("00b-hands-full-at-her-door");
         if (carry != null) carry.Drop();
         if (stand != null) Destroy(stand);
         yield return Until(() => house.DoorPromptShown && interactor.CurrentPrompt == house.DoorPrompt, 3f, "his hand empty, the way in is offered again");
@@ -842,6 +892,11 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
         yield return Photo("12-caught-what-on-earth");
         yield return Until(() => NightCycle.Instance != null && NightCycle.Instance.LastEnding == "caught" && Caption() == "Caught.", 4f,
             $"the screen goes dark on \"Caught.\" (\"{Caption()}\")");
+        // Playtest 1 Nov (observe-B #7; page-check #12: "the Caught card doesn't say why"): caught at 11:09, in her armchair
+        // hours before her bedtime, the card says she was still up.
+        Check(NightCycle.Instance.LastCaughtStillUp && NightCycle.Instance.CaughtWords == NightCycle.CaughtLine("in her house", true)
+              && NightCycle.Instance.CaughtWords.StartsWith("Grace was still up", StringComparison.Ordinal),
+            $"...and says why: \"{NightCycle.Instance.CaughtWords}\"");
         yield return Seconds(.3f);
         yield return Photo("13-the-caught-card");
         // Playtest 7: the card holds for a press (or 8 s). The check reads it for a moment, then presses on as a player would.
@@ -872,6 +927,16 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
         InFrontOfHerDoor = new Vector2(1.11f, 6.20f);
     static readonly Vector2[] AStepBack = { new Vector2(1.20f, 5.50f), new Vector2(1.11f, 5.60f), new Vector2(1.35f, 5.45f), new Vector2(1.00f, 5.70f), new Vector2(1.50f, 5.40f), new Vector2(1.25f, 5.80f) };
     const float OnHerStepZ = 0f, Standing = 1.8f;
+    // Crouched (1 Nov 2026): where on Ace's capsule her eyes look, 1.0 m tall (GraceAtHome: its head 0.2 m under its top, its
+    // chest at 0.55 of its height); the pavement in front of her door, near to far (1.4-2.3 m out from her wall, from where the
+    // standing trial stands), across her door (the middle first; farther out the mullion takes the north half); how far over
+    // and under her eye as sampled her rays must still reach him there (her head sways); his feet on the ground there, or up to
+    // 6 cm over it (the capsule's skin). The band of her eye's heights from which the transom rail hides both points (about
+    // 7 cm) falls about 2 cm for every 10 cm farther out, so some place along here is clear of it for any eye of hers.
+    const float CrouchedHead = .80f, CrouchedChest = .55f, EyeSway = .03f;
+    static readonly float[] FeetLifts = { 0f, .03f, .06f };
+    static readonly float[] CrouchedOut = { 5.50f, 5.60f, 5.70f, 5.80f, 5.90f, 6.00f, 6.10f, 6.20f, 6.30f, 6.40f };
+    static readonly float[] CrouchedAcross = { 1.11f, .95f, .80f, 1.30f, 1.50f };
 
     IEnumerator HerWindow(int day)
     {
@@ -958,11 +1023,20 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
         Vector2 back = SeenSpot(eye, out string light);
         Note($"a step back from her door, seen through {light}: plan ({back.x:0.00}, {back.y:0.00})");
         yield return SeenFromHerWindow(back, false, "standing a step back from her door", "w03-hm-from-her-window");
-        // ---- crouched there: seen too, at half the rate (a crouched head is 4.5 cm over her sill) ----
-        yield return SeenFromHerWindow(back, true, "crouched a step back from her door", null);
+        // ---- crouched in front of her door, where the glass shows him: seen too, at half the rate (sneaking) ----
+        // 1 Nov 2026: this trial stood Ace crouched at the standing trial's spot ("a crouched head is 4.5 cm over her sill"), where
+        // the lines to a crouched head and chest meet her window's transom rail or her railing's bars for her eye's usual height
+        // (the header): never seen, and three checks read zeros. Now: her eye sampled a moment once she has settled, and the
+        // nearest place in front of her door her own rays reach a crouched Ace from it, a little higher and lower too.
+        yield return Seconds(.5f);
+        yield return SampleHerEye(.8f);
+        Note("crouched where the standing trial stood, " + CrouchedThere(back));
+        Vector2 low = CrouchedSpot(out string lowHow);
+        Note(lowHow);
+        yield return SeenFromHerWindow(low, true, $"crouched in front of her door, {low.y - GraceAtHome.StreetWallOutside:0.0} m out", null);
         Check(rateStanding > 0f && rateCrouched > 0f && rateCrouched < rateStanding * .7f,
-            $"crouched, her mark fills slower ({rateCrouched:0.00}/s against {rateStanding:0.00}/s standing), not never: a crouched head (0.80 m) " +
-            $"is {(1f - .2f) - (GraceAtHome.WindowSill - GraceAtHome.Pavement):0.000} m over her sill");
+            $"crouched, her mark fills slower ({rateCrouched:0.00}/s against {rateStanding:0.00}/s standing), not never: where her glass shows a crouched Ace, " +
+            "she sees him at the sneak's half rate");
         // ---- two more places against the geometry (her eye as it is): under her window; 2 m out in front of her door ----
         yield return WhereSheCanSee(UnderHerWindow, "under her window, where her window's light lands");
         yield return WhereSheCanSee(InFrontOfHerDoor, "2 m out in front of her door's middle");
@@ -999,6 +1073,9 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
             $"the screen goes dark on \"Caught.\" (\"{Caption()}\")");
         Check(NightCycle.Instance != null && NightCycle.Instance.LastCaughtWhere == "from her front window",
             $"the card says where she saw Ace from (\"{(NightCycle.Instance != null ? NightCycle.Instance.LastCaughtWhere : "")}\")");
+        // Playtest 1 Nov: at her window with her tea (on her way back to her armchair), she was still up, and the card says so.
+        Check(NightCycle.Instance != null && NightCycle.Instance.LastCaughtStillUp && NightCycle.Instance.CaughtWords.StartsWith("Grace was still up", StringComparison.Ordinal),
+            $"...and that she was still up (\"{(NightCycle.Instance != null ? NightCycle.Instance.CaughtWords : "")}\")");
         yield return Seconds(.3f);
         yield return Photo("w06-the-caught-card");
         yield return Until(() => NightCycle.Instance.CardWaiting, 2f, "the card holds, waiting for a press (playtest 7)");
@@ -1030,6 +1107,106 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
         }
         light = "none of the lights (by the geometry and her cone)";
         return AStepBack[0];
+    }
+
+    // Her eye at the glass over a moment (world): its lowest and its highest. Her breath and her head sway it a few centimetres
+    // (1 Nov 2026: 1.67 m up as she came to the glass, 1.71 m as she saw Ace), and a crouched Ace's lines pass that close to
+    // her window's transom rail.
+    Vector3 eyeLowest, eyeHighest;
+
+    IEnumerator SampleHerEye(float seconds)
+    {
+        eyeLowest = eyeHighest = grace.EyeNow;
+        float until = Time.realtimeSinceStartup + seconds;
+        while (Time.realtimeSinceStartup < until)
+        {
+            Vector3 e = grace.EyeNow;
+            if (e.y < eyeLowest.y) eyeLowest = e;
+            if (e.y > eyeHighest.y) eyeHighest = e;
+            yield return null;
+        }
+    }
+
+    // Where in front of her door a crouched Ace is in her sight from her window (1 Nov 2026, the header): the nearest of the
+    // places near to far across her door that her eyes as they are take in (CouldSeeOutside, his head or chest: the glass, her
+    // cone, lit and within her reach) and to which her own rays (GraceAtHome.LineClear: the glass's frame, her railing, anything
+    // solid) reach his head or chest from every eye between her lowest and highest of a moment ago and Eye Sway beyond, his feet
+    // on the ground or a little over it; else the place they reach from the most of those tries. What it found goes in the report.
+    Vector2 CrouchedSpot(out string how)
+    {
+        Vector3 lowEye = eyeLowest + Vector3.down * EyeSway, highEye = eyeHighest + Vector3.up * EyeSway;
+        string eyes = $"her eye {house.Plan(eyeLowest).z:0.00}-{house.Plan(eyeHighest).z:0.00} m up a moment ago, tried " +
+                      $"{house.Plan(lowEye).z:0.00}-{house.Plan(highEye).z:0.00}";
+        Vector2 best = AStepBack[0];
+        int tries = 5 * FeetLifts.Length, bestReached = -1, bestByHead = 0, nearer = 0;
+        foreach (float y in CrouchedOut)
+            foreach (float x in CrouchedAcross)
+            {
+                var at = new Vector2(x, y);
+                Vector3 ground = Ground(at);
+                if (house.Plan(ground).z > GraceAtHome.Pavement + .25f) continue;   // something stands there
+                nearer++;
+                if (!grace.CouldSeeOutside(ground + Vector3.up * CrouchedHead, out _, out _, out _)
+                    && !grace.CouldSeeOutside(ground + Vector3.up * CrouchedChest, out _, out _, out _)) continue;
+                int reached = 0, byHead = 0;
+                for (int i = 0; i <= 4; i++)
+                {
+                    Vector3 eye = Vector3.Lerp(lowEye, highEye, i * .25f);
+                    foreach (float lift in FeetLifts)
+                    {
+                        Vector3 feet = ground + Vector3.up * lift;
+                        bool head = grace.LineClear(eye, feet + Vector3.up * CrouchedHead);
+                        if (head) byHead++;
+                        if (head || grace.LineClear(eye, feet + Vector3.up * CrouchedChest)) reached++;
+                    }
+                }
+                if (reached == tries)
+                {
+                    how = $"crouched, plan ({x:0.00}, {y:0.00}), {y - GraceAtHome.StreetWallOutside:0.0} m out in front of her door: her rays reach him there " +
+                          $"from all {tries} tries ({eyes}; his head from {byHead}); {nearer - 1} nearer place(s) not in her sight from all of them";
+                    return at;
+                }
+                if (reached > bestReached) { bestReached = reached; bestByHead = byHead; best = at; }
+            }
+        how = $"no place in front of her door that her rays reach a crouched Ace from all {tries} tries ({eyes}); the most, " +
+              $"plan ({best.x:0.00}, {best.y:0.00}), from {Mathf.Max(0, bestReached)} (his head from {bestByHead}): the trial runs there";
+        return best;
+    }
+
+    // The pavement under a plan point (world), found by a ray down; the pavement's height if nothing is hit.
+    Vector3 Ground(Vector2 at)
+    {
+        Vector3 p = house.World(at.x, at.y, GraceAtHome.Pavement);
+        if (Physics.Raycast(p + Vector3.up * 1.2f, Vector3.down, out RaycastHit hit, 2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            p.y = hit.point.y;
+        return p;
+    }
+
+    // From her eye now, a crouched Ace at a place on the pavement: what the glass's geometry says of the lines to his head and
+    // his chest, and whether her rays get through (for the report: the place the 1 Nov trial used).
+    string CrouchedThere(Vector2 at)
+    {
+        Vector3 eye = grace.EyeNow, ground = Ground(at);
+        return $"plan ({at.x:0.00}, {at.y:0.00}), from her eye {house.Plan(eye).z:0.00} m up: to his head " +
+               $"{Line(eye, ground + Vector3.up * CrouchedHead)}; to his chest {Line(eye, ground + Vector3.up * CrouchedChest)}";
+    }
+
+    // The same for Ace where he is now, at his capsule's own head and chest (a trial that saw nothing).
+    string WhatHidHim()
+    {
+        Vector3 eye = grace.EyeNow;
+        grace.AceSightPoints(out Vector3 head, out Vector3 chest);
+        return $"to his head {Line(eye, head)}; to his chest {Line(eye, chest)}";
+    }
+
+    // One line from her eye: what the glass's frame or a drape blocks it with (ThroughTheFrontWall), or, through the glass,
+    // whether her cone, her reach and her outside lights take the point in (CouldSeeOutside, her eye as it is); and her rays.
+    string Line(Vector3 eye, Vector3 point)
+    {
+        GraceAtHome.ThroughTheFrontWall(house.Plan(eye), house.Plan(point), out _, out float crossZ, out string by);
+        grace.CouldSeeOutside(point, out _, out _, out string why);
+        return $"{(by.Length > 0 ? by : why)} (the line at her wall's inside face {crossZ:0.00} m up), " +
+               $"her rays {(grace.LineClear(eye, point) ? "through" : "blocked")}";
     }
 
     // What the glass shows an eye at eyePlan of the pavement in front of her house: the bands of X seen at a few distances out
@@ -1071,13 +1248,19 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
         if (crouched) yield return Until(() => movement.CapsuleHeight < 1.05f && capsule.isGrounded, 2f, "Ace crouched there");
         else yield return Until(() => movement.CapsuleHeight > 1.95f, 2f, "Ace standing there");
         float from = Time.realtimeSinceStartup, seenAt = -1f, hmAt = -1f, markAtHm = 0f, peak = 0f;
+        float eyeLow = float.MaxValue, eyeHigh = float.MinValue;
         bool lit = false;
         Vector3 sawFrom = Vector3.zero, sawAt = Vector3.zero;
-        // Standing, "Hm?" (a third) comes in under a second; crouched, a head 4.5 cm over her sill fills her mark at about
-        // 0.12 a second, so a third takes about 3 s: the watch allows for it (the loop ends at "Hm?" either way).
+        // Standing, "Hm?" (a third) comes in under a second; crouched, at the sneak's half rate and a little farther out, in
+        // about 1.5-3 s where the glass shows him all along (only glimpsed a step back from her door, past the transom rail or
+        // between her railing's bars, it filled at 0.05-0.12 a second on 13 Oct: 3-7 s): the watch allows for it (the loop ends
+        // at "Hm?" either way).
         float watch = crouched ? 6f : 2.5f;
         while (Time.realtimeSinceStartup - from < watch)
         {
+            float eyeUp = house.Plan(grace.EyeNow).z;
+            eyeLow = Mathf.Min(eyeLow, eyeUp);
+            eyeHigh = Mathf.Max(eyeHigh, eyeUp);
             if (seenAt < 0f && grace.SeesOutside)
             {
                 seenAt = Time.realtimeSinceStartup;
@@ -1089,24 +1272,31 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
             if (grace.Notices > notices) { hmAt = Time.realtimeSinceStartup; markAtHm = grace.Mark; break; }
             yield return null;
         }
+        // Never seen (1 Nov 2026): say what hid him, from her eye as it is to his head and chest where he still is, rather than
+        // print the empty sighting's fields as a sighting at plan (0.00, 0.00).
+        string missed = seenAt > 0f ? "" : $"never, in {watch:0} s: her eye {eyeLow:0.00}-{eyeHigh:0.00} m up; " + WhatHidHim();
         if (hmAt > 0f && photoAtHm != null) yield return Photo(photoAtHm);
         // The nervous player: back up against her door, out of her sight.
         PutAce(OnHerStep.x, OnHerStep.y, OnHerStepZ);
         float rate = hmAt > 0f && hmAt - seenAt > .05f ? markAtHm / (hmAt - seenAt) : seenAt > 0f ? peak / Mathf.Max(.05f, Time.realtimeSinceStartup - seenAt) : 0f;
         if (crouched) rateCrouched = rate; else rateStanding = rate;
         Check(seenAt > 0f && grace.OutsideSightings > sightings && grace.SawThrough == GraceAtHome.Through.Window,
-            $"{what}: she sees Ace through the glass {(seenAt > 0f ? seenAt - from : 0f):0.00} s after he's there (her eye at plan ({sawFrom.x:0.00}, {sawFrom.y:0.00}), " +
-            $"{sawFrom.z:0.00} m up; Ace's {(sawAt.z - GraceAtHome.Pavement > .7f ? "head" : "chest")} at ({sawAt.x:0.00}, {sawAt.y:0.00}), {sawAt.z - GraceAtHome.Pavement:0.00} m over the pavement, " +
-            $"{(lit ? "lit by her outside lights" : "in the dark")})");
+            seenAt > 0f
+                ? $"{what}: she sees Ace through the glass {seenAt - from:0.00} s after he's there (her eye at plan ({sawFrom.x:0.00}, {sawFrom.y:0.00}), " +
+                  $"{sawFrom.z:0.00} m up; Ace's {(sawAt.z - GraceAtHome.Pavement > (crouched ? .7f : 1.5f) ? "head" : "chest")} at ({sawAt.x:0.00}, {sawAt.y:0.00}), " +
+                  $"{sawAt.z - GraceAtHome.Pavement:0.00} m over the pavement, {(lit ? "lit by her outside lights" : "in the dark")})"
+                : $"{what}: she sees Ace through the glass ({missed})");
         if (!crouched)
             Check(hmAt > 0f, $"...\"Hm?\" {(hmAt > 0f ? hmAt - seenAt : 0f):0.00} s after she first saw him (her mark {markAtHm:0.00} then: about {rate:0.00} a second, " +
                              $"so full in about {(rate > 0f ? 1f / rate : 0f):0.0} s)");
         else
-            // Crouched, a head 4.5 cm over her sill fills her mark slowly (0.05-0.12 a second on 13 Oct: "Hm?" in 3-7 s, caught
-            // in 8-20 s): what is asked is that it rises while he is there, not that "Hm?" comes inside the watch.
-            Check(seenAt > 0f && peak > 0f, $"...crouched, her mark rises while he's there (about {rate:0.00} a second: \"Hm?\" " +
-                                            (hmAt > 0f ? $"{hmAt - seenAt:0.0} s after she saw him" : $"would come in about {(rate > 0f ? GraceNight.Third / rate : 0f):0.0} s") +
-                                            $", full in about {(rate > 0f ? 1f / rate : 0f):0.0} s; a step back lets her lose him)");
+            // Crouched her mark fills at the sneak's half rate where the glass shows him all along, slower where he is only
+            // glimpsed: what is asked is that it rises while he is there, not that "Hm?" comes inside the watch.
+            Check(seenAt > 0f && peak > 0f, seenAt > 0f
+                ? $"...crouched, her mark rises while he's there (about {rate:0.00} a second: \"Hm?\" " +
+                  (hmAt > 0f ? $"{hmAt - seenAt:0.0} s after she saw him" : $"would come in about {(rate > 0f ? GraceNight.Third / rate : 0f):0.0} s") +
+                  $", full in about {(rate > 0f ? 1f / rate : 0f):0.0} s; a step back lets her lose him)"
+                : $"...crouched, her mark rises while he's there (it stayed at {peak:0.00}: she never saw him)");
         Check(grace.Catches == catches, "...and not caught: the nervous player stepped back against her door at her \"Hm?\"");
         yield return Until(() => grace.Now == GraceAtHome.Mood.Calm && grace.Mark < .3f, 20f, $"against her door, out of her sight, she loses him ({grace.Doing})");
         Check(grace.Catches == catches && grace.AtTheWindow, $"...still at her window, nobody caught ({grace.Doing})");
@@ -1423,6 +1613,12 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
         if (movement != null) { movement.ScriptedInput = null; movement.ScriptedSneak = null; }
         if (night != null) night.ClockHeld = false;
         if (grace != null && windowSecondsBefore >= 0f) grace.windowSeconds = windowSecondsBefore;
+        // The lab rule (1 Nov 2026): a warning or an error logged while the check ran fails it (LabConsole; the engine's notes pass).
+        if (console != null)
+        {
+            Check(console.Clean, console.Verdict());
+            foreach (string line in console.Lines()) Note("console: " + line);
+        }
         report.AppendLine();
         if (grace != null) report.AppendLine(grace.Describe());
         if (NightCycle.Instance != null) report.AppendLine(NightCycle.Instance.Describe());
@@ -1436,8 +1632,13 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
         Destroy(gameObject);
     }
 
+    // The lab rule (1 Nov 2026, LabConsole): every warning and error logged while the check runs is heard, from the start.
+    LabConsole console;
+    void OnEnable() { if (console == null) console = new LabConsole("[Grace at home check]"); }
+
     void OnDestroy()
     {
         if (movement != null) { movement.ScriptedInput = null; movement.ScriptedSneak = null; }
+        if (console != null) { console.Dispose(); console = null; }
     }
 }

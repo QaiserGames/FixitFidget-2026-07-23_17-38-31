@@ -1848,12 +1848,28 @@ public class CustomerBrain : MonoBehaviour
         // line that tells the player to do something, so it's called in the bark box (30 px on screen at any zoom), with the
         // drink's picture first, and it stays 8 s. The small world bubble says it only when Ace is out of earshot. Never both,
         // so the same words never show twice.
+        // Playtest 1 Nov (N081, 19:44): "Look at this: 'sprite name equals drink latte'... And now I have no idea what drink
+        // she wants." The picture went in as a tag inside the words, and the plate draws its words plain: Grace's, Saamin's
+        // and Priya's orders all showed the tag as letters. The words go plain now and the picture rides beside them as the
+        // plate's own (CallOrder); the world bubble draws rich text, so there the picture stays before the words.
         string order = OrderLine();
-        string icon = WantedDrink != null ? PadInput.Icon(JobTicket.DrinkIconName(WantedDrink), "") : "";
-        string called = (icon.Length > 0 ? icon + " " : "") + order;
-        if (!Barks.Say(transform, Identity != null ? Identity.DisplayName : name, called, 8f))
-            Say(called, broadcast: true);      // they're calling across the room
+        if (!CallOrder(transform, Identity != null ? Identity.DisplayName : name, order, WantedDrink))
+            Say(NoteIcons.Lead(OrderIcon(WantedDrink)) + order, broadcast: true);      // they're calling across the room
     }
+
+    /// <summary>
+    /// The drink's picture for its order (a name on the icon sheet: "drink_latte"), or "" for a drink the sheet doesn't draw.
+    /// A plate without the sheet leaves the picture off and keeps the words (Barks).
+    /// </summary>
+    public static string OrderIcon(DrinkDefinition drink) => drink != null ? JobTicket.DrinkIconName(drink) : "";
+
+    /// <summary>
+    /// An order called out on the bark plate: <paramref name="words"/> plain, the drink's picture beside them (1 Nov 2026,
+    /// N081). Every drink order and second-drink ask goes through here; static, so the bark check calls exactly this. False
+    /// if Ace is out of earshot (then the caller's world bubble says it).
+    /// </summary>
+    public static bool CallOrder(Transform who, string speakerId, string words, DrinkDefinition drink) =>
+        Barks.Say(who, speakerId, words, 8f, OrderIcon(drink));
 
     private string OrderLine()
     {

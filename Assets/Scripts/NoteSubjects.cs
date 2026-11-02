@@ -163,14 +163,17 @@ public static class NoteSubjects
     }
 
     // His favours in order (LodgerStory.Favours). The where-line names the place the way the Now line does (LodgerStory's
-    // "now": "Barnaby: Grace's step, 12 West Street"; "The reunion cups: Grace's kitchen. Go in once she's asleep."); the
+    // "now": "Barnaby: Grace's step, 12 West Street"; "The reunion cups: Grace's kitchen. Safest after her bedtime (1:20)."); the
     // place's title is the address. A favour not listed here gets its subject's caption and no place.
+    // Playtest 1 Nov (observe-B #7): "Go in once she's asleep" read as a rule, though her door opens all night by design (going
+    // in while she's up is the risky way): said as advice, as the Now line says it. The hour is the Now line's (her bedtime that
+    // night); this line has no night to read it from, and the page's Grace entry has "in bed about 1:20" already.
     static readonly Errand[] errands =
     {
         new Errand { favour = NightThings.GraceGnome, take = "Grace's gnome. Bring it to him.",
                      whereKey = GraceHouse, where = "Her front step. Yellow house, porch light." },
         new Errand { favour = NightThings.GraceCups, take = "Grace's cups. Bring him a sleeve.",
-                     whereKey = GraceHouse, where = "Her kitchen. Go in once she's asleep." },
+                     whereKey = GraceHouse, where = "Her kitchen. Safest after her bedtime." },
         new Errand { favour = LodgerStory.Cones, take = "From the road works on {street:west}.", whereKey = "", where = "" },
     };
 
@@ -266,7 +269,8 @@ public static class NoteSubjects
         ["Asked if I keep odd company. Someone's been talking."] = "Asked if I keep odd company.",
         ["I flinched. He listens to whoever talks about the café."] = "I flinched. He listens to café talk.",
         // Grace's things (NightThings).
-        ["Barnaby, her gnome: on her step, 12 {street:west}. Porch light on."] = "Her gnome, on her front step.",
+        // 2 Nov 2026 (Round 2, a6: she asks Ace to keep an eye on him; builder W's in-place edit of Grace's Barnaby entry).
+        ["Barnaby, her gnome: her step, 12 {street:west}. Watch him, she asked."] = "Her gnome. She asked me to watch him.",
         ["Had a garden gnome, Barnaby, on her front step. Twenty years."] = "Her gnome. Twenty years on her step.",
         ["Took Barnaby from her front step. He's on the shelf now."] = "Took him from her front step.",
         ["Took Barnaby from her front step, for the man at the bins."] = "Took him for the man at the bins.",

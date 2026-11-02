@@ -72,7 +72,11 @@ public class PlayerCarry : MonoBehaviour
         return Vector3.zero;
     }
 
-    /// <summary>What's in hand, in words, for the HUD ("Phone · Cracked screen", "Coffee + Phone · Cracked screen"); "" with nothing.</summary>
+    /// <summary>
+    /// What's in hand, in words, for the HUD ("Phone · Cracked screen", "Coffee + Phone · Cracked screen"); "" with nothing.
+    /// 1 Nov 2026 (observer B: the label still named the fault after a Perfect fix, "Phone · Cracked Screen"): a device with
+    /// nothing left to fix says "Phone · Fixed" instead.
+    /// </summary>
     public string Summary
     {
         get
@@ -85,13 +89,17 @@ public class PlayerCarry : MonoBehaviour
                 JobBase item = hands[i].item;
                 if (item == null) continue;
                 string one = item is DrinkJob cup ? (cup.Drink != null ? cup.Drink.drinkName : "Cup")
-                    : item.Record != null ? item.Record.Subject + (string.IsNullOrEmpty(item.Record.faultDescription) ? "" : " · " + item.Record.faultDescription)
+                    : item.Record != null ? item.Record.Subject + (item.IsComplete && item.CanHandBack ? " · " + FixedWord
+                        : string.IsNullOrEmpty(item.Record.faultDescription) ? "" : " · " + item.Record.faultDescription)
                     : item.name;
                 s += (s.Length > 0 ? "  +  " : "") + one;
             }
             return s;
         }
     }
+
+    /// <summary>After the fault in the hand label once nothing is left to fix (1 Nov 2026): "Phone · Fixed".</summary>
+    public const string FixedWord = "Fixed";
 
     // From above, a thing in hand would be a few pixels at its real size, held at the waist beside a wide body: it is
     // carried high, bigger, with a slow bob, so you can see what you've got (Mansoor, 8 Oct: "literally impossible to
@@ -121,6 +129,12 @@ public class PlayerCarry : MonoBehaviour
     {
         get { Prune(); return preferredPickupHand >= 0 ? preferredPickupHand : hands.Count > 0 ? hands[selected].hand : 0; }
     }
+    /// <summary>
+    /// The hand the press asked for by name (0 left, 1 right: L1 / R1, a left or right click at the drinks machine: SelectHand), or
+    /// -1 when the press was E / A and either hand will do (UseAutomaticHand). Read only (2 Nov 2026, the Aim help lab's run: R1
+    /// with an empty right hand poured the left hand's cup; a named hand with nothing to pour does nothing: NozzleSelection).
+    /// </summary>
+    public int AskedHand => preferredPickupHand;
     /// <summary>
     /// The spot the item in the selected hand was lifted from (the intake tray's DropSpot, a bench slot's), so the spot's prompt
     /// can say "Put it back" (UI/UX checklist v2 §5.7, First Hour #4). Null when it came from anywhere else, or nothing is in

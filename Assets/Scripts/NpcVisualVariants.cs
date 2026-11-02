@@ -5,6 +5,11 @@ using UnityEngine;
 /// Temporary walk-in appearances. Only renderers change: the original skeleton,
 /// Animator, interaction targets, navigation and patience UI stay on the actor.
 /// Authored regulars keep their existing appearance until their own art is ready.
+///
+/// An outfit that looks like a look kept for someone (playtest 1 Nov 2026: the "Suit", a dark jacket, a red tie and
+/// sunglasses, is the man at the bins' look in all but its colour; CustomerProfile.IsKeptOutfit) is never worn while that look
+/// is kept: asked for it, the next outfit along is worn instead (SkipKept), whoever asks (this Start's own pick, the dealing in
+/// PolygonNpcVisual, a fixed outfit).
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class NpcVisualVariants : MonoBehaviour
@@ -27,6 +32,21 @@ public sealed class NpcVisualVariants : MonoBehaviour
         ? appearances[ActiveAppearance].label : "Original";
     /// <summary>Outfit <paramref name="index"/>'s label, or "" (PolygonNpcVisual deals these least-worn first, 14 Oct 2026).</summary>
     public string LabelOf(int index) => index >= 0 && index < appearances.Length && appearances[index] != null ? appearances[index].label ?? "" : "";
+    /// <summary>Outfit <paramref name="index"/> looks like a look kept for someone (the man at the bins'), so nobody here wears it.</summary>
+    public bool IsKept(int index) => CustomerProfile.IsKeptOutfit(LabelOf(index));
+
+    // A kept outfit asked for: the next one along that isn't (as PolygonNpcVisual's SkipStandIns does for city looks).
+    private int SkipKept(int index)
+    {
+        int count = appearances.Length;
+        if (index < 0 || index >= count) return index;
+        for (int step = 0; step < count; step++)
+        {
+            int i = (index + step) % count;
+            if (!IsKept(i)) return i;
+        }
+        return index;
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetSequence() => anonymousSequence = 0;
@@ -63,6 +83,7 @@ public sealed class NpcVisualVariants : MonoBehaviour
 
     public bool ApplyAppearance(int index)
     {
+        index = SkipKept(index);   // playtest 1 Nov 2026: never the man at the bins' look-alike (see the class notes)
         bool valid = index >= 0 && index < appearances.Length
             && appearances[index] != null && appearances[index].renderers != null
             && appearances[index].renderers.Length > 0;

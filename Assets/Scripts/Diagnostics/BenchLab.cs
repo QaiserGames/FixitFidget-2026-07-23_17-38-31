@@ -51,6 +51,12 @@ using UnityEditor;
 //   * Act three (14 Oct): Grace's camera by its verbs: Day 1's clean (the cloth and the brush in the hand) and Day 2's swap
 //     (the tweezers' pinch, the clean shutter's one hold), one "Fixed! · Perfect" each; the strap is still there.
 //
+// 2 NOV 2026 (his decision D5; his 1 Nov notes N079, N087, N131, N142, N145: "I have no idea what I'm trying to lift up"):
+// the current step's target wears a ring on the screen at screen size (BenchGlow: at least 24 px, the beacon of 72 at a big
+// one's middle), and it STAYS until the step is done, not 1.5 s: the check measures the ring on the first screw's head when
+// the screws are the step, on the screwdriver's seat before the driver is in hand, on the fresh part on its pad, and sees each
+// still there 2 s on; a Help press (Tab) pulses the mark and lights the current step's spots only (the smudge during the cloth
+// step; never the whole device). Bench 8's time is the guard against slowing the bench: this adds three 2 s waits.
 // Photos and report.txt go to Logs/Bench/bench-check-<time>/. Nothing is saved in the scene. The Game view must have
 // focus (the pad's cursor needs it), as for every lab check.
 // ---------------------------------------------------------------------------
@@ -369,6 +375,13 @@ public sealed class BenchLab : PlayLab
         yield return Photo("02-the-back");
 
         // ---------- the screwdriver, and the screws (the forgiving bench, 14 Oct: each screw pops and flies to its own cup) ----------
+        // 2 Nov 2026 (N087, N142: "the highlight needs to come out more"): before the driver is in hand, the driver on the rest
+        // wears the beacon on the screen (never a ring round its whole length), and it stays until the tool is taken.
+        {
+            ToolPickup rest = FindObjectsByType<ToolPickup>(FindObjectsInactive.Exclude).FirstOrDefault(t => t.tool == ToolType.Screwdriver && !t.InHand && !t.IsStandIn);
+            yield return Seconds(.4f);   // the glow waits 0.3 s after a tick
+            yield return SteadyMark(rest, "the screwdriver on the rest", "02b-the-beacon-on-the-driver");
+        }
         yield return SelectTool(ToolType.Screwdriver);
         ToolPickup driver = ToolInHand(ToolType.Screwdriver);
         PadCursor.GlideTo(Px(device.transform.position));
@@ -381,6 +394,22 @@ public sealed class BenchLab : PlayLab
         Check(first != null, "a screw is in view on the back");
         if (first == null) yield break;
         Screw s0 = first.GetComponent<Screw>();
+        // 2 Nov 2026: with the driver in hand the screws are the step's things: each wears its ring, steadily, until it is out.
+        {
+            // The hand off the screws (a hovered screw's ring stands aside): of four spots round the device, the one farthest from every screw.
+            Vector2 middle = Px(device.transform.position), best = middle;
+            float farthest = -1f;
+            foreach (Vector2 spot in new[] { middle + new Vector2(0f, 240f), middle + new Vector2(0f, -240f), middle + new Vector2(260f, 0f), middle + new Vector2(-260f, 0f) })
+            {
+                if (spot.x < 20f || spot.y < 20f || spot.x > Screen.width - 20f || spot.y > Screen.height - 20f) continue;
+                float nearest = float.PositiveInfinity;
+                foreach (ScrewTarget t in screws) nearest = Mathf.Min(nearest, (Px(t.WorkPoint) - spot).magnitude);
+                if (nearest > farthest) { farthest = nearest; best = spot; }
+            }
+            PadCursor.GlideTo(best);
+        }
+        yield return Seconds(.4f);
+        yield return SteadyMark(s0, "the first screw", "02c-the-ring-on-the-screw");
         yield return Hover(first.WorkPoint, "Screw", null, "the first screw");
         PadHold(RT);
         yield return Seconds(.3f);
@@ -489,6 +518,8 @@ public sealed class BenchLab : PlayLab
         yield return Seconds(.45f);   // the glow waits 0.3 s after a tick
         Check(BenchGlow.IsGlowing(fresh) && BenchGlow.GuideOuterNow.r > .9f && BenchGlow.GuideOuterNow.b < .6f,
             $"the fresh screen waiting on its pad wears the next-thing glow, amber over ink (19 Oct: the mint never showed on the pale pad; glowing {BenchGlow.Count})");
+        // 2 Nov 2026 (N079: 17 s hunting the fresh shutter mechanism with its hull cracked on the pad): a ring on the screen too, and it stays.
+        yield return SteadyMark(fresh, "the fresh screen on its pad", "07b-the-ring-on-the-fresh-part");
         Check(fresh.DisplayName == "New screen", $"the fresh part is named by the part, not the fault: \"{fresh.DisplayName}\" (19 Oct)");
         yield return Hover(BenchInteractable.BoundsCentre(fresh.transform), fresh.DisplayName, null, "the fresh screen on its pad");
         int freshBefore = Sfx.Requested("part.fresh"), replacesBefore = Sfx.Requested("part.replace");
@@ -771,15 +802,22 @@ public sealed class BenchLab : PlayLab
             $"its last dirt spot clean, the brush lifted and flew home by itself, landing with tool.down ({(brush.transform.position - home.position).magnitude * 1000f:0.0} mm from its seat)");
         yield return LetGo();
 
-        // ---- "what's left" (§4.5): the smudge lights gold, then lets go ----
+        // ---- the Help press (§4.5; 2 Nov 2026: the current step's things): the smudge lights gold, then lets go; the ring stays ----
         int flashesBefore = BenchWork.Flashes, shimmersBefore = Sfx.Requested("bench.showleft");
+        Check(BenchCards.CurrentStep != null && BenchCards.CurrentStep.tool == ToolType.Cloth, $"the smudge is the step now (\"{BenchCards.CurrentVerb}\")");
         BenchWork.Flash(job);
         yield return Seconds(.25f);
         Check(smudge.Flashed > 1f && BenchWork.Flashes == flashesBefore + 1 && Sfx.Requested("bench.showleft") > shimmersBefore,
-            $"\"what's left\" lights the smudge gold ({smudge.Flashed:0.00} of 1.5) with its shimmer");
-        yield return Photo("12b-whats-left");
+            $"the Help press lights the smudge gold ({smudge.Flashed:0.00} of 1.5) with its shimmer");
+        Check(BenchGlow.Flashing && BenchGlow.FlashCount == 1, $"...and the current step's thing alone, not every spot of every step ({BenchGlow.FlashCount} lit)");
+        yield return Photo("12b-help-pressed");
         yield return Seconds(1.4f);
         Check(smudge.Flashed <= 0f, "and lets it go after 1.5 s");
+        // The cloth is the step's tool and not in hand yet: the beacon stays on the cloth at rest (the smudge's ring comes with the cloth in hand).
+        {
+            ToolPickup clothAtRest = FindObjectsByType<ToolPickup>(FindObjectsInactive.Exclude).FirstOrDefault(t => t.tool == ToolType.Cloth && !t.InHand && !t.IsStandIn);
+            yield return SteadyMark(clothAtRest, "the cloth on the rest", null);
+        }
 
         // ---- the cloth, the pad's way (RB): smear first, then clean; the last task ----
         int finishesBefore = Juice.Finishes, wakesBefore = Juice.Wakes;
@@ -1000,6 +1038,32 @@ public sealed class BenchLab : PlayLab
             for (int f = 0; f < 2 || PadCursor.Gliding && Time.realtimeSinceStartup < until; f++) { watch?.Invoke(); yield return null; }
         }
     }
+
+    // 2 Nov 2026 (D5): the current step's thing wears a ring on the screen at screen size, centred on it (its drawn middle
+    // or, for a tool at rest, its seat), and the ring is still there 2 s later: the mark stays until the step is done.
+    IEnumerator SteadyMark(Component thing, string what, string photo)
+    {
+        if (thing == null) { Check(false, $"{what}: there is such a thing to mark"); yield break; }
+        for (int look = 0; look < 2; look++)
+        {
+            bool on = BenchGlow.TryGetRing(thing, out Vector2 centre, out float radius);
+            Vector3 world = thing is ToolPickup tool ? tool.HomePose.position + tool.HomePose.rotation * tool.RestBox.center : BenchInteractable.BoundsCentre(thing.transform);
+            if (DeviceBounds.TryGet(thing.gameObject, out Bounds b) && !(thing is ToolPickup)) world = b.center;
+            Vector2 at = Px(world);
+            float sf = HudScale();
+            float off = on ? (centre - at).magnitude : float.PositiveInfinity;
+            Check(on && off <= 6f * sf && radius >= (24f - 3f) * sf && radius <= (BenchGlow.RingLargest + 3f + 4f) * sf * 2.2f,
+                $"{what}: {(look == 0 ? "wears a ring on the screen" : "still wears it 2 s on (it stays until the step is done)")} " +
+                $"({(on ? $"{radius / sf:0} px radius at 1080p, {off / sf:0.0} px off its middle" : "no ring")})");
+            if (look == 0)
+            {
+                if (photo != null) yield return Photo(photo);
+                yield return Seconds(2f);
+            }
+        }
+    }
+
+    static float HudScale() => Mathf.Sqrt(Screen.width / 1920f * (Screen.height / 1080f));
 
     IEnumerator Glide(Vector3 world, float seconds)
     {

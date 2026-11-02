@@ -45,6 +45,10 @@ using UnityEngine.UI;
 // first waits for the phone to be still (RecapPhone.Settled, up to a second), the report counts those reads, and a check at the
 // end fails if any was made while it still moved. New: it rises and settles within 0.25 s; switching to Settings settles within
 // 0.25 s; the pad's ring ends exactly on the morning's Short.
+//
+// 2 Nov 2026 (Round 2; his decision page of 1 Nov): one money object, one meaning. The HUD's figure is the till with "today +$X"
+// under it, and the phone's Today card says the same in the same order (PausePhone.TillFigure, TodayLine: the till big, today's
+// line under it, no "In the till" row). Day 1's hint says the goal as the first card does, "Five stars for a second Ace's".
 // ---------------------------------------------------------------------------
 public sealed class PauseCheck : PlayLab
 {
@@ -128,16 +132,24 @@ public sealed class PauseCheck : PlayLab
         Check(Mathf.Abs(corners.SunProgress - clock.NormalizedDay) < .03f && !corners.SunSet && !corners.MoonShowing,
             $"the sun is {corners.SunProgress:0.00} of the way through its day in the window (the day is {clock.NormalizedDay:0.00} through); no moon");   // 26 Oct 2026 (HUD 3): the window, not the dial
         Check(corners.DialWarmth < .05f, "...and the sky is still the day's (it warms toward golden hour in the last hour)");
-        Check(corners.TakingsShown == "$" + clock.Earned, $"today's takings read {corners.TakingsShown} (today ${clock.Earned})");
+        // 2 Nov 2026 (Round 2: one money object, one meaning): the figure is the till, "today +$X" under it (a fresh game: both $0).
+        int tillNow = ShopEconomy.Instance != null ? ShopEconomy.Instance.Money : 0;
+        Check(corners.TakingsShown == "$" + tillNow && corners.TodayShown == HudMoney.TodayWords(clock.Earned),
+            $"the jar's figure is the till, {corners.TakingsShown} (${tillNow}), with \"{corners.TodayShown}\" under it (today ${clock.Earned})");
         // The café's stars, and the goal under them (her: "You have no idea, right? No.").
         ReputationLedger ledger = SaveManager.Instance != null ? SaveManager.Instance.Reputation : null;
         int starsHeld = ledger != null ? Mathf.Clamp(ledger.StarsEarned, 0, ReputationRules.MaxStars) : 0;
         // 26 Oct 2026 (HUD 3): "Franchise at 5 stars" is gone (his answer, 24 Oct); the goal is the tiny café front at the
-        // end of the stars' road, and on Day 1 a 6 s hint, "Five stars to franchise", under the column.
+        // end of the stars' road, and on Day 1 a 6 s hint under the column. 2 Nov 2026 (Round 2, his D11; N054): the hint is the
+        // goal as the thing itself, "Five stars for a second Ace's" (TheGoal, the first card's words), never "franchise".
         Check(corners.StarsShown == starsHeld && corners.CafeFrontShowing,
             $"the café's stars: {corners.StarsShown} of {ReputationRules.MaxStars} gold (the ledger holds {starsHeld}), and the little café front at the road's end");
-        Check(clock.Day != 1 || corners.FranchiseLine.ToLowerInvariant().Contains("franchise"),
-            $"...on Day 1 the goal is said once under the column: \"{corners.FranchiseLine}\"");
+        // Fix round 3 (2 Nov 2026; his Mac's first screen broke its "Ace's" onto a line of its own): on one line, as TextMesh Pro
+        // lays it out, as the first card says it.
+        Check(clock.Day != 1 || corners.FranchiseLine == TheGoal.Words && !corners.FranchiseLine.ToLowerInvariant().Contains("franchise")
+                                && corners.ToastLines == 1,
+            $"...on Day 1 the goal is said once under the column, on one line: \"{corners.FranchiseLine}\"" +
+            (clock.Day == 1 ? $" ({corners.ToastLines} line(s) in a {corners.ToastBoxWidth:0} px box)" : ""));
         ShopUI hud = FindAnyObjectByType<ShopUI>();
         Check(!HudText(hud, "moneyText") && !HudText(hud, "clockText") && !HudText(hud, "stockText"),
             "the old money, clock and stock lines are put away by day (the column carries them)");
@@ -152,16 +164,18 @@ public sealed class PauseCheck : PlayLab
             $"the column's bottom edge, for whatever sits under it, is {corners.TopRightBottom:0} px down (reference pixels; not folded for the bench)");
         yield return Shot("01-the-corners-by-day");
 
-        // A payment: the stack and the figure.
-        int before = clock.Earned;
+        // A payment: the stack and the figure (2 Nov 2026: the till, with today's line under it).
+        int before = ShopEconomy.Instance.Money;
         ShopEconomy.Instance.AddMoney(30);
         clock.RecordServed(30, 0, false);   // a customer's payment (patrons pay quietly since playtest 4)
         yield return Seconds(.15f);
         Check(corners.TakingsPunch > 1.01f || corners.TakingsShown != "$" + before, $"a payment punches the figure ({corners.TakingsPunch:0.00}x, {corners.TakingsShown})");
         yield return Shot("02-paid");
         yield return Seconds(1f);
-        Check(corners.TakingsShown == "$" + clock.Earned && corners.BillShowing && corners.EdgesShown == Mathf.Min(10, clock.Earned / 24),
-            $"...and lands on today's ${clock.Earned}, money in the jar, filled {corners.EdgesShown} step(s) of ten (one for every $24)");   // 26 Oct 2026 (HUD 3): the jar
+        int tillPaid = ShopEconomy.Instance.Money;
+        Check(corners.TakingsShown == "$" + tillPaid && corners.BillShowing && corners.EdgesShown == Mathf.Min(10, tillPaid / 24)
+              && corners.TodayShown == HudMoney.TodayWords(clock.Earned),
+            $"...and lands on the till's ${tillPaid}, money in the jar, filled {corners.EdgesShown} step(s) of ten (one for every $24), \"{corners.TodayShown}\" under it");   // 26 Oct 2026 (HUD 3): the jar
 
         // Low stock: a chip, bottom right.
         ShopInventory stock = ShopInventory.Instance;
@@ -287,8 +301,12 @@ public sealed class PauseCheck : PlayLab
             $"{when}: it opens on Today, with Notes and Settings (tabs: {string.Join(", ", phone.VisibleApps.Select(a => phone.LabelOf(a)))})");
         yield return Frames(2);
         string today = phone.ContentText();
-        Check(today.Contains("earned so far today") && today.Contains("In the till") && today.Contains("$" + clock.Earned),
-            $"{when}: Today shows today's takings (${clock.Earned}) and what's in the till");
+        // 2 Nov 2026 (Round 2: one money object, one meaning): the phone's money says what the HUD's jar says, in its order: the
+        // till big, "today +$X" under it (PausePhone.TillFigure / TodayLine), no second till row. The card is the recap phone's
+        // (RecapPhone.LiveCard, builder P's file this round; W's report asks for the change): until it lands this fails, and says so.
+        Check(today.Contains(PausePhone.TillFigure) && today.Contains(PausePhone.TodayLine) && !today.Contains("In the till") && !today.Contains("earned so far today"),
+            $"{when}: Today's money matches the HUD's jar: the till, {PausePhone.TillFigure}, with \"{PausePhone.TodayLine}\" under it" +
+            (today.Contains("earned so far today") ? " (it still says \"earned so far today\" and \"In the till\": RecapPhone.LiveCard's change, W's request to P)" : ""));
         // Playtest 4: under the café's stars, what the next one needs (today's reviews counted in), not "no stars yet"; and
         // what Ace's work earned apart from the café's guests.
         ReputationLedger rep = SaveManager.Instance != null ? SaveManager.Instance.Reputation : null;

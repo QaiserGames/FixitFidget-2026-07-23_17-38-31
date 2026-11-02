@@ -17,10 +17,13 @@ using UnityEngine.InputSystem.LowLevel;
 // repair on the bench, then a drink again), and plays each with a virtual gamepad the way a player would, in the one view:
 //
 //   1. the drink: behind the counter, A talks to them (the prompt says their name; no station first); A, A takes the
-//      order; at the dispenser a cup (LB, the left hand), under the nozzle (A), the paddle (A), the poured drink (A);
-//      from above the dispenser is a close-up first (A at it; walking out leaves it); then A serves them. The machine's own
-//      line (BeverageStation, 23 Oct 2026: the café prompt's look) is checked at three moments: "(A) Take a cup" with the
-//      two hands on the stack, "Pouring ..." with its ring, and who the drink in hand is for;
+//      order; at the dispenser a cup (LB, the left hand), then (Round 1, 1 Nov 2026, his D1 "step between nozzles at the
+//      machine") the nozzle of THEIR drink is selected by itself and A puts the cup under it and pours in one press; the pour
+//      done, A takes the drink (no aiming at a pad or a paddle: NozzleSelection); from above the dispenser is a close-up
+//      first (A at it; walking out leaves it); then A serves them. The machine's own line (BeverageStation, 23 Oct 2026: the
+//      café prompt's look) is checked at four moments: "(A) Take a cup" with the two hands on the stack, "(A) Pour Latte" with
+//      "D-pad  Other drinks" under it, "Pouring ..." with its ring, and who the drink in hand is for; and with one drink
+//      ordered the stack offers no second cup (D16);
 //   2. the repair: the same at the counter; A picks the device up off the intake shelf, A sets it down on the bench;
 //      in first person RT works on it, from above A does; the lab's hand does the repair (the bench's own feel is
 //      session 4); X picks it up and steps back in one press (12 Oct: in the close-up A uses, as RT does; before, A took
@@ -42,6 +45,18 @@ using UnityEngine.InputSystem.LowLevel;
 // frustrated customer across the counter before the device on the mat ("Reassure"), one press and no step taken; in
 // first person the crosshair decides: on the device E is the device's, on them it reaches over the counter. Once they're
 // calmer, E is the mat's again. Their patience is then put back, so the rest of the leg is not their race.
+//
+// THE WORDS MATCH ✕ (1 Nov 2026, his playtest; E1 B4, N015, observer B): one rule over every customer state the check passes
+// through. At each press the prompt is read first and what happened is checked against its verb: "Talk to" opens the
+// conversation, "Set down" puts the device on the bench, "Reassure" lifts their patience, "Pick up (Fixed)" puts it in the hand,
+// "Hand it back" and "Serve the" hand it over. Two states he hit are staged on purpose: the finished device set back on the mat
+// (in first person by ✕ on the bench, "Set down"; from above by the lab's hand, since there E with it in hand is "Hand it back" to
+// its owner over the counter, and ✕ does that: 2 Nov 2026, FixedOnTheMat)
+// with its owner frustrated across the counter (from above E is the device's, "Pick up (Fixed)", never "Their ... is ready",
+// which ✕ answered with Reassure and 15% of her tip; in first person the crosshair on them says the word ✕ does, and on the
+// device there is no second verb "Work on it"; the hand label says Fixed, not the fault), and the device in hand with the
+// frustrated owner AND the bench both within arm's reach (E is "Set down", never the word: N015, "Reassure, Set down, like,
+// what I'm trying to do both, and I can't").
 //
 // Every press is written down with what it was for, and the station presses (ones that only step into or out of a
 // station or a close-up) are counted: none in first person, at most one per station from above (the plan's targets).
@@ -301,6 +316,7 @@ public sealed class StationsCheck : PlayLab
         string prompt = interactor.CurrentPrompt ?? "";
         Check(prompt.Contains(name) && interactor.Focused is CustomerInteractable,
             $"the prompt names whoever is waiting, with nothing stepped up to: \"{prompt}\"");
+        WordsSaid(prompt, $"talk to {name}");
         yield return Photo($"{customer}-1-at-the-counter");
         talking = true;
         yield return Press(GamepadButton.South, $"talk to {name}");
@@ -337,7 +353,6 @@ public sealed class StationsCheck : PlayLab
         BeverageCupSupply stack = drinks.GetComponentsInChildren<BeverageCupSupply>().FirstOrDefault(s => !s.discard);
         Check(slot != null && stack != null, $"the dispenser pours {(drink != null ? drink.drinkName : "their drink")} and has a cup stack");
         if (slot == null || stack == null) { lastWait = false; yield break; }
-        BeverageControl zone = slot.GetComponentsInChildren<BeverageControl>().FirstOrDefault(c => !c.dispenseButton);
         BeverageControl paddle = slot.GetComponentsInChildren<BeverageControl>().FirstOrDefault(c => c.dispenseButton);
         Transform stand = drinks.StandPoint;
         if (firstPerson)
@@ -385,15 +400,24 @@ public sealed class StationsCheck : PlayLab
         yield return Until(() => carry.GetHandItem(0) is DrinkJob, 2f, "LB takes a cup in the left hand");
         DrinkJob cup = carry.GetHandItem(0) as DrinkJob;
 
-        yield return AimAt(Point(zone));
-        yield return Until(() => interactor.Focused == zone, 2f, $"the crosshair is under the {drink.drinkName} nozzle");
-        yield return Press(GamepadButton.South, "put the cup under the nozzle");
-        yield return Until(() => slot.Cup == cup, 2f, "A puts the cup under the nozzle");
-
+        // ROUND 1 (1 Nov 2026, his D1: "step between nozzles at the machine"): with the cup in hand E is the nozzle selection's,
+        // and it starts on the nozzle of the drink ordered (DrinkOrders: the Now line and the ticket name the same drink); the
+        // crosshair may rest anywhere on the machine (here on the paddle, where it would have wasted a pour, F0556). A puts the
+        // cup under that nozzle and pours in one press. The crosshair on the stack with one drink ordered offers no second cup (D16).
+        yield return AimAt(Point(stack));
+        yield return Frames(3);
+        Check(interactor.SelectingNozzle && interactor.Nozzles != null && interactor.Nozzles.Selected == slot,
+            $"a cup in hand: the nozzle selection is on and starts on {drink.drinkName}'s nozzle (selected: {(interactor.Nozzles != null && interactor.Nozzles.Selected != null && interactor.Nozzles.Selected.drink != null ? interactor.Nozzles.Selected.drink.drinkName : "none")})");
+        Check(!stack.IsAvailable && interactor.Focused != stack,
+            $"one cup in hand, one drink ordered: the stack offers no second cup (E is {(interactor.Focused != null ? interactor.Focused.name : "nothing")}'s)");
         yield return AimAt(Point(paddle));
-        yield return Until(() => interactor.Focused == paddle, 2f, $"the crosshair is on the {drink.drinkName} paddle");
+        yield return Until(() => interactor.Focused == interactor.Nozzles, 2f, $"the crosshair on the {drink.drinkName} paddle: E is still the selection's (a pad never picks a nozzle by aim)");
+        if (drinksLine != null)
+            Check(drinksLine.ActionText == ControlHints.Interact + "  Pour " + drink.drinkName && drinksLine.HandsShowing
+                  && drinksLine.ControlsText.Contains(BeverageStation.StepsWords),
+                $"the drinks line names the chosen drink with its button, how to step under it: \"{RecapPhone.Plain(drinksLine.ActionText)}\" / \"{RecapPhone.Plain(drinksLine.ControlsText)}\"");
         yield return Press(GamepadButton.South, "pour");
-        yield return Until(() => slot.IsPouring, 2f, "A on the paddle starts the pour");
+        yield return Until(() => slot.Cup == cup && slot.IsPouring, 2f, "A puts the cup under the nozzle and starts the pour, one press");
         if (drinksLine != null)
         {
             // While it pours: "Pouring Latte" with the gold ring beside it, no number, no hands (23 Oct 2026).
@@ -404,8 +428,11 @@ public sealed class StationsCheck : PlayLab
         yield return Until(() => !slot.IsPouring && cup != null && !cup.IsEmpty, (drink != null ? drink.brewSeconds : 5f) * 1.6f + 6f,
             "the drink is poured");
 
-        yield return AimAt(Point(zone));
+        // The pour done, the selection stays on it: A takes the drink, no aiming (Round 1).
         yield return Frames(3);
+        if (drinksLine != null)
+            Check(interactor.Focused == interactor.Nozzles && drinksLine.ActionText == ControlHints.Interact + "  Take the " + drink.drinkName,
+                $"the pour done, the selection stays on it to take it: \"{RecapPhone.Plain(drinksLine.ActionText)}\"");
         yield return Press(GamepadButton.South, "take the drink");
         yield return Until(() => carry.Contains(cup), 2f, "A takes the poured drink");
         yield return Photo($"{customer}-3-the-drink-made");
@@ -467,9 +494,12 @@ public sealed class StationsCheck : PlayLab
             ? $" ({waiting.CustomerName} waits across the counter, {Flat(waiting.transform.position - movement.transform.position).magnitude:0.00} m away, " +
               $"in E's reach over it: {interactor.AcrossTheCounter(waiting.transform.position)}{(frustrated ? ", frustrated" : "")}; an unfinished device isn't handed back)"
             : "";
-        Check(interactor.Focused == bench, $"at the bench, the device in hand, A sets it down{(frustrated ? ": the mat wins over a frustrated customer while the hands are full" : "")}{across}: \"{interactor.CurrentPrompt}\"");
+        // 1 Nov 2026 (N015): with the frustrated owner within arm's reach too, "Set down" still wins over the word to them.
+        if (frustrated) yield return SetDownBeatsTheWord(job, waiting);
+        string setDown = interactor.CurrentPrompt ?? "";
+        Check(interactor.Focused == bench && setDown == "Set down", $"at the bench, the device in hand, A sets it down{(frustrated ? ": the mat wins over a frustrated customer while the hands are full" : "")}{across}: \"{setDown}\"");
         yield return Press(GamepadButton.South, "set it down on the bench");
-        yield return Until(() => StationInteractable.BenchHolds(job), 2f, "it's on the bench");
+        yield return Until(() => StationInteractable.BenchHolds(job) && !carry.Contains(job), 2f, "the words match ✕: \"Set down\" put it on the bench");
         if (!lastWait) yield break;
 
         // (12 Oct, #8) Hands empty now: a word over the counter for the frustrated owner, then the mat is E's again.
@@ -518,7 +548,123 @@ public sealed class StationsCheck : PlayLab
         yield return Until(() => carry.Contains(job) && !inspector.IsHoldingItem, 3f, "X picks it up and leaves the close-up in one press");
         Check(inspectCam == null || inspectCam.Priority == 0, "the inspection camera lets go");
         Check(!interactor.InCloseUp, "nothing stays open after the bench");
+        if (!carry.Contains(job)) { lastWait = false; yield break; }
+        // 1 Nov 2026: the fixed device back on the mat, its owner frustrated across the counter: the words match ✕ (E1 B4).
+        yield return AfterBlend();
+        yield return FixedOnTheMat(job, waiting);
+    }
+
+    // ---------- the words match ✕ (1 Nov 2026) ----------
+
+    // The fixed device set back down on the mat, its owner frustrated across the counter: from above E is the device's ("Pick up
+    // (Fixed)"), never a word to them (E1 B4: "✕ Their reunion film camera is ready" reassured Grace, 15% of her tip; his words:
+    // "I thought I picked it up, and now it's saying pick up again"); in first person the crosshair decides, and on them the word
+    // is the one ✕ does, on the device there is no second verb (observer B: "R2 Work on it" stayed on a fixed phone). The hand
+    // label says Fixed, not the fault. Then ✕ takes it back into the hand, for the hand-over. Leaves it in the hand (lastWait).
+    //
+    // 2 NOV 2026 (the fix round: Round 0's overhead run, 2 of 70 failed here; first person passed). FROM ABOVE, THE FIXED DEVICE IN
+    // HAND AT THE BENCH IS THEIRS: with its owner waiting across the counter, E is "Hand it back", over the counter, whatever else
+    // is nearer, the bench's Set down too (PlayerInteractor.FindBest asks AcrossTheCounterTarget(true) before anything else:
+    // playtest 4's repair bar, and 15 Oct, Day 1 by hand: "with her camera fixed in his hands E still said 'Set down', never 'Hand
+    // it back', and she left 'Never again' while he held it"). The game was right and the words matched ✕ ("Hand it back", and ✕
+    // hands it back); the leg was wrong: it expected "Set down" in both views and pressed ✕ on "Hand it back", which gave Valerie
+    // her phone back, and the leg (and the drink over the bar after it) never ran. So from above the words are checked against
+    // what ✕ does there, and not pressed (the hand-back is the visit's last step, HandOverTheCounter); the device goes back on the
+    // mat by the lab's hand, where a player from above leaves it by stepping back (B) from the finished work instead of taking it
+    // (X): E1 B4's state. In first person the crosshair decides: on the bench it says "Set down", and ✕ sets it down.
+    IEnumerator FixedOnTheMat(JobBase job, CustomerBrain waiting)
+    {
         lastWait = true;
+        if (job == null || !job.IsComplete) { Note("the repair isn't complete: the fixed-device rule isn't staged"); yield break; }
+        string label = carry.Summary;
+        string fault = job.Record != null ? job.Record.faultDescription ?? "" : "";
+        Check(label.Contains(PlayerCarry.FixedWord) && (fault.Length == 0 || !label.Contains(fault)),
+            $"the hand label drops the fault once it's fixed: \"{label}\" (it read \"Phone · Cracked Screen\" after a Perfect fix)");
+        StationInteractable bench = Bench();
+        PutAce(bench.StandPoint.position, bench.StandPoint.eulerAngles.y);
+        yield return Frames(4);
+        if (firstPerson) yield return LookAt(BenchTop(bench));
+        yield return Frames(3);
+        string inHand = interactor.CurrentPrompt ?? "";
+        if (!firstPerson && waiting != null && interactor.AcrossTheCounter(waiting.transform.position))
+        {
+            bool forThem = interactor.Focused is CustomerInteractable them && them.Brain == waiting && them.HandOverReady;
+            Check(forThem && inHand.StartsWith("Hand it back", StringComparison.Ordinal) && !interactor.PromptIsReason,
+                $"the words match ✕: from above, the fixed device in hand at the bench, {waiting.CustomerName} waiting across the counter, " +
+                $"E is theirs over it, before the bench's Set down: \"{inHand}\", which is what ✕ does (hand it back)");
+            bench.Interact(interactor);   // the lab's hand, not a press: the device back on the mat, where B from the finished work leaves it
+            yield return Until(() => StationInteractable.BenchHolds(job) && !carry.Contains(job), 2f,
+                "the lab's hand puts the fixed device back on the mat (from above a player leaves it there with B, not X)");
+        }
+        else
+        {
+            Check(interactor.Focused == bench && inHand == "Set down", $"the fixed device in hand at the bench: \"{inHand}\"");
+            yield return Press(GamepadButton.South, "set the fixed device down again");
+            yield return Until(() => StationInteractable.BenchHolds(job) && !carry.Contains(job), 2f, "the words match ✕: \"Set down\" put the fixed device on the bench");
+        }
+        if (!lastWait) yield break;
+        bool frustrated = waiting != null && MakeFrustrated(waiting);
+        yield return Frames(3);
+        frustrated = frustrated && DayOneGuideUI.Frustrated(waiting);
+        if (waiting != null)
+            Check(frustrated, $"{waiting.CustomerName} is frustrated at the stool with their fixed device on the mat (patience {waiting.PatienceFraction:P0})");
+        if (firstPerson && waiting != null)
+        {
+            // The crosshair on them: whatever the word, it is one ✕ does (never "Their ... is ready").
+            yield return LookAt(SeenPoint(Eye(), waiting));
+            yield return Frames(3);
+            string onThem = interactor.CurrentPrompt ?? "";
+            bool on = interactor.Focused is CustomerInteractable ci && ci.Brain == waiting;
+            Check(!onThem.Contains("is ready"), $"first person, the crosshair on {waiting.CustomerName}, their fixed device on the mat: no \"Their ... is ready\" (✕ had no branch for it): \"{(on ? onThem : "(not on them: " + onThem + ")")}\"");
+            if (on && frustrated) Check(onThem == "Reassure", $"...frustrated, the word is the one ✕ does: \"{onThem}\"");
+        }
+        if (firstPerson) yield return LookAt(Middle(job.transform));
+        yield return Frames(4);
+        string say = interactor.CurrentPrompt ?? "", work = interactor.WorkPrompt ?? "";
+        bool onDevice = interactor.Focused is ItemInteractable fixedItem && fixedItem.Job == job;
+        Check(onDevice && say == "Pick up (Fixed)", firstPerson
+            ? $"first person, the crosshair on the fixed device: \"{say}\""
+            : $"from above, {(frustrated && waiting != null ? waiting.CustomerName + " frustrated across the counter, " : "")}the fixed device on the mat wins E: \"{say}\"" +
+              (frustrated && waiting != null ? $" (why they don't: {interactor.WhyNotFrustratedAcrossTheBench(waiting)})" : ""));
+        Check(work == "", $"no second verb on a fixed device (\"{work}\"; it offered \"Work on it\" on a fixed phone)");
+        yield return Photo($"{customer}-6-fixed-on-the-mat");
+        yield return Press(GamepadButton.South, "pick the fixed device up");
+        yield return Until(() => carry.Contains(job), 2f, "the words match ✕: \"Pick up (Fixed)\" put it in the hand");
+        if (waiting != null && frustrated) CalmDown(waiting);
+        lastWait = carry.Contains(job);
+    }
+
+    // 1 Nov 2026 (N015: carrying her camera past Grace, ✕ meant "Reassure" one frame and "Set down" the next). With the device in
+    // hand, behind the bench right opposite the frustrated owner's stool (within arm's reach of them AND of the bench), E is the
+    // bench's ("Set down"), never the word to them. From above only: in first person the crosshair decides. Ace goes back to the
+    // bench's stand point after.
+    IEnumerator SetDownBeatsTheWord(JobBase job, CustomerBrain waiting)
+    {
+        if (firstPerson || waiting == null) yield break;
+        WaitingSpot spot = SpotOf(waiting);
+        StationInteractable bench = Bench();
+        if (spot == null || spot.StandPoint == null || bench == null) yield break;
+        Transform stand = bench.StandPoint;
+        Vector3 side = Flat(stand.right);
+        if (side.sqrMagnitude < 1e-6f) yield break;
+        Vector3 along = Vector3.Project(Flat(spot.StandPoint.position - stand.position), side.normalized);
+        PutAce(stand.position + along, stand.eulerAngles.y);
+        yield return Frames(4);
+        float reach = (float)(typeof(PlayerInteractor).GetField("reach", Any)?.GetValue(interactor) ?? 2.2f);
+        float toThem = Flat(waiting.transform.position - movement.transform.position).magnitude;
+        CustomerInteractable them = waiting.GetComponent<CustomerInteractable>();
+        bool word = them != null && them.FloorAvailable && them.SoftWord;
+        if (toThem > reach || !word)
+            Note($"opposite their stool {waiting.CustomerName} is {toThem:0.00} m away (reach {reach:0.0}; a word for them: {word}): the in-reach case isn't staged here");
+        else
+        {
+            string prompt = interactor.CurrentPrompt ?? "";
+            Check(interactor.Focused == bench && prompt == "Set down",
+                $"the device in hand, {waiting.CustomerName} frustrated {toThem:0.00} m away and the bench both in reach: E is \"Set down\", not the word to them: \"{prompt}\"");
+            yield return Photo($"{customer}-3b-set-down-beats-the-word");
+        }
+        PutAce(stand.position, stand.eulerAngles.y);
+        yield return Frames(4);
     }
 
     // Does the job's steps in the order the work goes, as the tools would (Activate is what a tool's click calls): open it
@@ -647,8 +793,19 @@ public sealed class StationsCheck : PlayLab
         bool on = interactor.Focused is CustomerInteractable ci && ci.GetComponent<CustomerBrain>() == who;
         Check(on, $"walking up to {name}, A is for them: \"{interactor.CurrentPrompt}\"");
         if (!on && firstPerson) NoteTheCrosshair(who);
+        WordsSaid(interactor.CurrentPrompt ?? "", what);
         yield return Press(GamepadButton.South, what);
         yield return Until(finished, 4f, done);
+    }
+
+    // The words match ✕ (1 Nov 2026): the prompt's verb is the one the press is about to do (the press's own check then proves
+    // it did it). "hand it back ..." expects "Hand it back", "serve ..." expects "Serve the".
+    void WordsSaid(string prompt, string what)
+    {
+        string verb = what.Contains("hand it back") ? "Hand it back" : what.Contains("serve") ? "Serve the" : what.Contains("talk") ? "Talk to" : "";
+        if (verb.Length == 0) return;
+        Check(prompt.StartsWith(verb, StringComparison.Ordinal) && !interactor.PromptIsReason,
+            $"the words match ✕: \"{prompt}\" says \"{verb}\", which is what ✕ does ({what})");
     }
 
     // What the crosshair's ray met instead of them, nearest first (for the report).
@@ -700,6 +857,7 @@ public sealed class StationsCheck : PlayLab
         Check(on, $"behind the bench, A is for {name} at the stool across the counter, {across:0.00} m away (flat; E reaches " +
                   $"{interactor.AcrossCounterReach:0.0} m over it): \"{prompt}\"");
         if (!on && firstPerson) NoteTheCrosshair(who);
+        WordsSaid(prompt, what);
         yield return Photo($"{customer}-over-the-counter");
         yield return Press(GamepadButton.South, what);
         yield return Until(finished, 4f, done);

@@ -22,23 +22,36 @@ using UnityEngine.InputSystem.LowLevel;
 //   customer, a still clock, the takings as loaded); photos 01-diorama and 02-menu-selected (one step down: New Game honey).
 //   Continue (a pad's Cross) reloads the scene into Day 3 at its checkpoint: the intro plays, time scale is 1, the clock runs.
 //   SEED 6: the lab save is taken away (the lab's own file only) and the title asked for once more (TitleScreen.AgainForLab):
-//   the cold open, a full café with a queue (photo 03-cold-open-live), frozen within 4 s at time scale 0 (04-cold-open-frozen),
+//   the cold open, a full café with a queue (photo 03-cold-open-live), frozen at time scale 0 (04-cold-open-frozen),
 //   no Continue, New Game selected; New Game plays "Before it got like this." (05-rewind) and Day 1 begins in the
 //   half-finished café (a new game: CafeLayout's NewGame) with its intro (06-day-1 after it), time scale 1, no file written.
 //   Words: every photo of the title measures its own words (ReviewScreen, as every lab photo does); the title's own texts
 //   (TitleMenuUI's) must have no S1 or S2, none under 22 px and contrast 4.5 or more where the background is known and the
 //   text has no outline.
 //
-// Report and photos: Logs/StartScreen/check-<time>/. Its last line: "[Start screen] All N checks passed." or
-// "[Start screen] N of M checks FAILED. <folder>". The lab's object outlives the scene's reloads (DontDestroyOnLoad).
+// THE FIRST START (playtest 1 Nov 2026, N001 "It just took forever to load", N002 "Ace is not even looking at the customers").
+// His first Play after pulling spent seconds in its first frames, and the rush and the fade were counted in raw real time, so
+// both were spent while the picture was stuck. This lab ran in a warmed-up editor and never saw it. Now the cold open is run
+// with a forced slow first frame (StallSeconds, 5 s, the moment the crowd is placed, as on his Mac): the screen must still be
+// black then, come up only after it and a few steady frames, and the whole rush must play afterwards in real frames (about 3 s
+// of them, the world moving on screen) before the freeze. And in both faces Ace must face the room (the head of the queue),
+// not the back bar.
+//
+// Report and photos: Logs/StartScreen/check-<time>/. Its last line: "[Start screen check] All N checks passed." or
+// "[Start screen check] N of M checks FAILED. <folder>" (its own tag since 1 Nov, so the title's own "[Start screen]" warnings
+// count against it under the lab rule). The lab's object outlives the scene's reloads (DontDestroyOnLoad).
 // ---------------------------------------------------------------------------
 public sealed class StartScreenLab : PlayLab
 {
     public const string PendingKey = "FixitFidget.StartScreen.Check";
     public const int LabDay = 3, LabStars = 2, LabReputation = 40, LabMoney = 240;
+    /// <summary>The forced slow first frame of the cold open (playtest 1 Nov: his first Play after a pull), seconds.</summary>
+    public const float StallSeconds = 5f;
+    /// <summary>Ace faces the head of the queue within this many degrees (body and capsule).</summary>
+    public const float FacingWithin = 15f;
 
     protected override string Title => "The start screen (the diorama, the cold open, the rewind) - play check";
-    protected override string Tag => "[Start screen]";
+    protected override string Tag => "[Start screen check]";
 
 #if UNITY_EDITOR
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -49,7 +62,7 @@ public sealed class StartScreenLab : PlayLab
         PlayerPrefs.Save();
         if (!CafeLab.Active)
         {
-            Debug.LogWarning("[Start screen] The check was asked for outside a lab session; it only runs in the lab.");
+            Debug.LogWarning("[Start screen check] The check was asked for outside a lab session; it only runs in the lab.");
             return;
         }
         // The settled guests sit in this lab session too (labs skip them unless asked), and the morning's intro plays after
@@ -98,6 +111,11 @@ public sealed class StartScreenLab : PlayLab
             $"the camera's framing is the save's tier ({title.Tier}: {TitleScreen.Framings[title.Tier].what})");
         Check(menu.StripText.Contains(ControlHints.Confirm) && menu.StripText.Contains(ControlHints.Back) && !menu.StripText.Contains("["),
             $"the controls strip uses the hints' icons (\"{Short(menu.StripText)}\")");
+        // Playtest 1 Nov (N001, N002): it came up from a held black once the frames were steady, and Ace faces the room.
+        Check(title.ShownAt > 0f && !title.HoldingBlack && title.BlackFrames >= TitleScreen.SteadyFrames,
+            $"it came up from black once {TitleScreen.SteadyFrames} steady frames had run ({title.BlackFrames} on black)");
+        if (title.SteadyGaveUp) Note("the frames never came steadily (the editor still building shaders?): it was shown after the longest wait");
+        CheckAceFaces(title, "in the diorama");
 
         // Nothing reaches the disk: the save's own writer is asked to write, and refuses.
         FileInfo before = new FileInfo(LabSavePath);
@@ -183,18 +201,43 @@ public sealed class StartScreenLab : PlayLab
         yield return Until(() => TitleScreen.Up && TitleScreen.Current == TitleScreen.Mode.ColdOpen && TitleScreen.Instance != null, 15f,
             "with no save, the title is the cold open");
         if (!lastWait) yield break;
-        float shownAt = Time.realtimeSinceStartup;
         TitleScreen title = TitleScreen.Instance;
+
+        // A forced slow first frame (playtest 1 Nov, N001): the moment the crowd is placed, the editor spends StallSeconds on one
+        // frame, as his Mac did on the first Play after a pull (scripts, imports, shaders). The screen must be black through it.
+        yield return Until(() => title.CrowdSeated > 0, 5f, "the crowd is placed in the first frames");
+        if (!lastWait) yield break;
+        Check(title.HoldingBlack && title.Menu != null && title.Menu.FadeAlpha > .99f && title.ShownAt < 0f,
+            $"as the crowd is placed the screen is still held black (fade {(title.Menu != null ? title.Menu.FadeAlpha : -1f):0.00})");
+        float stallFrom = Time.realtimeSinceStartup;
+        System.Threading.Thread.Sleep(Mathf.RoundToInt(StallSeconds * 1000f));
+        float stallEnd = Time.realtimeSinceStartup;
+        Note($"a forced slow frame of {stallEnd - stallFrom:0.0} s, as on his first Play after a pull");
+        yield return Until(() => title.ShownAt > 0f, 10f, "after the slow frame, the title comes up from black");
+        if (!lastWait) yield break;
+        float gameAtShow = Time.time;   // game time (scaled): it stops at the freeze, so what passes until then is the rush seen
+        Check(title.ShownAt >= stallEnd && title.BlackFrames >= TitleScreen.SteadyFrames,
+            $"...only after it, once {TitleScreen.SteadyFrames} steady frames had run ({title.BlackFrames} frames on black; " +
+            $"shown {title.ShownAt - stallEnd:0.00} s after the slow frame)");
+        if (title.SteadyGaveUp) Note("the frames never came steadily after it (the editor still building shaders?): shown after the longest wait");
         yield return Seconds(1.4f);
         Check(!TitleScreen.Frozen && Time.timeScale > .5f, "it is live at first (the rush moves)");
+        Check(title.Menu != null && title.Menu.FadeAlpha < .02f, $"...fully up from black ({(title.Menu != null ? title.Menu.FadeAlpha : -1f):0.00}): no blink");
         Check(title.CrowdSeated >= 8 && title.CrowdQueued >= 1, $"mid-rush: {title.CrowdSeated} seated, {title.CrowdQueued} in the queue");
         Check(CafeLayout.Instance == null || CafeLayout.Instance.AppliedFrom == CafeLayout.Source.OldSave,
             $"today's full café, in memory ({(CafeLayout.Instance != null ? CafeLayout.Instance.Seats : 0)} seats)");
+        CheckAceFaces(title, "in the cold open");
         yield return Photo("03-cold-open-live");
-        yield return Until(() => TitleScreen.Frozen, 4f, "it freezes");
-        float frozeAfter = Time.realtimeSinceStartup - shownAt;
-        Check(lastWait && frozeAfter <= 4f, $"...within 4 s ({frozeAfter:0.0} s)");
+        yield return Until(() => TitleScreen.Frozen, 5f, "it freezes");
+        float shownFor = Time.realtimeSinceStartup - title.ShownAt;
+        float rush = title.RushUntil - title.RushFrom, seen = Time.time - gameAtShow;
+        Check(lastWait && rush >= TitleScreen.ColdOpenLiveSeconds - .2f && title.RushFrames >= 30,
+            $"...after the whole rush, in real frames: {rush:0.0} s and {title.RushFrames} frames after the slow frame " +
+            $"({TitleScreen.ColdOpenLiveSeconds:0} s asked; it was spent during the stall before)");
+        Check(seen >= TitleScreen.ColdOpenLiveSeconds - .5f,
+            $"...the café moved on screen for {seen:0.0} s of game time before it froze (shown {shownFor:0.0} s ago)");
         Check(Time.timeScale == 0f, "...at time scale 0");
+        CheckAceFaces(title, "frozen, behind the logo");
         yield return Until(() => title.Menu != null && title.Menu.MenuShowing, 3f, "the menu appears");
         yield return Seconds(.7f);
         TitleMenuUI menu = title.Menu;
@@ -229,6 +272,28 @@ public sealed class StartScreenLab : PlayLab
     }
 
     // ------------------------------------------------------------------ helpers
+
+    // Playtest 1 Nov (N002): "Ace is not even looking at the customers… And then Ace is looking at the back." Ace (his capsule,
+    // and the body drawn over it when one is worn) faces the head of the queue, within FacingWithin degrees.
+    void CheckAceFaces(TitleScreen title, string when)
+    {
+        PlayerMovement ace = FindAnyObjectByType<PlayerMovement>();
+        CounterQueue queue = FindAnyObjectByType<CounterQueue>();
+        Transform head = queue != null && queue.SlotCount > 0 ? queue.SlotPoint(0) : null;
+        if (ace == null || head == null)
+        {
+            Check(false, $"{when}: Ace and the head of the queue are in the scene (to check which way he faces)");
+            return;
+        }
+        Vector3 d = head.position - ace.transform.position;
+        float bearing = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+        float capsuleOff = Mathf.Abs(Mathf.DeltaAngle(ace.transform.eulerAngles.y, bearing));
+        AceBody body = ace.GetComponent<AceBody>();
+        bool drawn = body != null && body.Worn;
+        float bodyOff = drawn ? Mathf.Abs(Mathf.DeltaAngle(body.BodyYaw, bearing)) : capsuleOff;
+        Check(title.FacedToward != Vector3.zero && capsuleOff <= FacingWithin && bodyOff <= FacingWithin,
+            $"{when}: Ace faces the room, the head of the queue ({(drawn ? $"his body {bodyOff:0}° off it, " : "no body drawn, ")}his capsule {capsuleOff:0}°)");
+    }
 
     // The file SaveManager reads in this session (its private rule, asked by reflection, so the lab never guesses it).
     static string SaveManagerFile()

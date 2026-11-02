@@ -82,11 +82,14 @@ PER_DEVICE = {
     # wave 2 (14 Oct, the TD's framings, td-one-scale.md §5.2): at 0.48 / 0.42 m the rest's near end at y -60 fell into UI/UX's
     # U4 (bottom left) at 16:9 and 16:10, so every rest is centred (y 0), and the phone's and the watch's scrap trays move
     # right, clear of their rests (6 mm): phone (-30, 133) -> (6, 133), watch (-20, 107) -> (26, 107). Systems' data, proposed.
+    # 1 Nov 2026 (his playtest, N085: "this corner ... looks funny"): the watch's tray at (26, 107) lay 16 x 22 mm over the
+    # pad's far-left corner, so it moves left to (0, 107) and its rest with it (x -196..-86), 6 mm apart as before
+    # (DeviceDefinition's BenchLayout.ForWatch is what the game reads; this table feeds the review renders and the json).
     'phone':  {'rest_centre': (-30.0, -14.0), 'footprint': (72.0, 148.0), 'tool_rest_x': (-190.0, -80.0), 'tool_rest_y': 0.0, 'scrap_tray_centre': (6.0, 133.0),
                'note': 'long axis along y'},
     'camera': {'rest_centre': (-82.0, 0.0), 'footprint': (120.0, 80.0), 'tool_rest_x': (-294.0, -184.0), 'tool_rest_y': 0.0, 'scrap_tray_centre': (-5.0, 115.0),
                'note': 'lens to the left; v3.6 strap: lugs at both ends, the runs 28-38 mm out, the loop 88 x 58 behind the lens half (device x -96..-8, y +66..+124)'},
-    'watch':  {'rest_centre': (-20.0, 0.0), 'footprint': (50.0, 65.0), 'tool_rest_x': (-170.0, -60.0), 'tool_rest_y': 0.0, 'scrap_tray_centre': (26.0, 107.0),
+    'watch':  {'rest_centre': (-20.0, 0.0), 'footprint': (50.0, 65.0), 'tool_rest_x': (-196.0, -86.0), 'tool_rest_y': 0.0, 'scrap_tray_centre': (0.0, 107.0),
                'note': 'the bow toward +y'},
 }
 CLEAN_UV = (0.005, 0.005)            # a point of plain silicone in the grid tile (between its lines): sides, chamfers, rims

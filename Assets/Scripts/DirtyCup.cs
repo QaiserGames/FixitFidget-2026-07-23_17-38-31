@@ -91,11 +91,28 @@ public sealed class DirtyCup : Interactable
     }
 
     public override bool IsAvailable => OnTheTable && (NightWalk.Instance == null || !NightWalk.Instance.Active);
-    public override string Prompt => LodgerStory.ClearPrompt;
+
+    // 1 Nov 2026 (his playtest, N029: "I shouldn't be allowed to clean the table if I have two cups in my hand."): clearing a
+    // table takes a free hand. With both full the words say so (a reason, not a button: PromptIsReason), and E does nothing.
+    /// <summary>Both hands full: what the table says instead of "Clear the table".</summary>
+    public const string HandsFullWords = "Hands full: set something down first";
+
+    /// <summary>A hand free to clear with (the same test as picking a thing up: ItemInteractable.HandFree).</summary>
+    public static bool HandFree
+    {
+        get
+        {
+            PlayerCarry carry = PlayerCarry.Current;
+            return carry == null || carry.HasSpace;
+        }
+    }
+
+    public override string Prompt => HandFree ? LodgerStory.ClearPrompt : HandsFullWords;
+    public override bool PromptIsReason => !HandFree;
 
     public override void Interact(PlayerInteractor player)
     {
-        if (!IsAvailable) return;
+        if (!IsAvailable || !HandFree) return;
         if (table != null) { table.Clear(true); return; }
         Vector3 at = transform.position;
         Remove();
@@ -313,10 +330,11 @@ public sealed class MessTable
         Badge = 0;
     }
 
-    /// <summary>Every cup on it goes and its seats are back in play: cleared by Ace (one sound, one sparkle) or put away
-    /// with the shop at night (quietly).</summary>
+    /// <summary>Every cup on it goes and its seats are back in play: cleared by Ace (one sound, one sparkle; 1 Nov 2026: only
+    /// with a hand free, N029) or put away with the shop at night (quietly).</summary>
     public void Clear(bool byAce)
     {
+        if (byAce && !DirtyCup.HandFree) return;
         Vector3 centre = Centre;
         bool any = false;
         foreach (DirtyCup cup in cups)

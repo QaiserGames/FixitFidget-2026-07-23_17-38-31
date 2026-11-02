@@ -44,6 +44,18 @@ using UnityEngine.UI;
 // The pictures are drawn to tell the pieces apart at that size (the round bistro on its pedestal, the square table on legs,
 // the plant, the bay's green booth, the window counter's pane and stools, the lounge's sofa, the communal table's row of
 // chairs). Without the sheet (or a kind the sheet doesn't know) the cards are as they were: words, 120 px.
+//
+// 1 Nov 2026 (his playtest, N108 at 26:05): "It says $641, your cafe, and then it has 12 seats right over it. Like, that needs to
+// change. This needs to be able to look normal." Two overlaps: the seats band held "YOUR CAFÉ" (110 px box) and the count
+// (120 px box from x 110) side by side, both wider than their boxes, so "12 seats" was printed over "CAFÉ"; and the plate over
+// the ghost was only kept on screen, so a ghost under the till put "Bistro table · 2 seats · $80" over the money (F1525, F1527).
+// The receipt the jar prints on a purchase ("-$80") also dropped onto that band (F1594). Now:
+//   * the seats stand alone on their band (the Now card's title already says YOUR CAFÉ), the band as tall as the money's
+//     board and BESIDE it on the same row, widening to the count, so the receipt drops into empty space under the board;
+//   * the "+2" pops under the seats;
+//   * the plate keeps out of the till (the board, the seats and the receipt's whole drop) and the Now card: it moves sideways
+//     into the free middle of the top, or under them where there's no room beside (KeepClear);
+//   * ScreenPieces gives the labs every piece's rectangle on screen (FurnitureCheck: no two overlap).
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public sealed class ArrangeUI : MonoBehaviour
@@ -55,7 +67,14 @@ public sealed class ArrangeUI : MonoBehaviour
     const float CardTallH = 180f, IconSize = 60f;   // 26 Oct 2026 (Icons 2): a card with its kind's picture over the name
     float cardH = CardH;                            // the cards' height as built: CardTallH with the pictures
     const float ControlsBottom = 26f, ControlsH = 58f;
-    const float NowWidth = 560f, TillWidth = 260f, TillHeight = 156f;
+    const float NowWidth = 560f;
+    // 1 Nov 2026 (N108): the till's row: the money's board where it was (7 px in from the till's right, 12 down), the seats' band
+    // beside it to the left (12 px apart, the board's height, at least 132 px wide, 18 px each side of the count), and under the
+    // board room for the receipt's whole drop (two lines, its pad and torn foot, and the 26 px it slides as it tears).
+    const float BoardInset = 7f, BoardTop = 12f, SeatsGap = 12f, SeatsLeast = 132f, SeatsPad = 18f, PopW = 90f, PopH = 38f, PopGap = 8f;
+    const float ReceiptRoom = 2f * HudMoney.ReceiptLine + HudMoney.ReceiptPad + 10f + 26f + 8f;
+    const float TillHeight = BoardTop + HudMoney.BoardH + ReceiptRoom;
+    const float KeepOut = 12f;   // the plate's least gap from the till and the Now card
     const float PlateMost = 620f, PlatePad = 16f, RingSize = 40f;
     const float NameSize = 24f, SmallSize = 22f,   /* 26 Oct 2026 (his Mac): 22, the house floor */ PriceSize = 24f, MoneySize = 34f, SeatsSize = 28f, ControlsSize = 24f, PlateSize = 26f, SellSize = 24f;
     const float NowSize = 26f, NowTitleSize = 20f, NowPadLeft = 26f, NowPadRight = 18f, NowPad = 12f;
@@ -76,7 +95,10 @@ public sealed class ArrangeUI : MonoBehaviour
     RectTransform nowCard;
     TextMeshProUGUI nowText;
     RectTransform till;
-    TextMeshProUGUI tillLabel, tillSeats, popSeats;
+    TextMeshProUGUI tillSeats, popSeats;
+    RectTransform seatsBand;  // 1 Nov 2026 (N108): the seats on their own band, beside the money's board
+    RectTransform receiptRect;   // the jar's receipt (HudMoney builds it under its board): where it prints, for the keep-out
+    CanvasGroup popGroup;
     RectTransform popPlate;   // 26 Oct 2026 (Days and first table): the "+2" on its own plate
     HudMoney jar;                      // 26 Oct 2026 (HUD 3): the money object, the HUD's own
     RectTransform flights;
@@ -201,26 +223,29 @@ public sealed class ArrangeUI : MonoBehaviour
         nowText = UiSkin.Text("Now", nowCard, NowSize, UiSkin.BandText, TextAlignmentOptions.MidlineLeft, FontStyles.Bold, true);
         Stretch(nowText.rectTransform, new Vector2(NowPadLeft, NowPad), new Vector2(-NowPadRight, -NowPad));
 
-        // The till: 26 Oct 2026 (HUD 3): the HUD's jar on its board (HudMoney), with the seats on a dark band under it.
-        till = Box("Till", root, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-UiSkin.Margin, -UiSkin.Margin), new Vector2(TillWidth, TillHeight));
+        // The till: 26 Oct 2026 (HUD 3): the HUD's jar on its board (HudMoney). 1 Nov 2026 (N108, "12 seats right over it"): the
+        // seats on their own dark band beside the board, the same height, the count alone (the Now card says YOUR CAFÉ); under
+        // the board only the receipt's room (see the header). The till is the whole row and that room: the plate keeps out of it.
+        till = Box("Till", root, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-UiSkin.Margin, -UiSkin.Margin), new Vector2(TillWidthFor(SeatsLeast), TillHeight));
         flights = Box("Flights", root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         flights.offsetMin = flights.offsetMax = Vector2.zero;
         jar = new HudMoney();
-        jar.Build("The jar and the figure", till, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-(TillWidth - HudMoney.BoardW) * .5f, -12f), flights);
-        RectTransform seatsBand = Box("Seats band", till, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-(TillWidth - HudMoney.BoardW) * .5f, -(12f + HudMoney.BoardH + 14f)), new Vector2(HudMoney.BoardW, 44f));
+        jar.Build("The jar and the figure", till, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-BoardInset, -BoardTop), flights);
+        receiptRect = jar.Root != null ? jar.Root.Find("Receipt") as RectTransform : null;
+        seatsBand = Box("Seats band", till, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-(BoardInset + HudMoney.BoardW + SeatsGap), -BoardTop), new Vector2(SeatsLeast, HudMoney.BoardH));
         UiSkin.Paint(seatsBand, UiSkin.Band, UiSkin.Radius);
-        tillLabel = UiSkin.Text("Label", seatsBand, SmallSize, UiSkin.BandFaint, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
-        Place(tillLabel.rectTransform, new Vector2(16f, -8f), new Vector2(110f, 28f));
-        tillLabel.text = "YOUR CAFÉ";
-        tillSeats = UiSkin.Text("Seats", seatsBand, SeatsSize, UiSkin.BandText, TextAlignmentOptions.MidlineRight, FontStyles.Bold);
-        Place(tillSeats.rectTransform, new Vector2(HudMoney.BoardW - 16f - 120f, -4f), new Vector2(120f, 36f));
-        // 26 Oct 2026 (Days and first table): the "+2" pops on its own dark plate where it stood (over the world it read 2.1:1).
-        popPlate = Box("Seats pop", till, new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, Vector2.zero);
-        Place(popPlate, new Vector2(TillWidth - 110f, -(12f + HudMoney.BoardH + 14f + 46f)), new Vector2(90f, 38f));
+        tillSeats = UiSkin.Text("Seats", seatsBand, SeatsSize, UiSkin.BandText, TextAlignmentOptions.Center, FontStyles.Bold);
+        Stretch(tillSeats.rectTransform, new Vector2(SeatsPad, 0f), new Vector2(-SeatsPad, 0f));
+        // 26 Oct 2026 (Days and first table): the "+2" pops on its own dark plate (over the world it read 2.1:1); 1 Nov 2026: under
+        // the seats, its top middle under the band's (it grows from there as it pops).
+        popPlate = Box("Seats pop", till, new Vector2(1f, 1f), new Vector2(1f, 1f), Vector2.zero, new Vector2(PopW, PopH));
+        popPlate.pivot = new Vector2(.5f, 1f);
         UiSkin.Paint(popPlate, UiSkin.Band, UiSkin.Radius);
         popSeats = UiSkin.Text("Words", popPlate, SeatsSize, PopGain, TextAlignmentOptions.Center, FontStyles.Bold);
         Stretch(popSeats.rectTransform, Vector2.zero, Vector2.zero);
-        popPlate.gameObject.AddComponent<CanvasGroup>().alpha = 0f;
+        popGroup = popPlate.gameObject.AddComponent<CanvasGroup>();
+        popGroup.alpha = 0f;
+        SizeTheSeats(SeatsLeast);
         flights.SetAsLastSibling();
 
         // The strip and the controls.
@@ -420,8 +445,13 @@ public sealed class ArrangeUI : MonoBehaviour
     public bool OverUI(Vector2 screen)
     {
         if (!Showing) return false;
-        return Inside(strip, screen) || Inside(controls, screen) || Inside(till, screen) || Inside(nowCard, screen);
+        return Inside(strip, screen) || Inside(controls, screen) || OverTill(screen) || Inside(nowCard, screen);
     }
+
+    // The till's pieces as they're drawn (1 Nov 2026: the till's own box is the row and the receipt's room, more than shows).
+    bool OverTill(Vector2 screen) => jar != null && (Inside(jar.Root, screen) || Inside(jar.JarRect, screen)) || Inside(seatsBand, screen)
+        || popGroup != null && popGroup.alpha > .05f && Inside(popPlate, screen)
+        || jar != null && jar.ReceiptShowing && Inside(receiptRect, screen);
 
     static bool Inside(RectTransform r, Vector2 screen) => r != null && r.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(r, screen, null);
 
@@ -460,7 +490,26 @@ public sealed class ArrangeUI : MonoBehaviour
         motions.Scale(holder, 1.25f, 1f, now, .3f, UiTween.Ease.OutBack);
     }
 
-    void WriteSeats() { if (tillSeats != null) tillSeats.text = $"{seatsShown} seat{(seatsShown == 1 ? "" : "s")}"; }
+    void WriteSeats()
+    {
+        if (tillSeats == null) return;
+        tillSeats.text = $"{seatsShown} seat{(seatsShown == 1 ? "" : "s")}";
+        // 1 Nov 2026 (N108): the band widens to the count (leftward: its right edge stays by the board), never narrower than its least.
+        float words = tillSeats.GetPreferredValues(tillSeats.text, 800f, HudMoney.BoardH).x;
+        SizeTheSeats(Mathf.Max(SeatsLeast, Mathf.Ceil(words) + 2f * SeatsPad));
+    }
+
+    // The seats' band this wide, the till round the whole row, and the "+2" under the band's middle.
+    void SizeTheSeats(float width)
+    {
+        if (seatsBand == null) return;
+        seatsBand.sizeDelta = new Vector2(width, HudMoney.BoardH);
+        if (till != null) till.sizeDelta = new Vector2(TillWidthFor(width), TillHeight);
+        if (popPlate != null)
+            popPlate.anchoredPosition = new Vector2(-(BoardInset + HudMoney.BoardW + SeatsGap + width * .5f), -(BoardTop + HudMoney.BoardH + PopGap));
+    }
+
+    static float TillWidthFor(float seatsWidth) => BoardInset + HudMoney.BoardW + SeatsGap + seatsWidth + BoardInset;
 
     /// <summary>The Now card: the title in gold over the line (DayOneGuideUI's look); one pulse when it changes.</summary>
     public void Now(string title, string line)
@@ -520,9 +569,100 @@ public sealed class ArrangeUI : MonoBehaviour
             Vector2 half = root.rect.size * .5f, size = plate.sizeDelta;
             local.x = Mathf.Clamp(local.x, -half.x + size.x * .5f + 12f, half.x - size.x * .5f - 12f);
             local.y = Mathf.Clamp(local.y, -half.y + StripBottom + cardH + Lift + 16f, half.y - size.y - 12f);   // 26 Oct 2026 (Icons 2): the cards' height as built
-            plate.anchoredPosition = local;
+            plate.anchoredPosition = KeepClear(local, size, half);   // 1 Nov 2026 (N108): never over the money or the Now card
         }
     }
+
+    // 1 Nov 2026 (N108; F1525: "Bistro table · 2 seats · $80" over "$641"): the plate (its bottom middle at `at`, root space) out of
+    // the till (the money, the seats and the receipt's room) and the Now card, KeepOut clear of each: sideways into the free middle
+    // of the top when there's room on that side (the nearer side first), else down under it. A second pass, so a move away from
+    // one can't leave it on the other.
+    Vector2 KeepClear(Vector2 at, Vector2 size, Vector2 half)
+    {
+        for (int pass = 0; pass < 2; pass++)
+        {
+            bool moved = false;
+            at = ClearOf(till, at, size, half, ref moved);
+            at = ClearOf(nowCard, at, size, half, ref moved);
+            if (!moved) break;
+        }
+        return at;
+    }
+
+    Vector2 ClearOf(RectTransform zone, Vector2 at, Vector2 size, Vector2 half, ref bool moved)
+    {
+        if (zone == null || !zone.gameObject.activeInHierarchy) return at;
+        Rect k = RootRect(zone);
+        var p = new Rect(at.x - size.x * .5f, at.y, size.x, size.y);
+        if (!(p.xMin < k.xMax + KeepOut && p.xMax > k.xMin - KeepOut && p.yMin < k.yMax + KeepOut && p.yMax > k.yMin - KeepOut)) return at;
+        float left = k.xMin - KeepOut - size.x * .5f, right = k.xMax + KeepOut + size.x * .5f;
+        bool leftFits = left - size.x * .5f >= -half.x + 12f, rightFits = right + size.x * .5f <= half.x - 12f;
+        if (leftFits && (!rightFits || at.x - left <= right - at.x)) at.x = left;
+        else if (rightFits) at.x = right;
+        else at.y = k.yMin - KeepOut - size.y;
+        moved = true;
+        return at;
+    }
+
+    // A RectTransform's rectangle in the root's space (the plate's), from its corners on screen.
+    Rect RootRect(RectTransform r)
+    {
+        r.GetWorldCorners(corners);
+        Vector3 a = root.InverseTransformPoint(corners[0]), b = root.InverseTransformPoint(corners[2]);
+        return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
+    }
+
+    readonly Vector3[] corners = new Vector3[4];
+
+    // ------------------------------------------------------------------ for the labs: what's where (1 Nov 2026, N108)
+
+    /// <summary>
+    /// The screen's pieces showing now, each as its rectangle in screen pixels: "the Now card", "the money" (the board, its jar
+    /// and a receipt while one shows), "the seats" (the band, and the "+2" while it pops), "the strip", "the controls", "the
+    /// plate". FurnitureCheck: no two overlap.
+    /// </summary>
+    public List<KeyValuePair<string, Rect>> ScreenPieces()
+    {
+        var pieces = new List<KeyValuePair<string, Rect>>();
+        if (!Showing) return pieces;
+        void Add(string name, Rect r) => pieces.Add(new KeyValuePair<string, Rect>(name, r));
+        Add("the Now card", ScreenRect(nowCard));
+        Rect money = ScreenRect(jar.Root);
+        if (jar.JarRect != null) money = Union(money, ScreenRect(jar.JarRect));
+        if (jar.ReceiptShowing && receiptRect != null) money = Union(money, ScreenRect(receiptRect));
+        Add("the money", money);
+        Rect seats = ScreenRect(seatsBand);
+        if (popGroup != null && popGroup.alpha > .05f) seats = Union(seats, ScreenRect(popPlate));
+        Add("the seats", seats);
+        Add("the strip", ScreenRect(strip));
+        Add("the controls", ScreenRect(controls));
+        if (PlateShowing) Add("the plate", ScreenRect(plate));
+        return pieces;
+    }
+
+    /// <summary>The seats' words fit their band (1 Nov 2026, N108: "12 seats" no longer runs over anything).</summary>
+    public bool SeatsFit => tillSeats != null && seatsBand != null
+        && tillSeats.GetPreferredValues(tillSeats.text, 800f, HudMoney.BoardH).x <= seatsBand.rect.width - 2f * SeatsPad + .5f;
+    /// <summary>The seats' words as they read ("12 seats").</summary>
+    public string SeatsText => tillSeats != null ? tillSeats.text : "";
+    /// <summary>The seats' "+2" (or "-2") is popping under them now.</summary>
+    public bool PopShowing => popGroup != null && popGroup.alpha > .05f;
+    /// <summary>The till's box in screen pixels: the money, the seats and the receipt's room (the plate keeps out of it).</summary>
+    public Rect TillOnScreen => till != null ? ScreenRect(till) : Rect.zero;
+    /// <summary>The Now card's box in screen pixels.</summary>
+    public Rect NowOnScreen => nowCard != null ? ScreenRect(nowCard) : Rect.zero;
+    /// <summary>The plate's box in screen pixels, or empty while it's down.</summary>
+    public Rect PlateOnScreen => PlateShowing ? ScreenRect(plate) : Rect.zero;
+
+    Rect ScreenRect(RectTransform r)
+    {
+        if (r == null) return Rect.zero;
+        r.GetWorldCorners(corners);   // a screen-space overlay canvas: its world is the screen, in pixels
+        return Rect.MinMaxRect(Mathf.Min(corners[0].x, corners[2].x), Mathf.Min(corners[0].y, corners[2].y),
+                               Mathf.Max(corners[0].x, corners[2].x), Mathf.Max(corners[0].y, corners[2].y));
+    }
+
+    static Rect Union(Rect a, Rect b) => Rect.MinMaxRect(Mathf.Min(a.xMin, b.xMin), Mathf.Min(a.yMin, b.yMin), Mathf.Max(a.xMax, b.xMax), Mathf.Max(a.yMax, b.yMax));
 
     public void HidePlate()
     {

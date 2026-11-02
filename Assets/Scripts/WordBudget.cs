@@ -32,6 +32,10 @@ public static class WordBudget
     // THE NOW LINE (playtest 7, 19 Oct 2026; his girlfriend "felt overall lost most of the time"): the one objective line at the
     // top left, day and night (DayOneGuideUI; NightCycle.NowLine at night). One step, at most 10 words, its button as an icon.
     public const int NowLine = 10;
+    // BY DAY, SIX (2 Nov 2026; his decision D5 after the 1 Nov playtest: "One Now line (an icon and up to six words) plus one
+    // mark on the thing it names"; N014 "not filled with just word vomit"). Every line DayOneGuideUI says by day, the waiting
+    // jobs' lines with them. The night's lines keep NowLine (10) until their own round.
+    public const int DayNowLine = 6;
 
     // THE BENCH SCREEN (playtest 5, 14 Oct 2026). His note: "the checklist is terrible"; the First Hour counted about 120 words
     // on the first repair's screen; his decision 7: "Under 25 words on the bench screen". Counted as the player sees them

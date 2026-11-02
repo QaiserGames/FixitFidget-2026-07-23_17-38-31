@@ -150,6 +150,22 @@ internal static class LabQueue
         Debug.Log(Tag + "Run In Background is off again (his project setting), saved to ProjectSettings.");
     }
 
+    // 2 Nov 2026 (the integrator, his Mac at night): a run stopped by a compile error left Run In Background on, so the next
+    // run took "on" for his setting and every run after it put "on" back. As the queue's last entry this says what goes back
+    // when the run ends: his project's off. Pressed with no run going, it puts it back now, like the menu above.
+    [MenuItem(Menu + "Put Run In Background back to off when this run ends (his project setting)")]
+    static void RunInBackgroundOffAtTheEnd()
+    {
+        RunInBackgroundWas = false;
+        if (State == Phase.Idle)
+        {
+            RunInBackgroundHeld = false;
+            PlayerSettings.runInBackground = false;
+            AssetDatabase.SaveAssets();
+        }
+        Debug.Log(Tag + "Run In Background: PASS, his setting (off) " + (State == Phase.Idle ? "is back now." : "goes back when this run ends."));
+    }
+
     // ---------- one entry of the queue ----------
 
     sealed class Entry

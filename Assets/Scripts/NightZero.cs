@@ -48,6 +48,14 @@ using UnityEngine;
 // ends (SceneDone). "Last job: the bins. Out the back." comes down the moment the back door is used (a stale instruction
 // beside "Bin it", the reviewers). The notes after the deal: where Barnaby is (LodgerStory.Hint, now with her number and
 // street), then the keys, as icons (the Now line carries the notebook and the way home from then on: NightCycle.NowLine).
+//
+// His playtest (1 Nov 2026):
+//   * N065 (15:13): "Why did I, the player, have to rotate the camera all the way just so that I know where Ace is?" The night
+//     kept the day's last angle, which can put the café's east wall between the camera and the back door's corner. As Ace is
+//     put there (under the night's black, every night that opens at the bins), the view opens on him: CafeViewMode.OpenNightAt
+//     (from above: from inside the room, steeper and closer; in first person: facing the door);
+//   * his answer a2 (after the bins talk a zoom "lags or freezes for a moment"): the reveal camera hands back to his view over
+//     CafeViewMode.HandBackBlend (straight out of the talk), not the brain's ease-in-out whose slow start hid his first zoom.
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public sealed class NightZero : MonoBehaviour
@@ -144,6 +152,10 @@ public sealed class NightZero : MonoBehaviour
         NightWalk walk = NightWalk.Instance;
         if (walk != null) walk.ClockHeld = true;
         NightCycle.Put(set.insideDoor);
+        // 1 Nov 2026 (N065): the night opens on him, wherever the day's camera was left (see the header). Still under the black.
+        view = player.GetComponent<CafeViewMode>();
+        if (view == null) view = FindAnyObjectByType<CafeViewMode>();
+        if (view != null) view.OpenNightAt(set.insideDoor);
         NightCarry carry = NightCarry.Ensure();
         if (carry != null && set.bag != null) carry.Hold(set.bag, BagId, set.bagScale);
         Now = Step.AtTheDoor;
@@ -438,8 +450,14 @@ public sealed class NightZero : MonoBehaviour
         if (Now == Step.Done) return;
         Now = Step.Done;
         if (First) ledger.Meet(Night);
-        // The deal is made: the view comes back from the reveal camera (a Cinemachine blend) to the bins view.
-        if (set != null && set.revealCamera != null) set.revealCamera.SetActive(false);
+        // The deal is made: the view comes back from the reveal camera (a Cinemachine blend) to the bins view. 1 Nov 2026 (his answer
+        // a2): over the view's hand-back blend, straight out of the talk, so a zoom straight away answers at once.
+        if (set != null && set.revealCamera != null && set.revealCamera.activeSelf)
+        {
+            set.revealCamera.SetActive(false);
+            if (view == null) view = FindAnyObjectByType<CafeViewMode>();
+            if (view != null) view.HandBackFromTalk("the bins talk");
+        }
         NightWalk walk = NightWalk.Instance;
         if (walk != null) walk.ClockHeld = false;
         // His say done, he's back in the bin (he comes up again for Ace bringing what he asked for).
@@ -474,10 +492,13 @@ public sealed class NightZero : MonoBehaviour
         string known = thing == null ? "" : notebook != null && notebook.Knows(thing.id) ? thing.name : thing.unknownName;
         // A night off is a night off, whatever he's still waiting for. Already Ace's (a night that ended with it in hand, or
         // taken before he asked): it's on Ace's shelf, behind the counter (NightShelfTake hands it back), not where it was.
+        // 2 Nov 2026 (his D10, "After Night 1 the addresses live only in the notebook"): from Night 2 the note says Ace wrote
+        // down where (LodgerStory.Hint with the night), and where it is lives on the notebook's page; Night 1's note, above,
+        // still says where.
         string hint = Tonight == LodgerStory.Tonight.Off ? "Night off. The street is yours."
             : thing == null ? "Nothing tonight. The street is yours."
             : ledger.OnShelf(thing.id) ? $"{Capital(known)} is on Ace's shelf, behind the counter."
-            : LodgerStory.Hint(errand, known);
+            : LodgerStory.Hint(errand, known, Night);
         NightCycle.Note(hint, 7f);
     }
 

@@ -216,8 +216,10 @@ public sealed class FurnitureSaveCheck : PlayLab
             odd.cafe.pieces = list.ToArray();
             warnings = 0;
             Application.logMessageReceived += CountWarnings;
+            // The lab rule (1 Nov 2026: a warning fails a lab, PlayLab) is switched off for this one step: its warning is the point.
+            WarningsFail = false;
             try { layout.Apply(odd, true); }
-            finally { Application.logMessageReceived -= CountWarnings; }
+            finally { Application.logMessageReceived -= CountWarnings; WarningsFail = true; }
             yield return Frames(2);
             string rest = Differences(mine, Poses(layout));
             Check(warnings == 1 && layout.Find("p77") == null && rest.Length == 0,

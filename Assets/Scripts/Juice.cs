@@ -60,6 +60,23 @@ using UnityEngine.UI;
 // changes and no asset is added. Pinned the way barks are (Barks.HeadPointOf), the same size at any zoom. Hidden while the
 // recap has the screen. Every call is safe anywhere: without a camera nothing shows. The sounds named here (Sfx) are
 // silent until the sound bank has files.
+//
+// TWO THINGS THAT OUTLIVED THEIR MOMENT (his playtest of 1 Nov 2026):
+//   * The hand-back's copy flashed magenta. "There was like a slight pink to it" (N136, 32:44; the verifier's r0902: eight
+//     frames, 0.27 s, on Omar's phone too). The copy shared the device's materials; the device is destroyed straight after
+//     (CustomerBrain.CompleteRepair, PlayerCarry.Consume), and its DeviceWake destroys the lit screen's own material with it,
+//     so the copy drew a missing material. The copy now draws with its own copies of the materials, destroyed with it.
+//   * "Fixed! · Perfect" stayed up over the bench in the café view after he stepped back (F1154 at 19:37, F2073 at 35:05;
+//     observer B's "both HUDs show together"). What the close-up pops (its words, its sparks) goes when the close-up closes, and
+//     an ending held for the flip that comes after it closed (the device taken away mid-turn) keeps its chime, its count and its
+//     word to the room, but pops nothing over the café.
+//
+// THE MARKS FROM ABOVE (2 Nov 2026; his answer a4 after the 1 Nov playtest: the marks in the overhead view, the patience burst
+// over a customer and the green tick, are hard to see; N022 at 05:06, "It's hard to see these things", with the red burst over
+// the Officer and the tick over the bench small on the screen at F0282). From the overhead camera a badge is drawn bigger
+// (EmoteSizeOverhead, 80 px, from 58) and a badge over a head stays longer (EmoteLifeOverhead, 2.4 s, from 1.5), and so does
+// the lasting badge (the tick over a finished find, the mess over a table: MarkerSizeOverhead, 64 from 46). In first person a
+// head fills the screen, so the badge keeps its 58 px there and stays a little longer than before (1.9 s): bigger would crowd it.
 // ---------------------------------------------------------------------------
 [DefaultExecutionOrder(910)]
 public sealed class Juice : MonoBehaviour
@@ -69,8 +86,12 @@ public sealed class Juice : MonoBehaviour
 
     const int PopCount = 16, SparkCount = 40, MarkerCount = 12;
     const float MarkerSize = 46f;
-    const float EmoteLife = 1.5f, MoneyLife = 1.35f, WordsLife = 1.4f, SparkLife = .55f, BigSparkLife = .85f;
+    const float EmoteLife = 1.9f, MoneyLife = 1.35f, WordsLife = 1.4f, SparkLife = .55f, BigSparkLife = .85f;
     const float IconSize = 58f, Rise = 46f;
+    /// <summary>From above (2 Nov 2026, a4): a badge over a head is this big and stays this long; the lasting badge this big.</summary>
+    public const float EmoteSizeOverhead = 80f, EmoteLifeOverhead = 2.4f, MarkerSizeOverhead = 64f;
+    /// <summary>In first person: as they were (the head fills the screen), the badge a little longer-lived than before (1.5 s).</summary>
+    public const float EmoteSizeFirstPerson = IconSize, EmoteLifeFirstPerson = EmoteLife, MarkerSizeFirstPerson = MarkerSize;
     // The one ending is read, not glanced at: it stays up longer than a word; the quiet closing a little less, unless it
     // says what was missed (two lines, read slowly: 19 Oct), and so the pay pop when it says what Perfect would have paid.
     const float FixedLife = 2.1f, TogetherLife = 1.6f, TogetherToldLife = 2.8f, MoneyToldLife = 2.4f;
@@ -87,6 +108,7 @@ public sealed class Juice : MonoBehaviour
         sprites = null;
         dustSprite = null;
         nextMarker = 0;
+        view = null;
         LastWords = "";
         LastWordsAt = -1f;
         LastWordsSecondLine = "";
@@ -122,6 +144,7 @@ public sealed class Juice : MonoBehaviour
         public Vector2 offset;         // reference pixels from where it's pinned
         public float born, life;
         public bool clamp;             // words: kept inside the screen (a device zoomed in fills it)
+        public bool bench;             // popped at a point while the close-up was up: it goes when the close-up does (1 Nov)
     }
 
     sealed class Spark
@@ -134,6 +157,7 @@ public sealed class Juice : MonoBehaviour
         public float born, life, spin, size;
         public float gravity;          // screen pixels per second squared, downward when negative (a spark falls, dust rises)
         public bool soft;              // a dust mote: the soft disc, fading out rather than shrinking to a point
+        public bool bench;             // thrown while the close-up was up (not a badge's burst): it goes when the close-up does
     }
 
     // A badge that stays where it's put until it's taken down (Mark, Unmark).
@@ -158,6 +182,7 @@ public sealed class Juice : MonoBehaviour
     ItemInspector inspector;
     JobBase watched;
     bool watchedDone, watchedTogether, watchedFinished, hidden;
+    bool benchOpen;   // the close-up was up at the last look (1 Nov: what it popped goes when it closes)
     float nextInspectorLook;
     // A repair finished lying on its face: its ending waits for the device to turn face up (ShowFace), a moment at most.
     JobBase finishing;
@@ -186,6 +211,17 @@ public sealed class Juice : MonoBehaviour
     /// <summary>How many times a device at the bench has woken (its last task done; checks).</summary>
     public static int Wakes { get; private set; }
 
+    /// <summary>The close-up's word pops up now ("Fixed! · Perfect", "Back together · Good"; checks: none once it closes, 1 Nov).</summary>
+    public static int BenchWordsUp
+    {
+        get
+        {
+            int n = 0;
+            if (instance != null) foreach (Pop p in instance.pops) if (p != null && p.active && p.bench) n++;
+            return n;
+        }
+    }
+
     // The words' plate: the skin's band behind text over the world (the HUD's own dark), so a word reads over a lit white
     // screen, the yellow cloth, the blue mat or the oak alike. The words keep their colour.
     static readonly Color Plate = UiSkin.Band;
@@ -207,13 +243,38 @@ public sealed class Juice : MonoBehaviour
         pop.image.sprite = Sprites[(int)icon];
         pop.chip.enabled = false;
         pop.text.enabled = false;
-        pop.root.sizeDelta = new Vector2(IconSize, IconSize);
-        j.Show(pop, who, Vector3.zero, Vector2.zero, EmoteLife);
+        // 2 Nov 2026 (a4): bigger and longer-lived from above, where a head is a few pixels.
+        float size = EmoteSizeNow;
+        pop.root.sizeDelta = new Vector2(size, size);
+        j.Show(pop, who, Vector3.zero, Vector2.zero, EmoteLifeNow);
         Sfx.Play("juice.emote", who.position, .6f);
         // A heart or a star throws a tiny burst of its colour as it lands (round the badge's middle).
         if (icon == Icon.Heart || icon == Icon.Star)
-            j.Burst(Barks.HeadPointOf(who), new Vector2(0f, IconSize * .5f), icon == Icon.Heart ? HeartColour : StarColour);
+            j.Burst(Barks.HeadPointOf(who), new Vector2(0f, size * .5f), icon == Icon.Heart ? HeartColour : StarColour);
     }
+
+    // ---- the view (2 Nov 2026, a4): from above the badges are bigger; found through Ace's hands, once he is in the scene ----
+    static CafeViewMode view;
+
+    /// <summary>The overhead view is on the screen (no view found: as from above, the badges' usual case).</summary>
+    public static bool Overhead
+    {
+        get
+        {
+            if (view == null)
+            {
+                PlayerCarry carry = PlayerCarry.Instance;
+                if (carry != null) view = carry.GetComponent<CafeViewMode>();
+            }
+            return view == null || view.OverheadShown;
+        }
+    }
+
+    /// <summary>A badge over a head, as it would be made now: its size (reference pixels) and how long it stays (seconds).</summary>
+    public static float EmoteSizeNow => Overhead ? EmoteSizeOverhead : EmoteSizeFirstPerson;
+    public static float EmoteLifeNow => Overhead ? EmoteLifeOverhead : EmoteLifeFirstPerson;
+    /// <summary>A lasting badge's size now (reference pixels).</summary>
+    public static float MarkerSizeNow => Overhead ? MarkerSizeOverhead : MarkerSizeFirstPerson;
 
     /// <summary>
     /// "+$<paramref name="amount"/>" pops over <paramref name="who"/> as they pay (with "+$tip tip"), and floats up. It
@@ -285,15 +346,23 @@ public sealed class Juice : MonoBehaviour
     /// after the device wakes, when the two come together). Counted in <see cref="Finishes"/>.
     /// </summary>
     public static void FixedMoment(Vector3 centre, Vector3 wordsAt, JobGrade grade, float delay = 0f)
+        => Ending(centre, wordsAt, grade, delay, true);
+
+    // The ending itself. Not shown (1 Nov, the header): the close-up had already closed when it came (the device taken away
+    // mid-turn), so it is counted and heard, but nothing pops over the café.
+    static void Ending(Vector3 centre, Vector3 wordsAt, JobGrade grade, float delay, bool shown)
     {
         if (!Application.isPlaying) return;
         Juice j = Ensure();
         if (j == null) return;
         Finishes++;
-        j.Sparks(centre, true, delay);
-        // "Fixed!" in its own pale green (kept: it is the repair's colour), the grade after it in the grade's, smaller.
-        string rich = $"Fixed!  <size=70%><color={UiSkin.HexOf(GradeColour(grade))}>· {grade}</color></size>";
-        j.Say(wordsAt, "Fixed! · " + grade, rich, FixedColour, 46f, FixedLife, delay);
+        if (shown)
+        {
+            j.Sparks(centre, true, delay);
+            // "Fixed!" in its own pale green (kept: it is the repair's colour), the grade after it in the grade's, smaller.
+            string rich = $"Fixed!  <size=70%><color={UiSkin.HexOf(GradeColour(grade))}>· {grade}</color></size>";
+            j.Say(wordsAt, "Fixed! · " + grade, rich, FixedColour, 46f, FixedLife, delay);
+        }
         if (delay > 0f) Sfx.Play2DLater("repair.fixed", delay);
         else Sfx.Play2D("repair.fixed");
     }
@@ -470,13 +539,14 @@ public sealed class Juice : MonoBehaviour
         if (item == null || to == null || !Application.isPlaying) return;
         Juice j = Ensure();
         if (j == null) return;
-        GameObject ghost = Ghost(item);
-        if (ghost != null) j.StartCoroutine(j.Fly(ghost, to, seconds));
+        var made = new List<Material>();
+        GameObject ghost = Ghost(item, made);
+        if (ghost != null) j.StartCoroutine(j.Fly(ghost, to, seconds, made));
     }
 
     /// <summary>
     /// A badge that stays over <paramref name="point"/> (a point in the world) until <see cref="Unmark"/>: it pops up,
-    /// then bobs gently. The handle to take it down by, or 0 when nothing can show (no camera, or every marker in use).
+    /// then stays still (2 Nov 2026: it bobbed; nothing bounces but the guide's mark). The handle to take it down by, or 0 when nothing can show (no camera, or every marker in use).
     /// </summary>
     public static int Mark(Vector3 point, Icon icon)
     {
@@ -596,10 +666,15 @@ public sealed class Juice : MonoBehaviour
     /// The newest pop over <paramref name="who"/>'s head as last drawn: its bottom centre in screen pixels, and the icon's
     /// name or the words. False: nothing is up over them.
     /// </summary>
-    public static bool ShowingOver(Transform who, out Vector2 screen, out string what)
+    public static bool ShowingOver(Transform who, out Vector2 screen, out string what) => ShowingOver(who, out screen, out what, out _, out _);
+
+    /// <summary>The same, with the badge's size as drawn now (screen pixels, its spring included) and how long it was given.</summary>
+    public static bool ShowingOver(Transform who, out Vector2 screen, out string what, out float size, out float life)
     {
         screen = default;
         what = "";
+        size = 0f;
+        life = 0f;
         if (instance == null || who == null) return false;
         float scale = instance.canvas.scaleFactor > 0f ? instance.canvas.scaleFactor : 1f;
         Pop newest = null;
@@ -608,6 +683,8 @@ public sealed class Juice : MonoBehaviour
         if (newest == null) return false;
         screen = newest.root.anchoredPosition * scale;
         what = newest.image.enabled ? IconName(newest.image.sprite) : newest.text.text;
+        size = newest.root.sizeDelta.x * newest.root.localScale.x * scale;
+        life = newest.life;
         return true;
     }
 
@@ -670,6 +747,7 @@ public sealed class Juice : MonoBehaviour
             s.size = Random.Range(13f, 18f);
             s.gravity = -60f;
             s.soft = false;
+            s.bench = false;   // a badge's own burst, over someone's head: never the close-up's
             s.image.sprite = SparkSprite;
             s.image.color = i % 2 == 0 ? colour : Color.Lerp(colour, Color.white, .55f);
             s.active = true;
@@ -776,13 +854,16 @@ public sealed class Juice : MonoBehaviour
 
     Spark TakeSpark()
     {
-        Spark oldest = sparks[0];
+        Spark taken = null, oldest = sparks[0];
         foreach (Spark s in sparks)
         {
-            if (!s.active) return s;
+            if (!s.active) { taken = s; break; }
             if (s.born < oldest.born) oldest = s;
         }
-        return oldest;
+        if (taken == null) taken = oldest;
+        // Thrown while the close-up is up, it is the close-up's and goes when it does (1 Nov); a badge's burst says otherwise.
+        taken.bench = ItemInspector.Working;
+        return taken;
     }
 
     void Show(Pop pop, Transform who, Vector3 point, Vector2 offset, float life)
@@ -794,6 +875,8 @@ public sealed class Juice : MonoBehaviour
         pop.born = UiClock.Now;
         pop.life = life;
         pop.clamp = false;
+        // Words at a point while the close-up is up ("Fixed! · Perfect", "Back together"): the close-up's, gone when it closes.
+        pop.bench = who == null && ItemInspector.Working;
         pop.active = true;
         pop.group.alpha = 0f;
         pop.root.localScale = Vector3.zero;
@@ -829,6 +912,11 @@ public sealed class Juice : MonoBehaviour
             inspector = FindAnyObjectByType<ItemInspector>();
         }
         JobBase item = inspector != null ? inspector.FocusedItem : null;
+        // The close-up came down (or moved on to another device): what it popped goes with it, so nothing of the bench hangs
+        // over the café (1 Nov, the header). A device destroyed in the close-up reads as none here too.
+        bool open = item != null;
+        if (benchOpen && (!open || !ReferenceEquals(item, watched))) ClearBench();
+        benchOpen = open;
         if (item != watched)
         {
             watched = item;
@@ -880,15 +968,25 @@ public sealed class Juice : MonoBehaviour
         if (stillTurning && UiClock.Now < finishingBy) return;
         JobBase job = finishing;
         finishing = null;
-        Finish(job, finishingDelay);
+        // Taken away mid-turn, the close-up already down: counted and heard, nothing popped over the café (1 Nov, the header).
+        Finish(job, finishingDelay, inspector != null && inspector.FocusedItem == job);
+    }
+
+    // The close-up came down: its word pops and its sparks go with it (1 Nov, the header). Badges and money over people stay.
+    void ClearBench()
+    {
+        foreach (Pop p in pops)
+            if (p != null && p.active && p.bench) { p.active = false; p.root.gameObject.SetActive(false); }
+        foreach (Spark s in sparks)
+            if (s != null && s.active && s.bench) { s.active = false; s.root.gameObject.SetActive(false); }
     }
 
     // The one ending, on the device where it lies now: the big sparkle at its middle, the words over it, the chime; and the
-    // word to the room (OnFixed), once.
-    void Finish(JobBase item, float delay)
+    // word to the room (OnFixed), once. Not shown: the close-up is already down (FinishOnceFaceUp).
+    void Finish(JobBase item, float delay, bool shown = true)
     {
         if (item == null) return;
-        FixedMoment(Centre(item.gameObject), Above(item.gameObject), item.Grade, delay);
+        Ending(Centre(item.gameObject), Above(item.gameObject), item.Grade, delay, shown);
         try { OnFixed?.Invoke(item); }
         catch (System.Exception e) { Debug.LogException(e); }
     }
@@ -931,9 +1029,13 @@ public sealed class Juice : MonoBehaviour
             if (quiet || s.z < 0f) { m.group.alpha = 0f; continue; }
             float t = now - m.born;
             float grow = Spring(t);
+            // 2 Nov 2026 (a4): its size follows the view (bigger from above); it lasts, so it is set each frame.
+            float markerSize = MarkerSizeNow;
+            if (!Mathf.Approximately(m.root.sizeDelta.x, markerSize)) m.root.sizeDelta = new Vector2(markerSize, markerSize);
             m.root.localScale = new Vector3(grow, grow, 1f);
             m.group.alpha = t < .1f ? t / .1f : 1f;
-            m.root.anchoredPosition = new Vector2(s.x / scale, s.y / scale + 5f * Mathf.Sin(t * 2.6f));
+            // Still (2 Nov 2026, D5: "nothing else bounces"; it bobbed 5 px): the mark on the thing the Now line names is what moves.
+            m.root.anchoredPosition = new Vector2(s.x / scale, s.y / scale);
         }
         foreach (Pop p in pops)
         {
@@ -989,8 +1091,10 @@ public sealed class Juice : MonoBehaviour
     // ================================================================== handing over
 
     // A copy of what's drawn of <item> (its meshes and their materials, where they are now), without anything that does
-    // anything: no colliders, no scripts, no shadows.
-    static GameObject Ghost(GameObject item)
+    // anything: no colliders, no scripts, no shadows. It draws with its own copies of the materials (into <made>, destroyed
+    // with it by Fly): the thing itself is destroyed straight after, and a material it made for itself goes with it (the woken
+    // phone's lit screen, DeviceWake), which drew the copy magenta (1 Nov, the header).
+    static GameObject Ghost(GameObject item, List<Material> made)
     {
         MeshRenderer[] renderers = item.GetComponentsInChildren<MeshRenderer>();
         if (renderers.Length == 0) return null;
@@ -1009,15 +1113,36 @@ public sealed class Juice : MonoBehaviour
             part.transform.localScale = r.transform.lossyScale;
             part.AddComponent<MeshFilter>().sharedMesh = f.sharedMesh;
             MeshRenderer copy = part.AddComponent<MeshRenderer>();
-            copy.sharedMaterials = r.sharedMaterials;
+            copy.sharedMaterials = OwnCopies(r.sharedMaterials, made);
             copy.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             parts++;
         }
-        if (parts == 0) { Destroy(ghost); return null; }
+        if (parts == 0) { Destroy(ghost); Forget(made); return null; }
         return ghost;
     }
 
-    IEnumerator Fly(GameObject ghost, Transform to, float seconds)
+    // The copy's own materials: each one copied as it looks now (a lit screen stays lit), so nothing the thing destroys can
+    // take one away from under the copy.
+    static Material[] OwnCopies(Material[] source, List<Material> made)
+    {
+        var copies = new Material[source.Length];
+        for (int i = 0; i < source.Length; i++)
+        {
+            if (source[i] == null) continue;
+            copies[i] = new Material(source[i]) { name = source[i].name + " (handed over)" };
+            made.Add(copies[i]);
+        }
+        return copies;
+    }
+
+    static void Forget(List<Material> made)
+    {
+        if (made == null) return;
+        foreach (Material m in made) if (m != null) Destroy(m);
+        made.Clear();
+    }
+
+    IEnumerator Fly(GameObject ghost, Transform to, float seconds, List<Material> made)
     {
         Transform g = ghost.transform;
         Vector3 from = g.position;
@@ -1025,7 +1150,7 @@ public sealed class Juice : MonoBehaviour
         Vector3 size = g.localScale;
         for (float t = 0f; t < 1f; t += Time.deltaTime / Mathf.Max(.1f, seconds))
         {
-            if (ghost == null) yield break;
+            if (ghost == null) { Forget(made); yield break; }
             Vector3 hands = to != null ? Barks.HeadPointOf(to) + Vector3.down * .62f : from;
             float e = 1f - (1f - t) * (1f - t);
             g.position = Vector3.Lerp(from, hands, e) + Vector3.up * (.32f * 4f * t * (1f - t));
@@ -1039,6 +1164,7 @@ public sealed class Juice : MonoBehaviour
             if (to != null) Sparkle(Barks.HeadPointOf(to) + Vector3.down * .62f, false);
             Destroy(ghost);
         }
+        Forget(made);   // with the copy: both go at the end of this frame, before anything is drawn
     }
 
     static Vector3 Centre(GameObject go) => RendererBounds(go, out Bounds b) ? b.center : go.transform.position;

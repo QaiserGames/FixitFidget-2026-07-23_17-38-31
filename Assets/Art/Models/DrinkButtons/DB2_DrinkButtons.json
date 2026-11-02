@@ -1,0 +1,500 @@
+{
+ "version": 2,
+ "kit": "drink_buttons",
+ "note": "Unity (x, y, z) = Blender (-x, z, -y); the dispenser root's own frame is the machine's Blender frame as (x, z, y) (BeverageStationSetup.AlignModel; its working side -Z). Each cap is built in its paddle's frame: parent DB2_Cap_<Name> under \"<Name> ceramic paddle\" of BeverageDispenserV2 with no offset, turned as the root is, plus 180 degrees about Y. The rail is built in the machine's frame: parent DB2_NameRail under the dispenser root at its origin, turned 180 degrees about Y. The words' face is given in the root's frame (x across, y up, z deep).",
+ "pressTravel": 0.009,
+ "cap": {
+  "across": 0.092,
+  "up": 0.098,
+  "front": -0.017,
+  "back": 0.02,
+  "label": 0.072,
+  "pixel": 0.00054,
+  "picturePx": 128
+ },
+ "buttons": [
+  {
+   "paddle": "Coffee",
+   "kind": "coffee",
+   "icon": "drink_coffee",
+   "drink": "Coffee",
+   "drinkName": "Coffee",
+   "word": "Coffee",
+   "index": 0,
+   "x": -0.395,
+   "colour": "5c331a",
+   "cap": {
+    "name": "DB2_Cap_Coffee",
+    "tris": 292,
+    "across": 0.092,
+    "up": 0.098,
+    "deep": 0.039,
+    "front": -0.02,
+    "back": 0.02,
+    "materials": [
+     "BF_Coffee",
+     "DB2_Ink",
+     "DB2_Paper"
+    ],
+    "islands": 3
+   },
+   "picture": {
+    "name": "DB2_Picture_Coffee",
+    "tris": 1804,
+    "across": 0.054,
+    "up": 0.067,
+    "deep": 0.007,
+    "front": -0.026,
+    "back": -0.019,
+    "materials": [
+     "DB2_Ink",
+     "DB2_Coffee",
+     "DB2_CoffeeTop"
+    ],
+    "islands": 20
+   }
+  },
+  {
+   "paddle": "Tea",
+   "kind": "tea",
+   "icon": "drink_tea",
+   "drink": "Tea",
+   "drinkName": "Tea",
+   "word": "Tea",
+   "index": 1,
+   "x": -0.237,
+   "colour": "699445",
+   "cap": {
+    "name": "DB2_Cap_Tea",
+    "tris": 292,
+    "across": 0.092,
+    "up": 0.098,
+    "deep": 0.039,
+    "front": -0.02,
+    "back": 0.02,
+    "materials": [
+     "BF_Tea",
+     "DB2_Ink",
+     "DB2_Paper"
+    ],
+    "islands": 3
+   },
+   "picture": {
+    "name": "DB2_Picture_Tea",
+    "tris": 1920,
+    "across": 0.068,
+    "up": 0.041,
+    "deep": 0.008,
+    "front": -0.028,
+    "back": -0.019,
+    "materials": [
+     "DB2_Ink",
+     "DB2_Tea",
+     "DB2_TeaLiquor",
+     "DB2_Paper"
+    ],
+    "islands": 15
+   }
+  },
+  {
+   "paddle": "Cocoa",
+   "kind": "hotchocolate",
+   "icon": "drink_hotchocolate",
+   "drink": "HotChocolate",
+   "drinkName": "Hot Chocolate",
+   "word": "Cocoa",
+   "index": 2,
+   "x": -0.079,
+   "colour": "994a2b",
+   "cap": {
+    "name": "DB2_Cap_Cocoa",
+    "tris": 292,
+    "across": 0.092,
+    "up": 0.098,
+    "deep": 0.039,
+    "front": -0.02,
+    "back": 0.02,
+    "materials": [
+     "BF_Cocoa",
+     "DB2_Ink",
+     "DB2_Paper"
+    ],
+    "islands": 3
+   },
+   "picture": {
+    "name": "DB2_Picture_Cocoa",
+    "tris": 3744,
+    "across": 0.065,
+    "up": 0.06,
+    "deep": 0.007,
+    "front": -0.026,
+    "back": -0.019,
+    "materials": [
+     "DB2_Ink",
+     "DB2_Cocoa",
+     "DB2_Paper",
+     "DB2_Drizzle"
+    ],
+    "islands": 25
+   }
+  },
+  {
+   "paddle": "Espresso",
+   "kind": "espresso",
+   "icon": "drink_espresso",
+   "drink": "Espresso",
+   "drinkName": "Espresso",
+   "word": "Espresso",
+   "index": 3,
+   "x": 0.079,
+   "colour": "384545",
+   "cap": {
+    "name": "DB2_Cap_Espresso",
+    "tris": 292,
+    "across": 0.092,
+    "up": 0.098,
+    "deep": 0.039,
+    "front": -0.02,
+    "back": 0.02,
+    "materials": [
+     "BF_Espresso",
+     "DB2_Ink",
+     "DB2_Paper"
+    ],
+    "islands": 3
+   },
+   "picture": {
+    "name": "DB2_Picture_Espresso",
+    "tris": 1860,
+    "across": 0.065,
+    "up": 0.054,
+    "deep": 0.008,
+    "front": -0.027,
+    "back": -0.019,
+    "materials": [
+     "DB2_Ink",
+     "DB2_Paper",
+     "DB2_Espresso",
+     "DB2_Crema"
+    ],
+    "islands": 16
+   }
+  },
+  {
+   "paddle": "Americano",
+   "kind": "americano",
+   "icon": "drink_americano",
+   "drink": "Americano",
+   "drinkName": "Americano",
+   "word": "Americano",
+   "index": 4,
+   "x": 0.237,
+   "colour": "4d7d8f",
+   "cap": {
+    "name": "DB2_Cap_Americano",
+    "tris": 292,
+    "across": 0.092,
+    "up": 0.098,
+    "deep": 0.039,
+    "front": -0.02,
+    "back": 0.02,
+    "materials": [
+     "BF_Americano",
+     "DB2_Ink",
+     "DB2_Paper"
+    ],
+    "islands": 3
+   },
+   "picture": {
+    "name": "DB2_Picture_Americano",
+    "tris": 796,
+    "across": 0.035,
+    "up": 0.065,
+    "deep": 0.007,
+    "front": -0.027,
+    "back": -0.019,
+    "materials": [
+     "DB2_Ink",
+     "DB2_Americano",
+     "DB2_Sleeve",
+     "DB2_Lid"
+    ],
+    "islands": 13
+   }
+  },
+  {
+   "paddle": "Latte",
+   "kind": "latte",
+   "icon": "drink_latte",
+   "drink": "Latte",
+   "drinkName": "Latte",
+   "word": "Latte",
+   "index": 5,
+   "x": 0.395,
+   "colour": "cf994a",
+   "cap": {
+    "name": "DB2_Cap_Latte",
+    "tris": 292,
+    "across": 0.092,
+    "up": 0.098,
+    "deep": 0.039,
+    "front": -0.02,
+    "back": 0.02,
+    "materials": [
+     "BF_Latte",
+     "DB2_Ink",
+     "DB2_Paper"
+    ],
+    "islands": 3
+   },
+   "picture": {
+    "name": "DB2_Picture_Latte",
+    "tris": 1388,
+    "across": 0.06,
+    "up": 0.065,
+    "deep": 0.008,
+    "front": -0.028,
+    "back": -0.019,
+    "materials": [
+     "DB2_Ink",
+     "DB2_Paper",
+     "DB2_Latte",
+     "DB2_LatteShot"
+    ],
+    "islands": 11
+   }
+  }
+ ],
+ "rail": {
+  "name": "DB2_NameRail",
+  "fbx": "DB2_NameRail.fbx",
+  "material": "BF_Cream",
+  "halfLength": 0.475,
+  "bottomY": 0.356,
+  "topY": 0.4,
+  "backZ": -0.208,
+  "frontBottomZ": -0.229,
+  "frontTopZ": -0.218,
+  "piece": {
+   "name": "DB2_NameRail",
+   "tris": 32,
+   "across": 0.95,
+   "up": 0.044,
+   "deep": 0.021,
+   "front": -0.229,
+   "back": -0.208,
+   "materials": [
+    "BF_Cream",
+    "DB2_NameStrip"
+   ],
+   "islands": 2
+  }
+ },
+ "face": {
+  "y": 0.378,
+  "z": -0.2235,
+  "tiltX": 14.036,
+  "length": 0.04535,
+  "lift": 0.001,
+  "strip": "DB2_NameStrip"
+ },
+ "words": {
+  "em": 0.028,
+  "section": 0.15,
+  "colour": "1f1b17",
+  "font": "UI/UI font",
+  "bold": true
+ },
+ "materials": [
+  {
+   "name": "DB2_Ink",
+   "hex": "1f1b17",
+   "smoothness": 0.45,
+   "metallic": 0.0,
+   "why": "the icons' ink: every outline, handles, steam, strings",
+   "emission": "",
+   "emissionLinear": 0.0,
+   "unlit": false
+  },
+  {
+   "name": "DB2_Paper",
+   "hex": "f7f3ee",
+   "smoothness": 0.45,
+   "metallic": 0.0,
+   "why": "paper: the label, saucers, cream, foam, the tag",
+   "emission": "",
+   "emissionLinear": 0.0,
+   "unlit": false
+  },
+  {
+   "name": "DB2_Lid",
+   "hex": "e9e2d6",
+   "smoothness": 0.45,
+   "metallic": 0.0,
+   "why": "the americano's lid",
+   "emission": "",
+   "emissionLinear": 0.0,
+   "unlit": false
+  },
+  {
+   "name": "DB2_Coffee",
+   "hex": "5c331a",
+   "smoothness": 0.45,
+   "metallic": 0.0,
+   "why": "Coffee's colour (BF_Coffee): the mug",
+   "emission": "",
+   "emissionLinear": 0.0,
+   "unlit": false
+  },
+  {
+   "name": "DB2_CoffeeTop",
+   "hex": "2b170b",
+   "smoothness": 0.45,
+   "metallic": 0.0,
+   "why": "the coffee's surface",
+   "emission": "",
+   "emissionLinear": 0.0,
+   "unlit": false
+  },
+  {
+   "name": "DB2_Tea",
+   "hex": "699445",
+   "smoothness": 0.45,
+   "metallic": 0.0,
+   "why": "Tea's colour (BF_Tea): the teacup, the leaf on the tag",
+   "emission": "",
+   "emissionLinear": 0.0,
+   "unlit": false
+  },
+  {
+   "name": "DB2_TeaLiquor",
+   "hex": "e0a83e",
+   "smoothness": 0.45,
+   "metallic": 0.0,
+   "why": "the tea's surface",
+   "emission": "",
+   "emissionLinear": 0.0,
+   "unlit": false
+  },
+  {
+   "name": "DB2_Cocoa",
+   "hex": "994a2b",
+   "smoothness": 0.45,
+   "metallic": 0.0,
+   "why": "Hot Chocolate's colour (BF_Cocoa): the mug",
+   "emission": "",
+   "emissionLinear": 0.0,
+   "unlit": false
+  },
+  {
+   "name": "DB2_Drizzle",
+   "hex": "5a2d17",
+   "smoothness": 0.45,
+   "metallic": 0.0,
+   "why": "the chocolate sauce on the cream",
+   "emission": "",
+   "emissionLinear": 0.0,
+   "unlit": false
+  },
+  {
+   "name": "DB2_Espresso",
+   "hex": "384545",
+   "smoothness": 0.45,
+   "metallic": 0.0,
+   "why": "Espresso's colour (BF_Espresso): the tiny cup",
+   "emission": "",
+   "emissionLinear": 0.0,
+   "unlit": false
+  },
+  {
+   "name": "DB2_Crema",
+   "hex": "c8894a",
+   "smoothness": 0.45,
+   "metallic": 0.0,
+   "why": "the espresso's crema",
+   "emission": "",
+   "emissionLinear": 0.0,
+   "unlit": false
+  },
+  {
+   "name": "DB2_Americano",
+   "hex": "4d7d8f",
+   "smoothness": 0.45,
+   "metallic": 0.0,
+   "why": "Americano's colour (BF_Americano): the paper cup",
+   "emission": "",
+   "emissionLinear": 0.0,
+   "unlit": false
+  },
+  {
+   "name": "DB2_Sleeve",
+   "hex": "2f5866",
+   "smoothness": 0.45,
+   "metallic": 0.0,
+   "why": "the americano's sleeve, a deeper blue",
+   "emission": "",
+   "emissionLinear": 0.0,
+   "unlit": false
+  },
+  {
+   "name": "DB2_Latte",
+   "hex": "cf994a",
+   "smoothness": 0.45,
+   "metallic": 0.0,
+   "why": "Latte's colour (BF_Latte): the latte in its glass",
+   "emission": "",
+   "emissionLinear": 0.0,
+   "unlit": false
+  },
+  {
+   "name": "DB2_LatteShot",
+   "hex": "8a5626",
+   "smoothness": 0.45,
+   "metallic": 0.0,
+   "why": "the espresso's band in the latte, the heart in its foam",
+   "emission": "",
+   "emissionLinear": 0.0,
+   "unlit": false
+  },
+  {
+   "name": "DB2_NameStrip",
+   "hex": "c2b9a7",
+   "smoothness": 0.0,
+   "metallic": 0.0,
+   "why": "the names' strip: an unlit cream, its colour in any light, so the ink reads about 8:1 (2 Nov 2026, fix round 3: as plain lit paper it photographed #7E828B, the ink 4.3-4.5:1; a glow on it lost its _EMISSION keyword on import)",
+   "emission": "",
+   "emissionLinear": 0.0,
+   "unlit": true
+  }
+ ],
+ "machineMaterials": [
+  {
+   "name": "BF_Coffee",
+   "hex": "5c331a"
+  },
+  {
+   "name": "BF_Tea",
+   "hex": "699445"
+  },
+  {
+   "name": "BF_Cocoa",
+   "hex": "994a2b"
+  },
+  {
+   "name": "BF_Espresso",
+   "hex": "384545"
+  },
+  {
+   "name": "BF_Americano",
+   "hex": "4d7d8f"
+  },
+  {
+   "name": "BF_Latte",
+   "hex": "cf994a"
+  },
+  {
+   "name": "BF_Cream",
+   "hex": "decc9e"
+  }
+ ]
+}

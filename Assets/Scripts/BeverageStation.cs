@@ -42,6 +42,22 @@ using UnityEngine.UI;
 //     (PlayerInteractor.UsingDrinks), and in the half second this line stays after the crosshair slips off the machine onto
 //     nothing (LineUp). Should ShopUI ever not step aside, this line gives way the moment the café's line has words of its
 //     own ("In hand ..."): two lines never overlap.
+//
+// 1 NOV 2026 (his playtest, N175): "Where do I put it? What, that... that is so bad." With the refill crate in hand he aimed at
+// a paddle ("No beans: refill from the back shelf", to the man holding the refill), the cup pads ("Take a cup from the stack
+// first") and the return ("Spare cups go back here") for 12 s before the cup stack took it. Now THE CRATE COMES FIRST: with it
+// in hand, whatever spot of the machine is under the crosshair (a paddle, a pad, the stack, the return, the housing:
+// CrateTaker), the line says "(A) Refill the machine", and A does (every spot takes it: BeverageCupSupply.RefillFrom). Only a
+// cup standing in a pad keeps its own line (A takes the cup, with the free hand). Off the machine, with the crate: "Aim at the
+// machine to refill it", no button.
+//
+// ROUND 1 (1 Nov 2026; his D1 and D16). STEP, DON'T AIM: with an empty cup in hand the line is the nozzle selection's
+// (NozzleSelection: PlayerInteractor gives it the crosshair anywhere on the machine but the stack, the return and a standing
+// cup): "(A) Pour Latte", the chosen cap glowing, with "D-pad  Other drinks" under it where the hands line goes; A puts the
+// cup under it and pours in one press. THE WASTES ARE HOLDS: "(A) Hold to pour away the Latte", "(A) Hold to put the cup
+// back" at the return, "(A) No cup: hold to pour (wastes the Latte)" on a paddle with nothing under it (the ring fills on the
+// thing: HoldRing). NO SECOND CUP WITH ONE DRINK ORDERED: the stack says "Take another cup" only while the open orders need one
+// (DrinkOrders.CupWanted), and glows only then.
 // ---------------------------------------------------------------------------
 [RequireComponent(typeof(StationInteractable))]
 public sealed class BeverageStation : MonoBehaviour
@@ -109,6 +125,7 @@ public sealed class BeverageStation : MonoBehaviour
         slots = GetComponentsInChildren<BeverageSlot>();
         supplies = GetComponentsInChildren<BeverageCupSupply>();
         stacks = GetComponentsInChildren<CupStack>();
+        TakeTheCrateEverywhere();
         canvas = UiSkin.ScreenCanvas("Drink station action", transform, 12);
         Transform root = canvas.transform;
         BuildRing(root);
@@ -117,6 +134,21 @@ public sealed class BeverageStation : MonoBehaviour
         hands.gameObject.SetActive(false);
         BuildStepBack(root);
         Refresh();
+    }
+
+    // 1 Nov 2026 (N175): the housing between the controls takes the refill crate too. Each collider in the station's hierarchy
+    // with no Interactable nearer than the station itself (the "Dispenser body collider") gets a CrateTaker while playing: a
+    // thing to use only with a crate in hand. Never the station's own object (two Interactables on one object would fight).
+    private void TakeTheCrateEverywhere()
+    {
+        if (!Application.isPlaying) return;
+        foreach (Collider c in GetComponentsInChildren<Collider>())
+        {
+            if (c == null || c.gameObject == gameObject) continue;
+            Interactable nearest = c.GetComponentInParent<Interactable>();
+            if (nearest != null && !(nearest is StationInteractable)) continue;
+            if (c.GetComponent<CrateTaker>() == null) c.gameObject.AddComponent<CrateTaker>();
+        }
     }
 
     // A line in the café prompt's look (ShopUI dresses its prompt so: the skin's font, its cream, its one shadow; semibold, the
@@ -189,8 +221,8 @@ public sealed class BeverageStation : MonoBehaviour
 
     private static Sprite ringSprite;
 
-    // A ring, drawn once: 64 px, a 9 px stroke, its edges smoothed.
-    private static Sprite RingSprite()
+    /// <summary>A ring, drawn once: 64 px, a 9 px stroke, its edges smoothed. The pour's ring here; the hold's ring too (HoldRing, 1 Nov 2026).</summary>
+    public static Sprite RingSprite()
     {
         if (ringSprite != null) return ringSprite;
         const int size = 64;
@@ -250,7 +282,8 @@ public sealed class BeverageStation : MonoBehaviour
         JobBase usual = carry != null ? carry.Carried : null;
         DrinkJob carriedCup = usual as DrinkJob;
         bool takeACup = show && carry != null && carry.HasSpace && carriedCup == null
-                        && ShopInventory.Instance != null && ShopInventory.Instance.MachineCups > 0;   // 24 Oct 2026 (Days): the machine's
+                        && ShopInventory.Instance != null && ShopInventory.Instance.MachineCups > 0   // 24 Oct 2026 (Days): the machine's
+                        && DrinkOrders.CupWanted(carry);   // Round 1 (D16): not for a second cup no order needs
         SetStackGlow(takeACup);
         // One line at a time: lingering, this line gives way the moment the café's prompt line has words of its own.
         bool up = show && (!lingering || shop == null || string.IsNullOrEmpty(shop.PromptLine));
@@ -293,23 +326,26 @@ public sealed class BeverageStation : MonoBehaviour
         ToStack, NoDrink,
         // 24 Oct 2026 (Days; restock by hand, Designer P's §2.5): a crate from the back shelf in hand.
         Refill, ToStackRefill,
+        // Round 1 (1 Nov 2026, D16): the wastes as holds. PutBack, PourAway and NoCupUnder above are what they were (a tap), kept
+        // for the words' history; the line uses these.
+        HoldPutBack, HoldPourAway, HoldPourNoCup,
     }
 
     // What the line says, as values: which words, the drink and the person they name, its icon, the hands, Step back, and the
     // device in hand (its icons, "Aim" or "Look"). Worked out every frame without building a word; the words are built only
     // when it changes (as ShopUI's prompt is: WHY THE HUD REMEMBERS WHAT IT LAST SHOWED). The slot is the one pouring, for
-    // the ring's fill; it isn't compared.
+    // the ring's fill; it isn't compared. `steps` (Round 1): the nozzle selection is on, so the line under says how to step.
     private struct Wording
     {
         public Kind kind;
         public DrinkDefinition drink;
         public CustomerBrain who;
         public int button;
-        public bool hands, stepBack, pad;
+        public bool hands, stepBack, pad, steps;
         public BeverageSlot slot;
 
         public bool Same(Wording other) => kind == other.kind && drink == other.drink && who == other.who
-            && button == other.button && hands == other.hands && stepBack == other.stepBack && pad == other.pad;
+            && button == other.button && hands == other.hands && stepBack == other.stepBack && pad == other.pad && steps == other.steps;
     }
 
     private Wording Decide(JobBase usual, bool closeUp)
@@ -320,11 +356,25 @@ public sealed class BeverageStation : MonoBehaviour
         BeverageControl control = focused != null ? focused.GetComponentInParent<BeverageControl>() : null;
         BeverageCupSupply supply = focused != null ? focused.GetComponentInParent<BeverageCupSupply>() : null;
         DrinkJob focusedCup = focused != null ? focused.GetComponentInParent<DrinkJob>() : null;
-        BeverageSlot slot = control != null ? control.slot : null;
+        // Round 1 (D1): the nozzle selection has the crosshair: its chosen section is the line's.
+        NozzleSelection selection = focused as NozzleSelection;
+        BeverageSlot slot = control != null ? control.slot : selection != null ? selection.Selected : null;
         if (slot == null && focusedCup != null)
             foreach (BeverageSlot each in slots)
                 if (each != null && each.Cup == focusedCup) { slot = each; break; }
         w.slot = slot;
+        w.steps = selection != null;
+
+        // 1 Nov 2026 (N175, "Where do I put it?"): the crate in hand comes first. On any spot of the machine (a paddle, a pad,
+        // the stack, the return, the housing) A puts it in: one line, the button's. A cup standing in a pad keeps its own line
+        // below (A takes the cup with the free hand); off the machine, the next step (ToStackRefill, at the end).
+        if (StockCrate.InHand(carry) != null && focused != null && focusedCup == null
+            && (control != null || supply != null || focused is CupStack || focused is CrateTaker))
+        {
+            w.kind = Kind.Refill;
+            w.button = InteractButton;
+            return w;
+        }
 
         // Pouring: "Pouring Latte", and the ring beside it fills with the pour.
         if (slot != null && slot.IsPouring && slot.drink != null)
@@ -332,6 +382,7 @@ public sealed class BeverageStation : MonoBehaviour
             w.kind = Kind.Pouring;
             w.drink = slot.drink;
             w.button = RingInPlace;
+            w.steps = false;
             return w;
         }
         // After the pour, not before it: BeverageSlot.Cup asks PlayerCarry.Contains, whose lambda makes a little garbage, and
@@ -339,6 +390,11 @@ public sealed class BeverageStation : MonoBehaviour
         DrinkJob inSlot = slot != null ? slot.Cup : null;
         bool filledInSlot = inSlot != null && !inSlot.IsEmpty;
         bool atReturn = supply != null && supply.discard;
+
+        // ROUND 1 (his D1, "step between nozzles at the machine"): the chosen nozzle's line. With its drink ready under it, take
+        // it (into a free hand); else A puts the empty cup in hand under it and pours, one press ("(A) Pour Latte"); no beans, say
+        // so. Two empty cups are the same cup, so the hands never matter for the pour; for taking, either free hand.
+        if (selection != null) return AtSelectedNozzle(w, slot, inSlot);
 
         // A filled cup in hand: who it is for, whatever the crosshair is on (the reviewers: with a full cup in hand the card
         // still said "Take a cup"). The cup return and a filled cup in a slot keep their own lines. A cold one can't be served
@@ -361,9 +417,9 @@ public sealed class BeverageStation : MonoBehaviour
         if (slot != null)
             return control != null && control.dispenseButton ? AtPaddle(w, slot, inSlot) : AtCupPad(w, slot, inSlot, usual);
 
-        // Nothing of the machine's under the crosshair (in the close-up, its crosshair on the housing): the next step.
-        if (carriedCup != null) w.kind = Kind.ToNozzle;            // the cup in hand is empty here (a filled one is above)
-        else if (StockCrate.InHand(carry) != null) w.kind = Kind.ToStackRefill;   // 24 Oct 2026 (Days): the crate goes to the stack
+        // Nothing of the machine's under the crosshair (lingering a moment after it slipped off): the next step.
+        if (carriedCup != null) w.kind = Kind.ToNozzle;            // the cup in hand is empty here (a filled one is above); Round 1: "Aim at the machine to pour"
+        else if (StockCrate.InHand(carry) != null) w.kind = Kind.ToStackRefill;   // 1 Nov 2026: the crate goes in anywhere on the machine
         else if (HandsFor(Fit.Free) == 0) w.kind = Kind.HandsFull;
         else if (!CupsInStock) w.kind = Kind.OutOfCups;
         else w.kind = Kind.ToStack;
@@ -371,35 +427,33 @@ public sealed class BeverageStation : MonoBehaviour
     }
 
     // The cup return: an empty cup goes back to the stock, a drink is poured away. Which cup is the hand's: E / A uses the
-    // hand last chosen or picked into (`usual`, PlayerCarry.Carried); with cups in both hands the two hands are offered.
+    // hand last chosen or picked into (`usual`, PlayerCarry.Carried). ROUND 1 (his D16, N123 "I accidentally threw it away
+    // because the aim helper is thinking that I'm doing that"): both are HOLDS now ("Hold to pour away the Latte", "Hold to put
+    // the cup back"), the ring filling on the tray; a tap does nothing (BeverageCupSupply.NeedsHold). The hold is E / A's own
+    // hand, so the hands line isn't offered here any more (L1 / R1 are taps).
     private Wording AtReturn(Wording w, JobBase usual)
     {
         int count = HandsFor(Fit.Cup);
         DrinkJob cup = Fits(usual, Fit.Cup) ? (DrinkJob)usual : null;
-        int button = InteractButton;
         int only = cup == null && count == 1 ? OnlyHand(Fit.Cup) : -1;
-        if (only >= 0)
-        {
-            // E's hand holds something else (a device): the hand with the cup is the line's button.
-            cup = carry.GetHandItem(only) as DrinkJob;
-            button = only;
-        }
+        if (only >= 0) cup = carry.GetHandItem(only) as DrinkJob;   // E's hand holds something else (a device): the other hand's cup
         if (cup == null)
         {
             w.kind = Kind.ReturnHere;
             return w;
         }
-        w.kind = cup.IsEmpty ? Kind.PutBack : Kind.PourAway;
+        w.kind = cup.IsEmpty ? Kind.HoldPutBack : Kind.HoldPourAway;
         w.drink = cup.Drink;
-        w.button = button;
-        w.hands = count >= 2;
+        w.button = InteractButton;
         return w;
     }
 
     // The cup stack: a cup into a free hand (either, when both are free). With an empty cup already in hand it says "another"
     // (the stack's glow has gone by then): the crosshair is still on the stack after the first cup, and "Take a cup" again
-    // reads as the next step (the reviewers' worry of 19 Oct, "a newcomer will try to take another cup"), while a second cup
-    // is still one press away for two orders at once.
+    // reads as the next step (the reviewers' worry of 19 Oct, "a newcomer will try to take another cup"). ROUND 1 (his D16: he
+    // took two cups for one latte and carried the spare for 3 min 17 s): "Take another cup" only while the open orders need
+    // another (DrinkOrders.CupWanted); otherwise the stack isn't offered at all (BeverageCupSupply.IsAvailable), and the
+    // crosshair on it falls through to the nozzle selection's line.
     private Wording AtStack(Wording w)
     {
         // 24 Oct 2026 (Days): a crate from the back shelf in either hand: E fills the machine back to 12 of each
@@ -424,14 +478,52 @@ public sealed class BeverageStation : MonoBehaviour
 
     // A paddle pours its drink into whatever is under its nozzle (the machine dispenses with no cup there: a lock); the hands
     // don't come into it. With its drink poured and waiting under it, the paddle won't pour again: the line says the drink is
-    // there to take (the Day 1 card's "Latte is ready"), in the next line's own verb.
+    // there to take (the Day 1 card's "Latte is ready"), in the next line's own verb. ROUND 1 (his D16; F0556, an Espresso
+    // poured into the empty grate): with no cup under it the pour is a HOLD, "(A) No cup: hold to pour (wastes the Latte)";
+    // the lock stands (a hold still dispenses), an accident can't.
     private static Wording AtPaddle(Wording w, BeverageSlot slot, DrinkJob inSlot)
     {
         w.drink = slot.drink;
         if (slot.drink == null) w.kind = Kind.NoDrink;
         else if (inSlot != null && !inSlot.IsEmpty) w.kind = inSlot.CanHandBack ? Kind.ReadyUnder : Kind.ColdUnder;
         else if (!CanBrew(slot.drink)) w.kind = Kind.OutOfBeans;
-        else if (inSlot == null) w.kind = Kind.NoCupUnder;
+        else if (inSlot == null)
+        {
+            w.kind = Kind.HoldPourNoCup;
+            w.button = InteractButton;
+        }
+        else
+        {
+            w.kind = Kind.Pour;
+            w.button = InteractButton;
+        }
+        return w;
+    }
+
+    // The chosen nozzle (Round 1, D1: NozzleSelection has the crosshair). Its drink ready under it: take it (a free hand); an
+    // empty cup standing or in hand: "(A) Pour Latte" (A puts the cup under and pours, one press); no beans: say so.
+    private Wording AtSelectedNozzle(Wording w, BeverageSlot slot, DrinkJob inSlot)
+    {
+        if (slot == null || slot.drink == null)
+        {
+            w.kind = Kind.NoDrink;
+            return w;
+        }
+        w.drink = slot.drink;
+        if (inSlot != null && !inSlot.IsEmpty)
+        {
+            int free = HandsFor(Fit.Free);
+            if (free == 0) w.kind = Kind.HandsFull;
+            else
+            {
+                w.kind = inSlot.CanHandBack ? Kind.TakeDrink : Kind.TakeColdDrink;
+                w.button = InteractButton;
+                w.hands = free >= 2;
+                w.steps = false;   // taking, not choosing
+            }
+            return w;
+        }
+        if (!CanBrew(slot.drink)) w.kind = Kind.OutOfBeans;
         else
         {
             w.kind = Kind.Pour;
@@ -549,8 +641,10 @@ public sealed class BeverageStation : MonoBehaviour
         }
         action.rectTransform.anchoredPosition = new Vector2(shift, ActionMiddle);
 
-        if (hands.gameObject.activeSelf != w.hands) hands.gameObject.SetActive(w.hands);
-        hands.text = w.hands ? HandsLine() : "";
+        // Under the line: the two hands where the hand choice matters; else (Round 1) how to step the nozzle while choosing one.
+        bool under = w.hands || w.steps;
+        if (hands.gameObject.activeSelf != under) hands.gameObject.SetActive(under);
+        hands.text = w.hands ? HandsLine() : w.steps ? StepsLine(w.pad) : "";
 
         if (stepBackPlate.gameObject.activeSelf != w.stepBack) stepBackPlate.gameObject.SetActive(w.stepBack);
         string back = w.stepBack ? ControlHints.Back + "  Step back" : "";
@@ -589,6 +683,10 @@ public sealed class BeverageStation : MonoBehaviour
             case Kind.Cold: return $"This {drink} is cold: pour it away";
             case Kind.PutBack: return "Put the cup back";
             case Kind.PourAway: return $"Pour away the {drink}";
+            // Round 1 (his D16): the wastes take a hold. The words say so, as "Hold to ask Grace for quiet" does.
+            case Kind.HoldPutBack: return HoldPutBackWords;
+            case Kind.HoldPourAway: return HoldPourAwayWords(drink);
+            case Kind.HoldPourNoCup: return HoldPourNoCupWords(drink);
             case Kind.ReturnHere: return "Spare cups go back here";
             // 24 Oct 2026 (Days): with stock on the back shelf, the machine is only empty until a refill.
             case Kind.OutOfCups: return OnTheShelf(true) ? "No cups: refill from the back shelf" : "Out of cups: restock at closing";
@@ -603,14 +701,15 @@ public sealed class BeverageStation : MonoBehaviour
             case Kind.ReadyUnder: return $"{drink} is ready: take the cup";
             case Kind.ColdUnder: return $"This {drink} is cold: take the cup";
             case Kind.OutOfBeans: return OnTheShelf(false) ? "No beans: refill from the back shelf" : "Out of beans: restock at closing";
-            case Kind.Refill: return BeverageCupSupply.RefillWords;                       // 24 Oct 2026 (Days)
-            case Kind.ToStackRefill: return $"{look} at the cup stack to refill it";
+            case Kind.Refill: return BeverageCupSupply.RefillWords;                       // 24 Oct 2026 (Days); any spot since 1 Nov 2026
+            case Kind.ToStackRefill: return $"{look} at the machine to refill it";        // 1 Nov 2026 (N175): no longer "the cup stack"
             // E on this paddle still pours, onto the tray, and takes the beans (BeverageSlot.TryPour debits at the press, cup or
             // none), so the line says so, as the old "ingredients will be wasted" did. No icon: a warning, not an invitation.
             // Worded to fit between the held cups at the longest name ("Hot Chocolate", 703 px).
             case Kind.NoCupUnder: return $"No cup: pouring wastes the {drink}";
             case Kind.Pour: return "Pour " + drink;
-            case Kind.ToNozzle: return "Place the cup under a nozzle";
+            // Round 1 (D1): the nozzle is chosen, not aimed at; off the machine the step is to look at it.
+            case Kind.ToNozzle: return $"{look} at the machine to pour";
             case Kind.ToStack: return $"{look} at the cup stack to take a cup";
             case Kind.NoDrink: return "No drink here";
             default: return "";
@@ -632,6 +731,20 @@ public sealed class BeverageStation : MonoBehaviour
 
     // The two hands, an icon and a word each, spaced as the café strip spaces its hints (ShopUI.Hint).
     private static string HandsLine() => ControlHints.LeftHand + "  left      " + ControlHints.RightHand + "  right";
+
+    // Round 1 (D1): how the chosen nozzle is stepped, the D-pad's icon (the mouse's wheel on a keyboard and mouse), and the words.
+    private static string StepsLine(bool pad) => (pad ? ControlHints.AimStep : ControlHints.Key("Scroll")) + "  " + StepsWords;
+
+    /// <summary>The words under "(A) Pour Latte" while a nozzle is chosen (labs): what the D-pad (or the wheel) does.</summary>
+    public const string StepsWords = "Other drinks";
+
+    // The holds' words (Round 1, his D16), one place for the labs and the HUD's fallbacks (CupStack, BeverageCupSupply).
+    /// <summary>At the return with an empty cup in hand: a hold puts it back (29:55: a tap sent his cup back by accident).</summary>
+    public const string HoldPutBackWords = "Hold to put the cup back";
+    /// <summary>At the return with a drink in hand: a hold pours it away (F0571: "Pour away the Hot Chocolate" was one press from losing an order).</summary>
+    public static string HoldPourAwayWords(string drink) => $"Hold to pour away the {drink}";
+    /// <summary>On a paddle with nothing under it: a hold still dispenses (the lock), onto the tray (F0556: an Espresso poured into the empty grate).</summary>
+    public static string HoldPourNoCupWords(string drink) => $"No cup: hold to pour (wastes the {drink})";
 
     // ------------------------------------------------------------------ who the drink is for
 

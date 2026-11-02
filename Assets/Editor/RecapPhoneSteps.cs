@@ -72,7 +72,9 @@ internal static class RecapPhoneSteps
         try
         {
             var ledger = new ReputationLedger();
-            ledger.Restore(29, 1, 3, false, null);   // one star this morning; +2 today makes 31: the second star
+            // One star this morning, one short of the second; +2 today makes the second star (29 + 2 = 31 of 30 on K's ladder). Read
+            // from ReputationRules.StarThresholds, never copied (2 Nov 2026, K's note: the ladder is K's to tune).
+            ledger.Restore(ReputationRules.StarThresholds[1] - 1, 1, 3, false, null);
             ReviewEntry[] reviews =
             {
                 new ReviewEntry { review = Review.LetDown, reason = ReviewReason.WalkedOutInQueue, name = "Walter", thing = "Americano" },

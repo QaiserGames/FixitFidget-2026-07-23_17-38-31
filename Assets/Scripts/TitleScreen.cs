@@ -45,6 +45,21 @@ using Object = UnityEngine.Object;
 // TIME SCALE: the title sets it to 1 as it begins, the cold open freezes it, and Leave puts it back to 1 before the reload (and
 // DayClock.StartDay sets 1 in the new scene's Awake anyway). The UI runs on unscaled time.
 //
+// THE FIRST START (playtest 1 Nov 2026, N001 "It just took forever to load", N002 "Everything around in the background is
+// paused… Ace is not even looking at the customers"). On his first Play after pulling, the editor spent seconds in the first
+// frames (scripts reloaded, assets imported, shaders built). The fade and the 3 s rush counted those seconds as raw real time,
+// so both were spent while the picture was stuck: about 9 s of a dark café, 1.5 s of a lit one, then the title over a frozen
+// crowd. Now (not a new start, the same one made robust):
+//   * the screen stays black (TitleMenuUI.HoldBlack) until the café is laid, the crowd placed and the frames come steadily
+//     (UntilSteady: SteadyFrames frames in a row under MaxFrameShare, and in the editor no shader still building; at most
+//     SteadyWaitMax of real frames, so a slow machine still gets its title), and only then fades in;
+//   * the opening's timed beats (the fades, the rush, the freeze's jolt) count at most MaxFrameShare of any one frame
+//     (FrameShare), as the orbit's own turn already did, so a stalled frame can't eat the rush: it plays its 3 s in real
+//     frames (the dive and the rewind, after a press, keep their own timing: the first frames' stalls are long past then);
+//   * Ace turns to the room (FaceTheRoom: the head of the queue) while the screen is still black, instead of keeping the
+//     scene's pose facing the back bar.
+// Fixit Fidget › Start screen › Lab forces a 5 s first frame and checks all three.
+//
 // The UI (TitleMenuUI) is built in code, never saved; this component is put in the scene by Fixit Fidget › Start screen ›
 // Start screen 1. The lab: Fixit Fidget › Start screen › Lab - The start screen (drives itself) (StartScreenLab).
 // ---------------------------------------------------------------------------
@@ -68,6 +83,15 @@ public sealed class TitleScreen : MonoBehaviour
     public const float DiveSeconds = 1.2f;
     public const float FadeSeconds = .4f;
     public const float RewindSeconds = 1.8f;
+
+    /// <summary>A timed beat of the title counts at most this much of any one frame (seconds; see the header).</summary>
+    public const float MaxFrameShare = .1f;
+    /// <summary>This frame's share of the title's timed beats: real time, never more than MaxFrameShare.</summary>
+    public static float FrameShare => Mathf.Min(Time.unscaledDeltaTime, MaxFrameShare);
+    /// <summary>Black until this many frames in a row came under MaxFrameShare (with no shader building, in the editor)...</summary>
+    public const int SteadyFrames = 3;
+    /// <summary>...or until this much of the waiting frames' shares has passed (a slow machine is never left on black).</summary>
+    public const float SteadyWaitMax = 6f;
 
     // ------------------------------------------------------------------ the franchise follows Ace: one row per tier
 
@@ -214,6 +238,19 @@ public sealed class TitleScreen : MonoBehaviour
     public int CrowdSeated { get; private set; }
     public int CrowdQueued { get; private set; }
     public TitleMenuUI Menu => ui;
+    /// <summary>The screen is still held black, before the title fades in (labs; see the header).</summary>
+    public bool HoldingBlack { get; private set; }
+    /// <summary>Frames the title waited on black for steady frames, and whether it gave up waiting (labs).</summary>
+    public int BlackFrames { get; private set; }
+    public bool SteadyGaveUp { get; private set; }
+    /// <summary>Real time (realtimeSinceStartup) the title began to fade in; -1 before (labs).</summary>
+    public float ShownAt { get; private set; } = -1f;
+    /// <summary>The cold open's live rush: real time it began and froze (-1 before), and the frames it played (labs).</summary>
+    public float RushFrom { get; private set; } = -1f;
+    public float RushUntil { get; private set; } = -1f;
+    public int RushFrames { get; private set; }
+    /// <summary>Where Ace was turned to face as the title began (the head of the queue); Vector3.zero if he wasn't (labs).</summary>
+    public Vector3 FacedToward { get; private set; }
 
     void Awake()
     {
@@ -249,7 +286,10 @@ public sealed class TitleScreen : MonoBehaviour
         // 26 Oct 2026 (Start screen polish): the other screens go under in this first frame, after every HUD has written its
         // own (LateHider runs at 1600, past DayIntro's 1500), and come up from black rather than popping in with the furniture.
         gameObject.AddComponent<LateHider>().owner = this;
-        ui.FadeFromBlack(current == Mode.Diorama ? .8f : .5f);
+        // Playtest 1 Nov (N001): black, held, until the café is laid, the crowd placed and the frames steady (each face fades
+        // in itself, after UntilSteady), not a fade begun now that the editor's first slow frames would swallow.
+        ui.HoldBlack();
+        HoldingBlack = true;
         Debug.Log($"[Start screen] Up: {(current == Mode.Diorama ? "the diorama (a save exists)" : "the cold open (no save yet)")}. Nothing is saved while it shows.");
         StartCoroutine(current == Mode.Diorama ? Diorama() : ColdOpen());
     }
@@ -441,6 +481,11 @@ public sealed class TitleScreen : MonoBehaviour
         // The settled guests take their seats at once (as at the open); walk-in patrons come on the spawner's own clock.
         try { PatronSpawner.SeatOpeningGuestsNow(); }
         catch (Exception e) { Debug.LogWarning("[Start screen] The settled guests couldn't sit: " + e.Message); }
+        FaceTheRoom();
+        // Playtest 1 Nov (N001): black until the frames are steady, then up from it; the orbit eases in from here.
+        yield return UntilSteady();
+        BeginToShow(.8f);
+        orbitSince = Time.unscaledTime;
         ui.Vignette(.22f);   // 26 Oct 2026 (Start screen polish): soft dark edges, as a title has; the menu's corner reads better
         ui.ShowLogo(false);
         ui.ShowMenu(true, ContinueLine());
@@ -464,16 +509,25 @@ public sealed class TitleScreen : MonoBehaviour
         yield return null;   // GameBootstrap (after this Start) lays today's full café first; then its seats are filled
         FillTheCafe();
         MakeSteam();
+        FaceTheRoom();
+        // Playtest 1 Nov (N001): black until the crowd is placed and the frames are steady; then the fade and the rush begin
+        // together, as before, each counting at most MaxFrameShare of a frame (FrameShare), so a stalled frame can't spend them.
+        yield return UntilSteady();
+        BeginToShow(.5f);
         ui.Vignette(.12f);
+        RushFrom = Time.realtimeSinceStartup;
+        RushFrames = 0;
         float into = 0f;
         while (into < ColdOpenLiveSeconds && upNow)
         {
             float t = Mathf.Clamp01(into / ColdOpenLiveSeconds);
             float e = Mathf.SmoothStep(0f, 1f, t);
             Pose(startYaw + 6f * e, Mathf.Lerp(31f, 30f, e), Mathf.Lerp(22f, 19.5f, e), 42f, at);
-            into += Time.unscaledDeltaTime;
             yield return null;
+            into += FrameShare;   // the frame just shown, at most MaxFrameShare of it
+            RushFrames++;
         }
+        RushUntil = Time.realtimeSinceStartup;
         // The freeze: the rush holds mid-action and becomes the backdrop. The frame jolts a hair on the freeze (a 0.3 m drop
         // back, settled in 120 ms) so the stop is felt, then the logo slams in and the menu follows.
         Time.timeScale = 0f;
@@ -485,7 +539,7 @@ public sealed class TitleScreen : MonoBehaviour
         float jolt = 0f;
         while (jolt < .12f)
         {
-            jolt += Time.unscaledDeltaTime;
+            jolt += FrameShare;
             float k = 1f - Mathf.Clamp01(jolt / .12f);
             Pose(yaw, 30f, 19.5f + .3f * k, 42f, at);
             yield return null;
@@ -499,6 +553,84 @@ public sealed class TitleScreen : MonoBehaviour
     {
         float until = Time.unscaledTime + seconds;
         while (Time.unscaledTime < until) yield return null;
+    }
+
+    // ------------------------------------------------------------------ the first start (playtest 1 Nov; see the header)
+
+    // Black until the frames come steadily: SteadyFrames in a row, each under MaxFrameShare (and in the editor with no shader
+    // still building: his first start showed cyan stand-in shapes in a dark café). The wait is counted in frame shares, not
+    // raw time, so one stalled frame adds a tenth of a second, and a machine that never runs that fast still gets its title
+    // after SteadyWaitMax of them (SteadyGaveUp, for the labs).
+    IEnumerator UntilSteady()
+    {
+        int steady = 0;
+        float waited = 0f;
+        BlackFrames = 0;
+        SteadyGaveUp = false;
+        while (steady < SteadyFrames && upNow)
+        {
+            if (waited >= SteadyWaitMax) { SteadyGaveUp = true; break; }
+            yield return null;
+            BlackFrames++;
+            waited += FrameShare;
+            bool smooth = Time.unscaledDeltaTime <= MaxFrameShare && !ShadersBuilding();
+            steady = smooth ? steady + 1 : 0;
+        }
+    }
+
+    void BeginToShow(float fadeSeconds)
+    {
+        HoldingBlack = false;
+        ShownAt = Time.realtimeSinceStartup;
+        if (ui != null) ui.FadeFromBlack(fadeSeconds);
+        Debug.Log($"[Start screen] Shown after {BlackFrames} frame(s) on black" + (SteadyGaveUp ? " (the frames never came steadily: shown anyway)." : "."));
+    }
+
+#if UNITY_EDITOR
+    static PropertyInfo anythingCompiling;
+    static bool anythingCompilingLooked;
+#endif
+
+    // The editor builds a shader the first time it's drawn and shows a cyan stand-in meanwhile. Read by name (ShaderUtil's
+    // anythingCompiling), so an editor without it simply doesn't wait for it. Never in a build.
+    static bool ShadersBuilding()
+    {
+#if UNITY_EDITOR
+        try
+        {
+            if (!anythingCompilingLooked)
+            {
+                anythingCompilingLooked = true;
+                anythingCompiling = typeof(UnityEditor.ShaderUtil).GetProperty("anythingCompiling", BindingFlags.Static | BindingFlags.Public);
+            }
+            return anythingCompiling != null && anythingCompiling.GetValue(null) is bool building && building;
+        }
+        catch (Exception) { return false; }
+#else
+        return false;
+#endif
+    }
+
+    // Playtest 1 Nov (N002): "Ace is not even looking at the customers. They're all just looking at him. And then Ace is looking
+    // at the back." Nothing turned him: he kept the scene's pose at the back bar. He turns to the room while the screen is still
+    // black, at once: to the head of the queue (where the cold open's people stand, and where the room comes to him in the
+    // diorama too), the capsule and the body alike (NightCycle.Put's way; the body takes the capsule's turn whenever it is put
+    // on). The reload puts him back where the day starts.
+    void FaceTheRoom()
+    {
+        PlayerMovement ace = FindAnyObjectByType<PlayerMovement>();
+        if (ace == null) return;
+        CounterQueue queue = FindAnyObjectByType<CounterQueue>();
+        Transform head = queue != null && queue.SlotCount > 0 ? queue.SlotPoint(0) : null;
+        Rect inside = CafeDaylight.CafeInside;
+        Vector3 toward = head != null ? head.position : new Vector3(inside.center.x, ace.transform.position.y, inside.center.y);
+        Vector3 d = toward - ace.transform.position;
+        d.y = 0f;
+        if (d.sqrMagnitude < .01f) return;
+        ace.transform.rotation = Quaternion.LookRotation(d.normalized, Vector3.up);
+        AceBody body = ace.GetComponent<AceBody>();
+        if (body != null) body.FaceToward(toward, snap: true);
+        FacedToward = toward;
     }
 
     // Most seats taken (seated at once, as the settled guests are), and a queue standing at the counter: patron bodies, never

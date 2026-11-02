@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 
 // ---------------------------------------------------------------------------
@@ -30,6 +31,26 @@ using UnityEngine;
 // The save (SaveData.thrift): which find is on the shelf, for which day, and whether it was fixed; never its screws. An older
 // save (or a lab's) has none, and gets the day's own authored find. Placed by Fixit Fidget > Days > Props 1 (the shelf, its
 // find spot and the bench's side slot); nothing in the scene changes while playing.
+//
+// 1 NOV 2026 (his playtest, N170: "I can't work on it. Alright, that's a bug. Won't let me work."): Grace stood at the counter
+// while the bench kept offering "Work on your thrift phone"; each press opened the close-up for one frame and GiveWay shut it,
+// with no word why (the verifier counted six openings in the log). Nothing that offered or opened the find looked at the
+// counter. Now, while someone waits at the counter to be heard (CustomerWaiting), the find isn't offered as if it were
+// available: the shelf and the find on its corner say why instead ("Grace is waiting at the counter", a reason, not a button:
+// PromptIsReason), the press does nothing, and PlayerInteractor.WorkOn refuses to open it (so it never opens and shuts). When
+// the close-up does give way mid-work, Ace says so for a moment ("Grace is at the counter. The thrift phone can wait.").
+//
+// 2 NOV 2026 (Round 2; the plan's Theme 5, his decision page of 1 Nov). His N103 (24:46): "it doesn't do a good job of
+// explaining why we're doing certain things ... Like now there's just a check mark on there. I wonder what the check mark's
+// for. Let's just grab it. Okay, I have no idea." The one line that said it, the bench card's "Fixed. It sells tonight.", was up
+// for under a second before the close-up shut (clip r2440 k0105). So the tick over the fixed find has its word beside it for as
+// long as the tick is up: "Sells tonight · $55". The figure is exactly what it sells for at closing (a finished find is Perfect,
+// JobBase.IsFinished being a quality of 1, and Settle sells a Perfect find for all of its price), so no "about" (the plan's
+// sketch had "~$55"). Projected, as the tick is (objects are objects, information is projected: the HUD carries numbers): a
+// small ink plate in the Now line's family, 24 px bold, beside the tick on the screen (its left if the right has no room), on a
+// canvas of its own just under the tick's (Juice, 75). It shows and hides with the tick (Juice.MarkShowing: away while Ace is
+// in a close-up, talking or paused) and is placed in the same pass the tick is (Canvas.willRenderCanvases), so it never trails it.
+// Fix round 3 (2 Nov 2026): and only while the tick is on the screen, so it never comes on alone at an edge (PlaceSells).
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public sealed class ThriftShelf : Interactable
@@ -80,6 +101,32 @@ public sealed class ThriftShelf : Interactable
     private bool heardToday, finishedToday, flying, restored;
     private float heardCheckAt, giveWaySince = -1f;
     private int tickBadge;
+    private Vector3 tickPoint;   // 2 Nov 2026: where the tick stands (its foot), for its word beside it
+
+    // ---- 2 Nov 2026 (Round 2, N103): the tick's word, "Sells tonight · $55" (see the header) ----
+    /// <summary>The word's size (the HUD's 22 px floor and up), its plate's height and padding, and its gap from the tick (reference pixels).</summary>
+    public const float SellsSize = 24f, SellsHeight = 38f, SellsPadX = 12f, SellsGap = 8f;
+    /// <summary>Its canvas: just under the tick's (Juice, 75), over the HUD's corners (2) and the pins (30).</summary>
+    public const int SellsSortingOrder = 74;
+    private Canvas sellsCanvas;
+    private RectTransform sellsPlate;
+    private TextMeshProUGUI sellsText;
+    private bool sellsShowing;
+    private int sellsFor = int.MinValue;
+    private Camera sellsCam;
+
+    /// <summary>"Sells tonight · $55": a fixed find's word by its tick (2 Nov 2026, N103).</summary>
+    public static string SellsWords(int sale) => "Sells tonight · $" + Mathf.Max(0, sale);
+    /// <summary>What the find on the shelf sells for at closing once fixed: all of its price (a finished find is Perfect).</summary>
+    public int SaleTonight => Mathf.RoundToInt(record.sale * SideProject.SaleShare(JobGrade.Perfect));
+    /// <summary>The tick's word as it reads on the screen now, or "" while it isn't up.</summary>
+    public string SellsLabel => sellsShowing && sellsText != null ? sellsText.text : "";
+    public bool SellsShowing => sellsShowing;
+    /// <summary>The word's plate on the screen (pixels from the bottom left), or empty while it isn't up.</summary>
+    public Rect SellsOnScreen => sellsShowing ? HudCorners.ScreenRectOf(sellsPlate) : Rect.zero;
+    /// <summary>The tick's badge (Juice.Mark), 0 while there's none, and where it stands (its foot).</summary>
+    public int TickBadge => tickBadge;
+    public Vector3 TickPoint => tickPoint;
 
     /// <summary>The find today (on the shelf, on the bench's corner or in the close-up), or null.</summary>
     public JobBase Find => find;
@@ -97,6 +144,22 @@ public sealed class ThriftShelf : Interactable
     public float GaveWayAt { get; private set; } = -1f;
     /// <summary>How many times today the close-up closed itself for a customer.</summary>
     public int GaveWayToday { get; private set; }
+
+    /// <summary>
+    /// The customer waiting at the counter to be heard, or null (1 Nov 2026, N170): while there is one, the find isn't offered
+    /// (the shelf and the find on its corner say so instead, and the close-up never opens), because it would give way at once.
+    /// </summary>
+    public static CustomerBrain CustomerWaiting => Downtime.AtTheCounter;
+
+    /// <summary>The reason the find isn't offered, with the real name: "Grace is waiting at the counter" (1 Nov 2026).</summary>
+    public static string WaitingWords(CustomerBrain who) => Cap(DayOneGuideUI.Called(who)) + " is waiting at the counter";
+
+    /// <summary>What Ace says as the close-up gives way (1 Nov 2026): "Grace is at the counter. The thrift phone can wait."</summary>
+    public static string GaveWayWords(CustomerBrain who, string thing) =>
+        $"{Cap(DayOneGuideUI.Called(who))} is at the counter. The thrift {(string.IsNullOrEmpty(thing) ? "find" : thing)} can wait.";
+
+    // "the Officer" at the start of a sentence (DayOneGuideUI.Called says him with his article).
+    private static string Cap(string words) => string.IsNullOrEmpty(words) ? "Someone" : char.ToUpperInvariant(words[0]) + words.Substring(1);
 
     /// <summary>The day's teaching has begun: Day 1 once Grace's visit is over, other days once the first customer was heard.</summary>
     public bool TeachingStarted
@@ -189,6 +252,16 @@ public sealed class ThriftShelf : Interactable
     {
         if (Instance == this) Instance = null;
         if (tickBadge != 0) Juice.Unmark(tickBadge);
+        if (sellsCanvas != null) Destroy(sellsCanvas.gameObject);   // 2 Nov 2026: the tick's word
+    }
+
+    // 2 Nov 2026 (N103): the tick's word is placed in the pass the tick is (Juice.Place), after every camera has moved.
+    private void OnEnable() => Canvas.willRenderCanvases += PlaceSells;
+
+    private void OnDisable()
+    {
+        Canvas.willRenderCanvases -= PlaceSells;
+        ShowSells(false);
     }
 
     private void Start() => Restore();
@@ -273,7 +346,8 @@ public sealed class ThriftShelf : Interactable
     // closes by itself.
     private void GiveWay()
     {
-        if (!InTheCloseUp || Downtime.AtTheCounter == null) { giveWaySince = -1f; return; }
+        CustomerBrain who = Downtime.AtTheCounter;
+        if (!InTheCloseUp || who == null) { giveWaySince = -1f; return; }
         if (giveWaySince < 0f) giveWaySince = Time.time;
         ItemInspector bench = ItemInspector.Instance;
         bool holding = bench.HoldTarget != null || bench.GrabTarget != null || bench.Flipping;
@@ -282,13 +356,86 @@ public sealed class ThriftShelf : Interactable
         GaveWayAt = Time.time;
         GaveWayToday++;
         giveWaySince = -1f;
+        // 1 Nov 2026 (N170): say so for a moment, in Ace's own voice (it closed with no word; "Alright, that's a bug").
+        Barks.SayAce(GaveWayWords(who, Thing), 3f);
     }
 
     private void UpdateTick()
     {
         bool want = find != null && find.IsFinished && OnTheShelf;
-        if (want && tickBadge == 0) tickBadge = Juice.Mark(FocusNameUI.TopOf(find.gameObject) + Vector3.up * .12f, Juice.Icon.Tick);
+        if (want && tickBadge == 0)
+        {
+            tickPoint = FocusNameUI.TopOf(find.gameObject) + Vector3.up * .12f;
+            tickBadge = Juice.Mark(tickPoint, Juice.Icon.Tick);
+        }
         else if (!want && tickBadge != 0) { Juice.Unmark(tickBadge); tickBadge = 0; }
+    }
+
+    // ------------------------------------------------------------------ 2 Nov 2026 (N103): the tick's word
+
+    // Beside the tick while the tick shows (its own rule: Juice.MarkShowing) and is on the screen, placed from the same point the
+    // tick is, so it never trails it as the camera moves; its left when the right has no room. Nothing is built until a tick
+    // first shows.
+    private void PlaceSells()
+    {
+        bool want = tickBadge != 0 && find != null && Juice.MarkShowing(tickBadge, out _);
+        if (!want) { ShowSells(false); return; }
+        if (sellsCam == null || !sellsCam.isActiveAndEnabled) sellsCam = Camera.main;
+        Vector3 s = sellsCam != null ? sellsCam.WorldToScreenPoint(tickPoint) : new Vector3(0f, 0f, -1f);
+        if (s.z < 0f) { ShowSells(false); return; }
+        EnsureSells();
+        int sale = SaleTonight;
+        if (sale != sellsFor)
+        {
+            sellsFor = sale;
+            sellsText.text = SellsWords(sale);
+            float words = Mathf.Ceil(sellsText.GetPreferredValues(sellsText.text, 1000f, SellsHeight).x);
+            sellsPlate.sizeDelta = new Vector2(words + 2f * SellsPadX, SellsHeight);
+        }
+        float scale = sellsCanvas.scaleFactor > 0f ? sellsCanvas.scaleFactor : 1f;
+        float tick = Juice.MarkerSizeNow;   // the tick's size now (reference pixels); its foot is the point
+        Vector2 at = new Vector2(s.x / scale, s.y / scale);
+        Vector2 area = new Vector2(Screen.width / scale, Screen.height / scale);
+        float middle = at.y + tick * .5f;
+        // Fix round 3 (2 Nov 2026; the merged run's photo 03b, taken 0.4 s into the close-up's hand-back with the tick off the
+        // screen's right edge, its middle at x 2352 of 1920): the word goes with its tick, so it shows only while the tick's middle
+        // is on the screen. Beside a tick just past an edge it would otherwise come on alone: to its right, past the left edge;
+        // or turned to its left (no room on the right), past the right edge (a first-person turn, the view swinging back from a
+        // close-up).
+        if (at.x < 0f || at.x > area.x || middle < 0f || middle > area.y) { ShowSells(false); return; }
+        Vector2 size = sellsPlate.sizeDelta;
+        float x = at.x + tick * .5f + SellsGap;
+        if (x + size.x > area.x - 12f) x = at.x - tick * .5f - SellsGap - size.x;
+        // Its middle level with the tick's, kept on the screen top to bottom (a tick near the top or bottom edge): still beside
+        // the tick, never over it.
+        float y = Mathf.Clamp(middle - size.y * .5f, 4f, Mathf.Max(4f, area.y - size.y - 4f));
+        sellsPlate.anchoredPosition = new Vector2(x, y);
+        ShowSells(true);
+    }
+
+    private void EnsureSells()
+    {
+        if (sellsCanvas != null) return;
+        sellsCanvas = UiSkin.ScreenCanvas("Thrift find's word (while playing)", null, SellsSortingOrder);
+        sellsPlate = new GameObject("Sells tonight", typeof(RectTransform)).GetComponent<RectTransform>();
+        sellsPlate.SetParent(sellsCanvas.transform, false);
+        sellsPlate.anchorMin = sellsPlate.anchorMax = Vector2.zero;
+        sellsPlate.pivot = Vector2.zero;
+        sellsPlate.sizeDelta = new Vector2(200f, SellsHeight);
+        UiSkin.Paint(sellsPlate, UiSkin.Band, UiSkin.Radius);
+        sellsText = UiSkin.Text("Words", sellsPlate, SellsSize, UiSkin.BandText, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+        RectTransform words = sellsText.rectTransform;
+        words.anchorMin = Vector2.zero;
+        words.anchorMax = Vector2.one;
+        words.offsetMin = new Vector2(SellsPadX, 0f);
+        words.offsetMax = new Vector2(-SellsPadX, 0f);
+        sellsCanvas.gameObject.SetActive(false);
+    }
+
+    private void ShowSells(bool on)
+    {
+        sellsShowing = on && sellsCanvas != null;
+        if (sellsCanvas != null && sellsCanvas.gameObject.activeSelf != sellsShowing) sellsCanvas.gameObject.SetActive(sellsShowing);
     }
 
     // ------------------------------------------------------------------ E on the shelf
@@ -306,11 +453,21 @@ public sealed class ThriftShelf : Interactable
         }
     }
 
-    public override string Prompt => "Work on your thrift " + (string.IsNullOrEmpty(Thing) ? "find" : Thing);
+    // 1 Nov 2026 (N170): with someone waiting at the counter, the words are the reason, not the offer, and E does nothing.
+    public override string Prompt
+    {
+        get
+        {
+            CustomerBrain waiting = CustomerWaiting;
+            return waiting != null ? WaitingWords(waiting) : "Work on your thrift " + (string.IsNullOrEmpty(Thing) ? "find" : Thing);
+        }
+    }
+
+    public override bool PromptIsReason => CustomerWaiting != null;
 
     public override void Interact(PlayerInteractor player)
     {
-        if (!IsAvailable) return;
+        if (!IsAvailable || CustomerWaiting != null) return;
         StartCoroutine(Fly(toBench: true, player));
     }
 

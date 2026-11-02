@@ -14,7 +14,8 @@ using UnityEngine;
 // His note: "the notes that are given to you from that guy, or any notes, should have icons so that its easier for the player
 // to understand what to do ... only on times when we must." Designer I's table (review24/designs/I/README.md §1) says which
 // lines are "yes"; NoteIcons applies it. This check proves, with no scene and no save:
-//   1. the ten chips are on the icon sheet (button_icons.json) and in TextMesh Pro's default sprite asset (if not: run
+//   1. the note chips (NoteIcons.All: ten, and the second café's since 2 Nov) are on the icon sheet (button_icons.json) and in
+//      TextMesh Pro's default sprite asset (if not: run
 //      Tools/UI/draw_button_icons.py, then Fixit Fidget › UI › Button icons, then this again);
 //   2. every marked day line gets its chip: the refill and stock lines the back shelf, the crate the machine, every table
 //      line (with "Nina's on the way." before it too) the table, the thrift find the thrift chip; his "Clear the tables"
@@ -27,6 +28,9 @@ using UnityEngine;
 //      its chip and every fact the game can write gets one; the notebook's tonight chip follows the Now line's table by
 //      stage; every kind the Shop sells (NoteIcons.FurnitureKinds, and the catalogue asset's kinds when it is there) has a
 //      picture; every device a ticket can carry (and the six drinks) has one.
+//   6. 2 Nov 2026 (Round 2; his D6 and D11): the phone's five app tiles (app_*), the Franchise picture's two cafés (cafe_ace,
+//      cafe_second) and the second café's chip (note_second_cafe, one of All now) are on the sheet and in TMP's asset, and
+//      each cuts as a sprite for an Image.
 // The night's Now line (its states) and the drawn chips are proved in Play mode: Night 0, Night 2, Waiting jobs, Day 1 guide;
 // the notebook page's chips by the Night notebook check, the furniture's by the Furniture lab.
 // Report: <project>/Logs/NoteIcons/note-icons-check.txt. Last line: "[Note icons] All N checks passed." or "N of M FAILED".
@@ -183,6 +187,22 @@ public static class NoteIconChecks
                 "the devices a ticket can carry have their pictures: Phone, Pocket Watch, the reunion film camera (and the thrift finds)");
             foreach (string drink in new[] { "drink_latte", "drink_coffee", "drink_tea", "drink_espresso", "drink_hotchocolate", "drink_americano" })
                 Check(sheet != null && sheet.GetSpriteIndexFromName(drink) >= 0, $"{drink} is on the sheet beside the items");
+
+            // 6. 2 Nov 2026 (Round 2; his D6 and D11): the phone's app tiles, the Franchise picture's two cafés and the second café's
+            // chip (in All, above) are on the sheet and in TMP's asset, and each cuts as a sprite for an Image at its drawn size.
+            var phone = new List<(string name, float least)>();
+            foreach (string tile in NoteIcons.AppTiles) phone.Add((tile, 120f));
+            foreach (string cafe in NoteIcons.Cafes) phone.Add((cafe, 170f));
+            phone.Add((NoteIcons.SecondCafe, 200f));
+            foreach (var (name, least) in phone)
+            {
+                Check(json.Contains("\"" + name + "\""), $"{name} is on the sheet");
+                Sprite cut = NoteIcons.SpriteOf(name);
+                Check(sheet != null && sheet.GetSpriteIndexFromName(name) >= 0 && cut != null && cut.rect.width >= least && cut.rect.height >= least,
+                    $"{name} is in TMP's default sprite asset and cuts as a sprite ({(cut != null ? cut.rect.width + " x " + cut.rect.height : "null")}): if not, run Fixit Fidget › UI › Button icons - Make");
+            }
+            Check(NoteIcons.Tag(NoteIcons.SecondCafe).Length > 0 && NoteIcons.Lead(NoteIcons.SecondCafe).StartsWith("<sprite", StringComparison.Ordinal),
+                "the second café's chip draws in a line (Day 1's card, the star toasts: NoteIcons.SecondCafe)");
         }
         catch (Exception e)
         {

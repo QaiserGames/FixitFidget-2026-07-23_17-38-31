@@ -34,6 +34,22 @@ using UnityEngine.UI;
 // watch: grime on the glass." (the same 8 words and 46 characters), its tape a thrift-shop tan, and fixed it folds into
 // "Fixed. It sells tonight." (it goes back on its shelf and sells at closing, never handed to anyone).
 //
+// FIXED: THE WORDS SAY WHAT THE BUTTON DOES (1 Nov 2026; his playtest, observer A at 04:48). The folded row read "(Square) Take
+// it to Grace", but Square at the bench picks the device up and steps back (ItemInspector.TryCollectInspectedItem); the walk
+// and the hand-back are ✕ after. And Square was never on the short controls box (Move, Use, Step back, What's left), which
+// shrank to "Help" the moment the job was done: he kept wiping a finished camera, stepped back with Circle and left it on the
+// bench. Now the row reads "(Square) Pick it up for Grace" (the owner's real name, DayOneGuideUI.Called), and while the job
+// is finished the controls box says the same one line (ControlsMode.Finished), in the band's colours.
+//
+// ONE NAME, AND HELP POINTS AT THE STEP (2 Nov 2026; his playtest of 1 Nov, N037 "What's left? Like I can't see what that
+// button is for"; N086 "What is the help button? ... Why did it just move? What's left?"; N038 "the help goes away after a few
+// seconds"; his decision D5). The button is called "Help" everywhere now: the corner pill, the first repair's box and the
+// held card (it was "What's left" on the two cards and "Help" on the pill: one button, two names). A press lights the CURRENT
+// step's things for 1.5 s (BenchWork.Flash; it lit every spot of every step) and pulses the step's steady mark (BenchGlow, via
+// HelpPulseAt): the mark itself never fades until the step is done. The stuck nudges stay: 12 s with no progress, one pulse;
+// 20 s, the short box comes up by itself, and when the step is a flip the box leads with the flip's own key (observer A: 25 s
+// stuck on "Flip it over" with a box that listed four buttons and not the flip).
+//
 // Everything times itself on UiClock (real seconds that stand still while the phone pauses), so it is the same at his Mac's
 // 15 fps as at 60. The card re-reads the steps every 0.1 s and on the frame a target finishes (BenchWork.TargetDone).
 // PLACEHOLDER COPY throughout: his sister writes the words (the Content role).
@@ -117,6 +133,10 @@ public sealed class BenchCards : MonoBehaviour
     public static float StepSince => Instance != null ? Instance.stepSince : -10f;
     /// <summary>When (UiClock) the stuck pulse fired (12 s with no progress), or -10: the glow's one bright pulse.</summary>
     public static float StuckPulseAt => Instance != null ? Instance.stuckPulseAt : -10f;
+    /// <summary>When (UiClock) Help was last pressed, or -10 (2 Nov 2026): the glow pulses the step's mark on it too.</summary>
+    public static float HelpPulseAt => Instance != null ? Instance.helpPulseAt : -10f;
+    /// <summary>The one name of the help button, everywhere it is named (2 Nov 2026).</summary>
+    public const string HelpName = "Help";
     /// <summary>Seconds with no progress on the job (labs).</summary>
     public static float StuckFor => Instance != null && Instance.shownFor != null ? UiClock.Now - Instance.lastProgressAt : 0f;
     /// <summary>The first repair, by the game's rule or the lab's override.</summary>
@@ -193,23 +213,28 @@ public sealed class BenchCards : MonoBehaviour
     /// The first repair's controls card (the Producer's call 6: 11 words with either input; "(hold: controls)" only on the
     /// held card). Direct grab (14 Oct): the cloth and the brush are taken by pressing on them and dragging, so taking a tool
     /// and using it are one line: the mouse's button, "Drag a tool" (19 Oct: the icon says which button; the words say what).
+    /// 2 Nov 2026: the help key's line says "Help" (its one name); with <paramref name="flip"/> (the step's work lies on the
+    /// face turned down) the flip's own key leads the card, so a box that comes up while stuck on a flip names the flip.
     /// </summary>
-    public static string FirstRepairControlsWords()
+    public static string FirstRepairControlsWords(bool flip = false)
     {
+        string lead = flip ? $"{K(ControlHints.Flip)}  Flip it over\n" : "";
         if (ControlHints.Pad)
-            return $"{K(ControlHints.BenchHandStick)}  Move\n"
+            return lead
+                 + $"{K(ControlHints.BenchHandStick)}  Move\n"
                  + $"{K(PadInput.Label(PadButton.South))}  Use\n"
                  + $"{K(ControlHints.Back)}  Step back\n"
-                 + $"{K(ControlHints.BenchHelp)}  What's left";
-        return $"{K(ControlHints.Use)}  Drag a tool\n"
+                 + $"{K(ControlHints.BenchHelp)}  {HelpName}";
+        return lead
+             + $"{K(ControlHints.Use)}  Drag a tool\n"
              + $"{K(ControlHints.Cancel)}  Step back\n"
-             + $"{K(ControlHints.BenchHelp)}  What's left";
+             + $"{K(ControlHints.BenchHelp)}  {HelpName}";
     }
 
     /// <summary>The full card (Tab / View held): every control of the close-up, in the order a stranger needs them. No word budget.</summary>
     public static string HeldControlsWords()
     {
-        string help = $"{K(ControlHints.BenchHelp)}  What's left <color={FaintOnBand}>(hold: controls)</color>";
+        string help = $"{K(ControlHints.BenchHelp)}  {HelpName} <color={FaintOnBand}>(hold: controls)</color>";
         if (ControlHints.Pad)
             return $"{K(ControlHints.BenchHandStick)}  Move your hand\n"
                  + $"{K(ControlHints.Tools)}  Pick a tool\n"
@@ -231,21 +256,31 @@ public sealed class BenchCards : MonoBehaviour
     }
 
     /// <summary>The one hint after the first repair: the help key's icon, then "Help". The phone can't open at the bench, so this is where the controls are found.</summary>
-    public static string HintWords() => $"{K(ControlHints.BenchHelp)}  Help";
+    public static string HintWords() => $"{K(ControlHints.BenchHelp)}  {HelpName}";
 
     /// <summary>The verb for a step whose work lies on the face turned down: the flip key's icon, then "Flip it over"; 3 words.</summary>
     public static string FlipWords() => $"{KP(ControlHints.Flip)} Flip it over";
 
+    /// <summary>The finished row's verb (1 Nov 2026): what the pick-up key does, "Pick it up" (it read "Take it to", which is the walk after).</summary>
+    public const string FinishedVerb = "Pick it up";
+
     /// <summary>
-    /// The finished line: the pick-up key's icon, then "Take it to Grace" (E; Square on a PlayStation pad: Cross uses at the
-    /// bench); "Hands full: free a hand first"; "Pick it up" for a device with no owner. <paramref name="called"/> is the owner
-    /// as a sentence says them ("Grace", "the Officer": DayOneGuideUI.Called), or "" for none.
+    /// The finished line: the pick-up key's icon, then "Pick it up for Grace" (E; Square on a PlayStation pad: Cross uses at the
+    /// bench; 1 Nov 2026: the words say what that key does, with the owner's real name); "Hands full: free a hand first"; "Pick
+    /// it up" for a device with no owner. <paramref name="called"/> is the owner as a sentence says them ("Grace", "the
+    /// Officer": DayOneGuideUI.Called), or "" for none.
     /// </summary>
     public static string FinishedWords(string called, bool handsFull)
     {
         if (handsFull) return "Hands full: free a hand first";
-        return string.IsNullOrWhiteSpace(called) ? $"{KP(ControlHints.TakeFromBench)} Pick it up" : $"{KP(ControlHints.TakeFromBench)} Take it to {called}";
+        return string.IsNullOrWhiteSpace(called) ? $"{KP(ControlHints.TakeFromBench)} {FinishedVerb}" : $"{KP(ControlHints.TakeFromBench)} {FinishedVerb} for {called}";
     }
+
+    /// <summary>
+    /// The controls box's line while the job is done (1 Nov 2026): the key in the band's colour, two spaces, "Pick it up" (what
+    /// the key does; the paper card's row names who it is for), as the box lays its lines; "Hands full: free a hand first".
+    /// </summary>
+    public static string FinishedBoxWords(bool handsFull) => handsFull ? "Hands full: free a hand first" : $"{K(ControlHints.TakeFromBench)}  {FinishedVerb}";
 
     /// <summary>"2 left" after the current verb for a step with several pieces (19 Oct: the 6 px pips were unreadable); ""
     /// for one piece, or none left.</summary>
@@ -296,7 +331,8 @@ public sealed class BenchCards : MonoBehaviour
 
     // ------------------------------------------------------------------ state
 
-    enum ControlsMode { None, Short, Held }
+    // Finished (1 Nov 2026): the one line that moves the job on, "(Square) Pick it up for Grace", while the job is done.
+    enum ControlsMode { None, Short, Held, Finished }
 
     sealed class Slot
     {
@@ -328,7 +364,7 @@ public sealed class BenchCards : MonoBehaviour
     readonly List<bool> lastDone = new();
 
     JobBase shownFor;
-    float nextRefresh, inSince = -10f, outSince = -10f, cardAlpha, stepSince = -10f, lastProgressAt, stuckPulseAt = -10f;
+    float nextRefresh, inSince = -10f, outSince = -10f, cardAlpha, stepSince = -10f, lastProgressAt, stuckPulseAt = -10f, helpPulseAt = -10f;
     float tickedSince = -1f, finishedAt = -1f, helpDownSince = -1f, pulseAt = -10f;
     bool refreshNow, wasWanted, stuckPulsed, stuckControls, tickedFlashed, finishedFolded;
     float lineH = LineHeight;   // the customer's line as measured in the skin's font (one line, or two when it wraps)
@@ -336,6 +372,7 @@ public sealed class BenchCards : MonoBehaviour
     int currentIndex = -1;
     StepKey currentKey;
     string plainLine = "", shownVerb = "", shownLeft = "", shownIcon = "", finishedWords = "";
+    string boxFinishedWords = "";   // 1 Nov 2026: the finished box's line, built once per change of the owner's name or the hands
     int controlsKey = -1, hintKey = -1;   // ints, so the bench screen allocates nothing per frame (review m3)
     float cardWidth = CardMinWidth;
     ControlsMode controlsMode;
@@ -426,7 +463,7 @@ public sealed class BenchCards : MonoBehaviour
         currentKey = default;
         stepSince = now - 1f;   // the first step's glow needs no tick to wait for
         lastProgressAt = now;
-        stuckPulseAt = -10f;
+        stuckPulseAt = helpPulseAt = -10f;
         stuckPulsed = stuckControls = tickedFlashed = finishedFolded = false;
         tickedSince = finishedAt = -1f;
         nextRefresh = 0f;
@@ -449,6 +486,9 @@ public sealed class BenchCards : MonoBehaviour
         if (pressed)
         {
             helpDownSince = now;
+            // 2 Nov 2026: the press points at the step: its things light for 1.5 s, and its steady mark pulses (BenchGlow).
+            helpPulseAt = now;
+            pulseAt = now;
             BenchWork.Flash(job, FlashSeconds);
         }
         if (!down) helpDownSince = -1f;
@@ -532,10 +572,16 @@ public sealed class BenchCards : MonoBehaviour
         {
             PlayerCarry carry = PlayerCarry.Current;
             // 24 Oct 2026 (Days): a thrift find isn't handed to anyone: it goes back on its shelf and sells at closing.
-            string words = SideProject.IsSideProject(job) ? SideProject.FinishedWords
-                : FinishedWords(job.Owner != null ? DayOneGuideUI.Called(job.Owner) : "", carry != null && !carry.HasSpace);
+            bool find = SideProject.IsSideProject(job);
+            string called = job.Owner != null ? DayOneGuideUI.Called(job.Owner) : "";
+            bool handsFull = carry != null && !carry.HasSpace;
+            string words = find ? SideProject.FinishedWords : FinishedWords(called, handsFull);
             if (words != finishedWords) { finishedWords = words; layoutDirty = true; }
+            // 1 Nov 2026: the controls box says what the key does while the job is done (a find has nowhere to go: no box).
+            string box = find ? "" : FinishedBoxWords(handsFull);
+            if (box != boxFinishedWords) { boxFinishedWords = box; controlsKey = -1; }
         }
+        else if (boxFinishedWords.Length > 0) { boxFinishedWords = ""; controlsKey = -1; }
 
         // The icons.
         iconKeys.Clear();
@@ -618,18 +664,25 @@ public sealed class BenchCards : MonoBehaviour
     void Controls(JobBase job, float now)
     {
         bool finished = job.IsFinished;
+        // 1 Nov 2026: finished, the box is the one line that moves the job on ("(Square) Pick it up for Grace"; Refresh builds it;
+        // a find has none), where it used to shrink to "Help" the moment the job was done (observer A: he left a finished camera
+        // on the bench).
         ControlsMode mode = HelpHeld(now) ? ControlsMode.Held
-            : !finished && (FirstRepairRule() || stuckControls) ? ControlsMode.Short
+            : finished ? (boxFinishedWords.Length > 0 ? ControlsMode.Finished : ControlsMode.None)
+            : FirstRepairRule() || stuckControls ? ControlsMode.Short
             : ControlsMode.None;
         bool pad = ControlHints.Pad;
+        // 2 Nov 2026: the short box leads with the flip's key while the step is a flip (observer A's 25 s on "Flip it over").
+        RepairChecklist.Step current = CurrentStep;
+        bool flip = current != null && current.under && !finished;
         int key = mode == ControlsMode.None ? 0
-            : 1 + (int)mode * 2 + (pad ? 8 : 0) + (GameSettings.SwapBenchSticks ? 16 : 0) + ((int)PadInput.Kind << 5);
+            : 1 + (int)mode * 2 + (pad ? 8 : 0) + (GameSettings.SwapBenchSticks ? 16 : 0) + (flip ? 32 : 0) + ((int)PadInput.Kind << 6);
         if (key != controlsKey)
         {
             controlsKey = key;
             if (mode != ControlsMode.None)
             {
-                string words = mode == ControlsMode.Held ? HeldControlsWords() : FirstRepairControlsWords();
+                string words = mode == ControlsMode.Held ? HeldControlsWords() : mode == ControlsMode.Finished ? boxFinishedWords : FirstRepairControlsWords(flip);
                 controlsText.text = words;
                 float height = controlsText.GetPreferredValues(words, ControlsWidth - 2f * ControlsPadX, 0f).y;
                 controls.sizeDelta = new Vector2(ControlsWidth, Mathf.Ceil(height) + 2f * ControlsPadY);

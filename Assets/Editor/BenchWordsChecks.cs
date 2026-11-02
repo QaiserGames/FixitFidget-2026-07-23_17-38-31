@@ -175,8 +175,14 @@ public static class BenchWordsChecks
             string one = BenchCards.Plain(line);
             Check(WordBudget.Words(one) <= WordBudget.ControlsLine, $"{input}: a line of it, \"{one}\" ({WordBudget.Report(one, WordBudget.ControlsLine)})");
         }
-        Check(card.Contains(ControlHints.BenchHelp) && plain.Contains("What's left") && !plain.Contains("hold: controls") && !card.Contains("["),
-            $"{input}: it names the help key (an icon, no bracket) for what's left, and leaves \"(hold: controls)\" to the held card");
+        // 2 Nov 2026 (D5; N037, N086): one name for the help key, "Help", on the box, the held card and the pill alike.
+        Check(card.Contains(ControlHints.BenchHelp) && plain.Contains(BenchCards.HelpName) && !plain.Contains("What's left") && !plain.Contains("hold: controls") && !card.Contains("["),
+            $"{input}: it names the help key (an icon, no bracket) as \"{BenchCards.HelpName}\", and leaves \"(hold: controls)\" to the held card");
+        // Fix 2 (2 Nov 2026): the plain text keeps the two spaces that stood after the key's icon ("  Flip it over / ..."), so the
+        // first words are read after them (the check failed on his Mac with the right card for mouse, pad and pad swapped).
+        string flipCard = BenchCards.Plain(BenchCards.FirstRepairControlsWords(true));
+        Check(flipCard.TrimStart().StartsWith("Flip it over") && WordBudget.Words(flipCard) <= WordBudget.FirstRepairControls && BenchCards.FirstRepairControlsWords(true).Contains(ControlHints.Flip),
+            $"{input}: stuck on a flip, the box leads with the flip's key (observer A: 25 s on \"Flip it over\" with a box that never named it): \"{flipCard}\" ({WordBudget.Report(flipCard, WordBudget.FirstRepairControls)})");
         if (ControlHints.Pad)
             Check(card.Contains(ControlHints.BenchHandStick), $"{input}: the hand's stick follows the swap setting ({BenchCards.Plain(ControlHints.BenchHandStick)})");
         else
@@ -185,6 +191,8 @@ public static class BenchWordsChecks
         string heldRich = BenchCards.HeldControlsWords(), held = BenchCards.Plain(heldRich);
         Check(held.Contains("hold: controls") && held.Contains("Pick it up") && held.Contains("Flip it over") && heldRich.Contains(ControlHints.Flip) && heldRich.Contains(ControlHints.TakeFromBench) && !heldRich.Contains("["),
             $"{input}: the held card has every control (no budget), its keys as icons: \"{held}\"");
+        Check(held.Contains(BenchCards.HelpName + " (hold: controls)") && !held.Contains("What's left"),
+            $"{input}: ...and names the help key \"{BenchCards.HelpName}\" there too (one name, 2 Nov 2026)");
         if (swapped) Note($"{input}: checked with the sticks swapped, put back after");
     }
 
@@ -198,7 +206,8 @@ public static class BenchWordsChecks
         foreach (string who in new[] { longest, "the Officer" })
         {
             string doneRich = BenchCards.FinishedWords(who, false), done = BenchCards.Plain(doneRich);
-            Check(WordBudget.Words(done) <= WordBudget.FinishedRow && doneRich.Contains(ControlHints.TakeFromBench) && !doneRich.Contains("[") && done.Contains("Take it to"),
+            // 1 Nov 2026: the row says what the key does, "Pick it up for Grace" (it read "Take it to", the walk after the pick-up).
+            Check(WordBudget.Words(done) <= WordBudget.FinishedRow && doneRich.Contains(ControlHints.TakeFromBench) && !doneRich.Contains("[") && done.Contains(BenchCards.FinishedVerb + " for " + who),
                 $"{input}: the finished line \"{done}\", its key an icon ({WordBudget.Report(done, WordBudget.FinishedRow)})");
         }
         string full = BenchCards.Plain(BenchCards.FinishedWords(longest, true)), nobody = BenchCards.Plain(BenchCards.FinishedWords("", false));

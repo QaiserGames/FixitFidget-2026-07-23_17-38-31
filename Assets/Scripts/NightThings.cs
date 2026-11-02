@@ -91,20 +91,30 @@ public static class NightThings
         name = "Barnaby",
         unknownName = "the garden gnome",
         topic = "Big plans tonight?",
-        // Her second line names her house the night's one way (88 characters): a line by day she hears in full, by night the
-        // Now line and the notebook say it again. Spoken lines don't pass through StreetNames (CustomerIdentity.Format), so
-        // the street is written out here: a renamed street means rewriting this line too.
-        mention = "Polishing Barnaby for the reunion. He's my garden gnome.\n"
-            + "Twenty years on my front step at 12 West Street. The yellow house, porch light always on.",
-        waitingMention = "Tonight I'm polishing Barnaby. My garden gnome.",
+        // 2 Nov 2026 (Round 2, his answer a6: "Give her a reason: she asks Ace to keep an eye on Barnaby while she's at the reunion
+        // (for your sister to write)"). His N012 (02:33), on "Twenty years on my front step at 12 West Street...": "there's no need
+        // for her to tell me this, so it doesn't make sense." Now she has a reason to say where he is: she asks Ace to keep an
+        // eye on him while she's out at the reunion (tomorrow evening: GraceCameraEpisode, "The reunion's tomorrow", said in her
+        // request just before), and her second line is where he'll be: a clue in the scene, not a dump. Ace takes Barnaby that
+        // very night. No "out till late": she's home in her armchair by 11 PM on Night 2 (GraceNight.Usual), and "out till late"
+        // is her Thursdays, when the house is dark (GraceNight's header). Her second line names her house the night's one way
+        // (LodgerStory.GraceHouseName: "12 West Street, the yellow house with the porch light"); Night 1's Now line and the
+        // notebook say it again. Spoken lines don't pass through StreetNames (CustomerIdentity.Format), so the street is written
+        // out: a renamed street means rewriting it. PLACEHOLDER COPY, for his sister to rewrite (90 characters a line at most;
+        // 80 and 73 now).
+        mention = "Polishing Barnaby, my garden gnome. Keep an eye on him while I'm at the reunion?\n"
+            + "He's on my step at 12 West Street, the yellow house with the porch light.",
+        // The same ask while she waits, if Ace never asks about her plans (one line, a bubble). PLACEHOLDER COPY.
+        waitingMention = "I'm out at the reunion tomorrow. Keep an eye on Barnaby, my gnome?",
         complaint = "Somebody took Barnaby off my front step last night.\n"
             + "Twenty years he stood there. Who steals a garden gnome, Ace?",
         held = "Thank you for not laughing, dear. The postman laughed.",
         cracked = "Ace. Are you smiling?\n...Hm. I'll be keeping an eye on my front step.",
         takenNote = "Barnaby is coming home with Ace. He'll go on the shelf.",
         takenNoteUnknown = "The garden gnome's coming home with Ace. On the shelf.",
-        // 12 words as it reads (the notebook's budget).
-        notebookMention = "Barnaby, her gnome: on her step, 12 " + StreetNames.Token(LodgerStory.GraceStreet) + ". Porch light on.",
+        // 12 words as it reads (the notebook's budget). 2 Nov 2026 (a6): what she told Ace now includes her ask, so the notebook
+        // keeps it; by the morning its next line is his own, "Took Barnaby from her front step, for the man at the bins."
+        notebookMention = "Barnaby, her gnome: her step, 12 " + StreetNames.Token(LodgerStory.GraceStreet) + ". Watch him, she asked.",
         notebookComplaint = "Had a garden gnome, Barnaby, on her front step. Twenty years.",
         notebookTaken = "Took Barnaby from her front step. He's on the shelf now.",
         notebookTakenFor = "Took Barnaby from her front step, for the man at the bins.",

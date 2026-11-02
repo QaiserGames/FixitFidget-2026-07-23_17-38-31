@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using TMPro;
+using Unity.Cinemachine;
 using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -53,6 +54,19 @@ using UnityEngine.UI;
 // 26 Oct 2026 (Icons 2): with Barnaby in hand the real notebook page is opened (after the Now line's "notes" nudge was seen):
 // tonight's entry wears the Now line's chip, the bins, first in its line (photo 09b-notebook-barnaby-in-hand); then closed.
 // Two checks more.
+//
+// His playtest (1 Nov 2026):
+//   * N065 (15:13): "Why did I, the player, have to rotate the camera all the way just so that I know where Ace is?" This check
+//     only looked for the "You" pin. Now Day 1's recap is left looking from the east, far (40 m), as his Monday was, and the
+//     night must open with Ace plainly in view (CafeViewMode.OpenNightAt, which the bins call as they put him at the back
+//     door): on screen, at least 80 px tall at 1080p, every line of sight to him clear of colliders but his own (at least six
+//     of seven), and seen in pixels (a frame with him against one without him: the share of his box that changes). The night
+//     begins once a session, so three more day-end views (from the west low and far, from the north steep and near, the café's
+//     own home view) and first person turned away from the door are put back through the same call: from above, Ace as
+//     before; in first person, facing the door (it ahead, near the middle); V back up, Ace again. Photos 02a, 02c-02g.
+//   * His answer a2 (after the bins talk a zoom "lags or freezes for a moment"): the deal's reveal camera hands back to his view
+//     over CafeViewMode.HandBackBlend: the screen is half way back to his camera within 0.32 s (the old ease-in-out took
+//     0.375 s just to get half way, and showed a zoom at 5% 0.1 s in), and the brain has its own default blend back after.
 // ---------------------------------------------------------------------------
 public sealed class NightZeroCheck : MonoBehaviour
 {
@@ -82,6 +96,13 @@ public sealed class NightZeroCheck : MonoBehaviour
     NightLedger ledger;
     NightZeroSet set;
     DayOneGuideUI guide;
+
+    // 1 Nov 2026 (N065): the night's first view must show Ace at least this tall, pixels at 1080p (the day's 24-48 m make him
+    // about 45-65; the opening's 14 m about 110), with at least this share of his box's lower part changing in pixels.
+    const float ReadablePx = 80f, SeenShare = .1f;
+    // 1 Nov 2026 (a2): the reveal camera's hand-back: seconds from the hand-back to the screen half way to his camera (-1: not yet).
+    float handBackHalfway = -1f;
+    bool handBackWatched;
 
 #if UNITY_EDITOR
     // Asked for by the editor (NightZeroSteps) for this lab Play session: start once the scene is up.
@@ -170,6 +191,10 @@ public sealed class NightZeroCheck : MonoBehaviour
         if (gnome == null || shelf == null || door == null) yield break;
         Check(saves.Notebook.Knows(barnaby.id), "the notebook has what Grace said about Barnaby on Day 1");
         if (view.FirstPersonSelected) view.SetFirstPerson(false);
+        // 1 Nov 2026 (N065): the day ends looking from the east, far (his Monday: the café's east wall between the camera and the
+        // back door's corner). The night keeps the day's view as it falls; its first view must find Ace anyway.
+        view.OrbitTo(270f, 50f, 40f);
+        yield return null;
         yield return Photo("01-day-1-recap");
 
         // ---------- Night 0: at the back door with the bag ----------
@@ -187,6 +212,11 @@ public sealed class NightZeroCheck : MonoBehaviour
         float hour = NightWalk.Instance.Hour;
         yield return Seconds(1.6f);   // the fade in
         Check(Mathf.Approximately(hour, NightWalk.Instance.Hour), $"…it hasn't moved ({hour:0.00})");
+        // 1 Nov 2026 (N065): "Why did I, the player, have to rotate the camera all the way just so that I know where Ace is?"
+        Vector3 opened = view.OverheadAngle;
+        Check(view.NightOpenings == 1 && !view.FirstPersonSelected,
+            $"the night's first view was set as Ace was put at the back door ({view.NightOpenings} time(s)): turn {opened.x:0}°, tilt {opened.y:0}°, {opened.z:0.0} m (the day ended at 270°, 50°, 40 m)");
+        yield return AceInView("the night opens (the day ended looking from the east, 40 m away)", "02a-night-opens-on-ace");
         Check(NoteShowing().Contains("the bins"), $"the note says what to do (\"{NoteShowing()}\")");
         Check(!gnome.IsAvailable && !NightCycle.Instance.CanCallItANight, "nothing else is offered yet: not Grace's gnome, not calling it a night");
         yield return Until(() => interactor.CurrentPrompt == "Take the bins out", 4f, "the prompt reads \"Take the bins out\"");
@@ -227,6 +257,41 @@ public sealed class NightZeroCheck : MonoBehaviour
             stillItsSeconds
                 ? "back in the view from above inside its seconds, \"You\" is there again"
                 : "back in the view from above, \"You\": NOT PROVEN, its seconds were up before the lab got here (check it earlier)");
+
+        // ---------- 1 Nov 2026 (N065): the night's first view from other day-end views, and from first person ----------
+        // The night begins once a session, so the others go back through the call nightfall makes as the bins put Ace here
+        // (CafeViewMode.OpenNightAt), each from its own day-end view first.
+        var dayEnds = new List<(float yaw, float pitch, float distance, string what, string photo)>
+        {
+            (90f, 40f, 48f, "from the west, low, 48 m", "02c-opens-from-the-west-far"),
+            (180f, 68f, 24f, "from the back street, steep, 24 m", "02d-opens-from-the-north-steep"),
+            (0f, 43f, 34f, "the café's own home view from the street, 34 m", "02e-opens-from-the-home-view"),
+        };
+        foreach (var dayEnd in dayEnds)
+        {
+            view.OrbitTo(dayEnd.yaw, dayEnd.pitch, dayEnd.distance);
+            yield return null;
+            view.OpenNightAt(set.insideDoor);
+            yield return null;
+            yield return null;
+            yield return AceInView($"the night's first view, the day ended {dayEnd.what}", dayEnd.photo);
+        }
+        // First person, turned away from the door (a day can end looking anywhere): he faces the door, it ahead.
+        view.SetFirstPerson(true);
+        yield return Until(() => view.FirstPersonSelected, 2f, "V: first person at the back door, for the night's first view");
+        yield return Seconds(.9f);   // the blend into first person
+        view.LookTo(set.insideDoor.eulerAngles.y + 160f, -4f);
+        yield return null;
+        view.OpenNightAt(set.insideDoor);
+        yield return null;
+        yield return null;
+        yield return FacesTheDoor("the night's first view in first person, the day ended looking away from the door", "02f-opens-in-first-person-facing-the-door");
+        view.SetFirstPerson(false);
+        Camera upEye = Camera.main;
+        yield return Until(() => !view.FirstPersonSelected && upEye != null && Vector3.Distance(upEye.transform.position, movement.transform.position) > 5f, 3f,
+            "V back to the view from above");
+        yield return Seconds(.9f);   // the blend up
+        yield return AceInView("V back from first person: the first view from above was set too", "02g-opens-then-v-from-above");
 
         // ---------- any door (playtest 3): out the front with the bag, the dumpster would take it; back in, the back door offers the way ----------
         Vector3 insideBefore = movement.transform.position;
@@ -289,6 +354,10 @@ public sealed class NightZeroCheck : MonoBehaviour
         yield return Until(() => Barks.ScenePlaying, 3f, "the deal began");
         yield return Seconds(.6f);
         Check(set.revealCamera != null && set.revealCamera.activeSelf, "the reveal camera stays on through the deal: he and his lines are framed");
+        // 1 Nov 2026 (a2): watched from now, every frame, for the moment the reveal camera hands back to his view.
+        CinemachineBrain brain = Camera.main != null ? Camera.main.GetComponent<CinemachineBrain>() : null;
+        CinemachineBlendDefinition ownBlend = brain != null ? brain.DefaultBlend : default;
+        if (set.revealCamera != null && set.revealCamera.activeSelf) StartCoroutine(WatchTheHandBack());
         Check(guide == null || !guide.CardShowing, "the Now line hides while his scene plays");
         yield return Photo("06-the-deal-begins");
         int warmthBefore = ledger.Warmth;
@@ -335,6 +404,17 @@ public sealed class NightZeroCheck : MonoBehaviour
         Check(ledger.MetHim && !NightZero.Pending, "Ace has met him (the night's record)");
         Check(!NightWalk.Instance.ClockHeld, "the night's clock runs");
         Check(set.revealCamera == null || !set.revealCamera.activeSelf, "the deal made, the reveal camera is off again");
+        // 1 Nov 2026 (his answer a2: straight after the bins talk a zoom "lags or freezes for a moment").
+        yield return Until(() => handBackWatched, 3f, "the reveal camera's hand-back to his view was watched");
+        Check(view.LastTalk == "the bins talk" && handBackHalfway >= 0f && handBackHalfway <= .32f,
+            $"...it hands back at once (the view's hand-back blend, straight out of the talk): the screen half way back to his camera " +
+            $"{(handBackHalfway >= 0f ? handBackHalfway.ToString("0.00") + " s" : "NOT within 1.5 s")} after (the brain's old ease-in-out took 0.38 s; " +
+            $"the hand-back: \"{view.LastTalk}\")");
+        yield return null;
+        yield return null;
+        yield return null;
+        Check(brain != null && !view.HandingBack && brain.DefaultBlend.Style == ownBlend.Style && Mathf.Approximately(brain.DefaultBlend.Time, ownBlend.Time),
+            $"...and the brain has its own default blend back ({(brain != null ? brain.DefaultBlend.Style + " " + brain.DefaultBlend.Time.ToString("0.00") + " s" : "no brain")})");
         var pages = LodgerStory.Pages(NightZero.InTheGame).ToList();
         Check(pages.Count == 3 && pages.All(p => saves.Notebook.Knows(p.id) && saves.Notebook.Find(p.id).source == Notebook.Sources.Inherited)
               && !saves.Notebook.Knows("lodger.page.parking"),
@@ -547,6 +627,138 @@ public sealed class NightZeroCheck : MonoBehaviour
                      && chips.xMin >= 0f && chips.yMin >= 0f && chips.xMax <= Screen.width && chips.yMax <= Screen.height;
         Check(clear, $"{what}: the chips sit clear of his head and Ace's, on screen (chips {chips.xMin:0}-{chips.xMax:0} x {chips.yMin:0}-{chips.yMax:0}; " +
                      $"his head {his.x:0},{his.y:0}; Ace's {aces.x:0},{aces.y:0})");
+    }
+
+    // ---------- the night's first view and the talk's hand-back (his playtest, 1 Nov 2026) ----------
+
+    // N065: Ace from the view now. On screen (his box inside the frame, 4% clear of each edge); a readable size (the box at least
+    // Readable Px tall at 1080p); nothing in the way (lines of sight from the camera to seven points on him, ankles to head and
+    // both shoulders, clear of every collider but his own: at least six); and seen in pixels: a frame with him drawn against the
+    // next with him set aside (CafeViewMode.AceSetAside: nothing of him drawn), the share of his box's lower part (clear of the
+    // "You" pin over his head) that changes. One check, a note with the numbers, and a photo.
+    IEnumerator AceInView(string when, string photo)
+    {
+        Camera cam = Camera.main;
+        if (cam == null || view == null) { Check(false, $"{when}: a camera to look from"); yield break; }
+        Vector3 feet = view.AceFeet;
+        Vector3 right = Flat(cam.transform.right).normalized, ahead = Flat(cam.transform.forward).normalized;
+        if (right.sqrMagnitude < .01f) right = Vector3.right;
+        if (ahead.sqrMagnitude < .01f) ahead = Vector3.forward;
+        // His box: 0.6 m across and deep, 1.75 m tall, on his feet.
+        float xMin = float.MaxValue, xMax = float.MinValue, yMin = float.MaxValue, yMax = float.MinValue;
+        bool behind = false;
+        foreach (float rise in new[] { 0f, 1.75f })
+            foreach (float side in new[] { -.3f, .3f })
+                foreach (float depth in new[] { -.3f, .3f })
+                {
+                    Vector3 s = cam.WorldToScreenPoint(feet + Vector3.up * rise + right * side + ahead * depth);
+                    if (s.z <= 0f) behind = true;
+                    xMin = Mathf.Min(xMin, s.x); xMax = Mathf.Max(xMax, s.x);
+                    yMin = Mathf.Min(yMin, s.y); yMax = Mathf.Max(yMax, s.y);
+                }
+        float w = Screen.width, h = Screen.height;
+        bool onScreen = !behind && xMin >= w * .04f && xMax <= w * .96f && yMin >= h * .04f && yMax <= h * .96f;
+        float tall = (yMax - yMin) * 1080f / Mathf.Max(1f, h);
+        // Lines of sight.
+        var points = new List<Vector3>
+        {
+            feet + Vector3.up * .35f, feet + Vector3.up * .8f, feet + Vector3.up * 1.2f, feet + Vector3.up * 1.55f, feet + Vector3.up * 1.7f,
+            feet + Vector3.up * 1.4f + right * .22f, feet + Vector3.up * 1.4f - right * .22f,
+        };
+        int clear = 0;
+        string blockedBy = "";
+        foreach (Vector3 p in points)
+        {
+            Vector3 from = cam.transform.position;
+            bool hit = Physics.Linecast(from, p, out RaycastHit stop, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            bool his = hit && (stop.collider.transform.IsChildOf(movement.transform) || Vector3.Distance(stop.point, p) < .6f);
+            if (!hit || his) clear++;
+            else if (blockedBy.Length == 0) blockedBy = stop.collider.name;
+        }
+        // Pixels: with him, then without.
+        yield return new WaitForEndOfFrame();
+        Texture2D drawn = ScreenCapture.CaptureScreenshotAsTexture();
+        view.AceSetAside = true;
+        yield return null;
+        yield return new WaitForEndOfFrame();
+        Texture2D aside = ScreenCapture.CaptureScreenshotAsTexture();
+        view.AceSetAside = false;
+        float seen = ChangedShare(drawn, aside, xMin, xMax, yMin, yMin + (yMax - yMin) * .7f);
+        Destroy(drawn);
+        Destroy(aside);
+        Vector3 a = view.OverheadAngle;
+        Check(onScreen && tall >= ReadablePx && clear >= points.Count - 1 && seen >= SeenShare,
+            $"{when}: Ace in plain view: {(onScreen ? "on screen" : behind ? "BEHIND THE CAMERA" : "OFF SCREEN")} ({xMin / w:0.00}-{xMax / w:0.00} across, " +
+            $"{yMin / h:0.00}-{yMax / h:0.00} up), {tall:0} px tall at 1080p (at least {ReadablePx:0}), {clear} of {points.Count} lines of sight clear" +
+            $"{(blockedBy.Length > 0 ? $" (blocked by {blockedBy})" : "")}, {seen:P0} of his box's lower part drawn in pixels (at least {SeenShare:P0}); " +
+            $"the view: turn {a.x:0}°, tilt {a.y:0}°, {a.z:0.0} m");
+        yield return Photo(photo);
+    }
+
+    // The share of the region's pixels that differ between two frames (any channel by 6 of 255 or more). Screen pixels, from the
+    // bottom left, as ScreenCapture's textures are.
+    static float ChangedShare(Texture2D a, Texture2D b, float x0, float x1, float y0, float y1)
+    {
+        if (a == null || b == null || a.width != b.width || a.height != b.height) return 0f;
+        int ix0 = Mathf.Clamp(Mathf.FloorToInt(x0), 0, a.width - 1), ix1 = Mathf.Clamp(Mathf.CeilToInt(x1), 0, a.width - 1);
+        int iy0 = Mathf.Clamp(Mathf.FloorToInt(y0), 0, a.height - 1), iy1 = Mathf.Clamp(Mathf.CeilToInt(y1), 0, a.height - 1);
+        if (ix1 <= ix0 || iy1 <= iy0) return 0f;
+        Color32[] pa = a.GetPixels32(), pb = b.GetPixels32();
+        int changed = 0, total = 0;
+        for (int y = iy0; y <= iy1; y++)
+            for (int x = ix0; x <= ix1; x++)
+            {
+                int i = y * a.width + x;
+                total++;
+                if (Mathf.Abs(pa[i].r - pb[i].r) >= 6 || Mathf.Abs(pa[i].g - pb[i].g) >= 6 || Mathf.Abs(pa[i].b - pb[i].b) >= 6) changed++;
+            }
+        return total > 0 ? changed / (float)total : 0f;
+    }
+
+    // N065, in first person: he faces the door (within 5° of the way the spot faces), and the door is ahead, near the middle of the
+    // view (the doorway, in the wall between the spots inside and outside it, 0.2 m below his eyes: well inside a door's height;
+    // within the middle half across and the middle three fifths up). A check and a photo.
+    IEnumerator FacesTheDoor(string when, string photo)
+    {
+        Camera cam = Camera.main;
+        if (cam == null) { Check(false, $"{when}: a camera to look from"); yield break; }
+        float off = Vector3.Angle(Flat(cam.transform.forward), Flat(set.insideDoor.forward));
+        Vector3 door = Vector3.Lerp(set.insideDoor.position, set.outsideDoor.position, .4f);
+        door.y = cam.transform.position.y - .2f;
+        Vector3 at = cam.WorldToViewportPoint(door);
+        bool ahead = at.z > 0f && at.x > .25f && at.x < .75f && at.y > .2f && at.y < .8f;
+        Check(view.FirstPersonSelected && off <= 5f && ahead,
+            $"{when}: he faces the door ({off:0}° off its way), the door ahead at {at.x:0.00}, {at.y:0.00} of the view, {at.z:0.0} m away");
+        yield return Photo(photo);
+    }
+
+    // His answer a2: from the frame the deal's reveal camera goes off (the hand-back), how long until the screen is half way from
+    // its last shot to his camera. Each frame's camera is the brain's from the frame before, so that frame's time is counted.
+    IEnumerator WatchTheHandBack()
+    {
+        Camera cam = Camera.main;
+        if (cam == null || set == null || set.revealCamera == null || view == null || view.isometricCamera == null) { handBackWatched = true; yield break; }
+        Vector3 shot = cam.transform.position;
+        float gaveUp = Time.realtimeSinceStartup + 120f;
+        while (set.revealCamera.activeSelf && Time.realtimeSinceStartup < gaveUp)
+        {
+            shot = cam.transform.position;
+            yield return null;
+        }
+        float from = view.LastTalk == "the bins talk" ? view.LastTalkEndedAt : Time.unscaledTime;
+        while (Time.unscaledTime - from < 1.5f)
+        {
+            Vector3 to = view.isometricCamera.transform.position;
+            float whole = Vector3.Distance(shot, to);
+            float share = whole > .05f ? Mathf.Clamp01(1f - Vector3.Distance(cam.transform.position, to) / whole) : 1f;
+            if (share >= .5f)
+            {
+                handBackHalfway = Mathf.Max(0f, Time.unscaledTime - Time.unscaledDeltaTime - from);
+                break;
+            }
+            yield return null;
+        }
+        handBackWatched = true;
     }
 
     // ---------- driving Ace ----------

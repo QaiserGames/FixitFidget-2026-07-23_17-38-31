@@ -435,6 +435,10 @@ public sealed class PolygonNpcVisual : MonoBehaviour
         int pick = -1, fewest = int.MaxValue, ties = 0;
         for (int i = 0; i < outfits.AppearanceCount; i++)
         {
+            // Playtest 1 Nov 2026 (Deshawn in "the guy that's in the bin"'s suit): never an outfit that looks like a kept look
+            // (CustomerProfile.IsKeptOutfit: the CC0 "Suit" while the man at the bins' look is his alone). Skipped here, not
+            // only refused by NpcVisualVariants, so the even spread is over the outfits that can be worn.
+            if (outfits.IsKept(i)) continue;
             worn.TryGetValue("CC0/" + outfits.LabelOf(i), out int n);
             if (n < fewest) { fewest = n; pick = i; ties = 1; }
             else if (n == fewest && UnityEngine.Random.Range(0, ++ties) == 0) pick = i;

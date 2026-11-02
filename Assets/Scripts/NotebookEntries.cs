@@ -158,6 +158,9 @@ public static class NotebookEntries
         public string line = "";
         /// <summary>What the notebook gets, at most GossipFactWords.</summary>
         public string fact = "";
+        /// <summary>2 Nov 2026: the id of the fact this gossip says again in other words (the owner's, or his page's), or "":
+        /// the phone's Notes shows the two once (Twin).</summary>
+        public string sameAs = "";
     }
 
     public const string GossipGraceCups = "gossip.grace.cups", GossipGraceFilm = "gossip.grace.film",
@@ -171,14 +174,20 @@ public static class NotebookEntries
     // Who the man at the bins is in the notebook (LodgerStory.PagesWho) and the Officer's profile (OfficerStory.ProfileId):
     // written out, so this file still compiles on its own (Tests/NotebookRules); the Night notebook rules check they match.
     public const string GossipOfficerWho = "officer", GossipLodgerWho = "lodger.pages";
+    /// <summary>The reunion cups' own id (NightThings.GraceCups), written out for the same reason.</summary>
+    public const string GraceCupsThing = "grace.cups";
 
     static readonly Gossip[] gossip =
     {
-        // Day 2: Night 2's ask (the reunion cups, on her worktop) and when to go in ("once she's asleep": GraceAtHome's night,
-        // the TV from 11 PM, up to bed at 1:20).
+        // Day 2: Night 2's ask (the reunion cups, on her worktop) and when it's safest to go in (after her bedtime: GraceAtHome's
+        // night, the TV from 11 PM, up to bed at 1:20). Advice, not a rule: her door opens all night (playtest 1 Nov, observe-B #7).
         new Gossip { id = GossipGraceCups, who = GraceId, name = GraceName, kind = Notebook.Kinds.Possession,
                      line = "Grace bought fancy cups for the reunion.",   // 26 Oct 2026 (review): "tonight's" contradicted her Day 1 line (the reunion is tomorrow)
-                     fact = "Reunion cups: a box on her worktop." },
+                     fact = "Reunion cups: a box on her worktop.",
+                     // 2 Nov 2026 (his playtest, N155: Grace's page held this and "Reunion cups in her kitchen: a box on the
+                     // worktop. His word."): the same cups as the night's thing (NightThings.GraceCups' mention, written out so this
+                     // file still compiles on its own; RecapPhoneCheck's Notes page holds the two together).
+                     sameAs = GraceCupsThing },
         new Gossip { id = GossipGraceFilm, who = GraceId, name = GraceName, kind = Notebook.Kinds.Schedule,
                      line = "Grace never misses her late film. Bed by half one.",
                      fact = "TV from 11, in bed about 1:20." },
@@ -216,6 +225,74 @@ public static class NotebookEntries
             source = Notebook.Sources.Overheard,
             sure = Notebook.Sureness.Likely
         };
+    }
+
+    // ---------- what has stopped being true, and what is said twice (2 Nov 2026, Round 2: his D6, "Notes grouped and folded") ----------
+    //
+    // His playtest (1 Nov, N155, Grace's page on Day 3): "But this is just word vomit... I'm not reading all this as a player."
+    // Ten lines, one of them over ("Family reunion tomorrow. She might let someone put her in the picture." on Day 3, the day
+    // her photo came back) and two saying one thing ("Reunion cups: a box on her worktop." from a guest, "Reunion cups in her
+    // kitchen: a box on the worktop. His word." from his word). The phone's Notes (RecapPhone) leaves out a fact that has lapsed
+    // and shows a pair of twins once, the surer of the two. Nothing saved changes: the notebook keeps every fact (the night's
+    // page, the save, the checks); this is only how the phone reads them, so a rewritten line or a new table entry needs no
+    // save change.
+
+    /// <summary>A fact with an end: it lapses <c>days</c> days after the day it was learned, or as soon as the notebook knows
+    /// <c>endedBy</c> (a later fact that says how it went).</summary>
+    public sealed class Lapse
+    {
+        public string id = "", endedBy = "";
+        public int days;
+    }
+
+    static readonly Lapse[] lapses =
+    {
+        // "Family reunion tomorrow": over once her return says how the photo went, and two days on at the latest (the reunion
+        // was the day after she said it).
+        new Lapse { id = "grace.reunion.date", endedBy = "grace.reunion.photo", days = 1 },
+    };
+
+    /// <summary>Every fact with an end (the checks).</summary>
+    public static IReadOnlyList<Lapse> Lapses => lapses;
+
+    /// <summary>
+    /// True when <paramref name="fact"/> has lapsed by <paramref name="today"/>: its days are up, or the notebook has the fact
+    /// that ends it (<paramref name="knows"/>, by id; null: only the days count).
+    /// </summary>
+    public static bool Lapsed(NotebookFactData fact, int today, Func<string, bool> knows)
+    {
+        if (fact == null || string.IsNullOrEmpty(fact.id)) return false;
+        foreach (Lapse lapse in lapses)
+        {
+            if (lapse.id != fact.id) continue;
+            if (lapse.days > 0 && today > fact.day + lapse.days) return true;
+            return lapse.endedBy.Length > 0 && knows != null && knows(lapse.endedBy);
+        }
+        return false;
+    }
+
+    /// <summary>The id of the fact <paramref name="id"/> says again in other words (a guest's gossip and the fact it repeats,
+    /// either way round), or "" for none.</summary>
+    public static string Twin(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return "";
+        foreach (Gossip g in gossip)
+        {
+            if (string.IsNullOrEmpty(g.sameAs)) continue;
+            if (g.id == id) return g.sameAs;
+            if (g.sameAs == id) return g.id;
+        }
+        return "";
+    }
+
+    /// <summary>Of two twins, the one to show: the surer (Notebook.Rank), and on a tie the one learned later.</summary>
+    public static NotebookFactData Keep(NotebookFactData a, NotebookFactData b)
+    {
+        if (a == null) return b;
+        if (b == null) return a;
+        int ra = Notebook.Rank(a.sure), rb = Notebook.Rank(b.sure);
+        if (ra != rb) return ra > rb ? a : b;
+        return b.day >= a.day ? b : a;
     }
 
     private static NotebookFactData Told(string id, string who, string name, string kind, string text) => new()

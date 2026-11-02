@@ -45,6 +45,38 @@ using UnityEngine.InputSystem;
 //     device in hand, or nobody frustrated in reach, the mat wins as before; at the till the queue head still comes
 //     first; X in the close-up (take it away) is untouched.
 // In first person the crosshair aims, so a customer in front of the counter is reachable out to Counter Reach.
+//
+// THE WORDS MATCH THE BUTTON (1 Nov 2026, his playtest). "✕ Their reunion film camera is ready" reassured Grace instead (E1
+// B4: the prompt had a state the press had no branch for, and each reassure costs 15% of the tip); an accidental ✕ on "Let me
+// focus" while he carried her camera silenced her stories into Day 2 (verify q1); ✕ meant six things in 29 s while he carried
+// the camera to the bench (N015: "Reassure, Set down, like, what I'm trying to do both, and I can't"); "R2 Work on it" stayed
+// on a fixed phone (observer B). So:
+//   * a customer's prompt and its press come from one decision (CustomerInteractable.Decide), so no words promise what ✕
+//     won't do;
+//   * a fixed device on the mat wins over its frustrated owner across the bench (FrustratedAcrossTheBench): picking it up is
+//     the help; a word costs tip;
+//   * while anything is in hand, Set down / Hand back wins over Reassure and Let me focus within reach (FindFloorTargetAmong):
+//     the two soft words only when no place to put it down and nobody to hand it to is there;
+//   * "Let me focus" is a HOLD (FocusHoldSeconds), a ring filling beside their head (HoldRing): a tap can't take it;
+//   * "Work on it" (R2 in first person, E from above) is never offered on a fixed device, nor on the thrift find while someone
+//     waits at the counter (CanWorkOn; ThriftShelf, N170);
+//   * a prompt that is a reason, not an action (Interactable.PromptIsReason: "Hands full", "Grace is waiting at the counter")
+//     is flagged for the HUD (PromptIsReason), which may draw it greyed without the button.
+//
+// AT THE MACHINE, STEP, DON'T AIM (Round 1, 1 Nov 2026; his D1 and D16). At the drinks machine on a pad the help settled on the
+// wrong nozzle ("it just feels so clunky", N099), and once on the cup return beside the Latte nozzle, where ✕ sent his cup back
+// (N123, 29:55). So:
+//   * with an empty cup in hand at the machine (the close-up, or first person with the crosshair's ray on the machine within
+//     reach: machineUnderCrosshair) the crosshair picks only the cup stack, the cup return and a cup standing in a pad; anywhere
+//     else on the machine E is the NozzleSelection's: the selected nozzle (D-pad left / right steps it; a mouse's crosshair on a
+//     pad or paddle selects it), and ✕ puts the cup under it and pours (WithNozzleSelection);
+//   * the help's targets (AimTargets) leave the return tray out always (nothing slows, pulls or settles onto it), and the
+//     nozzles while the selection is on; every target but a person is sized as the eye sees it (TargetOf);
+//   * the help settles only standing at a station (AtAStation: the machine, the counter, the bench) and does nothing while
+//     walking (CafeViewMode tells AimAssist);
+//   * the three wastes are HOLDS, through the base Interactable's NeedsHold / FinishHold (TrackHold took only "Let me focus"):
+//     pouring with no cup under the nozzle (BeverageControl), pouring a drink away and putting a cup back (BeverageCupSupply,
+//     CupStack). The ring sits on the thing itself (HoldRing.ShowAt).
 // ---------------------------------------------------------------------------
 public class PlayerInteractor : MonoBehaviour
 {
@@ -95,14 +127,47 @@ public class PlayerInteractor : MonoBehaviour
     // Behind the counter, worked out once a frame.
     private int behindFrame = -1;
     private bool behind;
+    // The hold on "Let me focus" (1 Nov 2026), and since Round 1 on the drinks machine's wastes (Interactable.NeedsHold): what,
+    // how long so far, and whether the press that is down began on it (a press that began on anything else, or already took,
+    // counts for nothing until the button is let go).
+    private Interactable holdTarget;
+    private float holdFor;
+    private bool holdArmed;
+    // Round 1 (D1): the machine's nozzle selection (made while playing), and whether the first-person crosshair's ray meets the
+    // machine within reach this frame (worked out by FindFirstPersonFloorTarget).
+    private NozzleSelection nozzles;
+    private bool machineUnderCrosshair;
 
     /// <summary>In the drinks close-up (the overhead view's one station; "docked" before playtest 3).</summary>
     public bool IsAtStation => currentStation != null;
     public bool IsAtBeverageStation => currentStation != null && currentStation.GetComponent<BeverageStation>() != null;
     public Interactable Focused => focused;
     public string CurrentPrompt { get; private set; }
+    /// <summary>
+    /// CurrentPrompt is a reason, not an action (1 Nov 2026): the button does nothing here and the words say why ("Hands full:
+    /// set something down first", "Grace is waiting at the counter"). The HUD may draw it greyed, without the button's icon.
+    /// </summary>
+    public bool PromptIsReason { get; private set; }
     /// <summary>The second verb, on click or RT ("Work on it": a device on the bench, in first person), or "".</summary>
     public string WorkPrompt { get; private set; } = "";
+    /// <summary>
+    /// A hold in progress on the focused prompt ("Let me focus" needs one: 1 Nov 2026; the drinks machine's wastes too, Round 1),
+    /// 0 to 1; 0 when none. The ring fills with it (HoldRing: beside their head, or on the thing).
+    /// </summary>
+    public float HoldProgress => holdTarget != null ? Mathf.Clamp01(holdFor / HoldSeconds) : 0f;
+    /// <summary>
+    /// How long ✕ / E is held for anything that NeedsHold (a tap can't take it): "Let me focus" (an accidental press silenced
+    /// Grace's stories into Day 2), and since Round 1 the machine's wastes (D16: a pour with no cup, a drink poured away).
+    /// </summary>
+    public const float HoldSeconds = .7f;
+    /// <summary>The same hold, by its first name (1 Nov 2026).</summary>
+    public const float FocusHoldSeconds = HoldSeconds;
+    /// <summary>The thing a hold is filling on right now, or null (labs).</summary>
+    public Interactable Holding => holdTarget;
+    /// <summary>The machine's nozzle selection (Round 1; null in a scene without the drinks machine).</summary>
+    public NozzleSelection Nozzles => nozzles;
+    /// <summary>The nozzle selection is in force this frame: an empty cup in hand at the machine (labs; see WithNozzleSelection).</summary>
+    public bool SelectingNozzle => nozzles != null && nozzles.Active;
     public string DebugInfo { get; private set; }
     public StationInteractable CurrentStation => currentStation;
     /// <summary>The counter's station (its drop spot is the intake shelf) and the dispenser's.</summary>
@@ -310,7 +375,19 @@ public class PlayerInteractor : MonoBehaviour
     public CustomerInteractable FrustratedAcrossTheBench()
     {
         if (!HandsEmpty || IsBehindCounter(transform.position) || !BehindTheBench(transform.position, out _)) return null;
-        return AcrossTheCounterTarget(who => who.HelpAcrossTheCounter && who.Brain != null && DayOneGuideUI.Frustrated(who.Brain));
+        return AcrossTheCounterTarget(who => who.HelpAcrossTheCounter && who.Brain != null && DayOneGuideUI.Frustrated(who.Brain)
+                                             && !FixedDeviceOnTheMat(who.Brain));
+    }
+
+    /// <summary>
+    /// Their device lies finished on the bench (1 Nov 2026, E1 B4): then E is the device's ("Pick up (Fixed)"), not a word over
+    /// the counter. The prompt read "✕ Their reunion film camera is ready" and ✕ reassured Grace, 15% of her tip each time;
+    /// picking it up is the help.
+    /// </summary>
+    public static bool FixedDeviceOnTheMat(CustomerBrain who)
+    {
+        JobBase job = who != null ? who.ActiveJob : null;
+        return job != null && job.IsComplete && job.CanHandBack && StationInteractable.BenchHolds(job);
     }
 
     /// <summary>
@@ -335,6 +412,7 @@ public class PlayerInteractor : MonoBehaviour
         if (!DayOneGuideUI.Frustrated(who))
             return $"not frustrated by the guide's rule (patience {who.PatienceFraction:P0}, showing {who.ShowsPatience}, accepted {who.WasAccepted}, " +
                    $"leaving {who.IsLeaving}, counter repair {who.IsCounterRepair}, call ringing {who.JobNeedsAttention}, can reassure {who.CanReassure})";
+        if (FixedDeviceOnTheMat(who)) return "their fixed device lies on the bench: E is the device's (\"Pick up (Fixed)\"), not a word over the counter (1 Nov 2026)";
         // Measured from the bench's stand point, as AcrossTheCounterTarget measures over the bench (15 Oct).
         Vector3 from = benchStation.StandPoint.position, at = who.transform.position;
         float flat = Flat(at - from).magnitude;
@@ -390,11 +468,18 @@ public class PlayerInteractor : MonoBehaviour
     /// <summary>The drinks' hands are in use: the close-up, or aiming at the dispenser in first person.</summary>
     public bool UsingDrinks => IsAtBeverageStation || AimingAtDrinks;
 
-    /// <summary>Part of the dispenser: one of its controls, or a cup standing in one of its pads.</summary>
+    /// <summary>
+    /// Ace stands at a station (Round 1, his D1 "no settling while you walk"): at the drinks machine (NearDrinks), behind the
+    /// counter or behind the bench. The only places the pad's aim help settles onto a target when the stick lets go.
+    /// </summary>
+    public bool AtAStation => NearDrinks || BehindCounter || BehindTheBench(transform.position, out _);
+
+    /// <summary>Part of the dispenser: one of its controls, a cup standing in one of its pads, its nozzle selection (Round 1), or
+    /// (with the refill crate in hand, 1 Nov 2026) its housing.</summary>
     public static bool IsDrinksThing(Interactable thing)
     {
         if (thing == null) return false;
-        if (thing is BeverageControl || thing is BeverageCupSupply) return true;
+        if (thing is BeverageControl || thing is BeverageCupSupply || thing is CrateTaker || thing is NozzleSelection) return true;
         if (thing is ItemInteractable item && item.Job is DrinkJob cup)
             foreach (BeverageSlot slot in BeverageSlots)
                 if (slot != null && slot.Cup == cup) return true;
@@ -438,20 +523,28 @@ public class PlayerInteractor : MonoBehaviour
             else if (counterStation == null) counterStation = s;
         }
         queue = FindAnyObjectByType<CounterQueue>();
-        // The dispenser's close-up, offered from above (made while playing only: an edit-mode check never adds to a scene).
-        if (Application.isPlaying && drinksStation != null) drinksOffer = StationCloseUp.For(drinksStation);
+        // The dispenser's close-up, offered from above (made while playing only: an edit-mode check never adds to a scene), and
+        // since Round 1 its nozzle selection (D1: at the machine, step, don't aim).
+        if (Application.isPlaying && drinksStation != null)
+        {
+            drinksOffer = StationCloseUp.For(drinksStation);
+            nozzles = NozzleSelection.For(drinksStation);
+        }
+        // The one-time "Aim help: Light. Change it in Settings." (Round 1, D1), said the first time a pad is in use by day.
+        if (Application.isPlaying) AimHelpNotice.Ensure();
     }
 
     private void Update()
     {
         // A night walk: the café is closed, and only the night's own things are
         // offered (NightInteractable: the Night 1 slice).
-        if (NightIsOn) { NightUpdate(); return; }
+        if (NightIsOn) { DropNozzleSelection(); NightUpdate(); return; }
 
         // Paused or the day over: nothing is offered and nothing can be used.
         if (Time.timeScale <= 0 || DayClock.Instance != null && DayClock.Instance.DayOver)
         {
             ClearFocus();
+            DropNozzleSelection();
             return;
         }
 
@@ -463,6 +556,7 @@ public class PlayerInteractor : MonoBehaviour
         if (conversation != null && conversation.InConversation)
         {
             ClearFocus();
+            DropNozzleSelection();
             return;
         }
 
@@ -470,17 +564,20 @@ public class PlayerInteractor : MonoBehaviour
         if (PlayerMovement.Held)
         {
             ClearFocus();
+            DropNozzleSelection();
             return;
         }
 
         if (viewMode != null && viewMode.SuppressWalkingInteraction)
         {
             ClearFocus();
+            DropNozzleSelection();
             return;
         }
 
         if (counterRepair != null && counterRepair.OwnsInput || inspector != null && inspector.IsHoldingItem)
         {
+            DropNozzleSelection();
             if (focused != null) focused.SetFocused(false);
             focused = null;
             CurrentPrompt = inspector != null && inspector.IsHoldingItem ? inspector.CollectionPrompt : "";
@@ -504,6 +601,8 @@ public class PlayerInteractor : MonoBehaviour
 
         CurrentPrompt = PromptFor(focused);
         WorkPrompt = WorkPromptFor(focused);
+        // 1 Nov 2026: "Let me focus" takes a hold, never a tap (see the header).
+        TrackHold(focused);
 
         // The drinks' hands: left click or LB uses the left hand, right click or RB the right (E chooses by itself).
         bool usingDrinks = UsingDrinks;
@@ -517,8 +616,9 @@ public class PlayerInteractor : MonoBehaviour
             else if (mouse != null && mouse.rightButton.wasPressedThisFrame || PadInput.Pressed(PadButton.RightShoulder))
                 PerformInteraction(1);
         }
-        // A device on the bench, in first person: click or RT works on it.
-        else if (viewMode != null && viewMode.WalkingFirstPerson && focused is ItemInteractable bench && bench.OnBench
+        // A device on the bench, in first person: click or RT works on it (never a fixed one, nor the find while someone waits
+        // at the counter: CanWorkOn, 1 Nov 2026).
+        else if (viewMode != null && viewMode.WalkingFirstPerson && focused is ItemInteractable bench && CanWorkOn(bench)
                  && GamePointer.PrimaryPressed && lastInteractionFrame != Time.frameCount)
         {
             lastInteractionFrame = Time.frameCount;
@@ -550,9 +650,10 @@ public class PlayerInteractor : MonoBehaviour
     private Interactable FindBest()
     {
         // ---- The drinks close-up: the station camera's crosshair ----
-        if (currentStation != null) return FindStationTarget();
+        if (currentStation != null) return WithNozzleSelection(FindStationTarget(), IsAtBeverageStation);
 
-        if (viewMode != null && viewMode.WalkingFirstPerson) return FindFirstPersonFloorTarget();
+        if (viewMode != null && viewMode.WalkingFirstPerson) return WithNozzleSelection(FindFirstPersonFloorTarget(), machineUnderCrosshair);
+        if (nozzles != null) nozzles.SetActive(false, Vector3.zero, Vector3.zero);   // from above the close-up's offer is the machine's E
 
         // ---- Overhead: nearest available wins, and the counter and the dispenser by where Ace stands ----
         int near = Physics.OverlapSphereNonAlloc(transform.position, reach, ColliderBuffer);
@@ -569,6 +670,36 @@ public class PlayerInteractor : MonoBehaviour
         if (offer != null && (best == null || best.Priority <= StationCloseUp.OfferPriority)) return offer;
         // Anything else for someone over the counter (a word of reassurance) only when nothing here is in reach.
         return best != null ? best : AcrossTheCounterTarget(false);
+    }
+
+    // Nothing is picked this frame (paused, a talk, the bench's close-up, the night): the selection is off, its marks with it.
+    private void DropNozzleSelection()
+    {
+        if (nozzles != null) nozzles.SetActive(false, Vector3.zero, Vector3.zero);
+    }
+
+    // AT THE MACHINE, STEP, DON'T AIM (Round 1, 1 Nov 2026; his D1). `pick` is what the crosshair is on; `atMachine`, whether the
+    // crosshair is on the machine at all (the close-up always is; in first person its ray met the machine within reach). With an
+    // empty cup in a hand there (or the selected nozzle pouring, or its drink ready under it) E belongs to the nozzle selection,
+    // unless the crosshair is on something that keeps its free aim: the cup stack (a second cup, when the orders need one), the
+    // cup return (a hold now) and a cup standing in a pad (its own "Take the Latte"). A mouse's crosshair on a nozzle's pad or
+    // paddle selects that nozzle (a mouse is exact); a pad's never does (it steps: StepAim). The selection is told whether it is
+    // on every frame, so its marks (the cap's glow, the pad's outline) follow.
+    private Interactable WithNozzleSelection(Interactable pick, bool atMachine)
+    {
+        if (nozzles == null) return pick;
+        if (carry == null) carry = GetComponent<PlayerCarry>();
+        bool running = Time.timeScale > 0 && !(DayClock.Instance != null && DayClock.Instance.DayOver);
+        bool wants = running && atMachine && carry != null && StockCrate.InHand(carry) == null
+                     && (NozzleSelection.WantsHands(carry) || nozzles.Active && nozzles.SelectedBusy);
+        if (cam == null) cam = Camera.main;
+        Vector3 eye = cam != null ? cam.transform.position : transform.position;
+        Vector3 forward = cam != null ? cam.transform.forward : transform.forward;
+        nozzles.SetActive(wants, eye, forward);
+        if (!wants) return pick;
+        if (pick != null && !(pick is BeverageControl)) return pick;   // the stack, the return, a standing cup: the crosshair's own
+        if (pick is BeverageControl control && control.slot != null && !PadInput.UsingPad) nozzles.Select(control.slot);
+        return nozzles;
     }
 
     // The crosshair in the drinks close-up: the first available thing under it, seeing past solids that aren't
@@ -667,10 +798,15 @@ public class PlayerInteractor : MonoBehaviour
         float far = staff ? Mathf.Max(reach, counterReach) + slack : reach;
         int count = Physics.RaycastNonAlloc(ray, HitBuffer, far, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
         System.Array.Sort(HitBuffer, 0, count, ByDistance);
+        machineUnderCrosshair = false;
         for (int i = 0; i < count; i++)
         {
             RaycastHit hit = HitBuffer[i];
             if (hit.collider.transform.IsChildOf(transform)) continue;
+            // Round 1 (D1): the crosshair is on the drinks machine, anywhere on it (a pad, a paddle, the stack, the housing),
+            // within arm's reach: the nozzle selection applies there (WithNozzleSelection).
+            if (!machineUnderCrosshair && drinksStation != null && hit.distance <= reach && hit.collider.transform.IsChildOf(drinksStation.transform))
+                machineUnderCrosshair = true;
             Interactable item = hit.collider.GetComponentInParent<Interactable>();
             if (item != null && item.IsAvailable && Reachable(item, hit.distance, counter, staff, slack))
                 return item;
@@ -700,8 +836,9 @@ public class PlayerInteractor : MonoBehaviour
 
     private Interactable FindFloorTargetAmong(Collider[] near, int count)
     {
-        Interactable best = null;
-        float bestScore = float.MinValue;
+        Interactable best = null, putDown = null;
+        float bestScore = float.MinValue, putDownScore = float.MinValue;
+        if (carry == null) carry = GetComponent<PlayerCarry>();
 
         for (int n = 0; n < count; n++)
         {
@@ -725,13 +862,23 @@ public class PlayerInteractor : MonoBehaviour
                 bestScore = score;
                 best = it;
             }
+            // 1 Nov 2026 (N015): the nearest place to put what Ace holds down, or hand it over (see below).
+            if (SetDownOrHandOver(it) && score > putDownScore)
+            {
+                putDownScore = score;
+                putDown = it;
+            }
         }
+
+        // 1 Nov 2026 (N015: carrying her camera past Grace, "Reassure, Set down, like, what I'm trying to do both, and I can't"):
+        // with anything in hand, a word to a customer (Reassure, the hold for quiet) loses to a place to set it down or someone
+        // to hand it to within reach; the word is still E's when nothing of the kind is here.
+        if (best is CustomerInteractable soft && soft.SoftWord && putDown != null && carry != null && carry.Count > 0) best = putDown;
 
         // Override pickup only for a device that this reachable bench already
         // holds. Deliveries, intake, loose pickups and full benches are untouched.
         if (best is ItemInteractable)
         {
-            if (carry == null) carry = GetComponent<PlayerCarry>();
             StationInteractable placement = null;
             float placementDistance = float.PositiveInfinity;
             for (int n = 0; n < count; n++)
@@ -747,25 +894,77 @@ public class PlayerInteractor : MonoBehaviour
         return best;
     }
 
+    // A place to put what Ace holds down (the bench, the intake tray: their Set down / Put it on the intake tray), or someone
+    // waiting for what he holds (their drink, their finished device).
+    private static bool SetDownOrHandOver(Interactable it) =>
+        it is StationInteractable || it is DropInteractable || it is CustomerInteractable who && who.HandOverReady;
+
     // ---------- the words on the HUD ----------
 
-    // What E would do: a device on the bench says what it does in this view (worked on from above until it's finished).
+    // What E would do: a device on the bench says what it does in this view (worked on from above until it's finished). Sets
+    // PromptIsReason with it (1 Nov 2026): the thing's own word on its prompt, never for the work label (that is an action).
     private string PromptFor(Interactable thing)
     {
+        PromptIsReason = false;
         if (thing == null) return "";
-        if (thing is ItemInteractable item && item.OnBench && !(viewMode != null && viewMode.WalkingFirstPerson) && !item.Fixed)
+        if (thing is ItemInteractable item && !(viewMode != null && viewMode.WalkingFirstPerson) && CanWorkOn(item))
             return WorkOnLabel(item);
+        PromptIsReason = thing.PromptIsReason;
         return thing.Prompt;
     }
 
-    // The second verb (click or RT): a device on the bench, in first person.
+    // The second verb (click or RT): a device on the bench, in first person. 1 Nov 2026 (observer B: "R2 Work on it" stayed on
+    // a fixed phone; N170: the find offered while Grace waited): only while it can be worked on.
     private string WorkPromptFor(Interactable thing) =>
-        thing is ItemInteractable item && item.OnBench && viewMode != null && viewMode.WalkingFirstPerson ? "Work on it" : "";
+        thing is ItemInteractable item && viewMode != null && viewMode.WalkingFirstPerson && CanWorkOn(item) ? "Work on it" : "";
+
+    /// <summary>
+    /// Whether <paramref name="item"/> can be worked on at the bench now (1 Nov 2026): on the bench, not fixed (nothing left
+    /// to do: "Pick up (Fixed)" is its word then), and not the thrift find while someone waits at the counter (it would give
+    /// way at once: ThriftShelf). One rule for the prompts, the presses and WorkOn.
+    /// </summary>
+    public static bool CanWorkOn(ItemInteractable item) =>
+        item != null && item.OnBench && !item.Fixed && !(item.IsFind && ThriftShelf.CustomerWaiting != null);
 
     private static string WorkOnLabel(ItemInteractable item)
     {
         string subject = item.Job != null && item.Job.Record != null ? item.Job.Record.Subject : "";
         return string.IsNullOrEmpty(subject) ? "Work on it" : $"Work on the {subject}";
+    }
+
+    // ---------- a hold (1 Nov 2026) ----------
+
+    // Anything that NeedsHold ("Let me focus"; since Round 1 the drinks machine's wastes: a pour with no cup, a drink poured
+    // away, a cup put back) takes a hold of ✕ / E for HoldSeconds, the ring filling with it (HoldRing: beside a customer's head,
+    // on the thing itself otherwise). A tap does nothing (the thing's Interact does nothing while it NeedsHold), and only a press
+    // that BEGAN on this prompt counts: one that began on anything else, or already took, counts for nothing until the button is
+    // let go.
+    private void TrackHold(Interactable target)
+    {
+        bool wants = target != null && target.NeedsHold;
+        bool pressed = PadInput.Pressed(PadButton.South) || Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame;
+        bool held = PadInput.Held(PadButton.South) || Keyboard.current != null && Keyboard.current.eKey.isPressed;
+        if (pressed) holdArmed = wants;
+        if (!held) holdArmed = false;
+        if (!wants || target != holdTarget) { holdTarget = wants ? target : null; holdFor = 0f; }
+        if (!wants || !held || !holdArmed)
+        {
+            holdFor = 0f;
+            HoldRing.Hide();
+            return;
+        }
+        holdFor += Time.deltaTime;
+        if (holdFor < HoldSeconds)
+        {
+            if (target is CustomerInteractable who) HoldRing.Show(who.transform, holdFor / HoldSeconds);
+            else HoldRing.ShowAt(target.HoldPoint, holdFor / HoldSeconds);
+            return;
+        }
+        // Held long enough: it takes, once per press.
+        holdArmed = false;
+        holdFor = 0f;
+        HoldRing.Hide();
+        target.FinishHold(this);
     }
 
     // ---------- doing it ----------
@@ -806,8 +1005,9 @@ public class PlayerInteractor : MonoBehaviour
         ClearFocus();
         focused = target;
         focused.SetFocused(true);
-        // From above, E on a device on the bench works on it, until it's finished.
-        if (target is ItemInteractable item && item.OnBench && !item.Fixed && !(viewMode != null && viewMode.WalkingFirstPerson))
+        // From above, E on a device on the bench works on it, until it's finished (CanWorkOn, 1 Nov 2026: never a fixed one, nor
+        // the find while someone waits at the counter: then E is the thing's own, "Pick up (Fixed)" or the reason).
+        if (target is ItemInteractable item && CanWorkOn(item) && !(viewMode != null && viewMode.WalkingFirstPerson))
         {
             ClearFocus();
             WorkOn(item);
@@ -817,10 +1017,15 @@ public class PlayerInteractor : MonoBehaviour
         ClearFocus();
     }
 
-    /// <summary>Works on a device on the bench: the inspection close-up (ItemInspector). False when it can't start.</summary>
+    /// <summary>
+    /// Works on a device on the bench: the inspection close-up (ItemInspector). False when it can't start: nothing on the bench,
+    /// or (1 Nov 2026, N170) the thrift find while someone waits at the counter, which would open for a frame and give way
+    /// (ThriftShelf.GiveWay); it waits on its corner instead, and its prompt says why.
+    /// </summary>
     public bool WorkOn(ItemInteractable item)
     {
         if (inspector == null || item == null || item.Job == null || !item.OnBench) return false;
+        if (item.IsFind && ThriftShelf.CustomerWaiting != null) return false;
         return inspector.BeginInspection(item.Job);
     }
 
@@ -912,6 +1117,11 @@ public class PlayerInteractor : MonoBehaviour
     {
         if (focused != null) focused.SetFocused(false);
         focused = null; CurrentPrompt = ""; WorkPrompt = "";
+        PromptIsReason = false;
+        // A hold in progress starts over with its prompt gone (1 Nov 2026); the ring goes with it. (The press itself clears the
+        // focus for a frame, PerformInteraction: the hold's own press, so what it began stays armed, and counts from the next frame.)
+        holdFor = 0f;
+        HoldRing.Hide();
     }
 
     public string FocusName
@@ -1036,7 +1246,9 @@ public class PlayerInteractor : MonoBehaviour
     /// <summary>
     /// What the view may draw the crosshair to right now (the aim help): in first person, what's in reach and in sight by
     /// the crosshair's own rules; in the drinks close-up, the dispenser's controls and the cups in its pads. Never what Ace
-    /// holds (Carried). Empty anywhere else. Returns how many. Each target names its Interactable (AimAssist.Target.thing).
+    /// holds (Carried); never the cup return (Round 1: "never settle or pull onto the return tray"); not the nozzles while the
+    /// nozzle selection is on (step, don't aim). Empty anywhere else. Returns how many. Each target names its Interactable
+    /// (AimAssist.Target.thing).
     /// </summary>
     public int AimTargets(List<AimAssist.Target> into)
     {
@@ -1054,7 +1266,7 @@ public class PlayerInteractor : MonoBehaviour
                 Interactable it = c.GetComponentInParent<Interactable>();
                 if (it == null || it is StationInteractable || !it.IsAvailable || !IsDrinksThing(it) || SeenThings.Contains(it)) continue;
                 SeenThings.Add(it);
-                if (Carried(it)) continue;
+                if (Carried(it) || NeverATarget(it)) continue;
                 into.Add(TargetOf(it, c, eye));
             }
             return into.Count;
@@ -1078,10 +1290,19 @@ public class PlayerInteractor : MonoBehaviour
             if (!Reachable(it, distance, counter, staff, slack)) continue;
             if (!InSight(eye, t.point, it)) continue;
             SeenThings.Add(it);
-            if (Carried(it)) continue;
+            if (Carried(it) || NeverATarget(it)) continue;
             into.Add(t);
         }
         return into.Count;
+    }
+
+    // NEVER THE RETURN TRAY (Round 1, 1 Nov 2026; N123: the help settled on the cup return beside the Latte nozzle and ✕ sent his
+    // cup back): the tray is no target at all, so nothing slows, pulls or settles onto it; the crosshair reaches it only where the
+    // thumb puts it, and its verbs are holds. And no nozzle while the selection is on (D1: at the machine, step, don't aim).
+    private bool NeverATarget(Interactable it)
+    {
+        if (it is BeverageCupSupply supply && supply.discard) return true;
+        return it is BeverageControl && nozzles != null && nozzles.Active;
     }
 
     // NEVER WHAT ACE HOLDS (23 Oct 2026). His note: "I grab the cup and I go to the espresso machine, I'm like locked to the
@@ -1109,12 +1330,14 @@ public class PlayerInteractor : MonoBehaviour
     // 3.8 cm deep) counted 1.9° from middle to edge in the close-up beside their nozzle areas' 4.6°, so the help took the
     // nozzle area for the nearer target until the crosshair was within about 3.5° of the paddle's edge, and settled back down
     // onto it when he looked up to press the paddle ("hard for me to even look to press the nozzle"). The drinks machine's
-    // things (IsDrinksThing) are now half the box's smaller width across the line of sight (SeenHalfWidth): a paddle is 3° from
-    // middle to edge, as it looks. Everything else keeps the old measure for now, because no lab looks at first-person aiming at
-    // the bench, the counter's trays or the night. The next step, his call once he has tried it there:
-    //     return new AimAssist.Target(b.center, Mathf.Max(.03f, SeenHalfWidth(b, eye)), it);   // for every thing but a person
-    // (a flat thing seen at an angle then counts its real width: a 40 x 30 cm tray 1.5 m away grows from about 1.2° to 3-4°,
-    // and its friction and settle grow with it).
+    // things (IsDrinksThing) became half the box's smaller width across the line of sight (SeenHalfWidth): a paddle is 3° from
+    // middle to edge, as it looks.
+    //
+    // AS THE EYE SEES IT, EVERYWHERE (Round 1, 1 Nov 2026; his D1 "targets sized by what you see"). The old measure took a dirty
+    // cup's 0.2 m reach sphere (DirtyCup) for its size: 7-8° each side from a stride away, plus the 4° settle, so the view locked
+    // onto "Clear the table" as he walked past (N042, F0524-F0548). Every thing but a person is now measured across the line of
+    // sight, and AimAssist.MaxSize caps every target at 3° (it was 8). A flat thing seen at an angle counts its real width (a
+    // 40 x 30 cm tray 1.5 m away: about 3°, where its depth gave 1.2°).
     //
     // SEATED (19 Oct 2026, playtest 7). Her, aiming at a man at a table: "I keep looking at his top left head. And it just
     // gets stuck there? ... Oh, maybe it's when they're sitting down." The look target is a standing-height transform on the
@@ -1134,8 +1357,7 @@ public class PlayerInteractor : MonoBehaviour
             chest -= Vector3.up * SeatedDrop(it);
             return new AimAssist.Target(chest, Mathf.Min(b.extents.x, b.extents.z), it);
         }
-        float size = IsDrinksThing(it) ? SeenHalfWidth(b, eye) : Mathf.Min(b.extents.x, Mathf.Min(b.extents.y, b.extents.z));
-        return new AimAssist.Target(b.center, Mathf.Max(.03f, size), it);
+        return new AimAssist.Target(b.center, Mathf.Max(.03f, SeenHalfWidth(b, eye)), it);
     }
 
     // Half the box's smaller width as the eye sees it: its extents measured across the line of sight, sideways and up (the
@@ -1189,15 +1411,35 @@ public class PlayerInteractor : MonoBehaviour
     static readonly List<AimAssist.Target> StepTargets = new List<AimAssist.Target>(32);
 
     // D-pad left / right, a pad in hand: turn to the next target that side (first person, or the drinks close-up).
+    //
+    // AT THE MACHINE, STEP THE NOZZLE (Round 1, 1 Nov 2026; his D1). While the nozzle selection is on (a cup in hand at the
+    // machine), the D-pad steps the SELECTION to the next nozzle that side instead of the view onto a target, and the view glides
+    // along so the chosen cap is in the frame (with the help on; Off, the stick alone turns the view, as everywhere); the mouse's
+    // wheel steps it too. The selection steps whether the aim help is on or off: this is the machine's input, not help. The
+    // D-pad: it already steps the aim everywhere else (the brief weighed L1 / R1, but those mean "which hand" at the cup stack,
+    // and a thumb on the right stick sits beside the D-pad on either pad).
     private void StepAim()
     {
-        if (!AimAssist.Active) return;
         int direction = PadInput.Pressed(PadButton.DpadRight) ? 1 : PadInput.Pressed(PadButton.DpadLeft) ? -1 : 0;
-        if (direction == 0) return;
+        if (nozzles != null && nozzles.Active)
+        {
+            Mouse mouse = Mouse.current;
+            float wheel = mouse != null ? mouse.scroll.ReadValue().y : 0f;
+            if (direction == 0 && Mathf.Abs(wheel) > .01f) direction = wheel < 0f ? 1 : -1;   // the wheel rolled down: the next to the right, as down a list
+            if (direction == 0 || !nozzles.Step(direction)) return;
+            if (nozzles.Selected != null) GlideAimTo(nozzles.PointOf(nozzles.Selected));
+            return;
+        }
+        if (!AimAssist.Active || direction == 0) return;
         if (AimTargets(StepTargets) == 0) return;
         int next = AimAssist.Next(cam, StepTargets, direction);
         if (next < 0) return;
-        Vector3 point = StepTargets[next].point;
+        GlideAimTo(StepTargets[next].point);
+    }
+
+    // The view glides to look at a point (a D-pad step): the close-up's look, or the first-person view.
+    private void GlideAimTo(Vector3 point)
+    {
         if (currentStation != null)
         {
             BeverageLook look = currentStation.GetComponentInChildren<BeverageLook>();
