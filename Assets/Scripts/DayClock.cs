@@ -21,9 +21,56 @@ public enum LostReason
     StillInShopAtClose   // day ended with them unserved
 }
 
+// ---------------------------------------------------------------------------
+// THE DAY ENDS WHEN THE WORK ENDS (7 Nov 2026, Round 5; his D4 A of 1 Nov, unlocked by his 6 Nov picks)
+//
+// His words: "I could literally go outside and do nothing" (N097, 1 Nov, 23:10); "it's done for the day" (N046); and on 6 Nov,
+// "There's a lot of downtime while I'm waiting for customers to even get to the register" (M66). Observer B measured Day 2's last
+// minute empty by design: walk-ins' last orders 68 s before closing, then nothing until the clock reached 8 PM (24:42-25:04, 22 s
+// of nothing; 26% of Days 2-3 idle in all). The plan's answer, which he took (D4 A): "Last orders stay at their time; once the
+// last guest inside has been served and the pads are empty, the clock runs to 8 PM in a few seconds and closing comes."
+// PlateUp!, the game he named, ends its day when the customers are served, not at a fixed hour.
+//
+// So, while the café is open: once the work is done (Downtime.WorkDone: walk-ins' last orders called, no named visit still to
+// come, nobody inside who isn't on their way out, no ticket on the rail, nobody walking in, Ace not in the middle of a waiting job,
+// no thrift find left half done) and it has stayed done for WorkDoneSettleSeconds (a served repair's owner may yet call a drink),
+// the clock runs to closing in FastForwardSeconds: the window's sun goes down, the sign turns to LAST ORDERS and then CLOSED, the
+// day's bell rings, and the day ends as it always did, once the last guests are out of the door. Nothing else speeds up: people
+// walk, drink and leave at their own pace (Time.timeScale is untouched); only the clock's hand moves. Should somebody need Ace
+// after all while it runs, it stops where it is and goes on at its own pace. Last orders, the walk-ins' and the repairs', are
+// where they were (CustomerSpawner). The Day labs read FastForwarded, WorkDoneAt, WorkDoneHour and ClosedAtSeconds.
+//
+// A lab session runs it only when the lab asks (LabEndWhenDone: the Day labs, DayShapeCheck): the HUD lab and the pause lab stage
+// "last orders" and "closing" in an empty café by setting the clock, and must not see it close under them.
+// ---------------------------------------------------------------------------
 public class DayClock : MonoBehaviour
 {
     public static DayClock Instance { get; private set; }
+
+    /// <summary>7 Nov 2026 (D4 A): once the work is done the clock runs to closing in this long, real seconds.</summary>
+    public const float FastForwardSeconds = 3f;
+    /// <summary>...and the work must have stayed done this long first, real seconds (a served owner may yet call a drink).</summary>
+    public const float WorkDoneSettleSeconds = 2f;
+    /// <summary>In a lab session the day ends when the work ends only when the lab asks (the Day labs set this; reset each session).</summary>
+    public static bool LabEndWhenDone;
+    private static bool EndWhenDoneHere => !CafeLab.Active || LabEndWhenDone;
+
+    // When the work was first seen done (Time.time; -1 while it isn't), whether the clock is running to closing, and how fast.
+    private float doneSince = -1f;
+    private bool fastForwarding;
+    private float fastRate;
+
+    /// <summary>The clock is running to closing now, the work done (D4 A).</summary>
+    public bool FastForwarding => fastForwarding;
+    /// <summary>Today the clock ran to closing because the work was done (it may have stopped again: FastForwardStops).</summary>
+    public bool FastForwarded { get; private set; }
+    /// <summary>Seconds into the day, and the café's hour, when it began to run to closing (-1 when it didn't).</summary>
+    public float WorkDoneAt { get; private set; } = -1f;
+    public float WorkDoneHour { get; private set; } = -1f;
+    /// <summary>How many times today somebody needed Ace while it ran, so it went on at its own pace from there.</summary>
+    public int FastForwardStops { get; private set; }
+    /// <summary>Seconds into the day when closing came (the clock at 8 PM: last orders' bell, nobody new), -1 until it does.</summary>
+    public float ClosedAtSeconds { get; private set; } = -1f;
 
     // 7 minutes, every day (14 Oct 2026, specs/days-1-3.md §7; was 180 s, "3 min for testing, 7 for ship"). Playtest 5: "i stayed
     // all day on the repair" was three minutes; at 420 s the first repair is about a sixth of Day 1. The scene holds its own
@@ -129,7 +176,11 @@ public class DayClock : MonoBehaviour
     public event Action OnDayEnded;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() => Instance = null;
+    private static void ResetStatics()
+    {
+        Instance = null;
+        LabEndWhenDone = false;
+    }
 
     private void Awake()
     {
@@ -195,6 +246,12 @@ public class DayClock : MonoBehaviour
         dayStartedAt = Time.time;
         IsOpen = true;
         DayOver = false;
+        // 7 Nov 2026 (D4 A): the day's end is the day's own.
+        doneSince = -1f;
+        fastForwarding = false;
+        FastForwarded = false;
+        WorkDoneAt = WorkDoneHour = ClosedAtSeconds = -1f;
+        FastForwardStops = 0;
         Served = 0;
         Visitors = 0;
         PatronIncome = 0;
@@ -237,11 +294,27 @@ public class DayClock : MonoBehaviour
 
         if (IsOpen)
         {
-            TimeRemaining -= Time.deltaTime;
+            float step = Time.deltaTime;
+            // 7 Nov 2026 (Round 5, D4 A): the day ends when the work ends (see the header). Settled once the work has stayed done
+            // a moment; then the clock's hand alone runs to closing.
+            if (fastForwarding)
+            {
+                if (Downtime.WorkDone) step = Mathf.Max(step, fastRate * Time.deltaTime);
+                else StopTheRun();
+            }
+            else if (EndWhenDoneHere && Time.deltaTime > 0f)
+            {
+                if (!Downtime.WorkDone) doneSince = -1f;
+                else if (doneSince < 0f) doneSince = Time.time;
+                else if (Time.time - doneSince >= WorkDoneSettleSeconds) BeginTheRun();
+            }
+            TimeRemaining -= step;
             if (TimeRemaining <= 0f)
             {
                 TimeRemaining = 0f;
                 IsOpen = false;      // last orders — stop accepting new arrivals
+                ClosedAtSeconds = SecondsIntoDay;   // 7 Nov 2026 (D4 A): when closing came, for the Day labs
+                fastForwarding = false;
                 Sfx.Play2D("day.lastorders");
                 closedAt = Time.time;
             }
@@ -293,6 +366,37 @@ public class DayClock : MonoBehaviour
         // the recap you're about to read still shows the shop as it actually
         // was — people standing in it included.
         EndDay();
+    }
+
+    // 7 Nov 2026 (D4 A): the work is done and has stayed so: the clock runs to closing in FastForwardSeconds from wherever it is
+    // (last orders come at most about 70 s before closing, so at most about 23 times its pace).
+    private void BeginTheRun()
+    {
+        fastForwarding = true;
+        FastForwarded = true;
+        WorkDoneAt = SecondsIntoDay;
+        WorkDoneHour = CurrentHour;
+        fastRate = Mathf.Max(1f, TimeRemaining / FastForwardSeconds);
+        Debug.Log($"[Day {Day}] the day's work is done at {HourWords(CurrentHour)} ({SecondsIntoDay:0} s in): everyone served, nobody on " +
+                  $"the way, last orders called. The clock runs to closing in {FastForwardSeconds:0} s.");
+    }
+
+    // Somebody needs Ace after all (it shouldn't happen once last orders are called, but a named visit keeps its own rules): the
+    // clock goes on at its own pace from where it got to, and the work has to be done again, and settle, before it runs again.
+    private void StopTheRun()
+    {
+        fastForwarding = false;
+        doneSince = -1f;
+        FastForwardStops++;
+        Debug.Log($"[Day {Day}] somebody needs Ace again at {HourWords(CurrentHour)}: the clock goes on at its own pace.");
+    }
+
+    /// <summary>A café hour as the window's sill says it: 18.5 is "6:30 PM".</summary>
+    public static string HourWords(float hour)
+    {
+        int minutes = Mathf.RoundToInt(Mathf.Max(0f, hour) * 60f);
+        int h = minutes / 60 % 24, m = minutes % 60;
+        return $"{(h % 12 == 0 ? 12 : h % 12)}:{m:00} {(h >= 12 ? "PM" : "AM")}";
     }
 
     private void EndDay()
@@ -379,6 +483,21 @@ public class DayClock : MonoBehaviour
     }
 
     public void NextDay() => TryNextDay();
+
+    /// <summary>
+    /// 7 Nov 2026 (a lab only; the Break-ins labs): a night staged on an open day (NightWalk begun by the lab's pending key, the
+    /// day never closed) closes its day quietly before the night ends, so the morning opens the next day as a played night's
+    /// morning does (NightCycle.Tomorrow: TryNextDay, the save keeping the night's record: who caught Ace, which night). The
+    /// flags only: no recap, no closing sound, no listeners (EndDay is the day's own close). Outside a lab session it does nothing.
+    /// </summary>
+    public void LabCloseQuietly()
+    {
+        if (!CafeLab.Active || DayOver) return;
+        IsOpen = false;
+        DayOver = true;
+        TimeRemaining = 0f;
+        Debug.Log($"[Day {Day}] closed quietly for a lab's night: the morning opens Day {Day + 1}.");
+    }
 
     public bool TryNextDay()
     {

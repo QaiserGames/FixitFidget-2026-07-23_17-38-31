@@ -227,7 +227,8 @@ public static class NpcWave2Steps
         Transform face = seat.transform.Find(RepairBarSeats.FaceName);
         Vector3 want = RepairBarSeats.FacePoint(seat.SeatPose.position, turn);
         var so = new SerializedObject(seat);
-        return seat.RepairBar && seat.SnapToSeat && Mathf.Abs(seat.MaxLift - RepairBarSeats.MaxLift) < 1e-4f
+        // Round 5 (People 2: the café people at another scale raise the stools' lift): at least this lift is done.
+        return seat.RepairBar && seat.SnapToSeat && seat.MaxLift >= RepairBarSeats.MaxLift - 1e-4f
                && Mathf.Abs(seat.ApproachSide - RepairBarSeats.ApproachSide) < 1e-4f && face != null
                && so.FindProperty("faceTowards").objectReferenceValue == face && Vector3.Distance(face.position, want) < .01f;
     }
@@ -820,8 +821,10 @@ public static class NpcWave2Steps
     {
         Transform bench = BenchStand();
         List<TableSeat> stools = Object.FindObjectsByType<TableSeat>(FindObjectsInactive.Exclude).Where(s => s != null && s.RepairBar).ToList();
-        Check(stools.Count == 3 && stools.All(s => s.SnapToSeat && Mathf.Abs(s.MaxLift - RepairBarSeats.MaxLift) < 1e-3f && s.FacingPoint != s.CupSpot.position),
-            $"the three repair-bar stools are set up to sit ({stools.Count} flagged; Wave 2 1)");
+        // Round 5: the lift at least the café people's scale needs (0.32 at 1.1; People 2 raises it for a smaller scale).
+        float lift = Mathf.Max(RepairBarSeats.MaxLift, NpcLooksSteps.LiftFor(AceBodySteps.CafePeopleScale())) - .03f;
+        Check(stools.Count == 3 && stools.All(s => s.SnapToSeat && s.MaxLift >= lift && s.FacingPoint != s.CupSpot.position),
+            $"the three repair-bar stools are set up to sit ({stools.Count} flagged; Max Lift {string.Join(", ", stools.Select(s => F(s.MaxLift, "0.00")))}; Wave 2 1)");
         if (stools.Count != 3 || bench == null) { Check(bench != null, "the repair bench's stand point is found"); yield break; }
         // 24 Oct 2026 (Days): no fixed order any more (the 23 Oct run: "the middle stool every time"): three different stools,
         // the second beside the first only when the first took the middle (then both free stools are beside it).
@@ -1194,6 +1197,12 @@ public static class NpcWave2Steps
         var byLook = patrons.GroupBy(p => p.look).OrderByDescending(g => g.Count()).ToList();
         Check(patrons.Count == 20 && byLook.All(g => g.Count() <= 2), $"20 patrons in {byLook.Count} looks, no look on more than 2 (most: {(byLook.Count > 0 ? byLook[0].Key + " x" + byLook[0].Count() : "-")})");
         Note("Patrons' looks: " + string.Join("; ", byLook.Select(g => $"{g.Key} x{g.Count()}")));
+        // Round 5: the colours they were dealt (the colour table's families; the NPC looks lab reads them from the pixels).
+        NpcLookColours colours = NpcLookColours.Current;
+        if (colours != null)
+            Note("Patrons' colours (the colour table): " + string.Join("; ", patrons.Where(p => p.who != null)
+                .GroupBy(p => PolygonNpcVisual.FamilyNow(p.who.GetComponent<PolygonNpcVisual>(), colours)).OrderByDescending(g => g.Count())
+                .Select(g => $"{(g.Key.Length > 0 ? g.Key : "unmeasured")} x{g.Count()}")));
 
         var walkIns = new List<CustomerBrain>();
         for (int round = 0; round < 4 && walkIns.Count < 6; round++)

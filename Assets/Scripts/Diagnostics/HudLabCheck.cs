@@ -26,7 +26,8 @@ using UnityEngine;
 //   * Grace's receipt, "+$75" and "tip +$49", fits its paper (N080: "tip +$4", its 9 cut off);
 //   * a customer's own line by a head near the top, in first person and overhead, is moved inside the screen and clear of the
 //     HUD (WorldLinesOnScreen; "You've no ide…" under the window), and a speech plate under the window keeps clear of it;
-//   * the till's display reads the open order's price, then the last sale (N075: "locked on four fifty"), its face saved;
+//   * the till's display reads the last sale, never a drink owed by itself (7 Nov 2026, Builder C's 3.7: it rings orders taken
+//     at the counter and payments), then the $12 pay rung without its tip (N075: "locked on four fifty"), its face saved;
 //   * every pad label on the icon sheet (L1, R1, Create...) is at least 12 px tall beside 22 px words, drawn by TextMesh Pro
 //     itself and measured (N024: "impossible for me to read L1 or R1"), and the sprite asset matches the sheet.
 //
@@ -41,6 +42,13 @@ using UnityEngine;
 //     words; both inside the screen and apart from the HUD's other pieces. Fix round 3 (his Mac's first screen broke the hint's
 //     "Ace's" onto a line of its own): the hint is one line and a star's toast two (its title and the goal), as TextMesh Pro lays
 //     them out (HudCorners.ToastLines).
+//
+// 6 Nov 2026 (his playtest, M11: "It was a coffee and a time clock. So, on the tab." / "a logo of a clock comes, but then it
+// disappears. Is it trying to tell me that she's in a rush?"). Added, photographed (06d, 06e): A TICKET BORN IN THE TALK. A real
+// walk-in at the till, their queue bar left under 0.4, their order taken through the talk: their ticket, read every frame from its
+// birth (inside the talk) to two seconds after the talk closes, never shows the clock, and its ring is full at birth; in the
+// pixels too (the ring's arc at ten o'clock in the fill's colour, the clock's place bare paper). It was born on the queue's bar
+// (about 40 % for the Officer and Priya) and jumped to full when the seated wait began, so the clock came and went.
 // ---------------------------------------------------------------------------
 public sealed class HudLabCheck : PlayLab
 {
@@ -137,11 +145,15 @@ public sealed class HudLabCheck : PlayLab
             yield return TicketsAt(5, "04-tickets-5", JobTicket.Form.Narrow);
             yield return TicketsAt(7, "05-tickets-7", JobTicket.Form.Narrow);
             yield return TicketsAt(9, "06-tickets-9", JobTicket.Form.Narrow);
-            // 1 Nov 2026 (N075): the till rings the open order (its drink's price) while the stand-ins wait on their drinks.
-            yield return Till("06b-till-open-order", OpenOrderCents(), "the oldest drink still owed");
+            // 7 Nov 2026 (Round 3, fix 3.7; his M51 "It goes from 0 to 6, which really feels weird"): the till never rings a drink owed by
+            // itself; it rings orders taken at the counter and payments (TillDisplay; TillCheck proves both). No talk took the stand-ins'
+            // orders, so it still reads the day's last sale: none yet at 9 AM, 0.00.
+            yield return Till("06b-till-a-drink-owed-isnt-rung", TillDisplay.Main != null ? TillDisplay.Main.LastSaleCents : 0, "the last sale, never the drink owed");
             ClearStandIns();
             yield return Seconds(.3f);
             yield return HandedBack();
+            // 6 Nov 2026 (M11): a real customer's ticket, born inside the talk that takes their order.
+            yield return TicketBornInTheTalk();
         }
 
         // ---------- 3. a payment with a tip: the bill flies from the pay pop, lands, counts; the coin; the receipt ----------
@@ -171,9 +183,8 @@ public sealed class HudLabCheck : PlayLab
             $"...and lands on the till's ${tillNow}, the jar filled {corners.EdgesShown} step(s) of ten, \"{corners.TodayShown}\" under it (today ${clock.Earned})");
         yield return Seconds(.6f);
         Check(!money.ReceiptShowing, "the receipt has torn off (about 2.4 s after the pay)");
-        // 1 Nov 2026 (N075): no drink owed now, so the till reads the last sale, $12.
-        if (!AnyOpenOrder()) yield return Till("09a-till-last-sale", 1200, "the last sale ($12)");
-        else Note("someone in the café still waits on a drink: the till's last-sale reading isn't checked here");
+        // 7 Nov 2026 (fix 3.7): the till rings the pay without the tip and holds it as the last sale, a drink owed or not.
+        yield return Till("09a-till-last-sale", 1200, "the last sale ($12, rung without its $3 tip)");
 
         // 1 Nov 2026 (N080, 19:41, Grace's Day 2 hand-back: "+$75 / tip +$4", its 9 under the paper's edge).
         ShopEconomy.Instance.AddMoney(124);
@@ -322,6 +333,8 @@ public sealed class HudLabCheck : PlayLab
 
     protected override void Restore()
     {
+        ConversationController talk = player != null ? player.GetComponent<ConversationController>() : null;
+        if (talk != null && talk.InConversation) talk.End();   // 6 Nov 2026: the ticket's talk, if the check stopped inside it
         ClearStandIns();
         if (corners != null) { corners.LabPreview(float.NaN, false); corners.LabFold(false); corners.LabCity(HudCity.SanFrancisco); }
         if (arrange != null) { arrange.Close(); Destroy(arrange.gameObject); }
@@ -356,7 +369,7 @@ public sealed class HudLabCheck : PlayLab
         }
         Check(withIcons == count && inRow == count, $"...every ticket is in the one row and shows its items as icons ({withIcons} with icons, {inRow} in the row" +
             (offRow.Count > 0 ? $"; off it: {string.Join(", ", offRow)}{(rail.Settled ? "" : ", the rail still moving after 2 s")}" : "") + ")");
-        JobTicket urgent = rail.Tickets.FirstOrDefault(t => t != null && t.Target != null && t.Target.PatienceFraction < .5f);
+        JobTicket urgent = rail.Tickets.FirstOrDefault(t => t != null && t.Target != null && t.Target.TicketPatience < .5f);
         if (urgent != null) Check(urgent.ClockShowing && urgent.RingFill < .5f, $"...{urgent.Target.CustomerName}'s ring is {urgent.RingFill:P0} and the clock icon is up (losing patience)");
         if (count == 3 || count == 9) Kept($"{count} tickets");
         yield return Shot(photo);
@@ -431,6 +444,197 @@ public sealed class HudLabCheck : PlayLab
         yield return Seconds(.3f);
     }
 
+    // 6 Nov 2026 (his playtest, M11: "We've added one thing and then 2 things and then one thing disappeared. It was a coffee and a
+    // time clock. So, on the tab." / Priya: "a logo of a clock comes, but then it disappears. Is it trying to tell me that she's in
+    // a rush?"). The ticket is born inside the talk that takes the job, while the customer's patience is still the queue's bar;
+    // when the talk closes their seated wait starts full. So: a real walk-in at the till (not a regular, whose morning-after scene
+    // or story would talk first; not a counter repair, whose wait starts at the acceptance), left standing until their queue bar is
+    // under 0.4 (the lab's hand: the Officer had about 40 % left, Priya about 45 %), and their order taken through the talk, the
+    // replies chosen as a player does. Their ticket is read every frame from its birth to two seconds after the talk has closed:
+    // the clock never shows and the ring is full at birth, by the flags and in the pixels (the ring's arc at ten o'clock, which
+    // only a fill over 0.84 draws, in the fill's colour; the clock's place on the docket bare paper). Photos 06d and 06e.
+    IEnumerator TicketBornInTheTalk()
+    {
+        // Up to three walk-ins: one whose job can't be taken here (a drink out of stock) is sent home and the next one heard.
+        for (int attempt = 1; attempt <= 3 && !talkTried; attempt++) yield return TicketBornInTheTalk(attempt);
+        if (!talkTried) Check(false, "a walk-in's job is taken through the talk (three tried): the ticket born in a talk is checked");
+    }
+
+    bool talkTried;
+
+    IEnumerator TicketBornInTheTalk(int attempt)
+    {
+        ConversationController talk = player != null ? player.GetComponent<ConversationController>() : null;
+        if (talk == null) { Check(false, "Ace's conversation is there (the ticket born in a talk)"); talkTried = true; yield break; }
+        CustomerBrain who = null;
+        yield return Await(() => (who = WalkInAtTheTill()) != null, 20f);
+        if (who == null && CafeLabDirector.Instance != null)
+        {
+            Note($"nobody at the till to be heard (try {attempt}): one walk-in sent in at the café's door");
+            CafeLabDirector.Instance.SendCustomersNow(1);
+            yield return Await(() => (who = WalkInAtTheTill()) != null, 75f);
+        }
+        if (who == null) { Note($"no walk-in reached the till to be heard (try {attempt})"); yield break; }
+        FieldInfo left = typeof(CustomerBrain).GetField("patienceLeft", BindingFlags.Instance | BindingFlags.NonPublic);
+        FieldInfo queueMax = typeof(CustomerBrain).GetField("queueMax", BindingFlags.Instance | BindingFlags.NonPublic);
+        float max = queueMax != null && queueMax.FieldType == typeof(float) ? (float)queueMax.GetValue(who) : 0f;
+        if (left == null || max <= 0f) { Check(false, "the customer's patience can be read and set here (patienceLeft, queueMax)"); talkTried = true; yield break; }
+        left.SetValue(who, max * .38f);   // as if they had stood at the till that long (the lab's hand)
+        yield return Frames(2);
+        Check(who.PatienceFraction > .3f && who.PatienceFraction < .4f,
+            $"{who.CustomerName} has stood at the till until their queue bar is {who.PatienceFraction:P0} (under 40 %, as the Officer and Priya had)");
+        Transform till = player.CounterStation != null ? player.CounterStation.StandPoint : null;
+        if (till != null) PutAce(till);
+        yield return Frames(3);
+        talk.Begin(who);
+        yield return Frames(2);
+        if (!talk.InConversation) { Check(false, $"the talk opens with {who.CustomerName}"); talkTried = true; yield break; }
+        talk.Advance();
+        yield return Until(() => talk.RepliesShowing, 10f, $"{who.CustomerName}'s request, then Ace's replies");
+        int take = lastWait ? talk.Replies.ToList().FindIndex(r => r.Kind == ReplyKind.Accept) : -1;
+        if (take < 0 || !who.CanAcceptJob)
+        {
+            Note($"{who.CustomerName}'s job can't be taken here ({string.Join(" | ", talk.ReplyTexts)}; can take it: {who.CanAcceptJob}): sent home, the next one heard");
+            talk.End();
+            who.ForceRemove();
+            yield return Seconds(.3f);
+            yield break;
+        }
+        talkTried = true;
+        talk.ChooseReply(take);
+
+        // Every frame from here: the ticket's birth, then its clock and its ring, to two seconds after the talk has closed.
+        JobTicket ticket = null;
+        float closedAt = -1f, ringAtBirth = -1f, lowest = 1f, personAtBirth = -1f, ticketAtBirth = -1f;
+        int frames = 0, clockFrames = 0, advanced = 0;
+        bool bornInTheTalk = false, photographed = false;
+        float nextAdvance = Time.realtimeSinceStartup + .4f, giveUp = Time.realtimeSinceStartup + 25f;
+        while (Time.realtimeSinceStartup < giveUp)
+        {
+            if (ticket == null) ticket = rail.Tickets.FirstOrDefault(t => t != null && t.Target == who);
+            if (ticket != null)
+            {
+                if (frames == 0)
+                {
+                    ringAtBirth = ticket.RingFill;
+                    bornInTheTalk = talk.InConversation;
+                    personAtBirth = who.PatienceFraction;
+                    ticketAtBirth = who.TicketPatience;
+                }
+                frames++;
+                if (ticket.ClockShowing) clockFrames++;
+                lowest = Mathf.Min(lowest, ticket.RingFill);
+                if (!photographed && frames >= 3)
+                {
+                    photographed = true;
+                    yield return TicketInPixels(ticket, "06d-ticket-born-in-the-talk", "at its birth, in the talk");
+                }
+            }
+            if (talk.InConversation)
+            {
+                if (Time.realtimeSinceStartup >= nextAdvance && advanced < 10)
+                {
+                    talk.Advance();
+                    advanced++;
+                    nextAdvance = Time.realtimeSinceStartup + .4f;
+                }
+            }
+            else if (closedAt < 0f) closedAt = Time.realtimeSinceStartup;
+            if (closedAt >= 0f && Time.realtimeSinceStartup - closedAt >= 2f) break;
+            yield return null;
+        }
+        Check(ticket != null, $"{who.CustomerName}'s ticket comes onto the rail when the job is taken");
+        if (ticket == null) { if (who != null) who.ForceRemove(); yield break; }
+        Check(bornInTheTalk, "...born inside the talk, as his were (the talk still open on its first frame)");
+        Check(closedAt >= 0f, "...and the talk closes");
+        Check(ringAtBirth >= .99f,
+            $"at its birth the ring is full ({ringAtBirth:P0}), the wait they are about to start; they themselves still read their queue bar ({personAtBirth:P0}; the ticket's reading {ticketAtBirth:P0})");
+        Check(clockFrames == 0,
+            $"the clock never shows, from the ticket's birth to two seconds after the talk closed ({clockFrames} of {frames} frames with it up; it was up for the whole talk on his Day 1)");
+        Check(lowest >= .95f, $"...and the ring never drops (its lowest {lowest:P0}): no jump from the queue's bar to the seated wait");
+        if (ticket != null && who != null) yield return TicketInPixels(ticket, "06e-ticket-after-the-talk", "two seconds after the talk");
+        if (who != null) who.ForceRemove();   // the rest of the lab counts stand-ins only
+        yield return Seconds(.4f);
+    }
+
+    // A walk-in at the till who can be heard: not a regular (a morning-after scene or a story visit talks first), not a counter
+    // repair (its wait starts at the acceptance already).
+    static CustomerBrain WalkInAtTheTill()
+    {
+        foreach (CustomerBrain b in FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude))
+            if (b != null && b.CanHearIntake && !b.IsCounterRepair && (b.Identity == null || b.Identity.Profile == null)) return b;
+        return null;
+    }
+
+    // The ticket as drawn, in the pixels of a photo: its ring's arc at ten o'clock (drawn only by a fill over 0.84) in the fill's
+    // colour, not the track's; and the clock's place on the docket bare paper (no ink of the clock's outline or hands in it).
+    IEnumerator TicketInPixels(JobTicket ticket, string photo, string when)
+    {
+        yield return new WaitForEndOfFrame();
+        Texture2D shot = ScreenCapture.CaptureScreenshotAsTexture();
+        try
+        {
+            float sx = shot.width / (float)Mathf.Max(1, Screen.width), sy = shot.height / (float)Mathf.Max(1, Screen.height);
+            Rect ring = ticket.RingOnScreen;
+            // The middle of the ring's stroke (HudArt.Ring: its outer edge 1 px in, the stroke inside it), as a share of its width.
+            float stroke = ring.width * (JobTicket.RingSize - 1f - JobTicket.RingStroke) / (2f * JobTicket.RingSize);
+            Vector2 tenOClock = ring.center + new Vector2(-Mathf.Sin(60f * Mathf.Deg2Rad), Mathf.Cos(60f * Mathf.Deg2Rad)) * stroke;
+            Color drawn = Average(shot, tenOClock, sx, sy, 1);
+            Color fill = ticket.RingColour, track = UiSkin.Track;
+            bool filled = Distance(drawn, fill) < Distance(drawn, track);
+            Check(ring.width > 0f && filled,
+                $"{when}: in the photo the ring's arc at ten o'clock is the fill's colour ({Hex(drawn)}; fill {Hex(fill)}, track {Hex(track)}): the ring is drawn full");
+            Rect slot = ticket.ClockSlotOnScreen;
+            int ink = 0, looked = 0;
+            for (int j = 0; j < 6; j++)
+                for (int i = 0; i < 6; i++)
+                {
+                    var at = new Vector2(slot.x + slot.width * (.15f + .7f * i / 5f), slot.y + slot.height * (.15f + .7f * j / 5f));
+                    Color c = Average(shot, at, sx, sy, 0);
+                    looked++;
+                    if (.2126f * c.r + .7152f * c.g + .0722f * c.b < .3f) ink++;
+                }
+            Check(slot.width > 0f && ink <= 1,
+                $"{when}: in the photo the clock's place on the docket is bare paper ({ink} of {looked} points inked; a drawn clock's outline and hands ink a dozen)");
+        }
+        catch (Exception e) { Note($"{photo}: the ticket couldn't be read in the pixels ({e.Message})"); }
+        finally { Destroy(shot); }
+        yield return Shot(photo);
+    }
+
+    // The average colour of a few pixels round a screen point (pixels from the bottom left), in the photo's own pixels.
+    static Color Average(Texture2D shot, Vector2 at, float sx, float sy, int around)
+    {
+        int x = Mathf.RoundToInt(at.x * sx), y = Mathf.RoundToInt(at.y * sy);
+        Color sum = Color.clear;
+        int n = 0;
+        for (int dy = -around; dy <= around; dy++)
+            for (int dx = -around; dx <= around; dx++)
+            {
+                int px = Mathf.Clamp(x + dx, 0, shot.width - 1), py = Mathf.Clamp(y + dy, 0, shot.height - 1);
+                sum += shot.GetPixel(px, py);
+                n++;
+            }
+        return n > 0 ? sum / n : Color.clear;
+    }
+
+    static float Distance(Color a, Color b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b);
+
+    static string Hex(Color c) => "#" + ColorUtility.ToHtmlStringRGB(c);
+
+    // Ace standing at a stand point (it is on the floor; his middle stays at his own height), facing its way.
+    void PutAce(Transform at)
+    {
+        if (player == null || at == null) return;
+        var controller = player.GetComponent<CharacterController>();
+        Vector3 to = at.position;
+        to.y = player.transform.position.y;
+        bool was = controller != null && controller.enabled;
+        if (controller != null) controller.enabled = false;
+        player.transform.SetPositionAndRotation(to, Quaternion.Euler(0f, at.eulerAngles.y, 0f));
+        if (controller != null) controller.enabled = was;
+    }
+
     // The till's display (TillDisplay): what it reads, against what this check expects; its face saved beside the photos.
     IEnumerator Till(string name, int cents, string what)
     {
@@ -445,17 +649,6 @@ public sealed class HudLabCheck : PlayLab
         }
         catch (Exception e) { Note($"the till's face could not be saved ({e.Message})"); }
     }
-
-    // The oldest drink still owed (the order the machine serves first), in cents; else 0. The till's own rule, worked out here.
-    static int OpenOrderCents()
-    {
-        CustomerBrain oldest = null;
-        foreach (CustomerBrain b in TicketRailUI.InService)
-            if (b != null && b.HasDrinkOrder && b.WantedDrink != null && (oldest == null || b.DrinkOrderedAt < oldest.DrinkOrderedAt)) oldest = b;
-        return oldest != null ? oldest.WantedDrink.price * 100 : 0;
-    }
-
-    static bool AnyOpenOrder() => TicketRailUI.InService.Any(b => b != null && b.HasDrinkOrder && b.WantedDrink != null);
 
     // A customer's own line (world text, as their speech bubble is) by a head near the top of the view: it must come out inside
     // the screen and clear of the HUD, flat (Observer B: "You've no ide…" half off the top under the window, 35:05).

@@ -4,12 +4,12 @@ using System.Collections.Generic;
 using System.Reflection;
 using Unity.Cinemachine;
 using UnityEngine;
-using UnityEngine.AI;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
 // ---------------------------------------------------------------------------
-// THE START SCREEN (26 Oct 2026; review24 spec S, the research's Seeds 1 and 6)
+// THE START SCREEN (26 Oct 2026; review24 spec S, the research's Seeds 1 and 6. The pan: 7 Nov 2026, Round 5, his D7 A)
 //
 // His ask (24 Oct): a start screen. He turned down three drawn ones ("i hate all the starting scenes… remember this follows
 // ace life as he franchises. it's not just set on grace or san francisco, or a random boombox or whatever. it needs to fit the
@@ -17,48 +17,80 @@ using Object = UnityEngine.Object;
 // game's own café scene, and he judges it by playing it ("ill trust your judgement and will assess how it looks once finished").
 // Overcooked's lesson: the menu is calm and the chaos is one beat away.
 //
-// TWO FACES, chosen by whether a save exists (SaveManager.HasSave, read in Start once every Awake has run):
-//   * A SAVE: Seed 1, "The Diorama That Grows". The café exactly as saved (CafeLayout already applied by GameBootstrap), live
-//     but harmless: settled guests and walk-in patrons come and sit, the street's walkers and cars move; no customer comes to
-//     the counter (the customer spawner is off), no money changes (the takings are pinned), the clock doesn't run (DayClock is
-//     disabled before its first Update, so no bell and no intro), nothing is saved (SaveManager.Commit refuses while Up). The
-//     camera is our own, pulled high, orbiting the café once every 120 s; how high and wide comes from the save's franchise
-//     tier (Framings, one row per tier, read from the stars as the phone's Franchise app reads them).
-//   * NO SAVE: Seed 6, the rush-hour cold open. A glimpse of the future: today's 28-seat café (format 0, applied in memory by
-//     GameBootstrap's gate, never written), most seats taken, a queue at the counter, the drinks machine steaming, Ace idle
-//     behind the counter, from a lower 3/4 angle. After 3 s it freezes (time scale 0), the logo slams in like an order ticket,
-//     a warm grade tints the frame and the menu appears without Continue. New Game plays "Before it got like this." (a UI
-//     rewind) and the real new game begins: the half-finished café, Day 1, its intro as today.
+// THE PAN DOWN TO THE LIVE CAFÉ (7 Nov 2026, Round 5; his D7 A of 1 Nov). What he said on 1 Nov, at the cold open's frozen
+// rush: "it's paused. Everything around in the background is paused. Right now, Ace is not even looking at the customers"
+// (N002); "this beginning part should move around of the city of where you're currently playing at... it should show a pan of
+// the city and the town before we start the game" (N007, from his other testers); at New Game's rewind card, "I don't
+// understand this 'before it got like this'" (N008); and on 6 Nov, "I'm not a fan of how the intro is" (M02). The research's own
+// case against a live title was "the title could feel like 'the game, paused'". It did. So the title is Seed 1's pull-back by
+// tier played forward, for every start, with a save or without one:
+//   * BLACK FIRST, as before (playtest 1 Nov, N001 "It just took forever to load"): the screen holds black while the café is
+//     laid and Ace is turned to the room (FaceTheRoom: the head of the queue), until the frames come steadily (UntilSteady);
+//   * THE PAN: it opens high over the district at the hour the save keeps (the café's light is the clock's: a save is a
+//     morning's checkpoint, so it is that morning; with no save, Day 1's opening morning), drifts down along the front street,
+//     turning, to the café, and settles on the live overhead: the player's own overhead view (its bearing, tilt and lens, a
+//     little wider, the café right of the menu's column). PanSeconds of it, counted in frame shares (a stalled frame can't
+//     spend it). It is the café as it is: walk-in patrons come and sit, the street's walkers and cars go by, the clock holds,
+//     no customer comes to the counter, no money moves, nothing saves. Nothing ever freezes. How high it opens follows the
+//     franchise (StartFraming: the district, or the city's edge at the franchise offer: "the franchise follows Ace");
+//   * THEN THE LOGO, slammed in like an order ticket, and the menu a beat after; the view keeps a slow sway over the café
+//     (a few degrees either way, never round the back) so it reads as live, not paused;
+//   * ANY PRESS DURING THE PAN SKIPS IT (his N009 of the day intro: "I like the fact that you can skip this"): the view eases to
+//     where the pan would have settled in 0.4 s and the logo and menu come. The controls strip says "✕ Skip" meanwhile;
+//   * NO REWIND CARD: New Game is a short cut to black (CutSeconds), then the real new game: "Monday · Day 1" (the morning's
+//     title) over the half-finished café. With no save, the title already shows that café (the new game's own layout), so
+//     what the menu stood over is what Day 1 opens on. Continue dives to the café's door, as it did.
+// Quit stays on the title (its last slab); Settings opens the phone's Settings alone, without the day's tiles or its Leaving
+// card (RecapPhone.SettingsOnly: "Quit only on the title and on the pause phone's last row").
 //
-// LEAVING: Continue and New Game leave by reloading the scene (Reload), so nothing from the title's sandbox (the crowd, the
-// pinned money, the held clock, the borrowed camera, the cold open's full café) can leak into the day. The game never
-// reloaded its scene before this, and Unity runs the [RuntimeInitializeOnLoadMethod(AfterSceneLoad)] hooks once a Play session,
-// not once a scene: the scene-made helpers (Juice's watcher, NightCycle's home, a lab's director) would be missing after a
-// reload. So Reload runs every such hook again once the new scene is in (the moment Unity first ran them). They are all
-// written to be safe to run again (each finds its own first; the labs' hooks read a request key they have already deleted).
+// LEAVING: Continue and New Game leave by reloading the scene (Reload), so nothing from the title's sandbox (the patrons it let
+// sit, the pinned money, the held clock, the borrowed camera) can leak into the day. The game never reloaded its scene before
+// this, and Unity runs the [RuntimeInitializeOnLoadMethod(AfterSceneLoad)] hooks once a Play session, not once a scene: the
+// scene-made helpers (Juice's watcher, NightCycle's home, a lab's director) would be missing after a reload. So Reload runs
+// every such hook again once the new scene is in (the moment Unity first ran them). They are all written to be safe to run
+// again (each finds its own first; the labs' hooks read a request key they have already deleted).
 //
 // THE RULE, in one place (ShouldShow): never twice in a Play session; never in a lab session (CafeLab.Active: every lab and
 // PlayLab menu starts one), except this screen's own lab, which asks by LabKey; not after "Fresh game 1" (the real game, by
 // SkipOnceKey: that menu presses Play to play Day 1, not to see a title); and in the editor's own Play only while
 // "Fixit Fidget › Start screen › Show it in the editor's Play" is on (EditorPrefs, on by default). A build always shows it.
 //
-// TIME SCALE: the title sets it to 1 as it begins, the cold open freezes it, and Leave puts it back to 1 before the reload (and
-// DayClock.StartDay sets 1 in the new scene's Awake anyway). The UI runs on unscaled time.
+// TIME SCALE: 1 throughout (the title sets it as it begins; nothing freezes now); Leave puts it back to 1 before the reload
+// (and DayClock.StartDay sets 1 in the new scene's Awake anyway). The UI runs on unscaled time.
 //
 // THE FIRST START (playtest 1 Nov 2026, N001 "It just took forever to load", N002 "Everything around in the background is
 // paused… Ace is not even looking at the customers"). On his first Play after pulling, the editor spent seconds in the first
 // frames (scripts reloaded, assets imported, shaders built). The fade and the 3 s rush counted those seconds as raw real time,
-// so both were spent while the picture was stuck: about 9 s of a dark café, 1.5 s of a lit one, then the title over a frozen
-// crowd. Now (not a new start, the same one made robust):
-//   * the screen stays black (TitleMenuUI.HoldBlack) until the café is laid, the crowd placed and the frames come steadily
-//     (UntilSteady: SteadyFrames frames in a row under MaxFrameShare, and in the editor no shader still building; at most
-//     SteadyWaitMax of real frames, so a slow machine still gets its title), and only then fades in;
-//   * the opening's timed beats (the fades, the rush, the freeze's jolt) count at most MaxFrameShare of any one frame
-//     (FrameShare), as the orbit's own turn already did, so a stalled frame can't eat the rush: it plays its 3 s in real
-//     frames (the dive and the rewind, after a press, keep their own timing: the first frames' stalls are long past then);
-//   * Ace turns to the room (FaceTheRoom: the head of the queue) while the screen is still black, instead of keeping the
-//     scene's pose facing the back bar.
-// Fixit Fidget › Start screen › Lab forces a 5 s first frame and checks all three.
+// so both were spent while the picture was stuck. Now:
+//   * the screen stays black (TitleMenuUI.HoldBlack) until the café is laid and the frames come steadily (UntilSteady:
+//     SteadyFrames frames in a row under MaxFrameShare, and in the editor no shader still building; at most SteadyWaitMax of
+//     real frames, so a slow machine still gets its title), and only then fades in;
+//   * every timed beat of the title (the fade, the pan, the music's rise) counts at most MaxFrameShare of any one frame
+//     (FrameShare), so a stalled frame can't eat the pan: it plays its PanSeconds in real frames (the dive and the cut to
+//     black, after a press, keep their own timing: the first frames' stalls are long past then);
+//   * Ace turns to the room (FaceTheRoom: the head of the queue) while the screen is still black.
+// Fixit Fidget › Start screen › Lab forces a 5 s frame, before the picture and in the middle of the pan, and checks all three.
+//
+// THE TITLE'S OWN SOUND (playtest 6 Nov 2026, M01; his answer a8: "a CC0 placeholder now, mine later"; Round 3, Builder H). His
+// words, as the game opened: "for the intro, we don't need there to be the sound of the customers walking in... the title
+// card... has to have its own separate audio. It has to have music in the background and it has to do its own thing. Rather
+// than in live game sounds, like customers walking in, we don't need to hear the little sounds and beeps on the menu screen."
+// So while the title is up:
+//   * ITS MUSIC: `music` (set on the scene's TitleScreen by Start screen 2: MusicPath, a loop synthesized for us as a
+//     placeholder, ours, his to replace with his own; the .txt beside it says so) on its own flat source, routed to the Music
+//     bus, at MusicLevel times Settings' music volume (GameSettings.Music, read every frame, so the slider in Settings over
+//     the title moves it live). It comes up as the picture comes up from black (MusicFadeInSeconds, counted in frame shares
+//     like the picture's own fade, so a stalled first frame can't jump it), plays under the pan, and goes down as the title
+//     leaves, in step with Continue's dive and New Game's cut to black, silent on the black before the reload: the day begins in
+//     the café's own sound. Without the scene's clip the editor plays the file at MusicPath (a build would be silent: the lab
+//     checks the scene's).
+//   * NOTHING OF THE CAFÉ'S: every other AudioSource is muted while the title is up (Hush, each frame at LateHider's 1600,
+//     after every script has started its sounds that frame, so the audio never plays a frame of one): the room and the
+//     street, the door bell as patrons come and go, the steps, the machine, and the menu's own ticks and beeps (the café's
+//     cup and ticket sounds were standing in for them). Every leave reloads the scene, so the café's sources go muted with it
+//     and the new scene's play as always; a leave that kept the scene would call GiveTheCafeItsSound(true).
+// Fixit Fidget › Start screen › Lab checks the music plays under the pan and is heard, the café is silent through the ears, the
+// fade out on the black, Settings' music volume, and the café's sound back in the day.
 //
 // The UI (TitleMenuUI) is built in code, never saved; this component is put in the scene by Fixit Fidget › Start screen ›
 // Start screen 1. The lab: Fixit Fidget › Start screen › Lab - The start screen (drives itself) (StartScreenLab).
@@ -67,7 +99,8 @@ using Object = UnityEngine.Object;
 [DisallowMultipleComponent]
 public sealed class TitleScreen : MonoBehaviour
 {
-    public enum Mode { None, Diorama, ColdOpen }
+    /// <summary>Which start it is: a save exists (Continue is offered), or the first start (no save yet). Both play the pan.</summary>
+    public enum Mode { None, Diorama, FirstStart }
 
     /// <summary>The start screen's own lab asks for it in its lab session (read once as the session starts).</summary>
     public const string LabKey = "FixitFidget.StartScreen.Lab";
@@ -78,11 +111,24 @@ public sealed class TitleScreen : MonoBehaviour
     /// <summary>Over the player's cameras and the day intro's (50).</summary>
     public const int CameraPriority = 60;
 
-    public const float ColdOpenLiveSeconds = 3f;
-    public const float OrbitSecondsPerTurn = 120f;
+    /// <summary>The pan from over the district down to the café, seconds of frame shares (the picture's fade-in is its first part).</summary>
+    public const float PanSeconds = 7.5f;
+    /// <summary>A skipped pan eases from where it was to its settle in this long.</summary>
+    public const float SkipSeconds = .4f;
+    /// <summary>The picture's fade up from black, as the pan begins.</summary>
+    public const float ShowFadeSeconds = .8f;
+    /// <summary>After the settle, the logo; the menu this long after it (the slam's own length).</summary>
+    public const float MenuAfterLogo = .34f;
+    /// <summary>The sway over the café once settled: this many degrees either side, one swing every SwayPeriod seconds.</summary>
+    public const float SwayDegrees = 6f, SwayPeriod = 40f;
+    /// <summary>The settle is the player's overhead this much wider, so the café and its street stand clear of the menu.</summary>
+    public const float SettleWiden = 1.15f;
+    /// <summary>The pan opens this many degrees round from the overhead's bearing (it turns to it on the way down).</summary>
+    public const float StartTurn = -50f;
     public const float DiveSeconds = 1.2f;
     public const float FadeSeconds = .4f;
-    public const float RewindSeconds = 1.8f;
+    /// <summary>New Game: the short cut to black (no rewind card: his N008), then Day 1.</summary>
+    public const float CutSeconds = .35f;
 
     /// <summary>A timed beat of the title counts at most this much of any one frame (seconds; see the header).</summary>
     public const float MaxFrameShare = .1f;
@@ -93,9 +139,35 @@ public sealed class TitleScreen : MonoBehaviour
     /// <summary>...or until this much of the waiting frames' shares has passed (a slow machine is never left on black).</summary>
     public const float SteadyWaitMax = 6f;
 
-    // ------------------------------------------------------------------ the franchise follows Ace: one row per tier
+    // ------------------------------------------------------------------ the title's own sound (playtest 6 Nov 2026, M01; see the header)
 
-    /// <summary>How high and wide the diorama's camera sits, one row per franchise tier.</summary>
+    /// <summary>The title's music in the project: a synthesized placeholder loop, his to replace (the .txt beside it says so).</summary>
+    public const string MusicPath = "Assets/Audio/Music/TitlePlaceholder.wav";
+    /// <summary>The music's own level, before Settings' music volume (GameSettings.Music) scales it.</summary>
+    public const float MusicLevel = .6f;
+    /// <summary>Seconds the music takes to come up as the picture comes up from black.</summary>
+    public const float MusicFadeInSeconds = 2f;
+
+    [SerializeField, Tooltip("The title's own music (Fixit Fidget › Start screen › Start screen 2 sets it to " + MusicPath + "). " +
+                             "Empty: the editor plays that file; a build is silent.")]
+    AudioClip music;
+
+    AudioSource musicSource;
+    float musicFade, musicTarget, musicFadeSeconds = 1f;
+    readonly HashSet<AudioSource> hushed = new HashSet<AudioSource>();
+
+    /// <summary>The title's music source (labs).</summary>
+    public AudioSource MusicSource => musicSource;
+    /// <summary>The music's fade now, 0 silent to 1 full (its volume is MusicLevel × this² × Settings' music volume; labs).</summary>
+    public float MusicFade => musicFade;
+    /// <summary>The clip came from the scene's TitleScreen (Start screen 2), not the editor's fallback to MusicPath (labs).</summary>
+    public bool MusicFromScene { get; private set; }
+    /// <summary>The café's sources the title has muted while it is up (labs).</summary>
+    public int CafeSourcesHushed => hushed.Count;
+
+    // ------------------------------------------------------------------ the franchise follows Ace: where the pan opens, one row per tier
+
+    /// <summary>How high and wide a framing sits, one row per franchise tier.</summary>
     public struct Framing
     {
         public string what;
@@ -105,14 +177,13 @@ public sealed class TitleScreen : MonoBehaviour
 
     /// <summary>
     /// The four steps (tune here). 0: the first days, the café and its street; 1: the block; 2: the district; 3: the franchise
-    /// offer, the widest. A MAP OF CITIES, LATER: when branches exist (the phone's Franchise app after the offer), a fifth row
-    /// goes here and FramingFor picks it from the save's branches; past the district the scene ends, so that row will want a
-    /// map of cities (pins on a drawn map) rather than this camera pulled further back.
+    /// offer, the widest. Since 7 Nov 2026 the pan opens at the district's row, or the widest at the franchise offer (StartFraming),
+    /// and comes down to the café: Seed 1's pull-back played forward. A MAP OF CITIES, LATER: when branches exist, a fifth row goes
+    /// here; past the district the scene ends, so that row will want a map of cities rather than this camera pulled further back.
     /// </summary>
-    // 26 Oct 2026 (Start screen polish): the pitch is the overhead's own kind of angle (the 20 Oct photos read as a diorama at
-    // about 43°; steeper reads as a map), and the distances stop short of the built world's edge: the detailed blocks end at
-    // about ±40 m, the ring of towers at ±60-70 m and the hill at z 41-82, so the widest row (half-width about 60 m at 112 m)
-    // keeps the towers at the frame's edge and never shows the bare ground beyond them.
+    // 26 Oct 2026 (Start screen polish): the distances stop short of the built world's edge: the detailed blocks end at about
+    // ±40 m, the ring of towers at ±60-70 m and the hill at z 41-82, so the widest row (half-width about 60 m at 112 m) keeps the
+    // towers at the frame's edge and never shows the bare ground beyond them.
     public static readonly Framing[] Framings =
     {
         new Framing("the café and its street", 47f, 40f, 38f),
@@ -122,8 +193,7 @@ public sealed class TitleScreen : MonoBehaviour
     };
 
     /// <summary>The café sits right of the frame's middle by this share of the frame's half-width (Pose), clear of the menu's
-    /// column at the bottom left and under the logo's line, so the slabs never cover it as it turns (26 Oct 2026, Start screen
-    /// polish).</summary>
+    /// column at the bottom left and under the logo's line (26 Oct 2026, Start screen polish).</summary>
     public const float SideShiftShare = .14f;
 
     /// <summary>The tier's row from the café's stars, as the Franchise app reads them (ReputationLedger.StarsEarned; the names
@@ -134,8 +204,11 @@ public sealed class TitleScreen : MonoBehaviour
     public static int StarsNow => SaveManager.Instance != null && SaveManager.Instance.Reputation != null
         ? Mathf.Clamp(SaveManager.Instance.Reputation.StarsEarned, 0, ReputationRules.MaxStars) : 0;
 
-    /// <summary>The row for this save. The one place that reads the save's progress for the camera.</summary>
+    /// <summary>The tier's row for this save (the Franchise's sense of how far Ace has come).</summary>
     public static Framing FramingFor(int stars) => Framings[Mathf.Clamp(TierFor(stars), 0, Framings.Length - 1)];
+
+    /// <summary>Where the pan opens: high over the district, or the widest row at the franchise offer.</summary>
+    public static Framing StartFraming(int stars) => Framings[Mathf.Clamp(Mathf.Max(2, TierFor(stars)), 0, Framings.Length - 1)];
 
     /// <summary>Continue's sub-line: "Day 3 · Known on the street" (the tier's name as the Franchise app writes it).</summary>
     public static string ContinueLine()
@@ -152,18 +225,12 @@ public sealed class TitleScreen : MonoBehaviour
 
     /// <summary>The title is on the screen: nothing saves, Ace and the clock are held.</summary>
     public static bool Up => upNow;
-    /// <summary>Which face it is showing (None when it isn't).</summary>
+    /// <summary>Which start it is (None when it isn't up).</summary>
     public static Mode Current => upNow ? current : Mode.None;
-    /// <summary>The cold open is up: GameBootstrap lays today's full café in memory instead of the save's.</summary>
-    public static bool ColdOpenNow => upNow && Instance != null && Instance.Decide() == Mode.ColdOpen;
     /// <summary>The title was left (or never wanted) this Play session.</summary>
     public static bool Passed => passed;
     /// <summary>Scene reloads made by the title this session (labs).</summary>
     public static int Reloads { get; private set; }
-    /// <summary>The cold open has frozen.</summary>
-    public static bool Frozen => upNow && Instance != null && Instance.frozen;
-    /// <summary>"Before it got like this." is playing.</summary>
-    public static bool Rewinding => upNow && Instance != null && Instance.rewinding;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
@@ -211,33 +278,33 @@ public sealed class TitleScreen : MonoBehaviour
     // ------------------------------------------------------------------ this scene's title
 
     Mode decided = Mode.None;
-    bool frozen, rewinding, leaving, uiClockHeld, aceHeld, settingsOpen, frozenBeforeSettings;
+    bool leaving, uiClockHeld, aceHeld, settingsOpen, skipAsked;
     int pinnedMoney = int.MinValue;
     TitleMenuUI ui;
     CinemachineBrain brain;
     CinemachineCamera cam;
     CafeViewMode view;
     Vector3 focus = new Vector3(0f, .6f, 9f);
-    float yaw, pitch, distance, fov, orbitSince;
     // 26 Oct 2026 (Start screen polish): a screen is hidden by a CanvasGroup at alpha 0 on its root, re-asserted late each
     // frame (DayIntro's way), not by canvas.enabled: HudCorners sets its canvas enabled again every LateUpdate (at order 0,
     // after this component's -150), so the corners showed over the diorama.
     sealed class HiddenScreen { public Canvas canvas; public CanvasGroup group; public bool mine; public float alphaBefore; }
     readonly List<HiddenScreen> hidden = new List<HiddenScreen>();
-    readonly List<GameObject> crowd = new List<GameObject>();
-    readonly List<RectTransform> steam = new List<RectTransform>();
-    Transform steamRoot;
 
-    /// <summary>The camera's turn round the café now (degrees; labs).</summary>
-    public float OrbitYaw => yaw;
+    // The pan's two ends (orbit numbers round a point: bearing, tilt, distance, lens, and the point looked at), and where it is.
+    struct Shot { public float yaw, pitch, distance, fov; public Vector3 at; }
+    Shot from, settle, now;
+    float panInto, swayFrom;
+
+    /// <summary>The camera's bearing now (degrees; labs).</summary>
+    public float OrbitYaw => now.yaw;
     /// <summary>The camera's pose now (labs).</summary>
     public Transform CameraTransform => cam != null ? cam.transform : null;
-    /// <summary>The diorama's tier row in use (labs, the report).</summary>
+    /// <summary>The franchise row the pan opened from (labs, the report).</summary>
     public int Tier { get; private set; }
-    /// <summary>The cold open's crowd: seated patrons, and the people standing in the queue (labs).</summary>
-    public int CrowdSeated { get; private set; }
-    public int CrowdQueued { get; private set; }
     public TitleMenuUI Menu => ui;
+    /// <summary>The café is laid and Ace turned to the room, the screen still black (labs time their forced stall by it).</summary>
+    public bool Laid { get; private set; }
     /// <summary>The screen is still held black, before the title fades in (labs; see the header).</summary>
     public bool HoldingBlack { get; private set; }
     /// <summary>Frames the title waited on black for steady frames, and whether it gave up waiting (labs).</summary>
@@ -245,10 +312,23 @@ public sealed class TitleScreen : MonoBehaviour
     public bool SteadyGaveUp { get; private set; }
     /// <summary>Real time (realtimeSinceStartup) the title began to fade in; -1 before (labs).</summary>
     public float ShownAt { get; private set; } = -1f;
-    /// <summary>The cold open's live rush: real time it began and froze (-1 before), and the frames it played (labs).</summary>
-    public float RushFrom { get; private set; } = -1f;
-    public float RushUntil { get; private set; } = -1f;
-    public int RushFrames { get; private set; }
+    /// <summary>The pan: real time it began and settled (-1 before), the frames it played, the frame shares it counted, its
+    /// height at its start, and whether a press cut it short (labs).</summary>
+    public float PanFrom { get; private set; } = -1f;
+    public float PanUntil { get; private set; } = -1f;
+    public int PanFrames { get; private set; }
+    public float PanCounted { get; private set; }
+    public float PanStartHeight { get; private set; }
+    public bool PanSkipped { get; private set; }
+    /// <summary>The pan is running (labs).</summary>
+    public bool Panning { get; private set; }
+    /// <summary>How far into the pan it is, seconds of frame shares (labs: a stalled frame moves it on a tenth at most).</summary>
+    public float PanInto => panInto;
+    /// <summary>The view has settled over the café and the logo and menu are up or coming (labs).</summary>
+    public bool Settled { get; private set; }
+    /// <summary>Where the pan settles: the camera's position and the point it looks at (labs: the player's overhead, wider).</summary>
+    public Vector3 SettlePosition { get; private set; }
+    public Vector3 SettleLookAt => settle.at;
     /// <summary>Where Ace was turned to face as the title began (the head of the queue); Vector3.zero if he wasn't (labs).</summary>
     public Vector3 FacedToward { get; private set; }
 
@@ -272,7 +352,7 @@ public sealed class TitleScreen : MonoBehaviour
     Mode Decide()
     {
         if (decided == Mode.None)
-            decided = SaveManager.Instance != null && SaveManager.Instance.HasSave ? Mode.Diorama : Mode.ColdOpen;
+            decided = SaveManager.Instance != null && SaveManager.Instance.HasSave ? Mode.Diorama : Mode.FirstStart;
         return decided;
     }
 
@@ -283,15 +363,16 @@ public sealed class TitleScreen : MonoBehaviour
         ui = TitleMenuUI.Create(transform);
         ui.Chosen += OnChosen;
         MakeCamera();
+        MakeMusic();   // silent until the picture comes up (BeginToShow); the café is hushed from the first frame (LateHider)
         // 26 Oct 2026 (Start screen polish): the other screens go under in this first frame, after every HUD has written its
         // own (LateHider runs at 1600, past DayIntro's 1500), and come up from black rather than popping in with the furniture.
         gameObject.AddComponent<LateHider>().owner = this;
-        // Playtest 1 Nov (N001): black, held, until the café is laid, the crowd placed and the frames steady (each face fades
-        // in itself, after UntilSteady), not a fade begun now that the editor's first slow frames would swallow.
+        // Playtest 1 Nov (N001): black, held, until the café is laid and the frames steady (Run fades in after UntilSteady), not a
+        // fade begun now that the editor's first slow frames would swallow.
         ui.HoldBlack();
         HoldingBlack = true;
-        Debug.Log($"[Start screen] Up: {(current == Mode.Diorama ? "the diorama (a save exists)" : "the cold open (no save yet)")}. Nothing is saved while it shows.");
-        StartCoroutine(current == Mode.Diorama ? Diorama() : ColdOpen());
+        Debug.Log($"[Start screen] Up: {(current == Mode.Diorama ? "a save exists (Continue)" : "the first start (no save yet)")}; the pan down to the café. Nothing is saved while it shows.");
+        StartCoroutine(Run());
     }
 
     // ------------------------------------------------------------------ holding the game still (all of it undone by the reload)
@@ -301,14 +382,9 @@ public sealed class TitleScreen : MonoBehaviour
         // The clock, before its first Update: no bell, no intro, no time passing (OnDisable clears its opening bell).
         DayClock clock = DayClock.Instance;
         if (clock != null) clock.enabled = false;
+        // No customer comes to the counter (the walk-in patrons still come and sit: the café is live, not paused).
         CustomerSpawner customers = FindAnyObjectByType<CustomerSpawner>();
         if (customers != null) customers.enabled = false;
-        if (current == Mode.ColdOpen)
-        {
-            // The cold open lays its own crowd at once; the spawner would walk more in from the street.
-            PatronSpawner patrons = FindAnyObjectByType<PatronSpawner>();
-            if (patrons != null) patrons.enabled = false;
-        }
         PlayerMovement.Hold(this);
         aceHeld = true;
         if (!UiClock.Held) { UiClock.Hold(); uiClockHeld = true; }
@@ -321,15 +397,17 @@ public sealed class TitleScreen : MonoBehaviour
     void Update()
     {
         if (!upNow) return;
+        StepMusic();
         if (pinnedMoney == int.MinValue && ShopEconomy.Instance != null) pinnedMoney = ShopEconomy.Instance.Money;   // 26 Oct 2026 (his Mac)
         // No money changes on the title (a patron's quiet income would move the till): pinned to what was loaded.
         if (pinnedMoney != int.MinValue && ShopEconomy.Instance != null && ShopEconomy.Instance.Money != pinnedMoney)
             ShopEconomy.Instance.SetMoney(pinnedMoney);
-        // Back from Settings (the pause phone gave the game back at time scale 1): the cold open freezes again.
+        // A press during the pan skips it (not the frame that showed it: the press that started the game can't also skip).
+        if (Panning && !skipAsked && Time.realtimeSinceStartup - PanFrom > .1f && AnyPress()) skipAsked = true;
+        // Back from Settings (the pause phone gave the game back): the UI clock's hold again, and the menu.
         if (settingsOpen && !PausePhone.Paused)
         {
             settingsOpen = false;
-            if (frozenBeforeSettings) Time.timeScale = 0f;
             // 26 Oct 2026 (Start screen polish): the phone's Resume released the UI clock's hold (UiClock is one hold for all):
             // held again, as it was before Settings.
             if (uiClockHeld) UiClock.Hold();
@@ -341,7 +419,6 @@ public sealed class TitleScreen : MonoBehaviour
     {
         if (!upNow) return;
         HideOtherScreens();   // early (-150) too: belt and braces, should the nested hider's order ever not apply
-        StepSteam();
     }
 
     /// <summary>Runs after every screen has written its own alpha for the frame (DayIntro hides at 1500; this at 1600):
@@ -350,7 +427,12 @@ public sealed class TitleScreen : MonoBehaviour
     sealed class LateHider : MonoBehaviour
     {
         public TitleScreen owner;
-        void LateUpdate() { if (owner != null && upNow) owner.HideOtherScreens(); }
+        void LateUpdate()
+        {
+            if (owner == null || !upNow) return;
+            owner.HideOtherScreens();
+            owner.Hush();   // playtest 6 Nov (M01): the café's sounds, muted after every script has started its own this frame
+        }
     }
 
     // Every screen-space canvas but the title's own (and the phone with its pad cursor, for Settings): a CanvasGroup on its
@@ -394,6 +476,82 @@ public sealed class TitleScreen : MonoBehaviour
         hidden.Clear();
     }
 
+    // ------------------------------------------------------------------ the title's own sound (playtest 6 Nov 2026, M01; see the header)
+
+    // Its own flat source under the title's object (it goes with the scene's reload), on the Music bus, silent until shown.
+    void MakeMusic()
+    {
+        AudioClip clip = music;
+        MusicFromScene = clip != null;
+#if UNITY_EDITOR
+        if (clip == null) clip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>(MusicPath);
+#endif
+        var go = new GameObject("Start screen music (while playing)") { hideFlags = PlaySessionLeftovers.RuntimeFlags };
+        go.transform.SetParent(transform, false);
+        musicSource = go.AddComponent<AudioSource>();
+        musicSource.playOnAwake = false;
+        musicSource.loop = true;
+        musicSource.spatialBlend = 0f;
+        musicSource.dopplerLevel = 0f;
+        musicSource.priority = 0;                 // never the voice that makes way
+        musicSource.bypassReverbZones = true;
+        musicSource.ignoreListenerPause = true;
+        musicSource.volume = 0f;
+        musicSource.clip = clip;
+        Sfx.Route(musicSource, SoundBus.Music);
+        musicFade = musicTarget = 0f;
+        // A note, not a warning: the start screen's lab fails on any warning, and it checks the music itself.
+        if (clip == null) Debug.Log($"[Start screen] No title music ({MusicPath} isn't in the project): the title is silent.");
+    }
+
+    void FadeMusic(float to, float seconds)
+    {
+        musicTarget = Mathf.Clamp01(to);
+        musicFadeSeconds = Mathf.Max(.05f, seconds);
+        if (musicTarget > 0f && musicSource != null && musicSource.clip != null && !musicSource.isPlaying) musicSource.Play();
+    }
+
+    // Up in frame shares (a stalled frame can't jump it, as the picture's fade-in), down in real time (in step with the dive and
+    // the cut to black, which keep their own real timing). The level goes as its square, a fade the ear hears as even; Settings'
+    // music volume is read every frame, so its slider moves the music live.
+    void StepMusic()
+    {
+        if (musicSource == null) return;
+        float step = musicTarget > musicFade ? FrameShare : Time.unscaledDeltaTime;
+        musicFade = Mathf.MoveTowards(musicFade, musicTarget, step / musicFadeSeconds);
+        musicSource.volume = MusicLevel * musicFade * musicFade * GameSettings.Music;
+    }
+
+    void StopMusic()
+    {
+        musicFade = musicTarget = 0f;
+        if (musicSource == null) return;
+        musicSource.volume = 0f;
+        musicSource.Stop();
+    }
+
+    // Every AudioSource but the title's music, muted while the title is up: a sound started this frame (a patron's door bell,
+    // the menu's tick) is muted before the audio thread ever plays it. One already muted by its owner is left as it is.
+    void Hush()
+    {
+        foreach (AudioSource source in FindObjectsByType<AudioSource>(FindObjectsInactive.Exclude))
+        {
+            if (source == null || source == musicSource || source.mute) continue;
+            source.mute = true;
+            hushed.Add(source);
+        }
+    }
+
+    /// <summary>Unmutes what the title muted: everything (a leave that keeps the scene), or only what outlives the scene's reload
+    /// (the scene's own sources stay muted and go with it, so nothing of the café sounds in the frame before the new scene is in).</summary>
+    public void GiveTheCafeItsSound(bool all)
+    {
+        Scene here = gameObject.scene;
+        foreach (AudioSource source in hushed)
+            if (source != null && (all || source.gameObject.scene != here)) source.mute = false;
+        hushed.Clear();
+    }
+
     // ------------------------------------------------------------------ the camera
 
     void MakeCamera()
@@ -416,137 +574,163 @@ public sealed class TitleScreen : MonoBehaviour
         lens.NearClipPlane = .1f;
         lens.FarClipPlane = 1500f;
         cam.Lens = lens;
-        yaw = view != null ? view.OverheadAngle.x : 0f;
+        PlanThePan();
+        Pose(from);
     }
 
-    void Pose(float atYaw, float atPitch, float atDistance, float atFov, Vector3 around)
+    // The pan's two ends, from the player's own overhead (CafeViewMode: its bearing, tilt and distance as the scene sets them, its
+    // lens) and the save's tier. The settle: that view, SettleWiden wider, looking at the café's middle. The start: the tier's
+    // StartFraming (high over the district), StartTurn degrees round, looking at a point on the front street east of the café
+    // (12 m along the bearing's right and 12 m toward the overhead's side: the street in front), so the look slides down the
+    // street to the café. Not further: the built district ends at the ring of towers (60-70 m out), and a frame 51 m either side
+    // of a point more than about 12 m off the café's middle would show the bare ground past them (26 Oct's measure).
+    void PlanThePan()
     {
+        Vector3 home = view != null ? view.OverheadHome : new Vector3(0f, 43f, 34f);
+        float lensFov = view != null && view.isometricCamera != null ? view.isometricCamera.Lens.FieldOfView : 44f;
+        settle = new Shot { yaw = home.x, pitch = Mathf.Clamp(home.y, 30f, 70f), distance = Mathf.Max(20f, home.z) * SettleWiden, fov = lensFov, at = focus };
+        Tier = TierFor(StarsNow);
+        Framing high = StartFraming(StarsNow);
+        Quaternion bearing = Quaternion.Euler(0f, settle.yaw, 0f);
+        Vector3 down = bearing * Vector3.forward, right = bearing * Vector3.right;
+        Vector3 street = focus + right * 12f - down * 12f;   // the front street, east of the café, on the overhead's side
+        street.y = 0f;
+        from = new Shot { yaw = settle.yaw + StartTurn, pitch = high.pitch, distance = high.distance, fov = high.fov, at = street };
+        now = from;
+        PanStartHeight = (from.at - Quaternion.Euler(from.pitch, from.yaw, 0f) * Vector3.forward * from.distance).y;
+    }
+
+    // A pose from its orbit numbers. 26 Oct 2026 (Start screen polish): the frame's middle sits a little left of what it looks at
+    // (a share of the half-width at this distance), so the café stands right of the menu's column whatever the bearing.
+    void Pose(Shot s)
+    {
+        now = s;
         if (cam == null) return;
-        Quaternion angle = Quaternion.Euler(atPitch, atYaw, 0f);
-        // 26 Oct 2026 (Start screen polish): the frame's middle sits a little left of the café (a share of the half-width at
-        // this distance), so the café stands right of the menu's column whatever the bearing.
-        float halfWidth = atDistance * Mathf.Tan(atFov * .5f * Mathf.Deg2Rad) * (16f / 9f);
-        around -= angle * Vector3.right * (halfWidth * SideShiftShare);
-        cam.transform.SetPositionAndRotation(around - angle * Vector3.forward * atDistance, angle);
+        Quaternion angle = Quaternion.Euler(s.pitch, s.yaw, 0f);
+        float halfWidth = s.distance * Mathf.Tan(s.fov * .5f * Mathf.Deg2Rad) * (16f / 9f);
+        Vector3 around = s.at - angle * Vector3.right * (halfWidth * SideShiftShare);
+        cam.transform.SetPositionAndRotation(around - angle * Vector3.forward * s.distance, angle);
         LensSettings lens = cam.Lens;
-        lens.FieldOfView = atFov;
+        lens.FieldOfView = s.fov;
         cam.Lens = lens;
         // The café's walls fade as they do for the overhead camera: the player's overhead turned to the same bearing (its own
         // limits clamp the pitch and the distance; only the side the walls are seen from matters).
-        if (view != null) view.OrbitTo(atYaw, atPitch, atDistance);
+        if (view != null) view.OrbitTo(s.yaw, s.pitch, s.distance);
     }
 
-    void PoseLookingAt(Vector3 at, Vector3 lookAt, float atFov)
+    // Where the pan is at t (0-1): each number on its own ease, so the descent reads as a drift, not a zoom. The distance and the
+    // tilt come down on a smooth in-out; the bearing turns a little later and settles last; the point looked at slides along the
+    // street to the café over the middle of the move.
+    static Shot Between(Shot a, Shot b, float t)
     {
-        if (cam == null) return;
-        Vector3 forward = lookAt - at;
-        if (forward.sqrMagnitude < 1e-6f) forward = cam.transform.forward;
-        cam.transform.SetPositionAndRotation(at, Quaternion.LookRotation(forward.normalized, Vector3.up));
-        LensSettings lens = cam.Lens;
-        lens.FieldOfView = atFov;
-        cam.Lens = lens;
+        float down = Mathf.SmoothStep(0f, 1f, t);
+        float turn = Ease(Mathf.Clamp01((t - .1f) / .9f));
+        float slide = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - .05f) / .8f));
+        return new Shot
+        {
+            yaw = Mathf.LerpAngle(a.yaw, b.yaw, turn),
+            pitch = Mathf.Lerp(a.pitch, b.pitch, down),
+            distance = Mathf.Lerp(a.distance, b.distance, down * (2f - down)),   // most of the height goes early (3/4 by halfway)
+            fov = Mathf.Lerp(a.fov, b.fov, down),
+            at = Vector3.Lerp(a.at, b.at, slide),
+        };
     }
 
-    // The orbit: one turn every 120 s, its speed eased in over the first 3 s (never a jerk), held while Settings is up.
-    void StepOrbit()
-    {
-        if (settingsOpen || PausePhone.Paused) return;
-        float into = Time.unscaledTime - orbitSince;
-        float speed = 360f / OrbitSecondsPerTurn * Mathf.SmoothStep(0f, 1f, into / 3f);
-        yaw = Mathf.Repeat(yaw + speed * Mathf.Min(Time.unscaledDeltaTime, .1f), 360f);
-        Pose(yaw, pitch, distance, fov, focus);
-    }
+    static float Ease(float t) => t * t * (3f - 2f * t);
 
-    // The café's door, from the patrons' way out (PatronSpawner's exit point), else the front of the café.
-    Vector3 DoorPoint()
-    {
-        PatronSpawner patrons = FindAnyObjectByType<PatronSpawner>();
-        FieldInfo exit = typeof(PatronSpawner).GetField("exitPoint", BindingFlags.Instance | BindingFlags.NonPublic);
-        Transform t = patrons != null && exit != null ? exit.GetValue(patrons) as Transform : null;
-        if (t != null) return t.position;
-        Rect inside = CafeDaylight.CafeInside;
-        return new Vector3(inside.center.x, 1f, inside.yMin);
-    }
+    // ------------------------------------------------------------------ the pan, then the logo and the menu
 
-    // ------------------------------------------------------------------ Seed 1: the diorama
-
-    IEnumerator Diorama()
+    IEnumerator Run()
     {
-        Tier = TierFor(StarsNow);
-        Framing f = FramingFor(StarsNow);
-        pitch = f.pitch; distance = f.distance; fov = f.fov;
-        orbitSince = Time.unscaledTime;
-        Pose(yaw, pitch, distance, fov, focus);
         yield return null;   // GameBootstrap (after this Start) lays the café's furniture first
         // The settled guests take their seats at once (as at the open); walk-in patrons come on the spawner's own clock.
         try { PatronSpawner.SeatOpeningGuestsNow(); }
         catch (Exception e) { Debug.LogWarning("[Start screen] The settled guests couldn't sit: " + e.Message); }
         FaceTheRoom();
-        // Playtest 1 Nov (N001): black until the frames are steady, then up from it; the orbit eases in from here.
+        Pose(from);
+        Laid = true;
+        // Playtest 1 Nov (N001): black until the frames are steady, then up from it as the pan begins.
         yield return UntilSteady();
-        BeginToShow(.8f);
-        orbitSince = Time.unscaledTime;
-        ui.Vignette(.22f);   // 26 Oct 2026 (Start screen polish): soft dark edges, as a title has; the menu's corner reads better
-        ui.ShowLogo(false);
-        ui.ShowMenu(true, ContinueLine());
+        BeginToShow(ShowFadeSeconds);
+        ui.Vignette(.18f);   // 26 Oct 2026 (Start screen polish): soft dark edges, as a title has
+        ui.ShowSkip(true);
+        Panning = true;
+        PanFrom = Time.realtimeSinceStartup;
+        PanFrames = 0;
+        panInto = 0f;
+        while (panInto < PanSeconds && upNow && !skipAsked)
+        {
+            Pose(Between(from, settle, Mathf.Clamp01(panInto / PanSeconds)));
+            yield return null;
+            panInto += FrameShare;   // the frame just shown, at most MaxFrameShare of it
+            PanFrames++;
+        }
+        PanCounted = panInto;
+        if (skipAsked && upNow)
+        {
+            // Skipped: from wherever it was to the settle, quickly (its own short ease, never a cut).
+            PanSkipped = true;
+            Shot was = now;
+            float into = 0f;
+            while (into < SkipSeconds && upNow)
+            {
+                into += FrameShare;
+                float e = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(into / SkipSeconds));
+                Pose(Mix(was, settle, e));
+                yield return null;
+            }
+        }
+        Pose(settle);
+        SettlePosition = cam != null ? cam.transform.position : Vector3.zero;
+        PanUntil = Time.realtimeSinceStartup;
+        Panning = false;
+        Settled = true;
+        ui.ShowSkip(false);
+        // The logo slams in like an order ticket, and the menu follows: Continue first when there is a save (its sub-line the
+        // day and the franchise's step), New Game first when there isn't.
+        ui.ShowLogo(true);
+        yield return Wait(MenuAfterLogo);
+        if (!upNow || leaving) yield break;
+        ui.ShowMenu(current == Mode.Diorama, current == Mode.Diorama ? ContinueLine() : null);
+        swayFrom = Time.unscaledTime;
         while (upNow && !leaving)
         {
-            StepOrbit();
+            StepSway();
             yield return null;
         }
     }
 
-    // ------------------------------------------------------------------ Seed 6: the cold open
-
-    IEnumerator ColdOpen()
+    static Shot Mix(Shot a, Shot b, float t) => new Shot
     {
-        // A livelier, lower 3/4 view than the diorama's: across the counter from the front corner, pushing in slowly (26 Oct
-        // 2026, Start screen polish: a touch lower and nearer than the first cut, so the queue and the steam read as people and
-        // weather, not as a map; the push-in eases, so the freeze lands on a camera that was still moving).
-        float startYaw = yaw + 28f;
-        Vector3 at = focus + Vector3.up * .4f;
-        Pose(startYaw, 31f, 22f, 42f, at);
-        yield return null;   // GameBootstrap (after this Start) lays today's full café first; then its seats are filled
-        FillTheCafe();
-        MakeSteam();
-        FaceTheRoom();
-        // Playtest 1 Nov (N001): black until the crowd is placed and the frames are steady; then the fade and the rush begin
-        // together, as before, each counting at most MaxFrameShare of a frame (FrameShare), so a stalled frame can't spend them.
-        yield return UntilSteady();
-        BeginToShow(.5f);
-        ui.Vignette(.12f);
-        RushFrom = Time.realtimeSinceStartup;
-        RushFrames = 0;
-        float into = 0f;
-        while (into < ColdOpenLiveSeconds && upNow)
-        {
-            float t = Mathf.Clamp01(into / ColdOpenLiveSeconds);
-            float e = Mathf.SmoothStep(0f, 1f, t);
-            Pose(startYaw + 6f * e, Mathf.Lerp(31f, 30f, e), Mathf.Lerp(22f, 19.5f, e), 42f, at);
-            yield return null;
-            into += FrameShare;   // the frame just shown, at most MaxFrameShare of it
-            RushFrames++;
-        }
-        RushUntil = Time.realtimeSinceStartup;
-        // The freeze: the rush holds mid-action and becomes the backdrop. The frame jolts a hair on the freeze (a 0.3 m drop
-        // back, settled in 120 ms) so the stop is felt, then the logo slams in and the menu follows.
-        Time.timeScale = 0f;
-        frozen = true;
-        yaw = startYaw + 6f;
-        ui.WarmGrade(true);
-        ui.Vignette(.34f);
-        Sfx.Play2D("cup.set", .7f);   // PLACEHOLDER: the rush stops dead; a cup set down hard, until a freeze sound is made
-        float jolt = 0f;
-        while (jolt < .12f)
-        {
-            jolt += FrameShare;
-            float k = 1f - Mathf.Clamp01(jolt / .12f);
-            Pose(yaw, 30f, 19.5f + .3f * k, 42f, at);
-            yield return null;
-        }
-        ui.ShowLogo(true);
-        yield return Wait(.34f);
-        ui.ShowMenu(false, null);
+        yaw = Mathf.LerpAngle(a.yaw, b.yaw, t), pitch = Mathf.Lerp(a.pitch, b.pitch, t), distance = Mathf.Lerp(a.distance, b.distance, t),
+        fov = Mathf.Lerp(a.fov, b.fov, t), at = Vector3.Lerp(a.at, b.at, t),
+    };
+
+    // Settled: a slow sway either side of the settle's bearing (eased in over 3 s), held while Settings is up. The street and the
+    // café's front stay in the picture (a full orbit spent half its turn looking at the café's back wall through faded walls).
+    void StepSway()
+    {
+        if (settingsOpen || PausePhone.Paused) { swayFrom += Time.unscaledDeltaTime; return; }
+        float t = Time.unscaledTime - swayFrom;
+        float swing = SwayDegrees * Mathf.Sin(t * 2f * Mathf.PI / SwayPeriod) * Mathf.SmoothStep(0f, 1f, t / 3f);
+        Shot s = settle;
+        s.yaw = settle.yaw + swing;
+        Pose(s);
+    }
+
+    // Any key, mouse button or pad button pressed this frame (the pan's skip).
+    static bool AnyPress()
+    {
+        Keyboard keys = Keyboard.current;
+        if (keys != null && keys.anyKey.wasPressedThisFrame) return true;
+        Mouse mouse = Mouse.current;
+        if (mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame)) return true;
+        Gamepad pad = Gamepad.current;
+        if (pad != null)
+            foreach (UnityEngine.InputSystem.Controls.ButtonControl b in new[] { pad.buttonSouth, pad.buttonEast, pad.buttonWest, pad.buttonNorth,
+                     pad.startButton, pad.selectButton, pad.leftShoulder, pad.rightShoulder, pad.dpad.up, pad.dpad.down, pad.dpad.left, pad.dpad.right })
+                if (b != null && b.wasPressedThisFrame) return true;
+        return false;
     }
 
     static IEnumerator Wait(float seconds)
@@ -583,6 +767,7 @@ public sealed class TitleScreen : MonoBehaviour
         HoldingBlack = false;
         ShownAt = Time.realtimeSinceStartup;
         if (ui != null) ui.FadeFromBlack(fadeSeconds);
+        FadeMusic(1f, MusicFadeInSeconds);   // playtest 6 Nov (M01): the music comes up with the picture, under the pan
         Debug.Log($"[Start screen] Shown after {BlackFrames} frame(s) on black" + (SteadyGaveUp ? " (the frames never came steadily: shown anyway)." : "."));
     }
 
@@ -613,9 +798,8 @@ public sealed class TitleScreen : MonoBehaviour
 
     // Playtest 1 Nov (N002): "Ace is not even looking at the customers. They're all just looking at him. And then Ace is looking
     // at the back." Nothing turned him: he kept the scene's pose at the back bar. He turns to the room while the screen is still
-    // black, at once: to the head of the queue (where the cold open's people stand, and where the room comes to him in the
-    // diorama too), the capsule and the body alike (NightCycle.Put's way; the body takes the capsule's turn whenever it is put
-    // on). The reload puts him back where the day starts.
+    // black, at once: to the head of the queue (where the room comes to him), the capsule and the body alike (NightCycle.Put's
+    // way; the body takes the capsule's turn whenever it is put on). The reload puts him back where the day starts.
     void FaceTheRoom()
     {
         PlayerMovement ace = FindAnyObjectByType<PlayerMovement>();
@@ -633,107 +817,15 @@ public sealed class TitleScreen : MonoBehaviour
         FacedToward = toward;
     }
 
-    // Most seats taken (seated at once, as the settled guests are), and a queue standing at the counter: patron bodies, never
-    // the day's customers (no story visitor, so never Grace).
-    void FillTheCafe()
+    // The café's door, from the patrons' way out (PatronSpawner's exit point), else the front of the café.
+    Vector3 DoorPoint()
     {
-        PatronSpawner spawner = FindAnyObjectByType<PatronSpawner>();
-        GameObject prefab = spawner != null ? spawner.PatronPrefab : null;
-        FieldInfo exitField = typeof(PatronSpawner).GetField("exitPoint", BindingFlags.Instance | BindingFlags.NonPublic);
-        Transform exit = spawner != null && exitField != null ? exitField.GetValue(spawner) as Transform : null;
-        if (prefab == null || exit == null) { Debug.LogWarning("[Start screen] No patron to fill the café with (PatronSpawner's prefab or exit missing)."); return; }
-
-        var seats = new List<TableSeat>();
-        if (CafeLayout.Instance != null) CafeLayout.Instance.SeatsOn(seats);
-        if (seats.Count == 0) seats.AddRange(FindObjectsByType<TableSeat>(FindObjectsInactive.Exclude));
-        var rng = new System.Random(26102026);   // the same rush every first start: he judges the frame by eye
-        int keepFree = Mathf.Max(1, seats.Count / 6);
-        int free = 0;
-        foreach (TableSeat seat in seats)
-        {
-            if (seat == null || !seat.isActiveAndEnabled || !seat.IsAvailable) continue;
-            if (free < keepFree && rng.NextDouble() < .2) { free++; continue; }
-            GameObject go = Instantiate(prefab, seat.StandPoint.position, seat.StandPoint.rotation);
-            go.name = "Start screen crowd - seated";
-            StripCustomer(go);
-            PatronBrain brain = go.GetComponent<PatronBrain>();
-            if (brain == null) { Destroy(go); continue; }
-            brain.StayUntil(.99f);   // the clock never runs here, so they never leave
-            try
-            {
-                if (brain.InitSeated(exit, seat, (float)rng.NextDouble())) { crowd.Add(go); CrowdSeated++; }
-                else Destroy(go);
-            }
-            catch (Exception e) { Destroy(go); Debug.LogWarning("[Start screen] A seat couldn't take a patron: " + e.Message); }
-        }
-
-        CounterQueue queue = FindAnyObjectByType<CounterQueue>();
-        int slots = queue != null ? Mathf.Min(queue.SlotCount, 4) : 0;
-        for (int i = 0; i < slots; i++)
-        {
-            Transform at = queue.SlotPoint(i);
-            if (at == null) continue;
-            GameObject go = Instantiate(prefab, at.position, at.rotation);
-            go.name = "Start screen crowd - in the queue";
-            StripCustomer(go);
-            // Standing, waiting their turn: no brain, no walking (their animator's resting pose).
-            foreach (Behaviour b in go.GetComponents<Behaviour>())
-                if (b is PatronBrain || b is NavMeshAgent || b is NpcJourney || b is NpcLocomotion || b is NpcSeating || b is PersonalSpace || b is NpcSocial)
-                    b.enabled = false;
-            crowd.Add(go);
-            CrowdQueued++;
-        }
-    }
-
-    static void StripCustomer(GameObject go)
-    {
-        CustomerBrain stray = go.GetComponent<CustomerBrain>();
-        if (stray != null) Destroy(stray);
-        CustomerInteractable talkable = go.GetComponent<CustomerInteractable>();
-        if (talkable != null) Destroy(talkable);
-    }
-
-    // The drinks machine steams: soft puffs rising off it (a world-space canvas, so it draws in any pipeline).
-    void MakeSteam()
-    {
-        BeverageStation station = FindAnyObjectByType<BeverageStation>();
-        if (station == null) return;
-        var go = new GameObject("Start screen steam (while playing)", typeof(RectTransform), typeof(Canvas));
-        go.transform.SetParent(transform, false);
-        go.transform.position = station.transform.position + Vector3.up * 1.45f;
-        var canvas = go.GetComponent<Canvas>();
-        canvas.renderMode = RenderMode.WorldSpace;
-        var rect = (RectTransform)go.transform;
-        rect.sizeDelta = new Vector2(100f, 100f);
-        rect.localScale = Vector3.one * .01f;
-        steamRoot = rect;
-        for (int i = 0; i < 6; i++)
-        {
-            var puff = new GameObject("Puff", typeof(RectTransform)).GetComponent<RectTransform>();
-            puff.SetParent(rect, false);
-            var image = puff.gameObject.AddComponent<UnityEngine.UI.Image>();
-            image.sprite = UiSkin.Circle;
-            image.color = new Color(1f, 1f, 1f, 0f);
-            image.raycastTarget = false;
-            steam.Add(puff);
-        }
-    }
-
-    void StepSteam()
-    {
-        if (steamRoot == null || Camera.main == null) return;
-        steamRoot.rotation = Quaternion.LookRotation(steamRoot.position - Camera.main.transform.position);
-        float now = Time.time;   // scaled: the steam freezes with the rush
-        for (int i = 0; i < steam.Count; i++)
-        {
-            float t = Mathf.Repeat(now * .55f + i / (float)steam.Count, 1f);
-            RectTransform puff = steam[i];
-            puff.anchoredPosition = new Vector2(Mathf.Sin((t + i) * 5f) * 10f, t * 70f);
-            float size = Mathf.Lerp(14f, 44f, t);
-            puff.sizeDelta = new Vector2(size, size);
-            var image = puff.GetComponent<UnityEngine.UI.Image>();
-            if (image != null) image.color = new Color(1f, 1f, 1f, .55f * Mathf.Sin(t * Mathf.PI));
-        }
+        PatronSpawner patrons = FindAnyObjectByType<PatronSpawner>();
+        FieldInfo exit = typeof(PatronSpawner).GetField("exitPoint", BindingFlags.Instance | BindingFlags.NonPublic);
+        Transform t = patrons != null && exit != null ? exit.GetValue(patrons) as Transform : null;
+        if (t != null) return t.position;
+        Rect inside = CafeDaylight.CafeInside;
+        return new Vector3(inside.center.x, 1f, inside.yMin);
     }
 
     // ------------------------------------------------------------------ the menu's choices
@@ -746,7 +838,7 @@ public sealed class TitleScreen : MonoBehaviour
             case TitleMenuUI.ContinueId: StartCoroutine(ContinueGame()); break;
             case TitleMenuUI.NewGameId:
                 if (current == Mode.Diorama) ui.ShowConfirm();
-                else StartCoroutine(RewindIntoDayOne());
+                else StartCoroutine(CutToDayOne());
                 break;
             case TitleMenuUI.StartNewId: StartCoroutine(NewCafeOverSave()); break;
             case TitleMenuUI.SettingsId: OpenSettings(); break;
@@ -769,6 +861,7 @@ public sealed class TitleScreen : MonoBehaviour
     // never stops dead at the door before it goes black; the menu slips away as the dive begins.
     IEnumerator DiveAndFade()
     {
+        FadeMusic(0f, DiveSeconds);   // playtest 6 Nov (M01): the music goes down with the dive, silent on the black
         ui.HideMenu();
         StartCoroutine(Dive());
         yield return Wait(Mathf.Max(0f, DiveSeconds - FadeSeconds));
@@ -803,6 +896,7 @@ public sealed class TitleScreen : MonoBehaviour
 
     // New Game over a save (confirmed on the card): the save is copied to backups first, the way Fresh game 1 keeps it, then put
     // aside so the next boot is a real new game (no file: the half-finished café, Day 1). If the copy fails, nothing changes.
+    // 7 Nov 2026 (D7 A): then the same short cut to black as the first start's New Game.
     IEnumerator NewCafeOverSave()
     {
         SaveManager save = SaveManager.Instance;
@@ -815,68 +909,39 @@ public sealed class TitleScreen : MonoBehaviour
             yield break;
         }
         if (!string.IsNullOrEmpty(kept)) Debug.Log($"[Start screen] New game: your café is kept at {kept}, byte for byte.");
-        leaving = true;
-        ui.Lock();
-        yield return DiveAndFade();
-        Leave();
-        Reload();
+        yield return CutToDayOne();
     }
 
-    // "Before it got like this.": the frozen rush rewinds (a UI fast-rewind), the crowd goes, black, and Day 1 begins.
-    IEnumerator RewindIntoDayOne()
+    // New Game (7 Nov 2026, D7 A; his N008 "I don't understand this 'before it got like this'"): no rewind card. A short cut to
+    // black, the music down with it, and the real new game: the morning's "Monday · Day 1" over the half-finished café.
+    IEnumerator CutToDayOne()
     {
         leaving = true;
-        rewinding = true;
         ui.Lock();
-        Sfx.Play2D("intro.grind");   // PLACEHOLDER: the grinder's 1.3 s whirr as the rewind's, until a rewind sound is made
-        StartCoroutine(ui.PlayRewind(RewindSeconds));
-        // The crowd goes, last in first out, over the rewind's first 70%; the camera pulls back a touch.
-        float into = 0f;
-        int gone = 0;
-        Vector3 fromPos = cam != null ? cam.transform.position : Vector3.zero;
-        while (into < RewindSeconds)
-        {
-            into += Time.unscaledDeltaTime;
-            float t = Mathf.Clamp01(into / RewindSeconds);
-            int shouldBeGone = Mathf.RoundToInt(Mathf.Clamp01(t / .7f) * crowd.Count);
-            while (gone < shouldBeGone && gone < crowd.Count)
-            {
-                GameObject body = crowd[crowd.Count - 1 - gone];
-                if (body != null) body.SetActive(false);
-                gone++;
-            }
-            if (cam != null)
-            {
-                Vector3 back = -cam.transform.forward * 3f * Mathf.SmoothStep(0f, 1f, t);
-                cam.transform.position = fromPos + back + (Vector3)(UnityEngine.Random.insideUnitCircle * .04f * (1f - t));
-            }
-            yield return null;
-        }
-        if (steamRoot != null) steamRoot.gameObject.SetActive(false);
-        yield return ui.FadeToBlack(FadeSeconds);
-        rewinding = false;
+        FadeMusic(0f, CutSeconds * .8f);   // playtest 6 Nov (M01): silent on the black before Day 1
+        ui.HideMenu();
+        yield return ui.FadeToBlack(CutSeconds);
         Leave();
         Reload();
     }
 
-    // Settings: the game's own (the phone's Settings app), over the title. Back puts it away and returns to the menu.
+    // Settings: the game's own (the phone's Settings app), over the title. Back puts it away and returns to the menu. 7 Nov 2026
+    // (his N005 at the title: "why can I quit from the settings?"): Settings alone, without the day's tiles and its Leaving card
+    // (RecapPhone.SettingsOnly); the title's own Quit is a row under Credits.
     void OpenSettings()
     {
         PausePhone phone = PausePhone.Instance;
         if (phone == null || phone.Phone == null) { ui.Refuse(); return; }
-        float scale = Time.timeScale;
-        frozenBeforeSettings = scale <= 0f;
-        // The phone stays in the pocket while something holds Ace or the game is frozen (PausePhone.Busy): let go for the call.
+        // The phone stays in the pocket while something holds Ace (PausePhone.Busy): let go for the call.
         PlayerMovement.Release(this);
-        if (frozenBeforeSettings) Time.timeScale = 1f;
         bool opened = phone.Open();
         PlayerMovement.Hold(this);
         if (!opened)
         {
-            Time.timeScale = scale;
             ui.Refuse();
             return;
         }
+        phone.Phone.SettingsOnly = true;
         phone.Phone.Open(RecapPhone.App.Settings);
         if (phone.Phone.CloseLabel != null) phone.Phone.CloseLabel.text = "Back";
         settingsOpen = true;
@@ -905,7 +970,12 @@ public sealed class TitleScreen : MonoBehaviour
         upNow = false;
         if (aceHeld) { PlayerMovement.Release(this); aceHeld = false; }
         if (uiClockHeld) { UiClock.Release(); uiClockHeld = false; }
+        if (PausePhone.Instance != null && PausePhone.Instance.Phone != null) PausePhone.Instance.Phone.SettingsOnly = false;
         RestoreScreens();
+        // Playtest 6 Nov (M01): the music stops (it has faded out on the black); the café's sources stay muted and go with the
+        // scene's reload, which every leave does (see GiveTheCafeItsSound for a leave that wouldn't).
+        StopMusic();
+        GiveTheCafeItsSound(false);
         Time.timeScale = 1f;
     }
 
@@ -976,6 +1046,14 @@ public sealed class TitleScreen : MonoBehaviour
         if (!labAsked || !CafeLab.Active || upNow) return false;
         passed = false;
         Reload();
+        return true;
+    }
+
+    /// <summary>The start screen's lab only: asks the pan to skip, as a press would (false when no pan is running).</summary>
+    public bool SkipForLab()
+    {
+        if (!labAsked || !Panning) return false;
+        skipAsked = true;
         return true;
     }
 #endif

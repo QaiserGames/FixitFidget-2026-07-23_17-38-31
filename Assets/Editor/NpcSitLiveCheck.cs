@@ -44,6 +44,12 @@ using Object = UnityEngine.Object;
 // x0.6) and 17 of 18 standing waiters were lost; every archetype now waits in a seat (Playtest 4 > Systems > 1). Two
 // lines check it: every customer whose job was taken prefers a seat, and nobody waited standing while a seat was free.
 // A bar stool counts as a seat (it drains at a seat's rate; they stand beside it).
+//
+// ROUND 5 (7 Nov 2026; his N125 of 1 Nov, 30:16: "Why is their hands going through the table?"; F1789, Grace rising from a bistro
+// table). Getting up from a chair at a table, the body now slides clear along its way out as it rises (NpcSeating's stand-up
+// slide) and a city body's hands are held on the top, never in it (PolygonNpcVisual). Every body getting up from a table is
+// watched: a wrist inside the top (within its edge, up to 10 cm under its surface) fails a city body; a CC0 body (the slide
+// alone) is listed. The slide each chair's stand-up took is noted.
 public static class NpcSitLiveCheck
 {
     private const string Menu = "Fixit Fidget/NPC/Sit 4 - Live sit check (Play Mode)";
@@ -82,6 +88,11 @@ public static class NpcSitLiveCheck
         public string sort = "";
         public int freeSeatsThen = -1;
         public readonly StringBuilder timeline = new();
+        // Round 5: getting up from a table: frames watched, frames with a wrist inside its top, the deepest, the body's kind,
+        // and the slide the stand-up took.
+        public int standFrames, handInside;
+        public float handDepth, slide = -1f;
+        public bool cityBody, atTable;
     }
 
     // The spot a customer claimed (CustomerBrain keeps it private): to tell a bar stool's standing wait from a seat.
@@ -280,6 +291,7 @@ public static class NpcSitLiveCheck
             Photograph(w, "sitting-down");
         }
         if (current == NpcSeating.Phase.Seated && !w.measured && now - w.seatedAt > 1f / CheckTimeScale && w.seat != null) Measure(w);
+        if (current == NpcSeating.Phase.StandingUp) WatchHands(w);
         if (current == NpcSeating.Phase.StandingUp && !standUpPhoto && now - w.phaseAt > .5f / CheckTimeScale && w.seat != null)
         {
             standUpPhoto = true;
@@ -554,6 +566,22 @@ public static class NpcSitLiveCheck
             float desync = stood.Max(w => w.worstDesync);
             Check(desync <= .2f, $"After standing, the visible body and navigation stay together (worst {desync:0.00} m apart)");
         }
+        // Round 5: the hands while getting up from a table.
+        var fromTables = watches.Where(w => w.atTable && w.standFrames > 0).ToList();
+        var cityRisers = fromTables.Where(w => w.cityBody).ToList();
+        if (cityRisers.Count > 0)
+        {
+            int inside = cityRisers.Sum(w => w.handInside);
+            Check(inside == 0, $"Getting up from a table, no hand goes through its top ({cityRisers.Count} city bodies watched; {inside} frame(s) with a wrist " +
+                               $"inside a top, deepest {cityRisers.Max(w => w.handDepth) * 100f:0} cm; {PolygonNpcVisual.HandsKeptOffTables} frame-hands held on a top)");
+        }
+        else report.AppendLine("NOTE  No city body got up from a table while the check ran: the hands weren't measured.");
+        var own = fromTables.Where(w => !w.cityBody).ToList();
+        if (own.Count > 0)
+            report.AppendLine($"NOTE  CC0 bodies getting up from a table (the slide only): {own.Count}, {own.Sum(w => w.handInside)} frame(s) with a wrist inside a top.");
+        var slides = fromTables.Where(w => w.slide >= 0f).Select(w => w.slide).OrderBy(x => x).ToList();
+        if (slides.Count > 0)
+            report.AppendLine($"NOTE  The stand-up's slide clear of the table: {slides[slides.Count / 2]:0.00} m at the median ({slides[0]:0.00}-{slides[slides.Count - 1]:0.00} m, {slides.Count} chairs).");
         Check(errors.Count == 0, errors.Count == 0 ? "No errors or exceptions in the Console during the check"
             : $"{errors.Count} error(s) in the Console during the check (listed below)");
         Check(overlaps.Count == 0, overlaps.Count == 0
@@ -597,6 +625,46 @@ public static class NpcSitLiveCheck
     }
 
     // ---------- helpers ----------
+
+    // Round 5: a frame of getting up from a table: is a wrist inside its top (within its edge, under its surface by up to 10 cm)?
+    private static void WatchHands(Watch w)
+    {
+        NpcSeating s = w.seating;
+        if (s == null || !s.HasTableTop) return;
+        w.atTable = true;
+        w.standFrames++;
+        w.slide = Mathf.Max(w.slide, s.StandSlide);
+        PolygonNpcVisual visual = s.GetComponent<PolygonNpcVisual>();
+        w.cityBody = visual != null && visual.VisualInstance != null;
+        Bounds top = s.TableOutline;
+        for (int side = 0; side < 2; side++)
+        {
+            Transform wrist = w.cityBody ? visual.CityHand(side == 0) : RigWrist(s.transform, side == 0);
+            if (wrist == null) continue;
+            Vector3 p = wrist.position;
+            if (p.x < top.min.x + .02f || p.x > top.max.x - .02f || p.z < top.min.z + .02f || p.z > top.max.z - .02f) continue;
+            float depth = s.TableSurface - p.y;
+            if (depth <= .005f || depth > .10f) continue;
+            if (w.handInside == 0) Note(w, $"a wrist {depth * 100f:0} cm into the top of {SeatName(w.seat)}'s table while getting up");
+            w.handInside++;
+            w.handDepth = Mathf.Max(w.handDepth, depth);
+        }
+    }
+
+    // The rig's own wrist (Wrist.L / Wrist.R), never the city look's copy.
+    private static Transform RigWrist(Transform root, bool left)
+    {
+        string name = left ? "Wrist.L" : "Wrist.R";
+        foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+        {
+            if (t.name != name) continue;
+            bool underLook = false;
+            for (Transform p = t.parent; p != null && p != root; p = p.parent)
+                if (p.name.StartsWith("City look", StringComparison.Ordinal)) { underLook = true; break; }
+            if (!underLook) return t;
+        }
+        return null;
+    }
 
     private static void Photograph(Watch w, string label)
     {

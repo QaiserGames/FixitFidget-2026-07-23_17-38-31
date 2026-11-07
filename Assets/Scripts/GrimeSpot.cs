@@ -34,6 +34,23 @@ using UnityEngine.Rendering;
 //
 // Scrub(float) is the old whole-spot hand (the labs, the Day 1 guide, the editor's checks): it takes amount/health of the dirt
 // off evenly, everywhere at once.
+//
+// THE BENCH'S DIRT (7 Nov 2026, Round 5 B2; his decision D12 A, approved 1 Nov, unlocked by his picks of 6 Nov):
+//   * A REAL PRINT. His M16 (6 Nov): "The fingerprint also doesn't look good. It looks fake." E3's #5 found why: each print was
+//     concentric ovals (sin(d * 42)), a target and not a print's loops, at 15-20 texels for 13 ridges (under 2 a ridge, so it
+//     aliased), a flat half-white at up to 50 % on a shiny surface: a sticker. Now each print is a real one (BT_Fingerprints:
+//     ridges grown along a loop's or a whorl's field, Tools/Blender/draw_bench_dirt.py), laid in its oval at its own turn and
+//     cropped by it as a fingertip touching at an angle is, its ridges 0.45 mm apart or more, on a mask of about 6.4 texels a
+//     millimetre for grease (96-192 a side; dust keeps its 64: "the look stays"), mipmapped so a print reads as a soft haze from
+//     the bench's 45 cm and its ridges show at the zoom; at 22 % at most, a warm grey, half as shiny (smoothness .42: grease
+//     scatters the light it catches); the smear drawn out in streaks; the patch's rim fades. How it comes off is unchanged: the
+//     same layout of prints (2-3, the same sizes and places on the patch), the same press pass and smear first, so the strokes a
+//     smudge takes (Bench 8's bars) don't move.
+//   * ITS PLACE, JOB BY JOB. DeviceDefinition.ApplyFault moves the spot, before it wakes, to a place drawn for the job on its
+//     own surface (PlaceAt: its middle's x and z; its height, turn and size stay; the place may name the part it lies on), and
+//     reseeds its dirt (Reseed: another blob, other prints). PlaceAuthored puts it back where the prefab had it.
+//   * OVER THE GRIME LAYER. Drawn after the device's coat of dust (DeviceGrime, one queue later), so a spot is the thicker dirt
+//     on top of it; any dirt coming off a spot, by any hand, starts the coat's sweep if no wipe has (DeviceGrime.Touched).
 // ---------------------------------------------------------------------------
 public class GrimeSpot : MonoBehaviour
 {
@@ -49,7 +66,23 @@ public class GrimeSpot : MonoBehaviour
     [Tooltip("0: drawn from the object's name, so a spot looks the same every time the device is spawned.")]
     [SerializeField] private int seed = 0;
 
-    const int Texels = 64;
+    /// <summary>Dust's mask, a side (the look he liked, playtest 5).</summary>
+    public const int DirtTexels = 64;
+    /// <summary>Grease's mask (7 Nov 2026): about this many texels a millimetre of the patch, so a print's ridges (0.45 mm or
+    /// more apart) get 2.9 texels or more; between these sides.</summary>
+    public const float SmudgeTexelsPerMm = 6.4f;
+    public const int SmudgeTexelsMin = 96, SmudgeTexelsMax = 192;
+    /// <summary>A print's ridges never closer than this (metres): a small print is the crop of a bigger one, not a shrunk one.</summary>
+    public const float MinRidgeMetres = .00045f;
+    /// <summary>A print's grease at its thickest (the mask's alpha): an oily haze, not a sticker (E3 #5: "about 0.2 alpha"; at
+    /// 0.3 the review render's prints read as an ink stamp on the phone's dark glass).</summary>
+    public const float PrintAlpha = .22f;
+    /// <summary>Grease's colour (sRGB): a warm grey, seen mostly where the glass catches the light.</summary>
+    static readonly Color Grease = new Color(.80f, .79f, .76f);
+    /// <summary>The prints' file in Resources (Tools/Blender/draw_bench_dirt.py writes it).</summary>
+    public const string PrintsResource = "Bench/BT_Fingerprints";
+    /// <summary>The render queue: the device's coat of dust is drawn at Transparent + 1 (DeviceGrime), the spots just after it.</summary>
+    public const int Queue = (int)RenderQueue.Transparent + 2;
     const float Lift = .0003f;   // the patch sits this far off the surface, so it never fights the surface for the pixel
     /// <summary>Seconds after a smudge comes clean that its gleam sweeps: none now (T14: the gleam and its chime on the frame the
     /// spot is done; the cloth goes home by itself, so nothing covers it).</summary>
@@ -121,12 +154,22 @@ public class GrimeSpot : MonoBehaviour
     public Vector3 Centre => awoke ? transform.TransformPoint(new Vector3(0f, surfaceY, 0f)) : transform.position;
 
     Texture2D mask;
+    int texels = DirtTexels;      // this spot's mask, a side
     Color32[] pixels;
     float[] alpha, start, smear;   // the mask, as floats (the texture is its upload), as it was painted, and how smeared (grease)
     float total, cleared;          // dirt there was, dirt gone
     bool done, dirty, awoke;
     Material material;
     Mesh patch;
+    JobBase owner;
+    // Where the prefab put it (its parent's frame) and the seed it gave its dirt, kept the first time a job's draw asks.
+    Vector3 authoredLocal;
+    bool authoredKnown, seedKnown;
+    int authoredSeed;
+    /// <summary>The place a job's draw gave it (null: where the prefab put it).</summary>
+    public SpotPlace Place { get; private set; }
+    /// <summary>The side of its mask, in texels (labs: grease is finer than dust).</summary>
+    public int MaskTexels => texels;
     float surfaceY, facing;       // in the object's unit space: where the patch lies, and which way it faces (+1 local up, -1 local down)
     float lastPuffAt, lastReportedProgress;
     Vector3 lastWorld;
@@ -140,11 +183,63 @@ public class GrimeSpot : MonoBehaviour
     {
         if (awoke) return;
         awoke = true;
+        owner = GetComponentInParent<JobBase>();
         LayThePatch();
         Paint();
+        // A device with dirt on it looks dirty all over until the first wipe (D12 A): its coat of dust, made once per device.
+        if (Application.isPlaying && owner != null) DeviceGrime.Ensure(owner);
     }
 
     private void OnEnable() { if (!awoke) Awake(); }
+
+    // ---------- its place, job by job (D12 A, 7 Nov 2026; DeviceDefinition.ApplyFault) ----------
+
+    /// <summary>Where the prefab put it, in its parent's frame (kept the first time anything asks or moves it).</summary>
+    public Vector3 AuthoredLocal
+    {
+        get
+        {
+            if (!authoredKnown) { authoredLocal = transform.localPosition; authoredKnown = true; }
+            return authoredLocal;
+        }
+    }
+
+    /// <summary>Back where the prefab put it, under its own name.</summary>
+    public void PlaceAuthored()
+    {
+        Vector3 home = AuthoredLocal;
+        if (transform.localPosition != home) transform.localPosition = home;
+        Place = null;
+        partName = null;
+    }
+
+    /// <summary>
+    /// To <paramref name="place"/> on its surface: its middle to the place's x and z in its parent's frame, its height, turn and
+    /// size its own (so it stays on the surface it was authored on); dirt takes the place's part name if it has one (grease keeps
+    /// its own: it is on the glass). Before it wakes, so its patch, its collider and its mask are made there.
+    /// </summary>
+    public void PlaceAt(SpotPlace place)
+    {
+        if (place == null) { PlaceAuthored(); return; }
+        Vector3 home = AuthoredLocal;
+        transform.localPosition = new Vector3(place.at.x, home.y, place.at.y);
+        Place = place;
+        partName = kind == Kind.Dirt && !string.IsNullOrEmpty(place.part) ? place.part : null;
+    }
+
+    /// <summary>Its dirt drawn again from <paramref name="newSeed"/> (0: the prefab's own, as it always was): another blob, other
+    /// prints. Only while none has come off; a spot already awake is repainted at once.</summary>
+    public void Reseed(int newSeed)
+    {
+        if (!seedKnown) { authoredSeed = seed; seedKnown = true; }
+        int target = newSeed == 0 ? authoredSeed : newSeed;
+        if (seed == target || cleared > 0f || done) return;
+        seed = target;
+        if (!awoke) return;
+        Remove(mask);
+        mask = null;
+        Paint();
+    }
 
     // ---------- the patch: a disc on the surface, facing out, the size the prefab gave the spot ----------
 
@@ -260,9 +355,12 @@ public class GrimeSpot : MonoBehaviour
         m.DisableKeyword("_ALPHAPREMULTIPLY_ON");
         m.SetShaderPassEnabled("DepthOnly", false);
         m.SetShaderPassEnabled("SHADOWCASTER", false);
-        m.renderQueue = (int)RenderQueue.Transparent;
+        // 7 Nov 2026 (D12 A): just after the device's coat of dust (DeviceGrime, Transparent + 1), so a spot lies on top of it.
+        m.renderQueue = Queue;
         m.SetColor("_BaseColor", Color.white);
-        m.SetFloat("_Smoothness", kind == Kind.Smudge ? .82f : .05f);
+        // 7 Nov 2026 (his M16, "it looks fake"; E3 #5): grease is a rough film on smooth glass, scattering the light it catches,
+        // not a second mirror on it (0.82 drew the print as a shiny sticker).
+        m.SetFloat("_Smoothness", kind == Kind.Smudge ? .42f : .05f);
         m.SetFloat("_Metallic", 0f);
         return m;
     }
@@ -271,12 +369,17 @@ public class GrimeSpot : MonoBehaviour
 
     void Paint()
     {
-        mask = new Texture2D(Texels, Texels, TextureFormat.RGBA32, false)
+        // Grease is finer than dust (7 Nov 2026): a print's ridges need about 6.4 texels a millimetre; mipmapped, so from the
+        // bench's distance they melt into the haze a real print is, and show at the zoom. Dust keeps its 64 and no mips.
+        bool grease = kind == Kind.Smudge;
+        texels = grease ? SmudgeTexels(PatchMillimetres) : DirtTexels;
+        mask = new Texture2D(texels, texels, TextureFormat.RGBA32, grease)
         {
-            name = name + " (mask)", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave
+            name = name + " (mask)", wrapMode = TextureWrapMode.Clamp, filterMode = grease ? FilterMode.Trilinear : FilterMode.Bilinear,
+            hideFlags = HideFlags.HideAndDontSave
         };
-        pixels = new Color32[Texels * Texels];
-        alpha = new float[Texels * Texels];
+        pixels = new Color32[texels * texels];
+        alpha = new float[texels * texels];
         var rng = new System.Random(seed != 0 ? seed : name.GetHashCode());
         if (kind == Kind.Smudge) PaintSmudge(rng); else PaintDirt(rng);
         // the faintest texels (the blob's feathered edge, under 5%) don't count: they can't be seen, so they must never be
@@ -291,16 +394,23 @@ public class GrimeSpot : MonoBehaviour
         if (material != null) material.SetTexture("_BaseMap", mask);
     }
 
+    /// <summary>The patch's width in millimetres (the mean of its two sides).</summary>
+    float PatchMillimetres => 500f * (Mathf.Abs(transform.lossyScale.x) + Mathf.Abs(transform.lossyScale.z));
+
+    /// <summary>Grease's mask side for a patch this wide: SmudgeTexelsPerMm, a multiple of 8, within 96..192.</summary>
+    public static int SmudgeTexels(float patchMillimetres)
+        => Mathf.Clamp(Mathf.CeilToInt(Mathf.Max(0f, patchMillimetres) * SmudgeTexelsPerMm / 8f) * 8, SmudgeTexelsMin, SmudgeTexelsMax);
+
     // Dust: a blob with an irregular edge, thicker and darker in its middle, with grain and a scatter of flecks.
     void PaintDirt(System.Random rng)
     {
         float p1 = Rnd(rng) * 6.28f, p2 = Rnd(rng) * 6.28f, p3 = Rnd(rng) * 6.28f;
         float ox = Rnd(rng) * 100f, oy = Rnd(rng) * 100f, ox2 = Rnd(rng) * 100f, oy2 = Rnd(rng) * 100f;
         Color thin = new Color(.50f, .45f, .38f), thick = new Color(.30f, .26f, .21f);
-        for (int y = 0; y < Texels; y++)
-            for (int x = 0; x < Texels; x++)
+        for (int y = 0; y < texels; y++)
+            for (int x = 0; x < texels; x++)
             {
-                float u = (x + .5f) / Texels - .5f, v = (y + .5f) / Texels - .5f;
+                float u = (x + .5f) / texels - .5f, v = (y + .5f) / texels - .5f;
                 float r = Mathf.Sqrt(u * u + v * v), t = Mathf.Atan2(v, u);
                 float edge = .44f + .035f * Mathf.Sin(2f * t + p1) + .03f * Mathf.Sin(3f * t + p2) + .02f * Mathf.Sin(5f * t + p3);
                 float inside = Smooth(edge, edge - .14f, r);                      // 1 well inside, 0 at the edge
@@ -321,53 +431,116 @@ public class GrimeSpot : MonoBehaviour
         }
     }
 
-    // Grease: two or three fingerprints (ovals with their ridges) and a smear, pale, catching the light.
+    // Grease (7 Nov 2026; his M16: "The fingerprint also doesn't look good. It looks fake."): two or three real prints and a
+    // smear, a warm haze that shows where the glass catches the light. The LAYOUT is the one the strokes were calibrated on (the
+    // same count, ovals, sizes and places on the patch, the same smear): only what is inside each oval changed, from rings to a
+    // print's ridges (BT_Fingerprints), and how thick it lies (22 % at most, about half of that on average).
     void PaintSmudge(System.Random rng)
     {
-        Color grease = new Color(.87f, .89f, .91f);
+        float patchMm = Mathf.Max(1f, PatchMillimetres);
         int prints = 2 + (Rnd(rng) < .5f ? 1 : 0);
         for (int i = 0; i < prints; i++)
         {
             float cx = (Rnd(rng) - .5f) * .5f, cy = (Rnd(rng) - .5f) * .5f;
-            float rot = Rnd(rng) * Mathf.PI, ridge = Rnd(rng) * 6.28f;
+            float rot = Rnd(rng) * Mathf.PI, flip = Rnd(rng) < .5f ? -1f : 1f;
             float ra = .13f + Rnd(rng) * .05f, rb = ra * (1.25f + Rnd(rng) * .25f);
+            int which = rng.Next(PrintCount);
+            // The print's square laid over its oval: the atlas print fills an oval 0.45 of its square tall, so the square spans
+            // rb / 0.45 of the patch, but never so little that its ridges close under MinRidgeMetres (a small print is a crop of a
+            // bigger one, as a fingertip touching at an angle leaves, never a shrunk one).
+            float span = Mathf.Max(rb / .45f, MinRidgeMetres * 1000f / PrintRidgeShare / patchMm);
             float cs = Mathf.Cos(rot), sn = Mathf.Sin(rot);
-            for (int y = 0; y < Texels; y++)
-                for (int x = 0; x < Texels; x++)
+            for (int y = 0; y < texels; y++)
+                for (int x = 0; x < texels; x++)
                 {
-                    float u = (x + .5f) / Texels - .5f - cx, v = (y + .5f) / Texels - .5f - cy;
-                    float ex = (u * cs + v * sn) / ra, ey = (-u * sn + v * cs) / rb;
+                    float u = (x + .5f) / texels - .5f - cx, v = (y + .5f) / texels - .5f - cy;
+                    float tu = u * cs + v * sn, tv = -u * sn + v * cs;
+                    float ex = tu / ra, ey = tv / rb;
                     float d = Mathf.Sqrt(ex * ex + ey * ey);
                     if (d > 1.05f) continue;
                     float inside = Smooth(1.02f, .82f, d);
-                    float ridges = .55f + .45f * Mathf.Sin(d * 42f + ridge);       // the print's lines
-                    float a = inside * ridges * .5f;
-                    Add(x, y, grease, a);
+                    float g = PrintAt(which, .5f + flip * tu / span, .5f + tv / span);
+                    float a = inside * g * PrintAlpha;
+                    if (a > .002f) Add(x, y, Grease, a);
                 }
         }
-        // the smear: a thick bent stroke across
+        // the smear: a thick bent stroke across, its grease drawn out in streaks along it (a finger dragged over the glass)
         float sx0 = -.38f + Rnd(rng) * .1f, sy0 = (Rnd(rng) - .5f) * .4f, sx1 = .36f - Rnd(rng) * .1f, sy1 = (Rnd(rng) - .5f) * .4f, sag = (Rnd(rng) - .5f) * .3f;
-        for (int y = 0; y < Texels; y++)
-            for (int x = 0; x < Texels; x++)
+        float streakPhase = Rnd(rng) * 100f;
+        for (int y = 0; y < texels; y++)
+            for (int x = 0; x < texels; x++)
             {
-                float u = (x + .5f) / Texels - .5f, v = (y + .5f) / Texels - .5f;
+                float u = (x + .5f) / texels - .5f, v = (y + .5f) / texels - .5f;
                 float k = Mathf.Clamp01((u - sx0) / Mathf.Max(1e-4f, sx1 - sx0));
                 float cy = Mathf.Lerp(sy0, sy1, k) + sag * 4f * k * (1f - k);
                 float d = Mathf.Abs(v - cy);
                 float along = Smooth(0f, .08f, k) * Smooth(1f, .92f, k);
-                float a = Smooth(.075f, .03f, d) * along * .34f;
-                if (a > .003f) Add(x, y, grease, a);
+                float streak = .30f + .70f * Mathf.PerlinNoise(50f + streakPhase + (v - cy) * patchMm * 1.6f, 50f + k * 1.5f);
+                float a = Smooth(.075f, .03f, d) * along * .16f * streak;
+                if (a > .003f) Add(x, y, Grease, a);
             }
+        // the rim: grease fades toward the patch's edge, never stopping at a ruled circle
+        for (int y = 0; y < texels; y++)
+            for (int x = 0; x < texels; x++)
+            {
+                float u = (x + .5f) / texels - .5f, v = (y + .5f) / texels - .5f;
+                alpha[y * texels + x] *= Smooth(.5f, .42f, Mathf.Sqrt(u * u + v * v));
+            }
+    }
+
+    // ---------- the prints (BT_Fingerprints, drawn by Tools/Blender/draw_bench_dirt.py) ----------
+
+    static byte[] printBytes;
+    static int printSide, printCount;
+    static bool printsLooked;
+    /// <summary>The prints' ridges are this share of a print's square apart (9.5 of its 256 texels).</summary>
+    const float PrintRidgeShare = 9.5f / 256f;
+
+    /// <summary>How many prints the file holds (1 with no file: the haze stands in).</summary>
+    static int PrintCount { get { LoadPrints(); return Mathf.Max(1, printCount); } }
+
+    /// <summary>The prints are loaded (labs: a print is a real print, not the haze that stands in without the file).</summary>
+    public static bool PrintsLoaded { get { LoadPrints(); return printBytes != null; } }
+
+    static void LoadPrints()
+    {
+        if (printsLooked) return;
+        printsLooked = true;
+        var file = Resources.Load<TextAsset>(PrintsResource);
+        byte[] b = file != null ? file.bytes : null;
+        // "FPR1", then width, height and count as little-endian uint16, then count x width x height bytes, rows bottom to top
+        if (b == null || b.Length < 10 || b[0] != 'F' || b[1] != 'P' || b[2] != 'R' || b[3] != '1') return;
+        int w = b[4] | b[5] << 8, h = b[6] | b[7] << 8, n = b[8] | b[9] << 8;
+        if (w <= 1 || w != h || n <= 0 || b.Length < 10 + w * h * n) return;
+        printSide = w;
+        printCount = n;
+        printBytes = b;
+    }
+
+    /// <summary>The grease of print <paramref name="which"/> at (u, v) in its square (0..1, bilinear); 0 outside it. With no file,
+    /// a soft haze of noise (never rings).</summary>
+    static float PrintAt(int which, float u, float v)
+    {
+        if (u <= 0f || v <= 0f || u >= 1f || v >= 1f) return 0f;
+        if (printBytes == null) return .35f + .3f * Mathf.PerlinNoise(u * 9f + which * 17f, v * 9f);
+        float fx = u * printSide - .5f, fy = v * printSide - .5f;
+        int x0 = Mathf.Clamp(Mathf.FloorToInt(fx), 0, printSide - 1), y0 = Mathf.Clamp(Mathf.FloorToInt(fy), 0, printSide - 1);
+        int x1 = Mathf.Min(x0 + 1, printSide - 1), y1 = Mathf.Min(y0 + 1, printSide - 1);
+        float tx = Mathf.Clamp01(fx - x0), ty = Mathf.Clamp01(fy - y0);
+        int baseAt = 10 + Mathf.Clamp(which, 0, printCount - 1) * printSide * printSide;
+        float a = printBytes[baseAt + y0 * printSide + x0], b = printBytes[baseAt + y0 * printSide + x1];
+        float c = printBytes[baseAt + y1 * printSide + x0], d = printBytes[baseAt + y1 * printSide + x1];
+        return Mathf.Lerp(Mathf.Lerp(a, b, tx), Mathf.Lerp(c, d, tx), ty) / 255f;
     }
 
     void Blot(float cx, float cy, float r, Color c, float strength)
     {
-        int x0 = Mathf.Max(0, (int)((cx - r + .5f) * Texels) - 1), x1 = Mathf.Min(Texels - 1, (int)((cx + r + .5f) * Texels) + 1);
-        int y0 = Mathf.Max(0, (int)((cy - r + .5f) * Texels) - 1), y1 = Mathf.Min(Texels - 1, (int)((cy + r + .5f) * Texels) + 1);
+        int x0 = Mathf.Max(0, (int)((cx - r + .5f) * texels) - 1), x1 = Mathf.Min(texels - 1, (int)((cx + r + .5f) * texels) + 1);
+        int y0 = Mathf.Max(0, (int)((cy - r + .5f) * texels) - 1), y1 = Mathf.Min(texels - 1, (int)((cy + r + .5f) * texels) + 1);
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
             {
-                float u = (x + .5f) / Texels - .5f - cx, v = (y + .5f) / Texels - .5f - cy;
+                float u = (x + .5f) / texels - .5f - cx, v = (y + .5f) / texels - .5f - cy;
                 float d = Mathf.Sqrt(u * u + v * v);
                 float a = Smooth(r, r * .4f, d) * strength;
                 if (a > .003f) Add(x, y, c, a);
@@ -376,14 +549,14 @@ public class GrimeSpot : MonoBehaviour
 
     void Set(int x, int y, Color c, float a)
     {
-        int i = y * Texels + x;
+        int i = y * texels + x;
         alpha[i] = Mathf.Clamp01(a);
         pixels[i] = new Color32((byte)(c.r * 255f), (byte)(c.g * 255f), (byte)(c.b * 255f), 255);
     }
 
     void Add(int x, int y, Color c, float a)
     {
-        int i = y * Texels + x;
+        int i = y * texels + x;
         float before = alpha[i];
         float after = Mathf.Clamp01(before + a * (1f - before));
         if (after <= 0f) return;
@@ -412,7 +585,7 @@ public class GrimeSpot : MonoBehaviour
             pixels[i].a = (byte)(a * 255f);
         }
         mask.SetPixels32(pixels);
-        mask.Apply(false, false);
+        mask.Apply(mask.mipmapCount > 1, false);   // grease's mipmaps follow its mask (7 Nov 2026)
         dirty = false;
     }
 
@@ -509,6 +682,8 @@ public class GrimeSpot : MonoBehaviour
             Strokes++;
             LastTouch = contact;
             LastCameOffAt = Time.time;
+            // D12 A (7 Nov 2026): dirt off a spot is a wipe of the device too; its coat goes, if no wipe has taken it yet.
+            if (Application.isPlaying && owner != null) DeviceGrime.Touched(owner, contact);
             float now = Time.time;
             // Dust puffs where the brush lifts some, with its grains (grime.scrub: "dirt is coming off here"). The cloth's own
             // sound is its rub loop now (BenchFeel); cloth.wipe a frame is retired (Audio §7.3).
@@ -589,22 +764,24 @@ public class GrimeSpot : MonoBehaviour
         Vector2 dir = ab / Mathf.Max(1e-7f, length);
         float minX = Mathf.Min(a.x, b.x) - radius, maxX = Mathf.Max(a.x, b.x) + radius;
         float minZ = Mathf.Min(a.y, b.y) - radius, maxZ = Mathf.Max(a.y, b.y) + radius;
-        int x0 = Mathf.Max(0, Mathf.FloorToInt((minX / sx + .5f) * Texels)), x1 = Mathf.Min(Texels - 1, Mathf.CeilToInt((maxX / sx + .5f) * Texels));
-        int y0 = Mathf.Max(0, Mathf.FloorToInt((minZ / sz + .5f) * Texels)), y1 = Mathf.Min(Texels - 1, Mathf.CeilToInt((maxZ / sz + .5f) * Texels));
+        int x0 = Mathf.Max(0, Mathf.FloorToInt((minX / sx + .5f) * texels)), x1 = Mathf.Min(texels - 1, Mathf.CeilToInt((maxX / sx + .5f) * texels));
+        int y0 = Mathf.Max(0, Mathf.FloorToInt((minZ / sz + .5f) * texels)), y1 = Mathf.Min(texels - 1, Mathf.CeilToInt((maxZ / sz + .5f) * texels));
         if (x0 > x1 || y0 > y1) return 0f;
-        // The smear's blur pulls from one texel back along the stroke's main direction.
-        int bx = Mathf.Abs(dir.x) >= Mathf.Abs(dir.y) ? (dir.x > 0f ? -1 : 1) : 0;
-        int by = bx == 0 ? (dir.y > 0f ? -1 : 1) : 0;
+        // The smear's blur pulls from a sixty-fourth of the patch back along the stroke's main direction (one texel of the 64 it
+        // was tuned on; grease's finer mask steps as many of its own, 7 Nov 2026, so the smear draws out as far as it did).
+        int step = Mathf.Max(1, Mathf.RoundToInt(texels / (float)DirtTexels));
+        int bx = Mathf.Abs(dir.x) >= Mathf.Abs(dir.y) ? (dir.x > 0f ? -step : step) : 0;
+        int by = bx == 0 ? (dir.y > 0f ? -step : step) : 0;
         bool greasy = kind == Kind.Smudge;
         float removed = 0f;
         for (int y = y0; y <= y1; y++)
         {
-            float pz = ((y + .5f) / Texels - .5f) * sz;
+            float pz = ((y + .5f) / texels - .5f) * sz;
             for (int x = x0; x <= x1; x++)
             {
-                int i = y * Texels + x;
+                int i = y * texels + x;
                 if (start[i] <= 0f) continue;
-                float px = ((x + .5f) / Texels - .5f) * sx;
+                float px = ((x + .5f) / texels - .5f) * sx;
                 float rx = px - a.x, rz = pz - a.y;
                 float along = rx * dir.x + rz * dir.y;
                 float d = Mathf.Abs(rx * dir.y - rz * dir.x);
@@ -642,8 +819,8 @@ public class GrimeSpot : MonoBehaviour
         // "one leftover smudge is a flat white cloud with a fuzzy edge. It looks like a sticker, while the rest of the dirt looks
         // real." White at the same opacity reads as paint on the dark glass; a warm grey-brown at it reads as grease you see through.
         pixels[i] = new Color32((byte)Mathf.Lerp(p.r, HazeR, k), (byte)Mathf.Lerp(p.g, HazeG, k), (byte)Mathf.Lerp(p.b, HazeB, k), 255);
-        if (bx < 0 || bx >= Texels || by < 0 || by >= Texels) return;
-        int j = by * Texels + bx;
+        if (bx < 0 || bx >= texels || by < 0 || by >= texels) return;
+        int j = by * texels + bx;
         if (start[j] <= 0f) return;
         float flow = .4f * Mathf.Clamp01(BenchRules.SmearGain * amount) * (alpha[j] - alpha[i]) * .5f;
         alpha[i] += flow;
@@ -750,13 +927,13 @@ public class GrimeSpot : MonoBehaviour
         {
             if (alpha == null || done) return Centre;
             float sx = 0f, sz = 0f, w = 0f;
-            for (int y = 0; y < Texels; y++)
-                for (int x = 0; x < Texels; x++)
+            for (int y = 0; y < texels; y++)
+                for (int x = 0; x < texels; x++)
                 {
-                    float a = alpha[y * Texels + x];
+                    float a = alpha[y * texels + x];
                     if (a <= .02f) continue;
-                    sx += ((x + .5f) / Texels - .5f) * a;
-                    sz += ((y + .5f) / Texels - .5f) * a;
+                    sx += ((x + .5f) / texels - .5f) * a;
+                    sz += ((y + .5f) / texels - .5f) * a;
                     w += a;
                 }
             return w > 0f ? transform.TransformPoint(new Vector3(sx / w, surfaceY, sz / w)) : Centre;
@@ -767,18 +944,19 @@ public class GrimeSpot : MonoBehaviour
     public string Remaining()
     {
         if (alpha == null) return "unpainted";
-        int n = 0, x0 = Texels, x1 = -1, y0 = Texels, y1 = -1;
+        int n = 0, x0 = texels, x1 = -1, y0 = texels, y1 = -1;
         float left = 0f;
-        for (int y = 0; y < Texels; y++)
-            for (int x = 0; x < Texels; x++)
+        for (int y = 0; y < texels; y++)
+            for (int x = 0; x < texels; x++)
             {
-                float a = alpha[y * Texels + x];
+                float a = alpha[y * texels + x];
                 if (a <= .02f) continue;
                 n++; left += a;
                 x0 = Mathf.Min(x0, x); x1 = Mathf.Max(x1, x); y0 = Mathf.Min(y0, y); y1 = Mathf.Max(y1, y);
             }
         if (n == 0) return "nothing left";
-        // a 16 x 16 map of what is left (0-9 tenths of the dirt painted there), top row first
+        // a 16 x 16 map of what is left (0-9 tenths of the dirt painted there), top row first (each cell a sixteenth of the
+        // mask a side, whatever its texels)
         var map = new System.Text.StringBuilder();
         for (int my = 15; my >= 0; my--)
         {
@@ -786,12 +964,12 @@ public class GrimeSpot : MonoBehaviour
             for (int mx = 0; mx < 16; mx++)
             {
                 float a = 0f, s0 = 0f;
-                for (int y = my * 4; y < my * 4 + 4; y++)
-                    for (int x = mx * 4; x < mx * 4 + 4; x++) { a += alpha[y * Texels + x]; s0 += start[y * Texels + x]; }
+                for (int y = my * texels / 16; y < (my + 1) * texels / 16; y++)
+                    for (int x = mx * texels / 16; x < (mx + 1) * texels / 16; x++) { a += alpha[y * texels + x]; s0 += start[y * texels + x]; }
                 map.Append(s0 <= .01f ? '.' : (char)('0' + Mathf.Clamp(Mathf.RoundToInt(9f * a / s0), 0, 9)));
             }
         }
-        return $"{n} texels ({left / Mathf.Max(1e-6f, total):P1} of the dirt) in x {x0}..{x1}, y {y0}..{y1} of {Texels}{map}";
+        return $"{n} texels ({left / Mathf.Max(1e-6f, total):P1} of the dirt) in x {x0}..{x1}, y {y0}..{y1} of {texels}{map}";
     }
 
     // ---------- the labs' hand: the whole spot at once ----------
@@ -816,6 +994,8 @@ public class GrimeSpot : MonoBehaviour
         }
         cleared += removed;
         dirty = true;
+        // D12 A (7 Nov 2026): the labs' and the guide's whole-spot hand takes the device's coat too (from this spot), as a wipe does.
+        if (Application.isPlaying && removed > 0f && owner != null) DeviceGrime.Touched(owner, Centre);
         if (Application.isPlaying) Sfx.Play(kind == Kind.Smudge ? "cloth.wipe" : "grime.scrub", transform.position);
         if (Progress >= cleanAt) Clean(true);   // the hand that cleans a whole spot is a lab's or the guide's: gone at once, no fade to wait through
     }

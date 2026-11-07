@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
 
 // ---------------------------------------------------------------------------
 // THE QUALITY PRESET (30 Sept 2026): Low, Medium, High
@@ -12,6 +14,18 @@ using UnityEngine;
 //
 // Why a guess at all: Mansoor's machine holds 240 fps at 4K on High, but the game should run well
 // on a laptop too, and a laptop that starts on High and stutters is what a bad first impression is.
+//
+// THE CAMERA'S ANTI-ALIASING, PER LEVEL (his playtest of 6 Nov 2026, M70: "this little glitching
+// that happens that I notice on certain pavements... when I walk or move"; fix 3.14). The likeliest
+// cause (E2 §5) is no anti-aliasing at all: the main camera's post AA is off and MSAA is off at every
+// level, so a curb lip or a slab joint a pixel thin blinks as the view moves a fraction of a degree.
+// Fixit Fidget > Performance > Pavement AA (PavementAASteps, with Undo) turns AA on for the A/B with
+// him in the editor, one of two ways: MSAA in each level's own pipeline asset, or the camera's post
+// AA. The camera's setting is one for every level, so this keeps it per level: once the camera has a
+// post AA (the step's B ran), High runs SMAA at high quality, Medium SMAA at medium and Low FXAA (the
+// cheapest). A camera with none, as he played it, is left alone (and TAA, which no step sets), so
+// nothing changes until the step has run. In the editor as well (unlike the level itself), so the
+// A/B shows each level's own AA when a level is picked in Project Settings > Quality.
 // ---------------------------------------------------------------------------
 public static class QualityPreset
 {
@@ -56,11 +70,43 @@ public static class QualityPreset
             level = Mathf.Clamp(Mathf.RoundToInt(wanted * (QualitySettings.names.Length - 1) / 2f), 0, QualitySettings.names.Length - 1);
         }
         if (level != QualitySettings.GetQualityLevel()) QualitySettings.SetQualityLevel(level, applyExpensiveChanges: true);
+        ApplyCameraAntiAliasing();   // 6 Nov 2026 (3.14): the camera's post AA follows the level (the note at the top)
         if (remember)
         {
             PlayerPrefs.SetString(PrefKey, QualitySettings.names[level]);
             PlayerPrefs.Save();
         }
+    }
+
+    // 6 Nov 2026 (3.14): each scene's main camera gets its level's post AA as it loads (the note at the top).
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void CameraAntiAliasingOnLoad()
+    {
+        ApplyCameraAntiAliasing();
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    static void OnSceneLoaded(Scene scene, LoadSceneMode mode) => ApplyCameraAntiAliasing();
+
+    /// <summary>
+    /// 6 Nov 2026 (3.14): the main camera's post AA for the level in force, once it has one at all (Pavement AA's B): SMAA high on
+    /// High, SMAA medium on Medium, FXAA on Low. None (as he played it) and TAA are left as they are. Returns what the camera runs.
+    /// </summary>
+    public static AntialiasingMode ApplyCameraAntiAliasing()
+    {
+        Camera cam = Camera.main;
+        if (cam == null || !cam.TryGetComponent(out UniversalAdditionalCameraData data)) return AntialiasingMode.None;
+        if (data.antialiasing != AntialiasingMode.SubpixelMorphologicalAntiAliasing && data.antialiasing != AntialiasingMode.FastApproximateAntialiasing)
+            return data.antialiasing;
+        string level = Current;
+        if (level == "Low") data.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
+        else
+        {
+            data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            data.antialiasingQuality = level == "Medium" ? AntialiasingQuality.Medium : AntialiasingQuality.High;
+        }
+        return data.antialiasing;
     }
 
     /// <summary>The next preset round (Low, Medium, High, Low ...), remembered.</summary>

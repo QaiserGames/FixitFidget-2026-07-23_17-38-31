@@ -51,6 +51,28 @@ using UnityEngine;
 // canvas of its own just under the tick's (Juice, 75). It shows and hides with the tick (Juice.MarkShowing: away while Ace is
 // in a close-up, talking or paused) and is placed in the same pass the tick is (Canvas.willRenderCanvases), so it never trails it.
 // Fix round 3 (2 Nov 2026): and only while the tick is on the screen, so it never comes on alone at an edge (PlaceSells).
+//
+// 7 NOV 2026 (Round 3; his playtest of 6 Nov, his pick "Yes, fix all fourteen").
+//   * Fix 3.9, THE TICK THAT SAYS NOTHING (M17: "whenever I'm done with the thrifted item, it just leaves a checkmark, like
+//     random... What do I do?"). "Sells tonight · $55" said what would happen, not the answer to his question, that nothing is
+//     needed. Now the tick's word is "Done · sells at closing · $55" (SellsWords): done, what happens, for how much. The find
+//     itself has a paper price tag while it waits on its shelf, "$55 · tonight" (the price over "tonight" on the card), the way a
+//     thrift shop prices a thing: a folded card standing at the watch's front (a string tag at a watch's size could never read:
+//     see TagSize). Its words show only while they are 22 px to the em or more at 1080p (the HUD's floor), so from above and from
+//     the bench's stand point (1.4 m) it is a plain card, and walking up to the crate (within about 0.8 m) it reads. And E on the
+//     fixed find answers too: its line is the tick's word (information, not a button: PromptIsReason), and the press has Ace say
+//     it ("Done. It sells at closing for $55."). Before, E there did nothing and showed nothing.
+//     NOTE (measured from Props 1's boards, not changed): the find rests on the crate's floor under its middle shelf (y 0.17,
+//     z -0.095..0.105) behind its 0.30 m back board, so the overhead view, which looks north at the crate's back, never sees the
+//     watch or its tag: from above the tick and its word are the find. A find spot on the middle shelf would show both (his call).
+//   * Fix 3.12, THE FIND OFFERED WHILE A REPAIR WAITS (M15: "I accidentally grabbed the thrifted item and instead of actually
+//     cleaning the prop[er] item, which I should not have been done."). His log has the watch's close-up running start to finish
+//     while Deshawn's accepted phone waited: E offered the find whenever nobody stood at the counter, while the Now line hid it
+//     whenever anybody needed Ace. Now the find waits for whoever the Now line waits for (CustomerWaiting is Downtime.WaitingFor:
+//     the counter first, else whoever was taken on earliest and still needs Ace), and says who: "Deshawn's phone first" (or
+//     "Grace is waiting at the counter", as before). E does nothing then, and the shelf (and the find on its corner) never outrank
+//     a thing that can be done: their priority drops below the bench's while they only give a reason, so the customer's device on
+//     the mat keeps E from the bench's stand point. The close-up still gives way only to someone at the counter (his p6).
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public sealed class ThriftShelf : Interactable
@@ -115,8 +137,53 @@ public sealed class ThriftShelf : Interactable
     private int sellsFor = int.MinValue;
     private Camera sellsCam;
 
-    /// <summary>"Sells tonight · $55": a fixed find's word by its tick (2 Nov 2026, N103).</summary>
-    public static string SellsWords(int sale) => "Sells tonight · $" + Mathf.Max(0, sale);
+    // ---- 7 Nov 2026 (Round 3, fix 3.9): the fixed find's paper price tag (see the header) ----
+    // Why this size: a standing eye (1.65 m) is never nearer than about 0.68 m to a thing on the crate's floor (the bench's edge
+    // stops Ace), and at 65° of view a 1080p screen gives 848 px a metre at one metre, so words 22 px to the em there need an em of
+    // about 1.8 cm, 2.2 with the card's slant. A string tag at a watch's size (1 cm words) would be under the floor from anywhere he
+    // can stand, so this is a folded price card, the kind a thrift shop stands by a thing: its face leans back 45° so it looks up
+    // at him, and a leg holds it.
+    /// <summary>The card's face, metres (across, and up the face), and how far the face leans back from upright, degrees.</summary>
+    public static readonly Vector2 TagSize = new Vector2(.100f, .070f);
+    public const float TagLean = 45f;
+    /// <summary>"tonight"'s em on the card, metres ("$55" is 1.3 of it), and the em on a 1080p screen from which the words show.</summary>
+    public const float TagEm = .022f, TagWordsFromPx = 22f;
+    /// <summary>A manila card (#EBDEC2): the ink (UiSkin.Ink) reads about 13:1 on it, unlit, in any light.</summary>
+    public static readonly Color TagPaperColour = new Color(.92f, .87f, .76f);
+    private Transform tagRoot;
+    private TextMeshPro tagWords;
+    private Material tagPaper;
+    private bool ownPaper, tagWordsShowing;
+    private int tagFor = int.MinValue;
+    private float tagEmPx;
+
+    /// <summary>The paper price tag is on the fixed find (it waits on its shelf): 7 Nov 2026, fix 3.9.</summary>
+    public bool PriceTagShowing => tagRoot != null && tagRoot.gameObject.activeSelf;
+    /// <summary>The tag's words as the card carries them (TagText), or "" without a tag.</summary>
+    public string PriceTagText => PriceTagShowing && tagWords != null ? tagWords.text : "";
+    /// <summary>The tag's words are drawn now (only while they'd be at least 22 px to the em at 1080p).</summary>
+    public bool PriceTagWordsShowing => PriceTagShowing && tagWordsShowing;
+    /// <summary>The tag's em on a 1080p screen from the camera on screen this frame, px (0 without a tag or a camera).</summary>
+    public float PriceTagEmPx => PriceTagShowing ? tagEmPx : 0f;
+    /// <summary>The middle of the tag's words in the world (for a lab to look at), or the shelf without a tag.</summary>
+    public Vector3 PriceTagPoint => tagWords != null ? tagWords.transform.position : transform.position;
+    /// <summary>How many times today E on the fixed find had Ace say it's done (fix 3.9).</summary>
+    public int DoneSaidToday { get; private set; }
+
+    /// <summary>
+    /// "Done · sells at closing · $55": a fixed find's word by its tick, and its line under E (7 Nov 2026, fix 3.9: it answers "What
+    /// do I do?"; it was "Sells tonight · $55" from 2 Nov, N103).
+    /// </summary>
+    public static string SellsWords(int sale) => "Done · sells at closing · $" + Mathf.Max(0, sale);
+
+    /// <summary>What Ace says when E is pressed on the fixed find (7 Nov 2026, fix 3.9): the tick's word, as he'd say it.</summary>
+    public static string DoneWords(int sale) => $"Done. It sells at closing for ${Mathf.Max(0, sale)}.";
+
+    /// <summary>The fixed find's paper price tag, as one line (7 Nov 2026, fix 3.9): "$55 · tonight".</summary>
+    public static string TagWords(int sale) => $"${Mathf.Max(0, sale)} · tonight";
+
+    /// <summary>The tag's words as the card carries them: the price big over "tonight" (TagWords on two lines).</summary>
+    public static string TagText(int sale) => $"<size=130%>${Mathf.Max(0, sale)}</size>\ntonight";
     /// <summary>What the find on the shelf sells for at closing once fixed: all of its price (a finished find is Perfect).</summary>
     public int SaleTonight => Mathf.RoundToInt(record.sale * SideProject.SaleShare(JobGrade.Perfect));
     /// <summary>The tick's word as it reads on the screen now, or "" while it isn't up.</summary>
@@ -146,13 +213,36 @@ public sealed class ThriftShelf : Interactable
     public int GaveWayToday { get; private set; }
 
     /// <summary>
-    /// The customer waiting at the counter to be heard, or null (1 Nov 2026, N170): while there is one, the find isn't offered
-    /// (the shelf and the find on its corner say so instead, and the close-up never opens), because it would give way at once.
+    /// Whom the find waits for, or null (1 Nov 2026, N170: someone at the counter; 7 Nov 2026, fix 3.12: anybody who needs Ace,
+    /// as the Now line reads it, Downtime.WaitingFor). While there is one, the find isn't offered: the shelf and the find on its
+    /// corner say why instead (WaitingWords), E does nothing, and the close-up never opens (PlayerInteractor.WorkOn, CanWorkOn).
     /// </summary>
-    public static CustomerBrain CustomerWaiting => Downtime.AtTheCounter;
+    public static CustomerBrain CustomerWaiting => Downtime.WaitingFor;
 
-    /// <summary>The reason the find isn't offered, with the real name: "Grace is waiting at the counter" (1 Nov 2026).</summary>
-    public static string WaitingWords(CustomerBrain who) => Cap(DayOneGuideUI.Called(who)) + " is waiting at the counter";
+    /// <summary>
+    /// The reason the find isn't offered, with the real name: "Grace is waiting at the counter" for someone there to be heard
+    /// (1 Nov 2026); else what of theirs comes first (7 Nov 2026, fix 3.12): "Deshawn's phone first", "The Officer's coffee first".
+    /// </summary>
+    public static string WaitingWords(CustomerBrain who)
+    {
+        if (who == null) return "";
+        string name = DayOneGuideUI.Called(who);
+        if (who.CanHearIntake || who.CanDecide || !who.WasAccepted) return Cap(name) + " is waiting at the counter";
+        return Cap(DayOneGuideUI.Possessive(name)) + " " + WhatComesFirst(who) + " first";
+    }
+
+    // Their thing by one word, as the Now line names it ("phone", "camera", "watch"), else the drink they're owed ("latte").
+    private static string WhatComesFirst(CustomerBrain who)
+    {
+        JobBase job = who.ActiveJob;
+        if (job != null)
+        {
+            string subject = job.Record != null ? job.Record.Subject : who.Record != null ? who.Record.Subject : "";
+            return DayOneGuideUI.ShortDevice(subject);
+        }
+        if (who.HasDrinkOrder && who.WantedDrink != null) return ReputationRules.InSentence(who.WantedDrink.drinkName);
+        return "order";
+    }
 
     /// <summary>What Ace says as the close-up gives way (1 Nov 2026): "Grace is at the counter. The thrift phone can wait."</summary>
     public static string GaveWayWords(CustomerBrain who, string thing) =>
@@ -245,7 +335,8 @@ public sealed class ThriftShelf : Interactable
 
     // Priority 0, as the bench's own things: the shelf stands at the bench's end, inside the bench's reach, so anything higher
     // would take E from a customer's device on the bench. The find on the shelf offers nothing itself (ItemInteractable: a
-    // find is worked on only from the bench's corner), so the shelf has no rival for its own E.
+    // find is worked on only from the bench's corner), so the shelf has no rival for its own E. 7 Nov 2026 (fix 3.12): and -1
+    // while its words are only a reason or the fixed find's word (Update), so they never win E over a thing that can be done.
     private void Awake() => Instance = this;
 
     private void OnDestroy()
@@ -253,6 +344,7 @@ public sealed class ThriftShelf : Interactable
         if (Instance == this) Instance = null;
         if (tickBadge != 0) Juice.Unmark(tickBadge);
         if (sellsCanvas != null) Destroy(sellsCanvas.gameObject);   // 2 Nov 2026: the tick's word
+        if (ownPaper && tagPaper != null) Destroy(tagPaper);           // 7 Nov 2026: the price tag's card (the tag goes with the shelf)
     }
 
     // 2 Nov 2026 (N103): the tick's word is placed in the pass the tick is (Juice.Place), after every camera has moved.
@@ -283,11 +375,18 @@ public sealed class ThriftShelf : Interactable
         if (clock == null) return;
         if (!restored) Restore();
         if (clock.Day != day) Morning(clock);
+        UpdatePriceTag(clock);   // 7 Nov 2026 (fix 3.9)
+        // 7 Nov 2026 (fix 3.12): offering the find, the bench's own things' priority (0); only a reason or the fixed find's word
+        // (-1), so it never takes E from a thing that can be done within reach.
+        SetPriority(Offering ? 0 : -1);
         if (clock.DayOver) return;
         WatchTheFirstCustomer();
         WatchTheFinish();
         GiveWay();
     }
+
+    /// <summary>The shelf offers the find (its E would fly it to the bench): there is one, unfinished, and nobody is waited for.</summary>
+    private bool Offering => find != null && !find.IsFinished && CustomerWaiting == null;
 
     // A new day: today's find on the shelf (bought last night, still waiting from an earlier day, or for a save from before the
     // finds the day's own), and the day's teaching not yet begun.
@@ -298,6 +397,7 @@ public sealed class ThriftShelf : Interactable
         finishedToday = false;
         giveWaySince = -1f;
         GaveWayToday = 0;
+        DoneSaidToday = 0;
         if (clock.DayOver) return;   // the recap of a closed day: tomorrow's morning puts the find out
         if (!record.known)
         {
@@ -378,6 +478,7 @@ public sealed class ThriftShelf : Interactable
     // first shows.
     private void PlaceSells()
     {
+        PlaceTagWords();   // 7 Nov 2026 (fix 3.9): the price tag's words, judged from the camera as it is drawn this frame
         bool want = tickBadge != 0 && find != null && Juice.MarkShowing(tickBadge, out _);
         if (!want) { ShowSells(false); return; }
         if (sellsCam == null || !sellsCam.isActiveAndEnabled) sellsCam = Camera.main;
@@ -438,6 +539,121 @@ public sealed class ThriftShelf : Interactable
         if (sellsCanvas != null && sellsCanvas.gameObject.activeSelf != sellsShowing) sellsCanvas.gameObject.SetActive(sellsShowing);
     }
 
+    // ------------------------------------------------------------------ 7 Nov 2026 (fix 3.9): the fixed find's paper price tag
+
+    // On while the fixed find waits on its shelf (it goes when it sells at closing). Standing at the find's front, on Ace's side:
+    // the shelf's +z, where Props 1 turns the crate's open front (its back board is at -z). Its foot 10 cm in front of the find's
+    // spot, its face's top 5 cm in front of it: clear of a real-size watch (2.5 cm round its middle), and low enough (5 cm) that a
+    // standing eye sees the watch over it.
+    private void UpdatePriceTag(DayClock clock)
+    {
+        bool want = find != null && find.IsFinished && OnTheShelf && !clock.DayOver;
+        if (!want)
+        {
+            if (tagRoot != null && tagRoot.gameObject.activeSelf) tagRoot.gameObject.SetActive(false);
+            return;
+        }
+        EnsurePriceTag();
+        Vector3 spot = transform.InverseTransformPoint(Spot.position);
+        tagRoot.localPosition = new Vector3(spot.x, spot.y + .001f, spot.z + .100f);
+        tagRoot.localRotation = Quaternion.identity;
+        int sale = SaleTonight;
+        if (sale != tagFor)
+        {
+            tagFor = sale;
+            tagWords.text = TagText(sale);
+        }
+        if (!tagRoot.gameObject.activeSelf) tagRoot.gameObject.SetActive(true);
+    }
+
+    // A folded card (no collider: E is the shelf's, through its trigger round the crate): its face leaning back TagLean from
+    // upright, and a leg from the face's top edge to the floor behind it, the fold. Its words in TextMesh Pro, so the labs and the
+    // review tool measure them like any other words on the screen. Nothing is built until a find is first fixed.
+    private void EnsurePriceTag()
+    {
+        if (tagRoot != null) return;
+        tagRoot = new GameObject("Price tag (the fixed find, while playing)").transform;
+        tagRoot.SetParent(transform, false);
+        Material look = TagPaper();
+        var face = new GameObject("Face").transform;
+        face.SetParent(tagRoot, false);
+        face.localRotation = Quaternion.Euler(-TagLean, 0f, 0f);   // its +z (where the words face) turns up toward a standing eye
+        Paper("Card", face, new Vector3(0f, TagSize.y * .5f, 0f), new Vector3(TagSize.x, TagSize.y, .001f), look);
+        // The leg: the face's top edge is TagSize.y up its slope, so cos(lean) of it high and sin(lean) of it back.
+        float lean = TagLean * Mathf.Deg2Rad, high = TagSize.y * Mathf.Cos(lean), back = TagSize.y * Mathf.Sin(lean);
+        Paper("Leg", tagRoot, new Vector3(0f, high * .5f, -back + .0015f), new Vector3(TagSize.x * .8f, high, .001f), look);
+        var words = new GameObject("Words", typeof(RectTransform));
+        words.transform.SetParent(face, false);
+        words.transform.localPosition = new Vector3(0f, TagSize.y * .5f, .0012f);
+        words.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);   // TextMesh Pro reads from its -z: this way it faces Ace
+        tagWords = words.AddComponent<TextMeshPro>();
+        UiSkin.UseFont(tagWords);
+        tagWords.fontSize = TagEm * 10f;   // TextMesh Pro's world text: a point is a tenth of a unit
+        tagWords.fontStyle = FontStyles.Bold;
+        tagWords.color = UiSkin.Ink;
+        tagWords.alignment = TextAlignmentOptions.Center;
+        tagWords.textWrappingMode = TextWrappingModes.NoWrap;
+        tagWords.richText = true;
+        tagWords.rectTransform.sizeDelta = new Vector2(TagSize.x - .008f, TagSize.y - .004f);
+        tagWords.text = "";
+        tagRoot.gameObject.SetActive(false);
+    }
+
+    // One piece of the card: a thin box, no collider, no shadow (paper this thin casts none worth a draw).
+    private static void Paper(string name, Transform parent, Vector3 at, Vector3 size, Material look)
+    {
+        GameObject piece = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        piece.name = name;
+        Collider solid = piece.GetComponent<Collider>();
+        if (solid != null) Destroy(solid);
+        piece.transform.SetParent(parent, false);
+        piece.transform.localPosition = at;
+        piece.transform.localScale = size;
+        MeshRenderer r = piece.GetComponent<MeshRenderer>();
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        if (look != null) r.sharedMaterial = look;
+    }
+
+    // Unlit (the fix rounds' lesson: a plate that carries words is unlit, so its ink reads in the café's light and the morning's),
+    // manila. Without URP (a bare scene) the crate's own little price card's material, else Unity's default.
+    private Material TagPaper()
+    {
+        if (tagPaper != null) return tagPaper;
+        Shader unlit = Shader.Find("Universal Render Pipeline/Unlit");
+        if (unlit != null)
+        {
+            tagPaper = new Material(unlit) { name = "Thrift price tag (while playing)" };
+            if (tagPaper.HasProperty("_BaseColor")) tagPaper.SetColor("_BaseColor", TagPaperColour);
+            else tagPaper.color = TagPaperColour;
+            ownPaper = true;
+            return tagPaper;
+        }
+        Transform crateCard = transform.Find("Price tag");
+        MeshRenderer r = crateCard != null ? crateCard.GetComponent<MeshRenderer>() : null;
+        tagPaper = r != null ? r.sharedMaterial : null;
+        return tagPaper;
+    }
+
+    // The tag's words only while they read: 22 px to the em at 1080p or more (the HUD's floor; under it they'd be a smudge), measured
+    // as the review tool measures a world text (one em up the text, on the screen) from the camera drawn this frame. On at 22.5,
+    // off under 22, so it never flickers at the edge and is never drawn under the floor.
+    private void PlaceTagWords()
+    {
+        if (tagWords == null || tagRoot == null || !tagRoot.gameObject.activeSelf) { tagEmPx = 0f; return; }
+        Camera cam = Camera.main;
+        float px = 0f;
+        if (cam != null && cam.isActiveAndEnabled && Screen.height > 0)
+        {
+            Transform t = tagWords.transform;
+            Vector3 a = cam.WorldToScreenPoint(t.position), b = cam.WorldToScreenPoint(t.TransformPoint(new Vector3(0f, tagWords.fontSize * .1f, 0f)));
+            if (a.z > 0f && b.z > 0f) px = Vector2.Distance(a, b) * 1080f / Screen.height;
+        }
+        tagEmPx = px;
+        bool show = tagWordsShowing ? px >= TagWordsFromPx : px >= TagWordsFromPx + .5f;
+        tagWordsShowing = show;
+        if (tagWords.gameObject.activeSelf != show) tagWords.gameObject.SetActive(show);
+    }
+
     // ------------------------------------------------------------------ E on the shelf
 
     public override bool IsAvailable
@@ -445,29 +661,42 @@ public sealed class ThriftShelf : Interactable
         get
         {
             DayClock clock = DayClock.Instance;
-            if (find == null || !OnTheShelf || find.IsFinished || flying) return false;
+            if (find == null || !OnTheShelf || flying) return false;
             if (clock == null || clock.DayOver || NightWalk.Instance != null && NightWalk.Instance.Active) return false;
             if (ItemInspector.Instance != null && ItemInspector.Instance.IsHoldingItem) return false;
+            // 7 Nov 2026 (fix 3.9): fixed, E on it answers "What do I do?": its line is the tick's word, the press has Ace say it.
+            if (find.IsFinished) return true;
             ItemSlotArea area = Bench;
             return area != null && area.SideSlotFree(find);
         }
     }
 
     // 1 Nov 2026 (N170): with someone waiting at the counter, the words are the reason, not the offer, and E does nothing.
+    // 7 Nov 2026: and with anybody waited for (fix 3.12: "Deshawn's phone first"); fixed, the tick's word (fix 3.9).
     public override string Prompt
     {
         get
         {
+            if (find != null && find.IsFinished) return SellsWords(SaleTonight);
             CustomerBrain waiting = CustomerWaiting;
             return waiting != null ? WaitingWords(waiting) : "Work on your thrift " + (string.IsNullOrEmpty(Thing) ? "find" : Thing);
         }
     }
 
-    public override bool PromptIsReason => CustomerWaiting != null;
+    // Information, not a button, both ways: there's nothing to do with the fixed find, and nothing yet while someone is waited for.
+    public override bool PromptIsReason => find != null && find.IsFinished || CustomerWaiting != null;
 
     public override void Interact(PlayerInteractor player)
     {
-        if (!IsAvailable || CustomerWaiting != null) return;
+        if (!IsAvailable) return;
+        if (find.IsFinished)
+        {
+            // 7 Nov 2026 (fix 3.9): Ace says what the tick's word says, in his own voice (PLACEHOLDER COPY for his sister).
+            Barks.SayAce(DoneWords(SaleTonight), 3f);
+            DoneSaidToday++;
+            return;
+        }
+        if (CustomerWaiting != null) return;
         StartCoroutine(Fly(toBench: true, player));
     }
 

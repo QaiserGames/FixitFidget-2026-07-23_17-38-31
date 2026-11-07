@@ -3,6 +3,7 @@ using UnityEngine;
 public class ItemInteractable : Interactable
 {
     private JobBase job;
+    private int basePriority = int.MinValue;   // 7 Nov 2026: the find's own priority, before it yields (IsAvailable)
 
     private void Awake()
     {
@@ -51,7 +52,19 @@ public class ItemInteractable : Interactable
 
             // 24 Oct 2026 (Days): a find (nobody's) is worked on on its corner of the bench, never picked up; on the thrift
             // shelf E is the shelf's ("Work on your thrift watch"), and fixed it is the shelf's again.
-            if (IsFind) return OnBench && !Fixed;
+            // 7 Nov 2026 (Round 3, fix 3.12; his playtest, M15: "I accidentally grabbed the thrifted item and instead of actually
+            // cleaning the prop[er] item"): while the find waits for someone (ThriftShelf.CustomerWaiting) its words are only a
+            // reason, so it never outranks a thing that can be done. Its corner is 0.1 m nearer the bench's stand point than the
+            // mat's main place (x -4.30 against -4.66), so from above E landed on the find's reason, not the customer's device.
+            // The priority is set here because E's search (PlayerInteractor.FindFloorTargetAmong) reads this before it.
+            if (IsFind)
+            {
+                if (basePriority == int.MinValue) basePriority = Priority;
+                // 7 Nov 2026 (the first run on his Mac: the corner's own priority is 3, so "one less" still outranked the bench's
+                // things at 0): while someone waits it ranks under everything that can be done, as the shelf does (-1).
+                SetPriority(ThriftShelf.CustomerWaiting != null ? Mathf.Min(basePriority, 0) - 1 : basePriority);
+                return OnBench && !Fixed;
+            }
 
             if (drink == null && job.Owner == null) return false;
 

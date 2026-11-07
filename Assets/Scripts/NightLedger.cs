@@ -28,7 +28,15 @@ using System.Collections.Generic;
 //     Dropped keeps what older saves dropped, and nothing is added to it now.)
 //   * the officer's questions (session 3): each asked once, on a day, kept or flinched at; a flinch makes him one
 //     step more suspicious, like a cracked straight face;
-//   * caught (break-ins chunk C, until getting caught has its own chunk): what Ace took that night goes back (PutBack).
+//   * caught (break-ins chunk C, until getting caught has its own chunk): what Ace took that night goes back (PutBack);
+//   * since 7 Nov 2026 (Round 4, his D13 A: "Grace's cold next day after Caught"; his N122, "She needs to be mad at me. There
+//     needs to be effects and consequences"): who caught Ace, on which night and where (CaughtBy). The next day that regular's
+//     visit is cold (ColdFor: CustomerIdentity reads it; the line that says why names the room, NightThings.Cold). It lapses
+//     with that day. Never a star, never money, never an ending (the scandal is not built);
+//   * the scares on the way out of her house (GraceAtHome, his a7 "a real scare now and then"): how many Ace has had; the
+//     first one's Now line says "Hold still." (NightScare);
+//   * whether a morning meter has shown Nerve's green growing (MorningFace: the brief's "the green visibly grows when Nerve is
+//     learned (on the lesson card and the next morning's meter)"): once, on the first meter after the lesson.
 //
 // No Unity types: the Night 1 rules (Fixit Fidget > Checks, and Tests/NightRules) compile this file.
 // ---------------------------------------------------------------------------
@@ -41,6 +49,51 @@ public sealed class NightLedger
     readonly List<string> given = new();
     readonly List<string> dropped = new();
     readonly List<QuestionData> questions = new();
+
+    // ---------- who caught Ace, and the scares (Round 4, 7 Nov 2026) ----------
+
+    /// <summary>Who caught Ace last (a regular's profile id), or "": the day after <see cref="ColdNight"/> their visit is cold.</summary>
+    public string ColdWho { get; private set; } = "";
+    /// <summary>The night they caught Ace.</summary>
+    public int ColdNight { get; private set; }
+    /// <summary>Where they saw Ace (NightThings.Cold's rooms: "kitchen", "stairs"...), for the line that says why.</summary>
+    public string ColdWhere { get; private set; } = "";
+    /// <summary>Scares on the way out of her house Ace has had (GraceAtHome; the first teaches "Hold still.").</summary>
+    public int Scares { get; private set; }
+    /// <summary>A morning meter has shown Nerve's green growing (once: the first meter after the lesson; MorningFace).</summary>
+    public bool NerveGrown { get; private set; }
+
+    /// <summary>
+    /// <paramref name="who"/> caught Ace on night <paramref name="night"/>, seeing Ace <paramref name="where"/> (a room of
+    /// NightThings.Cold): the next day they're cold to Ace. The latest catch is the one kept.
+    /// </summary>
+    public void CaughtBy(string who, int night, string where)
+    {
+        if (string.IsNullOrEmpty(who)) return;
+        ColdWho = who;
+        ColdNight = Math.Max(0, night);
+        ColdWhere = where ?? "";
+        Changed?.Invoke();
+    }
+
+    /// <summary>True on the day after <paramref name="who"/> caught Ace: their visit that day is cold (and only that day).</summary>
+    public bool ColdFor(string who, int day) =>
+        !string.IsNullOrEmpty(who) && who == ColdWho && ColdNight > 0 && day == ColdNight + 1;
+
+    /// <summary>A scare on the way out has played tonight (one more for the record).</summary>
+    public void Scared()
+    {
+        Scares++;
+        Changed?.Invoke();
+    }
+
+    /// <summary>The morning meter has shown Nerve's green growing (it won't again).</summary>
+    public void SawNerveGrow()
+    {
+        if (NerveGrown) return;
+        NerveGrown = true;
+        Changed?.Invoke();
+    }
 
     /// <summary>Something changed (a trophy taken, a morning scene played, a restore): shelves and streets look again.</summary>
     public event Action Changed;
@@ -323,6 +376,12 @@ public sealed class NightLedger
         questions.Clear();
         Nights = saved != null ? Math.Max(0, saved.nights) : 0;
         MetHim = saved != null && saved.metHim;
+        ColdWho = saved?.coldWho ?? "";
+        ColdNight = saved != null ? Math.Max(0, saved.coldNight) : 0;
+        ColdWhere = saved?.coldWhere ?? "";
+        if (ColdWho.Length == 0) { ColdNight = 0; ColdWhere = ""; }
+        Scares = saved != null ? Math.Max(0, saved.scares) : 0;
+        NerveGrown = saved != null && saved.nerveGrown;
         Warmth = saved != null ? Math.Max(-NightSaveData.MaxWarmth, Math.Min(NightSaveData.MaxWarmth, saved.warmth)) : 0;
         if (saved != null)
         {
@@ -399,6 +458,11 @@ public sealed class NightLedger
             noteFavour = NoteFavour,
             dropped = dropped.ToArray(),
             questions = new QuestionData[questions.Count],
+            coldWho = ColdWho,
+            coldNight = ColdNight,
+            coldWhere = ColdWhere,
+            scares = Scares,
+            nerveGrown = NerveGrown,
         };
         for (int i = 0; i < questions.Count; i++) data.questions[i] = questions[i].Copy();
         for (int i = 0; i < deeds.Count; i++) data.deeds[i] = deeds[i].Copy();

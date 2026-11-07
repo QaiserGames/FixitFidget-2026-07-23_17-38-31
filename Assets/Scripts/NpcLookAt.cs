@@ -19,6 +19,13 @@ using UnityEngine;
 /// Runs in LateUpdate between the Animator and PolygonNpcVisual (150), which
 /// copies the rig's bones onto a city body, so the visible body follows too.
 /// Without Neck/Head bones on the rig it does nothing.
+///
+/// THE SERVED LOOK (Round 5, 7 Nov 2026; his N030 of 1 Nov, the Officer on a window stool as Ace brought his coffee: "Is he
+/// looking at me? He should look at me. Well, I think that he does."). Served from behind a stool that faces the window, the
+/// head alone can't reach Ace (72 degrees, fading out by about 105), so the look faded to nothing at the very moment it
+/// mattered. For a few seconds after something changes hands (<see cref="TurnBodyFor"/>, asked by CustomerBrain), the chest
+/// takes a share of the turn as well, the way a person twists on a stool to say thank you, and the look carries on further
+/// round before it fades. Every other look is as before: no brain asks, no chest turns.
 /// </summary>
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(120)]
@@ -34,8 +41,14 @@ public sealed class NpcLookAt : MonoBehaviour
     [SerializeField, Range(.05f, .6f)] private float turnSmoothing = .2f;
     [Tooltip("How long the look takes to blend in or out, seconds.")]
     [SerializeField, Range(.05f, .8f)] private float blendSmoothing = .28f;
+    [Tooltip("The served look (TurnBodyFor): how far the chest may turn as well, degrees, on top of the head's own reach.")]
+    [SerializeField, Range(0f, 60f)] private float maxChestYaw = 40f;
+    [Tooltip("The served look: the chest's share of the turn (the head does the rest, up to its own limit).")]
+    [SerializeField, Range(0f, .8f)] private float chestShare = .35f;
 
-    private Transform neck, head;
+    private Transform neck, head, chest;
+    // The served look: until when the chest may turn too, and how much it does now (eased in and out).
+    private float bodyUntil = -10f, bodyWeight, bodyVelocity, chestYaw, chestVelocity;
     private bool searched;
     private Transform target;
     private Vector3 targetOffset, point;
@@ -83,6 +96,17 @@ public sealed class NpcLookAt : MonoBehaviour
 
     public bool Nodding => Time.time - nodStart < nodPeriod * nodCount;
 
+    /// <summary>
+    /// The served look (Round 5): for <paramref name="seconds"/>, the chest turns with the head when the head alone can't reach
+    /// the target, and the look carries on further round before it fades. Whatever is being looked at stays the brain's choice.
+    /// </summary>
+    public void TurnBodyFor(float seconds) => bodyUntil = Mathf.Max(bodyUntil, Time.time + Mathf.Max(0f, seconds));
+
+    /// <summary>The chest's turn right now, degrees (0 unless a served look is on): for the checks.</summary>
+    public float ChestYaw => chestYaw * bodyWeight;
+    /// <summary>How much the served look's chest turn is on, 0-1 (the checks).</summary>
+    public float BodyWeight => bodyWeight;
+
     /// <summary>Let the head return to the animation.</summary>
     public void Clear()
     {
@@ -99,7 +123,12 @@ public sealed class NpcLookAt : MonoBehaviour
         if (target == null && !hasPoint) wantedWeight = 0f;   // the target was destroyed
         bool have = hasPoint || target != null;
 
-        float wantYaw = 0f, wantPitch = 0f, reach = 0f;
+        // The served look (Round 5): the chest may take part for a few seconds, eased in and out.
+        bool bodyOn = chest != null && maxChestYaw > 0f && Time.time < bodyUntil;
+        bodyWeight = Mathf.SmoothDamp(bodyWeight, bodyOn ? 1f : 0f, ref bodyVelocity, .25f, 8f, dt);
+        float chestReach = chest != null ? maxChestYaw * bodyWeight : 0f;
+
+        float wantYaw = 0f, wantPitch = 0f, wantChest = 0f, reach = 0f;
         if (have)
         {
             Vector3 aim = target != null ? target.position + targetOffset : point;
@@ -108,18 +137,30 @@ public sealed class NpcLookAt : MonoBehaviour
             if (flat.sqrMagnitude > 1e-4f)
             {
                 TargetYaw = Vector3.SignedAngle(Flat(transform.forward), flat, Vector3.up);
-                wantYaw = Mathf.Clamp(TargetYaw, -maxYaw, maxYaw);
+                // With the chest in it (the served look), its share first, then whatever the head can't reach; the head
+                // does the rest within its own limit. Without it, the head alone, as always.
+                float total = Mathf.Clamp(TargetYaw, -(maxYaw + chestReach), maxYaw + chestReach);
+                if (chestReach > .01f)
+                {
+                    float share = total * chestShare;
+                    if (Mathf.Abs(total - share) > maxYaw) share = total - Mathf.Sign(total) * maxYaw;
+                    wantChest = Mathf.Clamp(share, -chestReach, chestReach);
+                }
+                wantYaw = Mathf.Clamp(total - wantChest, -maxYaw, maxYaw);
                 wantPitch = Mathf.Clamp(-Mathf.Atan2(to.y, flat.magnitude) * Mathf.Rad2Deg, -maxPitch, maxPitch);
                 // Full weight inside the comfortable range, fading to nothing
                 // by about 1.45x the limit (~105°, an over-the-shoulder glance):
                 // a target further behind is simply not looked at, rather than
-                // stared at over the limit.
-                reach = Mathf.Clamp01(Mathf.InverseLerp(maxYaw * 1.45f, maxYaw, Mathf.Abs(TargetYaw)));
+                // stared at over the limit. The served look fades later (1.6x its
+                // wider reach): whoever just served them is looked round at.
+                float limit = maxYaw + chestReach;
+                reach = Mathf.Clamp01(Mathf.InverseLerp(limit * (chestReach > .01f ? 1.6f : 1.45f), limit, Mathf.Abs(TargetYaw)));
             }
         }
         else TargetYaw = 0f;
 
         weight = Mathf.SmoothDamp(weight, have ? wantedWeight * reach : 0f, ref weightVelocity, blendSmoothing, 8f, dt);
+        chestYaw = Mathf.SmoothDampAngle(chestYaw, have && weight > .001f ? wantChest : 0f, ref chestVelocity, turnSmoothing * 1.4f, 300f, dt);
         // The nod: a half sine per dip, so it starts and ends at rest.
         float nod = 0f;
         float sinceNod = Time.time - nodStart;
@@ -135,14 +176,20 @@ public sealed class NpcLookAt : MonoBehaviour
         {
             yaw = pitch = 0f;
             yawVelocity = pitchVelocity = 0f;
-            if (Mathf.Abs(nod) < .01f) return;
+            if (Mathf.Abs(nod) < .01f && Mathf.Abs(chestYaw) < .05f) return;
         }
+
+        // The served look's chest turn first (the neck and head are its children and come round with it), about up, so the
+        // head's own turn below adds to it.
+        float chestNow = chestYaw * bodyWeight;   // eased by its own smoothing (to nothing as the look fades)
+        if (chest != null && Mathf.Abs(chestNow) > .01f)
+            chest.rotation = Quaternion.AngleAxis(chestNow, Vector3.up) * chest.rotation;
 
         // A world-space turn about the head's own pivot: yaw about up, then
         // pitch about the turned right axis. World-space, so the rig's bone
         // axes never matter.
         Quaternion turnYaw = Quaternion.AngleAxis(yaw, Vector3.up);
-        Vector3 axis = turnYaw * Flat(transform.right);
+        Vector3 axis = Quaternion.AngleAxis(yaw + chestNow, Vector3.up) * Flat(transform.right);
         Quaternion turn = Quaternion.AngleAxis(pitch, axis) * turnYaw;
         float neckShare = weight * (1f - headShare);
         if (neck != null && neckShare > .001f)
@@ -169,6 +216,10 @@ public sealed class NpcLookAt : MonoBehaviour
         head = Find(root, "Head", skip);
         neck = Find(root, "Neck", skip);
         if (head == null) { head = Find(transform, "Head", skip); neck = Find(transform, "Neck", skip); }
+        // The served look's chest (Round 5): the rig's Chest (PolygonNpcVisual copies it onto a city body), else its Torso.
+        chest = Find(root, "Chest", skip);
+        if (chest == null) chest = Find(root, "Torso", skip);
+        if (chest != null && head != null && !head.IsChildOf(chest)) chest = null;   // only a chest the head hangs from
     }
 
     private static Transform Find(Transform node, string name, Transform skip)

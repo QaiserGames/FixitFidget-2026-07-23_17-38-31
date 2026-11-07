@@ -1,0 +1,332 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 41f00cfcef22649178b6a55b53f2ff0f, type: 3}
+  m_Name: NpcLookColours
+  m_EditorClassIdentifier: Assembly-CSharp::NpcLookColours
+  entries:
+  - look: Character_BusinessWoman
+    palette: 
+    family: grey
+    colour: {r: 0.32646158, g: 0.32732055, b: 0.33354828, a: 1}
+    share: 0.92715234
+  - look: Character_BusinessWoman
+    palette: PolygonCity_01_B
+    family: grey
+    colour: {r: 0.32646158, g: 0.32732055, b: 0.33354828, a: 1}
+    share: 0.92715234
+  - look: Character_BusinessWoman
+    palette: PolygonCity_01_C
+    family: grey
+    colour: {r: 0.32646158, g: 0.32732055, b: 0.33354828, a: 1}
+    share: 0.92715234
+  - look: Character_BusinessWoman
+    palette: PolygonCity_01_A__Navy
+    family: grey
+    colour: {r: 0.32646158, g: 0.32732055, b: 0.33354828, a: 1}
+    share: 0.92715234
+  - look: Character_BusinessWoman
+    palette: PolygonCity_01_A__Forest
+    family: grey
+    colour: {r: 0.32646158, g: 0.32732055, b: 0.33354828, a: 1}
+    share: 0.92715234
+  - look: Character_BusinessWoman
+    palette: PolygonCity_01_A__Mustard
+    family: grey
+    colour: {r: 0.32646158, g: 0.32732055, b: 0.33354828, a: 1}
+    share: 0.92715234
+  - look: Character_Female_Coat
+    palette: 
+    family: red
+    colour: {r: 0.5894736, g: 0.31991768, b: 0.2949594, a: 1}
+    share: 0.9042056
+  - look: Character_Female_Coat
+    palette: PolygonCity_01_B
+    family: red
+    colour: {r: 0.6523503, g: 0.33223966, b: 0.30255947, a: 1}
+    share: 0.9042056
+  - look: Character_Female_Coat
+    palette: PolygonCity_01_C
+    family: red
+    colour: {r: 0.652553, g: 0.33254367, b: 0.30286345, a: 1}
+    share: 0.9042056
+  - look: Character_Female_Coat
+    palette: PolygonCity_01_A__Navy
+    family: blue
+    colour: {r: 0.27349645, g: 0.3093235, b: 0.4192183, a: 1}
+    share: 0.88452655
+  - look: Character_Female_Coat
+    palette: PolygonCity_01_A__Forest
+    family: green
+    colour: {r: 0.2959632, g: 0.40829608, b: 0.3358747, a: 1}
+    share: 0.81938326
+  - look: Character_Female_Coat
+    palette: PolygonCity_01_A__Mustard
+    family: yellow
+    colour: {r: 0.62591183, g: 0.5365353, b: 0.33477756, a: 1}
+    share: 0.83229816
+  - look: Character_Female_Jacket
+    palette: 
+    family: grey
+    colour: {r: 0.5288777, g: 0.52690864, b: 0.5236545, a: 1}
+    share: 0.508658
+  - look: Character_Female_Jacket
+    palette: PolygonCity_01_B
+    family: grey
+    colour: {r: 0.5442127, g: 0.5449758, b: 0.53917736, a: 1}
+    share: 0.55748373
+  - look: Character_Female_Jacket
+    palette: PolygonCity_01_C
+    family: grey
+    colour: {r: 0.5244175, g: 0.52447027, b: 0.518069, a: 1}
+    share: 0.482684
+  - look: Character_Female_Jacket
+    palette: PolygonCity_01_A__Navy
+    family: grey
+    colour: {r: 0.5063261, g: 0.5169956, b: 0.5236845, a: 1}
+    share: 0.5735931
+  - look: Character_Female_Jacket
+    palette: PolygonCity_01_A__Forest
+    family: grey
+    colour: {r: 0.50307465, g: 0.5207147, b: 0.51203215, a: 1}
+    share: 0.5865801
+  - look: Character_Female_Jacket
+    palette: PolygonCity_01_A__Mustard
+    family: grey
+    colour: {r: 0.531272, g: 0.5354952, b: 0.52560747, a: 1}
+    share: 0.57212716
+  - look: SM_Gen_Chr_Business_Female_01
+    palette: 
+    family: red
+    colour: {r: 0.5551472, g: 0.28042135, b: 0.2536331, a: 1}
+    share: 0.93333334
+  - look: SM_Gen_Chr_Street_Female_01
+    palette: 
+    family: red
+    colour: {r: 0.595309, g: 0.32502002, b: 0.2961144, a: 1}
+    share: 0.56935817
+  - look: SM_Gen_Chr_Street_Female_02
+    palette: 
+    family: grey
+    colour: {r: 0.6152276, g: 0.6299814, b: 0.6527699, a: 1}
+    share: 0.63561076
+  - look: SM_Gen_Chr_Street_Female_03
+    palette: 
+    family: red
+    colour: {r: 0.5834227, g: 0.29881933, b: 0.27206728, a: 1}
+    share: 1
+  - look: SM_Gen_Chr_Street_Female_04
+    palette: 
+    family: red
+    colour: {r: 0.6231092, g: 0.33285412, b: 0.30081618, a: 1}
+    share: 1
+  - look: Character_BusinessMan_Shirt
+    palette: 
+    family: white
+    colour: {r: 0.8909496, g: 0.974886, b: 0.99029523, a: 1}
+    share: 0.64285713
+  - look: Character_BusinessMan_Shirt
+    palette: PolygonCity_01_B
+    family: white
+    colour: {r: 0.8913457, g: 0.9749389, b: 0.99034804, a: 1}
+    share: 0.64285713
+  - look: Character_BusinessMan_Shirt
+    palette: PolygonCity_01_C
+    family: white
+    colour: {r: 0.8913457, g: 0.9749389, b: 0.99034804, a: 1}
+    share: 0.64285713
+  - look: Character_BusinessMan_Shirt
+    palette: PolygonCity_01_A__Navy
+    family: white
+    colour: {r: 0.8894575, g: 0.9748596, b: 0.990731, a: 1}
+    share: 0.64285713
+  - look: Character_BusinessMan_Shirt
+    palette: PolygonCity_01_A__Forest
+    family: white
+    colour: {r: 0.88953674, g: 0.97521615, b: 0.9904141, a: 1}
+    share: 0.64285713
+  - look: Character_BusinessMan_Shirt
+    palette: PolygonCity_01_A__Mustard
+    family: white
+    colour: {r: 0.8898972, g: 0.9738388, b: 0.9878447, a: 1}
+    share: 0.8269231
+  - look: Character_BusinessMan_Suit
+    palette: 
+    family: grey
+    colour: {r: 0.42466506, g: 0.38865978, b: 0.39852774, a: 1}
+    share: 0.85930735
+  - look: Character_BusinessMan_Suit
+    palette: PolygonCity_01_B
+    family: grey
+    colour: {r: 0.4241744, g: 0.38820523, b: 0.3981132, a: 1}
+    share: 0.8549784
+  - look: Character_BusinessMan_Suit
+    palette: PolygonCity_01_C
+    family: grey
+    colour: {r: 0.4244424, g: 0.38845345, b: 0.39839122, a: 1}
+    share: 0.8549784
+  - look: Character_BusinessMan_Suit
+    palette: PolygonCity_01_A__Navy
+    family: grey
+    colour: {r: 0.42284644, g: 0.38764864, b: 0.4010663, a: 1}
+    share: 0.8831169
+  - look: Character_BusinessMan_Suit
+    palette: PolygonCity_01_A__Forest
+    family: grey
+    colour: {r: 0.4257065, g: 0.39646566, b: 0.40474236, a: 1}
+    share: 0.9199134
+  - look: Character_BusinessMan_Suit
+    palette: PolygonCity_01_A__Mustard
+    family: grey
+    colour: {r: 0.42386574, g: 0.38738334, b: 0.39865273, a: 1}
+    share: 0.94736844
+  - look: Character_Male_Hoodie
+    palette: 
+    family: red
+    colour: {r: 0.6881583, g: 0.31421903, b: 0.31390738, a: 1}
+    share: 0.65367967
+  - look: Character_Male_Hoodie
+    palette: PolygonCity_01_B
+    family: red
+    colour: {r: 0.5907456, g: 0.31971267, b: 0.31908512, a: 1}
+    share: 0.64935064
+  - look: Character_Male_Hoodie
+    palette: PolygonCity_01_C
+    family: red
+    colour: {r: 0.59171313, g: 0.32092836, b: 0.32056227, a: 1}
+    share: 0.64935064
+  - look: Character_Male_Hoodie
+    palette: PolygonCity_01_A__Navy
+    family: blue
+    colour: {r: 0.28197846, g: 0.33657274, b: 0.47457725, a: 1}
+    share: 0.63419914
+  - look: Character_Male_Hoodie
+    palette: PolygonCity_01_A__Forest
+    family: green
+    colour: {r: 0.32589096, g: 0.46605963, b: 0.36677748, a: 1}
+    share: 0.6147186
+  - look: Character_Male_Hoodie
+    palette: PolygonCity_01_A__Mustard
+    family: yellow
+    colour: {r: 0.7191575, g: 0.6117319, b: 0.33435076, a: 1}
+    share: 0.5975
+  - look: Character_Male_Jacket
+    palette: 
+    family: yellow
+    colour: {r: 0.50805163, g: 0.5237378, b: 0.3681271, a: 1}
+    share: 0.5187638
+  - look: Character_Male_Jacket
+    palette: PolygonCity_01_B
+    family: yellow
+    colour: {r: 0.50849664, g: 0.52423304, b: 0.3682758, a: 1}
+    share: 0.51655626
+  - look: Character_Male_Jacket
+    palette: PolygonCity_01_C
+    family: yellow
+    colour: {r: 0.5081017, g: 0.52380455, b: 0.36821055, a: 1}
+    share: 0.5187638
+  - look: Character_Male_Jacket
+    palette: PolygonCity_01_A__Navy
+    family: yellow
+    colour: {r: 0.50805163, g: 0.5237378, b: 0.3681271, a: 1}
+    share: 0.508658
+  - look: Character_Male_Jacket
+    palette: PolygonCity_01_A__Forest
+    family: yellow
+    colour: {r: 0.50805163, g: 0.5237378, b: 0.3681271, a: 1}
+    share: 0.508658
+  - look: Character_Male_Jacket
+    palette: PolygonCity_01_A__Mustard
+    family: yellow
+    colour: {r: 0.62210286, g: 0.590937, b: 0.3916913, a: 1}
+    share: 0.9475
+  - look: SM_Gen_Chr_Business_Male_01
+    palette: 
+    family: grey
+    colour: {r: 0.28240928, g: 0.29118, b: 0.3069122, a: 1}
+    share: 0.995338
+  - look: SM_Gen_Chr_Street_Male_01
+    palette: 
+    family: red
+    colour: {r: 0.64537096, g: 0.3480669, b: 0.3160912, a: 1}
+    share: 0.67287785
+  - look: SM_Gen_Chr_Street_Male_02
+    palette: 
+    family: grey
+    colour: {r: 0.64393514, g: 0.66349536, b: 0.6876114, a: 1}
+    share: 0.85714287
+  - look: SM_Gen_Chr_Street_Male_03
+    palette: 
+    family: grey
+    colour: {r: 0.69382656, g: 0.72111285, b: 0.69996405, a: 1}
+    share: 1
+  - look: SM_Gen_Chr_Street_Male_04
+    palette: 
+    family: red
+    colour: {r: 0.64438874, g: 0.34858066, b: 0.31750914, a: 1}
+    share: 1
+  - look: Character_Male_Police
+    palette: 
+    family: blue
+    colour: {r: 0.42332724, g: 0.5411188, b: 0.70404625, a: 1}
+    share: 0.63615024
+  - look: Character_Male_Police
+    palette: PolygonCity_01_B
+    family: blue
+    colour: {r: 0.42322594, g: 0.54104644, b: 0.7039739, a: 1}
+    share: 0.63615024
+  - look: Character_Male_Police
+    palette: PolygonCity_01_C
+    family: blue
+    colour: {r: 0.42376134, g: 0.54146606, b: 0.7042923, a: 1}
+    share: 0.63615024
+  - look: Character_Male_Police
+    palette: PolygonCity_01_A__Navy
+    family: blue
+    colour: {r: 0.42335618, g: 0.5411188, b: 0.70406073, a: 1}
+    share: 0.63615024
+  - look: Character_Male_Police
+    palette: PolygonCity_01_A__Forest
+    family: blue
+    colour: {r: 0.42335618, g: 0.5411188, b: 0.70406073, a: 1}
+    share: 0.63615024
+  - look: Character_Male_Police
+    palette: PolygonCity_01_A__Mustard
+    family: blue
+    colour: {r: 0.42335618, g: 0.5411188, b: 0.70406073, a: 1}
+    share: 0.63615024
+  - look: CC0/Casual_2
+    palette: 
+    family: grey
+    colour: {r: 0.32729438, g: 0.30961296, b: 0.27669805, a: 1}
+    share: 0.9072581
+  - look: CC0/Casual_Hoodie
+    palette: 
+    family: grey
+    colour: {r: 0.18148343, g: 0.1795227, b: 0.21013701, a: 1}
+    share: 1
+  - look: CC0/Farmer
+    palette: 
+    family: grey
+    colour: {r: 0.18615183, g: 0.1872286, b: 0.1901519, a: 1}
+    share: 0.9593023
+  - look: CC0/Suit
+    palette: 
+    family: grey
+    colour: {r: 0.1722917, g: 0.179008, b: 0.18821724, a: 1}
+    share: 0.8582524
+  - look: CC0/Worker
+    palette: 
+    family: red
+    colour: {r: 0.48460844, g: 0.21317886, b: 0.18190718, a: 1}
+    share: 0.5469484
+  measured: 'Colours 1, 2026-11-07 02:26: 63 looks and palettes, read from the torso''s
+    pixels in a plain studio.'

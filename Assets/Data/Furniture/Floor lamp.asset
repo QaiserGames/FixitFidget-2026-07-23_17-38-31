@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0694821abf8fe463d83f3f81e22ec172, type: 3}
+  m_Name: Floor lamp
+  m_EditorClassIdentifier: Assembly-CSharp::FurnitureDefinition
+  displayName: Floor lamp
+  prefab: {fileID: 3771778253673962165, guid: 11bc0bf7176c64bd2880d46e181368bc, type: 3}
+  picture: {fileID: 21300000, guid: 0ca7d0824e8dc49ed803b3259358b738, type: 3}
+  variants: []
+  variantNames: []
+  price: 55
+  seats: 0
+  forSaleFromDay: 2
+  againstAWall: 0
+  zone: 

@@ -415,14 +415,14 @@ public sealed class CircuitPuzzle : MonoBehaviour
         // 19 Oct 2026 (her: "your text needs to be bolder"): the instruction 24 px semibold, the rest 20; the buttons icons.
         status = HudTopText(new Vector2(22, -14), new Vector2(400, 32), 26);
         status.fontStyle = FontStyles.Bold;
-        resultLabel = HudTopText(new Vector2(422, -17), new Vector2(316, 28), 20);
+        resultLabel = HudTopText(new Vector2(422, -17), new Vector2(316, 30), 22);   // 7 Nov 2026: the 22 px floor (was 20)
         resultLabel.alignment = TextAlignmentOptions.Right;
         instruction = HudTopText(new Vector2(22, -52), new Vector2(716, 34), 24);
         instruction.color = UiSkin.BandText;
         instruction.fontStyle = UiSkin.SemiBold;
-        progressLabel = HudTopText(new Vector2(22, -108), new Vector2(250, 26), 20);
+        progressLabel = HudTopText(new Vector2(22, -108), new Vector2(250, 28), 22);   // 7 Nov 2026: 22 (was 20)
         progressLabel.color = UiSkin.BandFaint;
-        boostLabel = HudTopText(new Vector2(282, -108), new Vector2(456, 26), 20);
+        boostLabel = HudTopText(new Vector2(282, -108), new Vector2(456, 28), 22);   // 7 Nov 2026: 22 (was 20)
         boostLabel.alignment = TextAlignmentOptions.Right;
         var track = new GameObject("Verified progress", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
         track.SetParent(hudRect, false);
@@ -435,7 +435,7 @@ public sealed class CircuitPuzzle : MonoBehaviour
         progressFill.offsetMin = progressFill.offsetMax = Vector2.zero;
         progressFill.GetComponent<Image>().color = liveColor;
         progressFill.GetComponent<Image>().raycastTarget = false;
-        retryCost = HudText(hudRect, new Vector2(22, 18), new Vector2(444, 40), 20);
+        retryCost = HudText(hudRect, new Vector2(22, 18), new Vector2(444, 40), 22);   // 7 Nov 2026: 22 (was 20)
         retryCost.alignment = TextAlignmentOptions.MidlineLeft;
         retryCost.color = UiSkin.BandText;
         RectTransform button = new GameObject("Retry", typeof(RectTransform), typeof(Image), typeof(Button)).GetComponent<RectTransform>();

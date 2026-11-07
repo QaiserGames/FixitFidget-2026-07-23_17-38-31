@@ -26,6 +26,14 @@ using UnityEngine;
 // +5 a level) makes each pack bigger at the same price (a sleeve of 25, a 1.25 kg bag; then 30 and 1.5 kg): a bag's weight
 // is its beans at 20 to the kilo. BuyRestock (both packs, RestockCost $30) stays for the scene's old three-column shop
 // (UpgradeShopUI). No new resource and no new rule: the same two stocks, bought at closing, saved at once.
+//
+// THE TWO STOCKS AS TWO NUMBERS (7 Nov 2026, Round 5; his D14 A of 1 Nov, "Two stocks shown as two things"). His N156 (1 Nov,
+// 37:35): "it says that we have 30 cups and 29, but they still say that we're out... I wonder what kind of bug is happening"; N172
+// (41:26): "I have enough beans!". The Shop counted the whole stock, the HUD's chip the machine's, and nothing ever showed the two
+// together, so a sound model read as a bug (E1 N8). Now every place that counts says the same two numbers the same way, from here
+// (StockWords): the chip bottom right ("Cups · Machine 2 · Shelf 27", HudCorners), the Shop's pack tile ("Machine 2" over "Shelf
+// 27", StockLines: the tile is 180 px wide, one line would run past it), the refill's card (RefillGuide). The numbers are the ones
+// drinks take from (the machine) and the refill takes from (the back shelf), never their sum.
 public class ShopInventory : MonoBehaviour
 {
     public static ShopInventory Instance { get; private set; }
@@ -84,7 +92,20 @@ public class ShopInventory : MonoBehaviour
         return $"A {kilos.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} kg bag of beans";
     }
 
-    /// <summary>Under this many is "low" (the recap phone marks it, and its Shop tab gets a "!").</summary>
+    /// <summary>
+    /// 7 Nov 2026 (the Shop as tiles; his 6 Nov: "less words and more pictures"): a pack's name on its tile, its size alone under
+    /// its picture: "20 cups", "1 kg beans" (Bulk Restock's bigger: "25 cups", "1.25 kg beans"). The picture says sleeve and bag.
+    /// (PackName, the whole sentence, stays for the scene's old three-column shop's words and the labs.)
+    /// </summary>
+    public string PackShortName(Pack pack)
+    {
+        int adds = RestockAdds;
+        if (pack == Pack.Cups) return $"{adds} cups";
+        float kilos = adds / (float)BeansPerKilo;
+        return $"{kilos.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} kg beans";
+    }
+
+    /// <summary>Under this many is "low" (the recap phone marks it, and its Shop tile and the Shop's tile on the bar get a "!").</summary>
     public const int LowStock = 10;
     public bool CupsLow => Cups < LowStock;
     public bool BeansLow => Beans < LowStock;
@@ -95,6 +116,31 @@ public class ShopInventory : MonoBehaviour
     public bool CanRefill => MachineCups < MachineHolds && ShelfCups > 0 || MachineBeans < MachineHolds && ShelfBeans > 0;
     /// <summary>The machine is low and the shelf can fill it (§2.5: something to do while waiting).</summary>
     public bool RefillWanted => MachineCups <= Downtime.RefillAt && ShelfCups > 0 || MachineBeans <= Downtime.RefillAt && ShelfBeans > 0;
+
+    /// <summary>
+    /// 7 Nov 2026 (Round 5, D14 A): one stock's two numbers, the machine's and the back shelf's, as every counter says them:
+    /// "Machine 2 · Shelf 27" (the HUD's chip after "Cups · ", the refill's card).
+    /// </summary>
+    public string StockWords(Pack pack) => pack == Pack.Cups
+        ? $"Machine {MachineCups} · Shelf {ShelfCups}"
+        : $"Machine {MachineBeans} · Shelf {ShelfBeans}";
+
+    /// <summary>The same two numbers on two lines, "Machine 2" over "Shelf 27": the Shop's pack tile (180 px wide), its line.</summary>
+    public string StockLines(Pack pack) => pack == Pack.Cups
+        ? $"Machine {MachineCups}\nShelf {ShelfCups}"
+        : $"Machine {MachineBeans}\nShelf {ShelfBeans}";
+
+    /// <summary>
+    /// What a refill would move from the back shelf into the machine now (Refill's own sums: up to MachineHolds of each, as far
+    /// as the shelf has them). The back shelf's words say it ("Refill: +9 cups, +9 beans"), and while a refill is in Ace's hand
+    /// the shelf shows its sleeves and bags without it (BackShelf: they visibly go down as he takes it).
+    /// </summary>
+    public void RefillWouldMove(out int cupsIn, out int beansIn)
+    {
+        Split();
+        cupsIn = Mathf.Clamp(MachineHolds - machineCups, 0, Mathf.Max(0, shelfCups));
+        beansIn = Mathf.Clamp(MachineHolds - machineBeans, 0, Mathf.Max(0, shelfBeans));
+    }
 
     private void Awake()
     {

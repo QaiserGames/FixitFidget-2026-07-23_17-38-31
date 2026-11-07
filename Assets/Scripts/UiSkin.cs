@@ -24,6 +24,25 @@ using UnityEngine.UI;
 // No screen's drawing order changes either (the checks rely on it: the night's notebook 40, the straight face 45, the
 // counter phone 55, the recap phone 60, the juice 75, her mark 76, the barks and the circuit 80, the night's card 90, the
 // pad's cursor 5000); the new HUD corners draw at 2, under all of them, and the phone by day at 95, over all but the cursor.
+//
+// THE READING SET (7 Nov 2026, Round 5; his D8 A of 1 Nov: "a dyslexia-friendly text toggle in Settings (font and spacing),
+// the BDA guide's numbers as the default"; his girlfriend is dyslexic and reads every line on a PlayStation pad). Overcooked!
+// All You Can Eat added the same: "you can select dyslexia-friendly text for all dialogue boxes". So it is the dialogue's: the
+// conversation's panel (ConversationUI) and the plates over people's heads (Barks), where a whole sentence has to be read;
+// the HUD's labels keep the skin's own lettering. With GameSettings.DyslexiaText on, Reading(text, bold) gives a text:
+//   Font      Open Sans (SemiBold as its body, Bold as its bold weight), SIL OFL 1.1, at Resources/UI/Reading/ (OFL.txt beside
+//             it). Plain, open, evenly spaced: the British Dyslexia Association's style guide asks for "a plain, evenly spaced
+//             sans serif font" (Arial, Comic Sans, Verdana, Tahoma, Century Gothic, Trebuchet; its 2018 edition adds Calibri and
+//             Open Sans), and Open Sans is the one of those we may ship. Made while playing from the .ttf (a dynamic SDF font,
+//             no editor step), the skin's own font as its fallback for any sign Open Sans lacks (the ► of a lit reply).
+//   Spacing   the guide's numbers, measured on Open Sans itself (fontTools, its 26 lowercase letters): "inter-letter spacing ...
+//             ideally around 35% of the average letter width" (SemiBold's letters are 0.455 em wide on average and sit 0.090 em
+//             apart: +0.070 em, TextMesh Pro's character spacing 7); "inter-word spacing should be at least 3.5 times the
+//             inter-letter spacing" (+0.069 em more on each space: word spacing 7); "line spacing of 1.5" (its line box is 1.362
+//             em: +0.138 em, line spacing 14). Bold's letters are wider: 8.5, 8 and 14.
+//   The rest of the guide is already the skin's: left-aligned and ragged (the panel), bold not italics, no block capitals,
+//   dark writing on a light ground or light on the dark band, never pure white on pure black.
+// Off, Reading puts the skin's own font back with no added spacing, so the toggle works both ways while a line is up.
 // ---------------------------------------------------------------------------
 public static class UiSkin
 {
@@ -97,6 +116,9 @@ public static class UiSkin
         rounded = null;
         soft = null;
         circle = null;
+        reading = readingBold = null;
+        readingLooked = false;
+        readingShadow = null;
     }
 
     /// <summary>The game's lettering (see the header).</summary>
@@ -156,6 +178,93 @@ public static class UiSkin
         return text;
     }
 
+    // ------------------------------------------------------------------ the reading set (7 Nov 2026, Round 5: see the header)
+
+    /// <summary>Where the reading set's two cuts are (Resources paths; the .ttf files and OFL.txt are in Assets/Data/Resources/UI/Reading).</summary>
+    public const string ReadingBodyResource = "UI/Reading/OpenSans-SemiBold", ReadingBoldResource = "UI/Reading/OpenSans-Bold";
+    /// <summary>The guide's spacing on Open Sans SemiBold, in TextMesh Pro's units (hundredths of an em; see the header).</summary>
+    public const float ReadingLetters = 7f, ReadingWords = 7f, ReadingLines = 14f;
+    /// <summary>The same on Open Sans Bold (its letters are wider, so their 35% is more).</summary>
+    public const float ReadingLettersBold = 8.5f, ReadingWordsBold = 8f, ReadingLinesBold = 14f;
+    // The dynamic font's making (UiFontSteps' numbers for Baloo 2): sampled at 90, padding 9, a 1024 atlas, more atlases as needed.
+    const int ReadingSampling = 90, ReadingPadding = 9, ReadingAtlas = 1024;
+
+    static TMP_FontAsset reading, readingBold;
+    static bool readingLooked;
+    static Material readingShadow;
+
+    /// <summary>The reading set is on (GameSettings.DyslexiaText) and its font could be made.</summary>
+    public static bool ReadingOn => GameSettings.DyslexiaText && ReadingFont != null;
+
+    /// <summary>Open Sans SemiBold as a dynamic TextMesh Pro font (made once, the first time it's asked for), its bold weight Open
+    /// Sans Bold and the skin's own font its fallback; null when the .ttf isn't in the project (then the dialogue keeps the skin's).</summary>
+    public static TMP_FontAsset ReadingFont
+    {
+        get
+        {
+            if (readingLooked) return reading;
+            readingLooked = true;
+            reading = MakeReading(ReadingBodyResource, "Reading (Open Sans SemiBold, while playing)");
+            readingBold = MakeReading(ReadingBoldResource, "Reading bold (Open Sans Bold, while playing)");
+            if (reading == null) return null;
+            // FontStyles.Bold is the Bold cut (the weight table's 700), not the semibold thickened by the shader.
+            TMP_FontWeightPair[] table = reading.fontWeightTable;
+            if (readingBold != null && table != null && table.Length > 7) table[7].regularTypeface = readingBold;
+            TMP_FontAsset skin = Font;
+            if (skin != null && skin != reading)
+            {
+                reading.fallbackFontAssetTable = new System.Collections.Generic.List<TMP_FontAsset> { skin };
+                if (readingBold != null) readingBold.fallbackFontAssetTable = new System.Collections.Generic.List<TMP_FontAsset> { skin };
+            }
+            return reading;
+        }
+    }
+
+    static TMP_FontAsset MakeReading(string resource, string name)
+    {
+        try
+        {
+            UnityEngine.Font ttf = Resources.Load<UnityEngine.Font>(resource);
+            if (ttf == null) return null;
+            TMP_FontAsset asset = TMP_FontAsset.CreateFontAsset(ttf, ReadingSampling, ReadingPadding, UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA,
+                ReadingAtlas, ReadingAtlas, AtlasPopulationMode.Dynamic, true);
+            if (asset == null) return null;
+            asset.name = name;
+            asset.hideFlags = HideFlags.DontSave;
+            return asset;
+        }
+        catch (System.Exception e)
+        {
+            // A note, not a warning: the labs fail on a warning, and without it the dialogue simply keeps the skin's lettering.
+            Debug.Log($"[UI skin] The reading font {resource} couldn't be made ({e.Message}): the dialogue keeps the skin's lettering.");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// A line of dialogue in the reading set while GameSettings.DyslexiaText is on (Open Sans, the guide's letter, word and line
+    /// spacing), else in the skin's own font with none added. <paramref name="bold"/>: its bold cut and spacing. Cheap to call
+    /// again: it changes only what differs (the panel and the plates call it as they lay a line out). True when the set is on.
+    /// </summary>
+    public static bool Reading(TMP_Text text, bool bold, bool shadowed = false)
+    {
+        if (text == null) return false;
+        bool on = ReadingOn;
+        TMP_FontAsset want = on ? ReadingFont : Font;
+        bool changed = want != null && text.font != want;
+        if (changed) text.font = want;
+        float letters = on ? (bold ? ReadingLettersBold : ReadingLetters) : 0f;
+        float words = on ? (bold ? ReadingWordsBold : ReadingWords) : 0f;
+        float lines = on ? (bold ? ReadingLinesBold : ReadingLines) : 0f;
+        if (!Mathf.Approximately(text.characterSpacing, letters)) text.characterSpacing = letters;
+        if (!Mathf.Approximately(text.wordSpacing, words)) text.wordSpacing = words;
+        if (!Mathf.Approximately(text.lineSpacing, lines)) text.lineSpacing = lines;
+        FontStyles style = bold ? FontStyles.Bold : on ? FontStyles.Normal : SemiBold;
+        if (text.fontStyle != style) text.fontStyle = style;
+        if (changed && shadowed) Shadowed(text);
+        return on;
+    }
+
     // ------------------------------------------------------------------ the one shadow
 
     static Material shadowMaterial;
@@ -179,6 +288,12 @@ public static class UiSkin
                 shadowFor = f;
             }
             material = shadowMaterial;
+        }
+        else if (f == reading && reading != null)
+        {
+            // 7 Nov 2026 (the reading set): one shared copy for every line of dialogue in Open Sans too, not one per text.
+            if (readingShadow == null) readingShadow = ShadowCopy(f.material, "Reading shadow (while playing)");
+            material = readingShadow;
         }
         else material = ShadowCopy(f.material, f.name + " (UI skin shadow, while playing)");
         if (material != null)

@@ -7,8 +7,43 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: BF_Americano
+    second: {fileID: 2100000, guid: 06cecd468c04ae346985ddfe94f2aa30, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BF_Cocoa
+    second: {fileID: 2100000, guid: d92660c08d40a82428eac2a0989d5fae, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BF_Coffee
+    second: {fileID: 2100000, guid: 6890804e03c03994faca2b768dc44f9c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: BF_Cream
     second: {fileID: 2100000, guid: daafb11543d19434ba82a897e27a6de4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BF_Enamel
+    second: {fileID: 2100000, guid: af428c0c54ae96c44a12f8a7fc6db4fb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BF_Espresso
+    second: {fileID: 2100000, guid: 4020bb6ddb3ea1040b5464f501c46933, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BF_Latte
+    second: {fileID: 2100000, guid: 12bb2163488ed9f4f8481084a19f9cd8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BF_Tea
+    second: {fileID: 2100000, guid: 243f34348f2f6ae47816bfbe10d1e05b, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

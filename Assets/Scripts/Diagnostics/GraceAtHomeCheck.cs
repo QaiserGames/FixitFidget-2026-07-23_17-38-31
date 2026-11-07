@@ -60,11 +60,22 @@ using UnityEngine;
 // the rail hides both points at that spot (1.69-1.77 m): never seen in 6 s, and the empty sighting was printed as numbers.
 // So the crouched trial now stands where her own rays reach a crouched head or chest from her eye as it is and a little
 // higher and lower (CrouchedSpot), and a trial that sees nothing says so, with what hid him.
+//
+// Round 4 (7 Nov 2026: his n7 pick a, a7, D13 A, D13b A). Her cups are put away at night (her kitchen cupboard, top shelf:
+// GraceHouse), so the rustle is taken at her cupboard. The Caught card says why: "Grace heard Ace and found him in her front
+// room." when a sound brought her, where she saw him otherwise; and the morning's save keeps who caught Ace and where (her
+// cold next day). A fifth mode (Break-ins 7 - Grace at home: the scare on the way out), on Night 2, a Tuesday: at her kettle
+// Ace a pace beside her, sneaking, is noticed at arm's length, a pace behind her isn't (D13b A); asleep, the cups taken from
+// her cupboard, the first scare comes (the creak, her lamp, the landing light, her steps down to the half landing): the Now
+// line says "Hold still.", Ace holds still and she never knows, the landing light off 8-12 s after the creak; a scare as on a
+// later night with Ace walking out through her hall: she hears him, comes to look and catches him, the card saying she heard
+// him; and the morning, Day 3: Grace comes in at opening and her visit is cold ("You were in my hall, Ace.", her order,
+// "Fine." when it's taken).
 // ---------------------------------------------------------------------------
 public sealed class GraceAtHomeCheck : MonoBehaviour
 {
     public const string PendingKey = "FixitFidget.GraceAtHome.Check";
-    public enum Mode { Night = 1, Thursday = 2, Cover = 3, Window = 4 }
+    public enum Mode { Night = 1, Thursday = 2, Cover = 3, Window = 4, Scare = 5 }
 
     public Mode mode = Mode.Night;
     public string folder;
@@ -107,7 +118,8 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
         var go = new GameObject("Grace at home check (this Play session only)");
         var check = go.AddComponent<GraceAtHomeCheck>();
         check.mode = (Mode)asked;
-        string name = check.mode == Mode.Thursday ? "thursday" : check.mode == Mode.Cover ? "cover" : check.mode == Mode.Window ? "window" : "night";
+        string name = check.mode == Mode.Thursday ? "thursday" : check.mode == Mode.Cover ? "cover" : check.mode == Mode.Window ? "window"
+            : check.mode == Mode.Scare ? "scare" : "night";
         check.folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "Night", $"grace-at-home-{name}-{DateTime.Now:yyyy-MM-dd_HHmmss}"));
     }
 #endif
@@ -118,7 +130,7 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
         if (string.IsNullOrEmpty(folder))
             folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "Night", $"grace-at-home-{DateTime.Now:yyyy-MM-dd_HHmmss}"));
         Directory.CreateDirectory(folder);
-        report.AppendLine($"Grace at home - {(mode == Mode.Thursday ? "her Thursday" : mode == Mode.Cover ? "her cover" : mode == Mode.Window ? "her front window" : "her night, her eyes and her ears")} (a lab session)");
+        report.AppendLine($"Grace at home - {(mode == Mode.Thursday ? "her Thursday" : mode == Mode.Cover ? "her cover" : mode == Mode.Window ? "her front window" : mode == Mode.Scare ? "the scare on the way out" : "her night, her eyes and her ears")} (a lab session)");
         report.AppendLine(DateTime.Now.ToString("yyyy-MM-dd HH:mm"));
         report.AppendLine();
         Debug.Log($"[Grace at home check] Running: a few minutes. Hands off the mouse and keyboard until it reports. {folder}");
@@ -174,11 +186,12 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
         if (mode == Mode.Thursday) yield return HerThursday(day);
         else if (mode == Mode.Cover) yield return HerCover();
         else if (mode == Mode.Window) yield return HerWindow(day);
+        else if (mode == Mode.Scare) yield return TheScare(day);
         else
         {
             yield return HerNight(day);
             yield return HerEyesAndEars();
-            yield return Caught();
+            yield return Caught(day);
         }
     }
 
@@ -476,7 +489,11 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
     {
         NightThing cups = NightThings.CupsOfGrace;
         NightTrophy trophy = FindObjectsByType<NightTrophy>(FindObjectsInactive.Include).FirstOrDefault(t => t.thingId == cups.id);
-        Check(trophy != null && !trophy.Taken, "her cups are on her kitchen worktop");
+        // Round 4 (7 Nov 2026; his n7 pick a, "the thing is not in plain sight"): at nightfall her good cups go into her kitchen
+        // cupboard, top shelf, and their box off her worktop (GraceHouse).
+        Vector3 cupsAt = trophy != null ? house.Plan(trophy.transform.position) : Vector3.zero;
+        Check(trophy != null && !trophy.Taken && house.GoodCupsPutAway && house.BoxPutAway && Vector3.Distance(cupsAt, GraceHouse.GoodCupsShelf) < .05f,
+            $"her cups are put away for the night: her kitchen cupboard, top shelf (plan {cupsAt.x:0.00}, {cupsAt.y:0.00}, {cupsAt.z:0.00} m up), the box off her worktop");
 
         // ---- sneaking behind her: not seen, not heard ----
         night.SetHour(23.10f);
@@ -493,12 +510,13 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
         yield return Photo("06-sneaking-behind-her-chair");
 
         // ---- the rustle: taking her cups turns her head ----
-        yield return Walk(Plan((3.00f, 2.02f), (3.28f, 1.50f), (3.20f, 1.30f)), .22f, "sneaking round to the worktop");
-        Check(grace.Notices == notices && grace.WatchingTv, $"at her worktop, sneaking: she hasn't noticed ({grace.Doing})");
+        yield return Walk(Plan((3.00f, 2.02f), (3.28f, 1.50f), (3.90f, 1.45f), (4.16f, 1.05f)), .22f, "sneaking round to her kitchen cupboard");
+        Check(grace.Notices == notices && grace.WatchingTv, $"at her cupboard, sneaking: she hasn't noticed ({grace.Doing})");
         yield return Until(() => interactor.CurrentPrompt.StartsWith("Take ", StringComparison.Ordinal), 3f, $"the cups are offered (\"{interactor.CurrentPrompt}\")");
         int heard = grace.SoundsHeard;
+        float toHer = grace.Body != null ? Vector3.Distance(trophy.transform.position + Vector3.up * .1f, grace.Body.position + Vector3.up * 1.2f) : 0f;
         Press();
-        yield return Until(() => grace.SoundsHeard > heard, 1f, "taking them rustles, and she hears it (3 m: her chair is 2.7 m from the worktop)");
+        yield return Until(() => grace.SoundsHeard > heard, 1f, $"taking them rustles, and she hears it (3 m: about her ear is {toHer:0.0} m from her cupboard's top shelf)");
         Check(grace.LastHeard == NoiseKind.Rustle && grace.Mark >= GraceNight.Third - .01f, $"a rustle: her mark goes to a third ({grace.Mark:0.00})");
         yield return Until(() => grace.Notices > notices && grace.Now != GraceAtHome.Mood.Calm, 1f, "\"Hm?\": she stops to look");
         Check(Barks.TryGetShown(grace.Body, out Barks.Shown said) && said.text.Length > 0, $"she says it (\"{(said.text ?? "")}\")");
@@ -857,7 +875,7 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
 
     // ================================================================== caught
 
-    IEnumerator Caught()
+    IEnumerator Caught(int day)
     {
         NightThing cups = NightThings.CupsOfGrace;
         NightTrophy trophy = FindObjectsByType<NightTrophy>(FindObjectsInactive.Include).FirstOrDefault(t => t.thingId == cups.id);
@@ -893,27 +911,205 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
         yield return Until(() => NightCycle.Instance != null && NightCycle.Instance.LastEnding == "caught" && Caption() == "Caught.", 4f,
             $"the screen goes dark on \"Caught.\" (\"{Caption()}\")");
         // Playtest 1 Nov (observe-B #7; page-check #12: "the Caught card doesn't say why"): caught at 11:09, in her armchair
-        // hours before her bedtime, the card says she was still up.
-        Check(NightCycle.Instance.LastCaughtStillUp && NightCycle.Instance.CaughtWords == NightCycle.CaughtLine("in her house", true)
-              && NightCycle.Instance.CaughtWords.StartsWith("Grace was still up", StringComparison.Ordinal),
-            $"...and says why: \"{NightCycle.Instance.CaughtWords}\"");
+        // hours before her bedtime, she was still up. Round 4 (7 Nov 2026; his n7 pick a: "the Caught card says why (she heard
+        // you; she saw you on the stairs)"): she heard Ace's steps first, so the card says so, and where she found him.
+        string room = grace.CaughtRoom;
+        Check(NightCycle.Instance.LastCaughtStillUp && (room == NightThings.Cold.FrontRoom || room == NightThings.Cold.Kitchen)
+              && NightCycle.Instance.CaughtWords == NightCycle.CaughtLine(NightCycle.WhereSeen(room), true, grace.CaughtHeard)
+              && NightCycle.Instance.CaughtWords.StartsWith(grace.CaughtHeard ? "Grace heard Ace and found him" : "Grace was still up", StringComparison.Ordinal),
+            $"...and says why: \"{NightCycle.Instance.CaughtWords}\" ({(grace.CaughtHeard ? "she heard him first" : "she saw him")}, {NightCycle.WhereSeen(room)})");
+        Check(grace.CaughtHeard, "...she heard his steps before she saw him (walking, in her lamplight)");
         yield return Seconds(.3f);
         yield return Photo("13-the-caught-card");
         // Playtest 7: the card holds for a press (or 8 s). The check reads it for a moment, then presses on as a player would.
         yield return Until(() => NightCycle.Instance.CardWaiting, 2f, "the card holds, waiting for a press");
         yield return Seconds(1.5f);
         Check(NightCycle.Instance.CardWaiting && Caption() == "Caught.", "...and is still up a moment later (nobody pressed)");
+        // 7 Nov 2026 (run 2 on his Mac): this night was staged on an open day (the walk begun by the lab's key, Day 5 never
+        // closed), so its morning stayed Day 5 and "cold the day after" could never hold. Closed quietly here, the morning opens
+        // Day 6 as a played night's does (NightCycle.Tomorrow: TryNextDay, the save keeping the record).
+        if (DayClock.Instance != null) DayClock.Instance.LabCloseQuietly();
         NightCycle.Instance.GoOn();
         yield return Until(() => !night.Active, 6f, "and the night ends there");
-        Check(!ledger.HasTrophy(cups.id) && trophy.visual != null && trophy.visual.activeSelf && !saves.Notebook.Knows(cups.id + ".taken"),
-            "what Ace took tonight went back: off the shelf, on her worktop again, crossed out of the notebook");
+        Check(!ledger.HasTrophy(cups.id) && trophy.visual != null && trophy.visual.activeSelf && !saves.Notebook.Knows(cups.id + ".taken")
+              && Vector3.Distance(house.Plan(trophy.transform.position), GraceHouse.GoodCupsShelf) < .05f,
+            "what Ace took tonight went back: off the shelf, back in her cupboard, crossed out of the notebook");
         Check(ledger.HasTrophy(NightThings.GraceGnome), "Barnaby, taken on an earlier night, stays on Ace's shelf");
-        yield return Until(() => NightCycle.Instance.Now == NightCycle.Phase.Day && !PlayerMovement.Held, 8f, "the morning: Ace free to move");
+        yield return Until(() => NightCycle.Instance.Now == NightCycle.Phase.Day && !PlayerMovement.Held, 12f, "the morning: Ace free to move");
         int today = DayClock.Instance != null ? DayClock.Instance.Day : 0;
+        Check(today == day + 1, $"the morning is the next day (Day {today} after Night {day})");
         yield return Until(() => HudClock().Contains(Weekdays.Label(today)), 3f, $"the HUD names the day (\"{Weekdays.Label(today)}\")");
         Note($"the HUD's clock reads \"{HudClock().Replace("\n", " / ")}\"");
         yield return Seconds(.5f);
         yield return Photo("14-the-morning-after-the-hud");
+        // Round 4 (his D13 A): the next day is cold. Day 6 has no visit of hers on the schedule (a regular's roll may bring her):
+        // the record and its words are checked; the scare's mode meets her (Day 3, her day).
+        yield return TheMorningAfter(day, room, false);
+    }
+
+    // The morning after a catch (Round 4, 7 Nov 2026; his D13 A, "Grace's cold next day after Caught... a cold greeting, no story,
+    // a smaller tip, one line that says why"): the save keeps who caught Ace, which night and where; today, and only today, her
+    // visit is cold. With herVisit, she comes in (her day's featured regular) and her visit is checked: the line that says why
+    // first, then her order, nothing more; taking it gets a word.
+    IEnumerator TheMorningAfter(int caughtNight, string room, bool herVisit)
+    {
+        NightLedger ledger = saves.Night;
+        int today = DayClock.Instance != null ? DayClock.Instance.Day : 0;
+        Check(ledger.ColdWho == GraceCameraEpisode.ProfileId && ledger.ColdNight == caughtNight && ledger.ColdWhere == room
+              && ledger.ColdFor(GraceCameraEpisode.ProfileId, today) && !ledger.ColdFor(GraceCameraEpisode.ProfileId, today + 1),
+            $"the record: Grace caught Ace on Night {ledger.ColdNight}, {NightCycle.WhereSeen(ledger.ColdWhere)}; today, Day {today}, her visit is cold, and only today");
+        SaveData disk = null;
+        try { disk = SaveCheckpointStorage.Read(Path.Combine(Application.persistentDataPath, CafeLab.SaveFileName)); }
+        catch (Exception e) { Note("could not read the lab save: " + e.Message); }
+        Check(disk != null && disk.day == today && disk.night != null && disk.night.coldWho == GraceCameraEpisode.ProfileId && disk.night.coldNight == caughtNight
+              && disk.night.coldWhere == room, "...and the morning's save keeps it");
+        string why = NightThings.Cold.Why(room);
+        Note($"her cold visit opens \"{why}\"; her tip is {NightThings.Cold.Tip:0%} of what it would be");
+        if (!herVisit) yield break;
+        CustomerBrain her = null;
+        yield return Until(() => (her = FindRegular(GraceCameraEpisode.ProfileId)) != null, 60f, $"Grace comes in on Day {today}, her day");
+        if (!lastWait || her == null) yield break;
+        Check(her.Identity != null && her.Identity.ColdToday, "...and her visit is cold (she caught Ace last night)");
+        yield return Until(() => her == null || her.CanHearIntake, 150f, "she reaches the counter");
+        if (!lastWait || her == null) yield break;
+        ConversationController talk = movement.GetComponent<ConversationController>();
+        if (talk == null) { Check(false, "Ace can talk to her (ConversationController)"); yield break; }
+        talk.Begin(her);
+        yield return null;
+        string said = talk.CurrentLine ?? "";
+        string[] beats = said.Split('\n');
+        Check(beats.Length == 2 && beats[0] == why && beats[1].StartsWith("Just ", StringComparison.Ordinal) && beats[1].Length <= 90,
+            $"her first words say why, then her order, nothing more: \"{said.Replace("\n", " / ")}\"");
+        yield return Seconds(1f);
+        yield return Photo("25-her-cold-day");
+        yield return Until(() => talk.RepliesShowing, 15f, "Ace's replies come up");
+        if (!lastWait) yield break;
+        talk.ChooseReply(0);
+        yield return null;
+        Check(talk.CurrentLine == NightThings.Cold.Accepted, $"taking it gets a word: \"{talk.CurrentLine}\" (no news, no story)");
+        Note($"her tip multiplier today: {her.Identity.TipMultiplier:0.00} (a cold day halves it)");
+        yield return Until(() => !talk.InConversation, 15f, "the conversation closes");
+    }
+
+    CustomerBrain FindRegular(string id)
+    {
+        foreach (CustomerBrain brain in FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude))
+            if (brain != null && brain.Identity != null && brain.Identity.Profile != null && brain.Identity.Profile.PersistentId == id)
+                return brain;
+        return null;
+    }
+
+    // ================================================================== the scare on the way out (Round 4, 7 Nov 2026)
+
+    // His a7 ("a real scare now and then: a light switches on, footsteps on the stairs"), the second beat of his n7 pick a, and
+    // D13b A ("an awake Grace notices Ace at arm's length unless he's behind her and sneaking"), on Night 2 (her usual night).
+    IEnumerator TheScare(int day)
+    {
+        NightThing cups = NightThings.CupsOfGrace;
+        NightTrophy trophy = FindObjectsByType<NightTrophy>(FindObjectsInactive.Include).FirstOrDefault(t => t.thingId == cups.id);
+        NightLedger ledger = saves.Night;
+        Check(day == 2 && !grace.Thursday, $"Night {day}, a {Weekdays.Name(day)}: her usual night ({GraceNight.Describe(GraceNight.Usual)})");
+        Check(trophy != null && !trophy.Taken && house.GoodCupsPutAway, "her cups are put away in her kitchen cupboard tonight");
+        if (trophy == null) yield break;
+
+        // ---- D13b: at her kettle, a pace behind her (not noticed), then a pace beside her (noticed at arm's length) ----
+        float tea = At(GraceNight.Act.Tea);
+        PutAce(away);
+        night.SetHour(tea - .033f);
+        yield return Until(() => grace.Spot == GraceHouseMap.Kettle && !grace.Walking && !grace.Seated && grace.Body != null, 12f,
+            $"{GraceNight.Clock(tea)}: she's at her kettle, the kitchen light on");
+        if (!lastWait) yield break;
+        night.ClockHeld = true;   // she stays at her kettle while Ace stands by her
+        yield return Seconds(.6f);
+        Transform her = grace.Body;
+        Vector3 forward = Flat(her.forward).normalized, side = Vector3.Cross(Vector3.up, forward).normalized;
+        Vector3 feet = her.position, behind = feet - forward * .6f, beside = feet + side * .6f;
+        if (house.Plan(feet - side * .6f).x > house.Plan(beside).x) beside = feet - side * .6f;   // the sink's side: clear floor
+        movement.ScriptedSneak = true;
+        int notices = grace.Notices, arms = grace.ArmsLengthNotices;
+        PutAce(behind);
+        yield return Seconds(2.5f);
+        Check(grace.Notices == notices && grace.ArmsLengthNotices == arms && grace.Mark < .05f,
+            $"a pace behind her at her kettle, sneaking: she doesn't notice (her mark {grace.Mark:0.00}; {grace.Doing})");
+        yield return Photo("20-a-pace-behind-her-at-the-kettle");
+        float from = Time.realtimeSinceStartup;
+        PutAce(beside);
+        while (grace.Notices == notices && Time.realtimeSinceStartup - from < 3f) yield return null;
+        float took = Time.realtimeSinceStartup - from;
+        Check(grace.Notices > notices && grace.ArmsLengthNotices > arms,
+            $"a pace beside her, sneaking, out of her eyes' cone: at arm's length she notices (\"Hm?\" {took:0.0} s after; {grace.ArmsLengthNotices - arms} look(s) at arm's length)");
+        yield return Photo("21-a-pace-beside-her-hm");
+        PutAce(away);
+        night.ClockHeld = false;
+        yield return Until(() => grace.Now == GraceAtHome.Mood.Calm && grace.Mark < .05f, 25f, $"Ace gone, she settles ({grace.Doing})");
+        Check(grace.Catches == 0, "...never caught");
+
+        // ---- asleep: the cups from her cupboard, and the first scare, held still ----
+        night.SetHour(Asleep);
+        yield return Seconds(.6f);
+        Check(grace.Asleep && grace.DoorsShut, $"{GraceNight.Clock(Asleep)}: asleep, her doors shut ({grace.Doing})");
+        PutAce(4.16f, 1.05f, 0f);   // at the sink, under her cupboard's third door
+        yield return Seconds(.6f);
+        yield return Until(() => interactor.CurrentPrompt.StartsWith("Take ", StringComparison.Ordinal), 3f, $"at her cupboard the cups are offered (\"{interactor.CurrentPrompt}\")");
+        int scaresBefore = ledger.Scares, noticed = grace.Notices, sounds = grace.SoundsHeard;
+        Press();
+        yield return null;
+        yield return null;
+        Check(trophy.Taken && scaresBefore == 0 && grace.TookAt > 0f && grace.Asleep, "E took them; she sleeps on (a rustle doesn't wake her), and the scare's clock starts");
+        yield return Until(() => grace.ScareOn, NightScare.FirstDelay + 3f, "a moment after the take: a creak upstairs, her lamp on (the first scare)");
+        if (!lastWait) yield break;
+        Check(grace.ScareTeaching && ledger.Scares == scaresBefore + 1 && grace.Lit(grace.bedsideLamp), $"...the first: it teaches; the record counts it ({ledger.Scares})");
+        yield return Until(() => NightCycle.NowLine == NightScare.HoldStill, 2f, $"the Now line says \"{NightScare.HoldStill}\"");
+        yield return Until(() => grace.Lit(grace.landingLight) && grace.LandingLitAt > 0f, 6f, "her doors, and the landing light switches on");
+        yield return Until(() => grace.Feet.z > .3f && grace.Feet.z < 2.2f, 8f, $"her steps on the stairs: she comes down ({grace.Doing})");
+        yield return Photo("22-hold-still-the-landing-light");
+        float most = 0f, lowest = 9f, giveUp = Time.realtimeSinceStartup + NightScare.LightOffBy + 6f;
+        while (grace.LandingDarkAt < grace.ScareStartedAt && Time.realtimeSinceStartup < giveUp)
+        {
+            most = Mathf.Max(most, grace.Mark);
+            lowest = Mathf.Min(lowest, grace.Feet.z);
+            yield return null;
+        }
+        float lit = grace.LandingDarkAt - grace.ScareStartedAt;
+        Check(grace.LandingDarkAt >= grace.ScareStartedAt && lit >= NightScare.LightOffFrom && lit <= NightScare.LightOffBy && !grace.Lit(grace.landingLight),
+            $"the landing light goes off {lit:0.0} s after the creak (8-12 s); she came down to {lowest:0.00} m (the half landing is 1.20) and went back up");
+        Check(grace.Notices == noticed && grace.SoundsHeard == sounds && grace.Catches == 0 && most < GraceNight.Third,
+            $"Ace held still: she heard nothing, never said \"Hm?\" (her mark at most {most:0.00})");
+        Check(NightCycle.NowLine != NightScare.HoldStill, $"the light off, the Now line moves on (\"{NightCycle.NowLine}\")");
+        yield return Photo("23-the-landing-dark-again");
+        yield return Until(() => !grace.ScareOn && grace.InBed, 12f, "she's back in bed");
+        yield return Until(() => grace.Asleep && !grace.Lit(grace.bedsideLamp), 12f, $"...asleep again, her lamp off ({grace.Doing})");
+
+        // ---- a scare as on a later night (no "Hold still."), Ace walking out through her hall: caught ----
+        movement.ScriptedSneak = false;
+        Check(grace.ScareNowForLab(false), "a scare as on a later night (a lab may start one: once a night otherwise)");
+        yield return null;
+        Check(grace.ScareOn && !grace.ScareTeaching && NightCycle.NowLine != NightScare.HoldStill, "...and nothing says what to do this time");
+        yield return Until(() => grace.Lit(grace.landingLight) && grace.Feet.z < 1.8f, 10f, $"she's coming down her stairs, the landing light on ({grace.Doing})");
+        int heardBefore = grace.SoundsHeard;
+        bool CaughtNow() => grace.Catches > 0;
+        yield return Walk(Plan((3.90f, 1.45f), (3.28f, 1.50f), (3.00f, 2.02f), (2.22f, 2.08f), (1.95f, 2.80f), (1.90f, 3.25f), (1.11f, 3.35f)), .3f,
+            "walking out of her kitchen toward her door while she's on her stairs", giveUp: CaughtNow);
+        yield return Until(CaughtNow, 12f, "she hears Ace walking, comes to look, and catches him");
+        if (!lastWait) yield break;
+        string room = grace.CaughtRoom;
+        Check(grace.SoundsHeard > heardBefore && grace.CaughtHeard, $"...she heard him first ({grace.SoundsHeard - heardBefore} step(s) heard), then found him {NightCycle.WhereSeen(room)}");
+        yield return Until(() => NightCycle.Instance != null && NightCycle.Instance.LastEnding == "caught" && Caption() == "Caught.", 4f,
+            $"the screen goes dark on \"Caught.\" (\"{Caption()}\")");
+        Check(!NightCycle.Instance.LastCaughtStillUp && NightCycle.Instance.CaughtWords == NightCycle.CaughtLine(NightCycle.WhereSeen(room), false, true)
+              && NightCycle.Instance.CaughtWords.StartsWith("Grace heard Ace and found him", StringComparison.Ordinal),
+            $"the card says why: \"{NightCycle.Instance.CaughtWords}\"");
+        yield return Seconds(.3f);
+        yield return Photo("24-the-caught-card-she-heard-you");
+        yield return Until(() => NightCycle.Instance.CardWaiting, 2f, "the card holds, waiting for a press");
+        if (DayClock.Instance != null) DayClock.Instance.LabCloseQuietly();   // 7 Nov 2026: the staged night's day closes, so the morning is Day 3, hers (above)
+        NightCycle.Instance.GoOn();
+        yield return Until(() => !night.Active, 6f, "and the night ends there");
+        Check(!ledger.HasTrophy(cups.id) && trophy.visual != null && trophy.visual.activeSelf, "the cups went back to her cupboard");
+        yield return Until(() => NightCycle.Instance.Now == NightCycle.Phase.Day && !PlayerMovement.Held, 12f, "the morning: Ace free to move");
+        Check(DayClock.Instance != null && DayClock.Instance.Day == day + 1, $"the morning is the next day (Day {(DayClock.Instance != null ? DayClock.Instance.Day : 0)} after Night {day})");
+        yield return Seconds(.5f);
+        yield return TheMorningAfter(day, room, true);
     }
 
     // ================================================================== her front window (playtest 4's ★1, 12 Oct 2026)

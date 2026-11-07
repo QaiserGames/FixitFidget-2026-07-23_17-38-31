@@ -49,6 +49,15 @@ using UnityEngine.UI;
 // 2 Nov 2026 (Round 2; his decision page of 1 Nov): one money object, one meaning. The HUD's figure is the till with "today +$X"
 // under it, and the phone's Today card says the same in the same order (PausePhone.TillFigure, TodayLine: the till big, today's
 // line under it, no "In the till" row). Day 1's hint says the goal as the first card does, "Five stars for a second Ace's".
+//
+// 7 Nov 2026 (Round 3; his 6 Nov playtest). The phone by day has the night phone's bar now (RecapPhone, ONE BAR ON EVERY PAGE: "or he
+// will meet the old one by day"): Today, Notes and Settings as picture tiles over "Back to work", the open one lit, no tab bar,
+// checked as it comes up at each moment and as E and Settings change the app (BarRight). START IS THE TASK (his N5: "I'm gonna press
+// start to see on the objective what my current task is"): the first card on Today is the Now line's task as it stood when Esc or
+// Start was pressed (PausePhone.TaskRead: its words and its chip), big, before the money; none when the line said nothing. And the
+// phone at night, made up on the phone itself (its OpenPause with a night's task, as PausePhone opens it at night): Notes first with
+// the task over it, the bar's two tiles, "Back to the night"; then back to the day's. Settings' sections are in title case ("Sound",
+// "Controls", "Mornings", "Picture": his 19 Oct standard, no label in capitals).
 // ---------------------------------------------------------------------------
 public sealed class PauseCheck : PlayLab
 {
@@ -59,6 +68,7 @@ public sealed class PauseCheck : PlayLab
     // The switch just above the morning's row (20 Oct: since 15 Oct "Vibration" sits under "Swap the sticks", so the route down
     // onto Full starts from it; the swap switch is still checked by its own steps above).
     const string AboveMorningKey = "vibration";
+    const string ReadingKey = "dyslexia";   // 7 Nov 2026 (Round 5, S): the Reading switch between the Mornings and the Picture
     static readonly DayIntroMode[] Mornings = { DayIntroMode.Full, DayIntroMode.Short, DayIntroMode.Off };
 
     protected override string Title => "The phone by day (the pause) and the HUD's corners - play check";
@@ -185,7 +195,9 @@ public sealed class PauseCheck : PlayLab
             int beansWas = stock.Beans;
             stock.SetStock(3, beansWas);
             yield return Seconds(.6f);
-            Check(corners.CupsChipShowing && corners.ChipsText.Contains("cups") && corners.ChipsText.Contains("3 left"), $"low on cups: a chip, bottom right (\"{corners.ChipsText}\")");
+            // 7 Nov 2026 (Round 5, T; his D14 A): the chip says the stock's two numbers, as the Shop does ("Cups · Machine 3 · Shelf 0").
+            Check(corners.CupsChipShowing && corners.ChipsText.Contains("Cups · " + stock.StockWords(ShopInventory.Pack.Cups)),
+                $"low on cups: a chip, bottom right, with the machine's and the shelf's numbers (\"{corners.ChipsText}\")");
             // 19 Oct (her: "Low on beans... How do you know?... You buy it up through your phone. Oh, I wouldn't know."): it
             // says when to buy, inside the alert's word budget.
             Check(corners.ChipsText.Contains("Restock at closing") && !WordBudget.Over(corners.ChipsText, WordBudget.BenchAlert),
@@ -298,8 +310,15 @@ public sealed class PauseCheck : PlayLab
         RecapPhone phone = pause.Phone;
         Check(phone.Root.activeInHierarchy && phone.Current == RecapPhone.App.Reviews && phone.LabelOf(phone.Current) == "Today"
             && string.Join(",", phone.VisibleApps) == "Reviews,Notes,Settings",
-            $"{when}: it opens on Today, with Notes and Settings (tabs: {string.Join(", ", phone.VisibleApps.Select(a => phone.LabelOf(a)))})");
+            $"{when}: it opens on Today, with Notes and Settings (its apps: {string.Join(", ", phone.VisibleApps.Select(a => phone.LabelOf(a)))})");
         yield return Frames(2);
+        // 7 Nov 2026: the night phone's bar by day (no tab bar), and Start's first card is the task (his N5), before the money. Both
+        // read once the phone has risen and its rows have arrived (Settle: the game is held, so the stillness below is untouched).
+        yield return Settle();
+        bool barFine = BarRight(phone, false, out string bar);   // first: an out after a short-circuit && would be CS0165
+        Check(barFine, $"{when}: the bar under it: {bar}");
+        bool taskFine = TaskCardRight(phone, pause.TaskRead, pause.TaskIconRead, out string task);
+        Check(taskFine, $"{when}: Start's first card is the task (his N5): {task}");
         string today = phone.ContentText();
         // 2 Nov 2026 (Round 2: one money object, one meaning): the phone's money says what the HUD's jar says, in its order: the
         // till big, "today +$X" under it (PausePhone.TillFigure / TodayLine), no second till row. The card is the recap phone's
@@ -383,16 +402,24 @@ public sealed class PauseCheck : PlayLab
         if (phone.Current != RecapPhone.App.Notes) { Note("E didn't reach the game; Notes opened directly."); phone.Open(RecapPhone.App.Notes); }
         yield return Frames(2);
         Check(phone.Current == RecapPhone.App.Notes && phone.ContentText().Contains("Notes"), "E opens Notes");
+        yield return Settle();
+        bool notesBar = BarRight(phone, false, out string barOnNotes);
+        Check(notesBar, "...the bar's plate went with it, Notes' tile lit: " + barOnNotes);
         yield return Shot("13-phone-notes");
         phone.Open(RecapPhone.App.Settings);
-        // 23 Oct: the switch's whole motion (the slide, the pill, the rows arriving) begins this frame; it's over within 0.25 s.
+        // 23 Oct: the switch's whole motion (the slide, the bar's plate, the rows arriving) begins this frame; it's over within 0.25 s.
         float switchLeft = phone.MotionLeft;
         Check(!phone.Settled && switchLeft <= .25f + .001f, $"switching to Settings slides it in and settles within 0.25 s ({switchLeft:0.000} s of motion)");
         yield return Frames(2);
         string settings = phone.ContentText();
-        int mornings = settings.IndexOf("MORNINGS", StringComparison.Ordinal), picture = settings.IndexOf("PICTURE", StringComparison.Ordinal);
-        Check(settings.Contains("SOUND") && settings.Contains("CONTROLS") && mornings >= 0 && picture > mornings && settings.Contains("Quit"),
-            "Settings: sound, controls, the morning (above the picture), the picture, and Quit");
+        // 7 Nov 2026: the sections in title case (they were in capitals: his 19 Oct standard, no label in capitals).
+        int mornings = settings.IndexOf("Mornings", StringComparison.Ordinal), picture = settings.IndexOf("Picture", StringComparison.Ordinal);
+        Check(settings.Contains("Sound") && settings.Contains("Controls") && mornings >= 0 && picture > mornings && settings.Contains("Quit")
+              && !settings.Contains("SOUND") && !settings.Contains("CONTROLS") && !settings.Contains("MORNINGS") && !settings.Contains("PICTURE"),
+            "Settings: Sound, Controls, Mornings (above the picture), Picture, and Quit, in title case");
+        yield return Settle();
+        bool settingsBar = BarRight(phone, false, out string barOnSettings);
+        Check(settingsBar, "...and the bar under Settings, its tile lit: " + barOnSettings);
         yield return Shot("14-phone-settings");
 
         Slider master = phone.ContentSlider("master");
@@ -440,18 +467,115 @@ public sealed class PauseCheck : PlayLab
             yield return Frames(2);
             Check(!phone.QuitArmed, "opening another app takes the question back");
         }
+        yield return AtNight(phone);
         pause.Resume();
         yield return Frames(3);
     }
 
-    // Settings › CONTROLS: "Swap the sticks at the bench" flips GameSettings.SwapBenchSticks, kept in PlayerPrefs at once
+    // 7 Nov 2026 (N5's night half on the pause phone, and its bar at night): the phone as PausePhone opens it at night, made up here on
+    // the phone itself with a night's task (its OpenPause: the game stays held by the day's pause all the while). It opens on Notes, the
+    // task its first card over Notes, the bar Notes and Settings with Notes lit, its button "Back to the night"; then back to the day's
+    // phone as it came up (Today, the day's own task).
+    IEnumerator AtNight(RecapPhone phone)
+    {
+        const string nightTask = "Bring Barnaby back to Grace's";   // a made-up night's errand (the lab's words, never the game's)
+        phone.OpenPause(true, nightTask, NoteIcons.Gnome);
+        yield return Frames(2);
+        yield return Settle();
+        bool nightBar = BarRight(phone, true, out string bar);
+        Check(phone.Kind == RecapPhone.Mode.NightPause && phone.Current == RecapPhone.App.Notes && phone.CloseLabel.text == "Back to the night" && nightBar,
+            $"at night (made up): it opens on Notes over \"{phone.CloseLabel.text}\", the bar {bar}");
+        bool taskFine = TaskCardRight(phone, nightTask, NoteIcons.Gnome, out string task);
+        Check(taskFine, "...and the night's task is its first card, over Notes: " + task);
+        yield return Shot("16-phone-at-night-the-task");
+        phone.OpenPause(false, pause.TaskRead, pause.TaskIconRead);
+        yield return Frames(2);
+        yield return Settle();
+        Check(phone.Kind == RecapPhone.Mode.Pause && phone.Current == RecapPhone.App.Reviews && phone.CloseLabel.text == "Back to work"
+              && phone.TaskWords == pause.TaskRead,
+            "...and back to the day's phone as it came up (Today, \"Back to work\", the day's own task)");
+    }
+
+    // 7 Nov 2026 (ONE BAR ON EVERY PAGE, on the pause phone): the bar's tiles in order (Today, Notes, Settings by day; Notes, Settings at
+    // night), each named under it at 22 px or more, centred in the bar, over "Back to work" and clear of it; the open app's tile lit
+    // (its plate under it) and no other; no back link (the pause phone's apps are all tiles) and no tab bar anywhere. What it found
+    // goes in what. A read of the phone's look, so it's counted (Looking).
+    bool BarRight(RecapPhone phone, bool night, out string what)
+    {
+        Looking("the bar on " + phone.Current);
+        RecapPhone.App[] want = night ? new[] { RecapPhone.App.Notes, RecapPhone.App.Settings }
+                                      : new[] { RecapPhone.App.Reviews, RecapPhone.App.Notes, RecapPhone.App.Settings };
+        var problems = new System.Collections.Generic.List<string>();
+        var apps = phone.DockApps.ToList();
+        if (!apps.SequenceEqual(want)) problems.Add("the tiles are " + string.Join(", ", apps));
+        Rect close = OnScreen((RectTransform)phone.CloseButton.transform), dock = OnScreen(phone.Dock);
+        float left = float.MaxValue, right = float.MinValue;
+        foreach (RecapPhone.App app in apps)
+        {
+            Button tile = phone.DockTile(app);
+            if (tile == null || !tile.gameObject.activeInHierarchy) { problems.Add(app + " has no tile"); continue; }
+            Rect r = OnScreen((RectTransform)tile.transform);
+            left = Mathf.Min(left, r.xMin);
+            right = Mathf.Max(right, r.xMax);
+            if (r.yMin < close.yMax - .5f) problems.Add(app + " not over the button (it overlaps it or sits under it)");
+            TMPro.TMP_Text name = phone.DockName(app);
+            if (name == null || name.text != phone.LabelOf(app)) problems.Add($"{app} not named \"{phone.LabelOf(app)}\"");
+            else if (name.fontSize < 22f - .01f) problems.Add($"{app}'s name at {name.fontSize:0.#} px (under 22)");
+            if (phone.DockLit(app) != (app == phone.Current)) problems.Add(app == phone.Current ? app + " NOT lit (it's open)" : app + " lit (it isn't open)");
+        }
+        if (phone.DockPlate == null) problems.Add("no plate under the open app's tile");
+        if (apps.Count > 0 && Mathf.Abs((left - dock.xMin) - (dock.xMax - right)) > 1f) problems.Add("the tiles aren't centred in the bar");
+        if (phone.BackLink != null) problems.Add("a back link on the pause phone");
+        if (phone.Root.GetComponentsInChildren<Transform>(true).Any(t => t.name == "Tabs")) problems.Add("a tab bar");
+        what = string.Join(", ", apps.Select(a => phone.LabelOf(a) + (phone.DockLit(a) ? " (lit)" : ""))) +
+               (problems.Count == 0 ? $", over \"{phone.CloseLabel.text}\", centred, named at 22 px or more, no tab bar" : "; WRONG: " + string.Join("; ", problems));
+        return problems.Count == 0;
+    }
+
+    // 7 Nov 2026 (START IS THE TASK, his N5): the phone's first card is the task as the Now line said it when the phone came up (words
+    // and chip as given); none when it said nothing. The card ("Task") is above every other card of its page, its words at 30 px
+    // (bigger than the line's 26) under "Now", its chip beside them when the sheet has it. What it found goes in what.
+    bool TaskCardRight(RecapPhone phone, string words, string icon, out string what)
+    {
+        Looking("the task card");
+        Transform content = phone.Viewport.Find("App");   // the app's page (RecapPhone.BuildContentArea)
+        Transform card = content != null ? content.Cast<Transform>().FirstOrDefault(t => t.gameObject.activeSelf && t.name == "Task") : null;
+        if (string.IsNullOrEmpty(words))
+        {
+            what = card == null ? "the Now line said nothing as the phone came up: no task card (nothing made up)" : "a task card with no task";
+            return card == null && phone.TaskWords.Length == 0;
+        }
+        if (card == null)
+        {
+            what = $"no task card (the Now line said \"{words}\")";
+            return false;
+        }
+        var problems = new System.Collections.Generic.List<string>();
+        float top = OnScreen((RectTransform)card).yMax;
+        foreach (Transform other in content)
+            if (other != card && other.gameObject.activeSelf && other.name != "Shadow" && OnScreen((RectTransform)other).yMax > top + .5f)
+                problems.Add($"\"{other.name}\" above it");
+        TMPro.TMP_Text[] texts = card.GetComponentsInChildren<TMPro.TMP_Text>(false);
+        TMPro.TMP_Text said = texts.FirstOrDefault(t => t.name == "Task words");
+        if (said == null || said.text != words) problems.Add($"its words \"{(said != null ? said.text : "none")}\" (the line said \"{words}\")");
+        else if (said.fontSize < 30f - .01f) problems.Add($"its words at {said.fontSize:0.#} px (wants 30)");
+        if (!texts.Any(t => t.text == RecapPhone.TaskKicker)) problems.Add($"no \"{RecapPhone.TaskKicker}\" over it");
+        bool chipDrawn = card.GetComponentsInChildren<Transform>(false).Any(t => t.name == "Task chip - " + icon);
+        if (!string.IsNullOrEmpty(icon) && NoteIcons.SpriteOf(icon) != null && !chipDrawn) problems.Add($"no chip ({icon})");
+        if (phone.TaskWords != words) problems.Add($"the phone holds \"{phone.TaskWords}\"");
+        what = $"\"{RecapPhone.TaskKicker}\" over \"{words}\"{(chipDrawn ? " with its chip (" + icon + ")" : string.IsNullOrEmpty(icon) ? " (the line had no chip)" : " (no sheet: words alone)")}" +
+               (problems.Count == 0 ? ", the first card, 30 px" : "; WRONG: " + string.Join("; ", problems));
+        return problems.Count == 0;
+    }
+
+    // Settings › Controls: "Swap the sticks at the bench" flips GameSettings.SwapBenchSticks, kept in PlayerPrefs at once
     // (FixitFidget.Settings.SwapBenchSticks: 0 or 1) and read back as kept, the switch showing it; then back as it was.
     IEnumerator TheBenchSticks(RecapPhone phone)
     {
         string text = phone.ContentText();
         Button swap = phone.ContentButton(SwapKey);
         Check(swap != null && text.Contains("Swap the sticks at the bench") && text.Contains("Left stick moves your hand, right stick turns the device."),
-            "CONTROLS: \"Swap the sticks at the bench\", its line, and its switch");
+            "Controls: \"Swap the sticks at the bench\", its line, and its switch");
         if (swap == null) yield break;
         swapWas = GameSettings.SwapBenchSticks;
         swapTouched = true;
@@ -477,14 +601,14 @@ public sealed class PauseCheck : PlayLab
         // swapTouched stays up: Restore puts it back once more at the end, whatever a later step pressed.
     }
 
-    // Settings › MORNINGS: "The morning", Full / Short / Off. Each pill sets GameSettings.DayIntro, kept in PlayerPrefs at once
+    // Settings › Mornings: "The morning", Full / Short / Off. Each pill sets GameSettings.DayIntro, kept in PlayerPrefs at once
     // (FixitFidget.Settings.DayIntro: 0, 1 or 2) and read back as kept, its pill in green and the others not; a whole turn
     // from Short. Then a pad, and back as it was.
     IEnumerator TheMorning(RecapPhone phone)
     {
         string text = phone.ContentText();
         Check(text.Contains("The morning") && text.Contains("A few seconds of the café waking up, every day. Short: just the title."),
-            "MORNINGS: \"The morning\", with its line");
+            "Mornings: \"The morning\", with its line");
         introWas = GameSettings.DayIntro;
         introTouched = true;
         yield return Settle();   // 23 Oct: the pills' colours are read once nothing moves
@@ -517,21 +641,27 @@ public sealed class PauseCheck : PlayLab
     }
 
     // A pad reaches the morning the way it reaches the picture's quality. First the routes the D-pad follows (the phone's
-    // WireNavigation): down from the switch above onto Full, along the row to Short and Off, down to the quality's pills
-    // (Short over Medium) and back up. Then the D-pad and A themselves, on a virtual pad added for this and removed after.
+    // WireNavigation): down from the switch above onto Full, along the row to Short and Off, down onto the Reading switch (7 Nov
+    // 2026, Round 5 S: "Dyslexia-friendly text" sits between the Mornings and the Picture), down again to the quality's pills
+    // (the switch over Medium) and back up. Then the D-pad and A themselves, on a virtual pad added for this and removed after.
     IEnumerator PadToTheMorning(RecapPhone phone)
     {
         Button swap = phone.ContentButton(AboveMorningKey) ?? phone.ContentButton(SwapKey), full = phone.ContentButton("morning:Full"), shortPill = phone.ContentButton("morning:Short"),
-            off = phone.ContentButton("morning:Off"), medium = phone.ContentButton("quality:Medium");
-        if (swap == null || full == null || shortPill == null || off == null || medium == null)
+            off = phone.ContentButton("morning:Off"), reading = phone.ContentButton(ReadingKey), low = phone.ContentButton("quality:Low"), medium = phone.ContentButton("quality:Medium");
+        if (swap == null || full == null || shortPill == null || off == null || reading == null || low == null || medium == null)
         {
-            Check(false, "the pad's routes: the switch, the morning's three pills and the quality's Medium are all on the phone");
+            Check(false, "the pad's routes: the switch, the morning's three pills, the Reading switch and the quality's Low and Medium are all on the phone");
             yield break;
         }
+        // The phone's rows (WireNavigation): down from a column lands on the same column of the next row, or its last. The Reading
+        // switch is a row of one, so down from any pill lands on it, down from it lands on the quality's first pill (Low), and up
+        // from Medium (column 1) lands on it too.
         Check(swap.navigation.selectOnDown == full && full.navigation.selectOnUp == swap && full.navigation.selectOnRight == shortPill
               && shortPill.navigation.selectOnLeft == full && shortPill.navigation.selectOnRight == off && off.navigation.selectOnRight == null
-              && shortPill.navigation.selectOnDown == medium && medium.navigation.selectOnUp == shortPill,
-            "the pad's routes: down from the switch onto Full, along to Short and Off, down to the quality's (Short over Medium), and back up");
+              && shortPill.navigation.selectOnDown == reading && reading.navigation.selectOnUp == full
+              && reading.navigation.selectOnDown == low && medium.navigation.selectOnUp == reading,
+            "the pad's routes: down from the switch onto Full, along to Short and Off, down onto the Reading switch, down to the quality's (its first pill), and back up " +
+            $"(Short down: {Name(shortPill.navigation.selectOnDown)}; Reading up: {Name(reading.navigation.selectOnUp)}, down: {Name(reading.navigation.selectOnDown)}; Medium up: {Name(medium.navigation.selectOnUp)})");
 
         PlugInPad("Pause check pad (settings)");
         // The UI's D-pad steps come through PlayerInput's actions, which listen to the devices of the control scheme it last
@@ -656,6 +786,7 @@ public sealed class PauseCheck : PlayLab
 
     static GameObject Selected() => EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
     static string Name(GameObject go) => go != null ? go.name : "nothing";
+    static string Name(UnityEngine.UI.Selectable s) => s != null ? s.gameObject.name : "nothing";
 
     // The drinks close-up: Esc steps out of it, and the phone doesn't come up over it.
     IEnumerator NotOverACloseUp()

@@ -31,6 +31,12 @@ using TMPro;
 //   THE WORDS   the fault as a sentence ("Dirty lens and film path", 24 px since 26 Oct (Readability), two lines at most) only on the wide docket; the
 //               hover details carry the whole job in words on any form. Once the repair is handed back, a drink still owed takes
 //               the words ("Latte" over "to make", as a drink's docket says it; 1 Nov 2026, Priya's blank docket).
+// 6 Nov 2026 (his playtest, M11: "It was a coffee and a time clock. So, on the tab." / "a logo of a clock comes, but then it
+// disappears. Is it trying to tell me that she's in a rush?"). A ticket is born inside the talk that takes the job, while the
+// customer's patience is still the queue's bar, and the seated wait starts full when the talk closes: the clock showed for the
+// length of the talk and went. The ticket now reads the wait they are about to start from its first frame
+// (CustomerBrain.TicketPatience): no clock at birth, the ring full, and the ring, the clock, the pulse and the face all on that
+// one reading. And (3.5) the tape is the job's colour exactly, opaque: the device's tag and the dot by their bar are the same.
 // Three forms, chosen by the rail (TicketRailUI): WIDE (236 x 144, up to three tickets), NARROW (96 x 144: the face and ring
 // over the name over the icons; from four tickets, every ticket the same, all visible, one row) and the CHIP at the bench
 // (160 x 44: the face in its ring, the icons, the tape, no words; a ringing support call keeps its icon and seconds). The
@@ -98,12 +104,19 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     public float RingFill => patienceFill != null ? patienceFill.fillAmount : 0f;
     /// <summary>True while the clock icon is up (patience under half).</summary>
     public bool ClockShowing => clockIcon != null && clockIcon.gameObject.activeSelf;
+    /// <summary>6 Nov 2026 (labs): the patience ring on the screen (pixels from the bottom left), and its fill's colour as drawn.</summary>
+    public Rect RingOnScreen => ring != null ? HudCorners.ScreenRectOf(ring) : Rect.zero;
+    public Color RingColour => patienceFill != null ? patienceFill.color : Color.clear;
+    /// <summary>6 Nov 2026 (labs): where the clock icon is drawn, or would be drawn now if it were up (pixels from the bottom left).</summary>
+    public Rect ClockSlotOnScreen => clockIcon != null ? HudCorners.ScreenRectOf(clockIcon.rectTransform, true) : Rect.zero;
+    /// <summary>6 Nov 2026 (3.5): the tape's colour as drawn: the job's colour, exactly (the device's tag and the dot by the bar too).</summary>
+    public Color TapeColour => tape != null ? tape.color : Color.clear;
 
     /// <summary>
     /// The pulse under a quarter of patience left: 1.0 to 1.03 and back once a second (the rail multiplies the ticket's scale
-    /// by it); 1 otherwise.
+    /// by it); 1 otherwise. 6 Nov 2026: on the ticket's own reading (CustomerBrain.TicketPatience).
     /// </summary>
-    public float PulseScale => Target != null && Target.PatienceFraction <= .25f
+    public float PulseScale => Target != null && Target.TicketPatience <= .25f
         ? 1f + .015f * (1f - Mathf.Cos(UiClock.Now * Mathf.PI * 2f)) : 1f;
 
     /// <summary>The chip at the bench, or back to the rail's form (kept for the older callers; the rail uses SetForm).</summary>
@@ -139,8 +152,10 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         if (foot != null) foot.color = background != null ? background.color : UiSkin.Paper;
         if (tape != null)
         {
+            // 6 Nov 2026 (3.5, "i just dont like inconsistency"): the job's colour exactly, opaque, as the device's tag and the dot by
+            // their bar are drawn (it was 92 %: the paper and the room under its corner showed through, a paler orange than the dot's).
             Color c = brain.JobColor;
-            tape.color = new Color(c.r, c.g, c.b, .92f);
+            tape.color = new Color(c.r, c.g, c.b, 1f);
         }
         Refresh();
     }
@@ -150,7 +165,9 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     private void Refresh()
     {
         if (Target == null) return;
-        float patience = Target.PatienceFraction;
+        // 6 Nov 2026 (M11: "a logo of a clock comes, but then it disappears"): the wait the customer is about to start, from the
+        // ticket's first frame (CustomerBrain.TicketPatience): no clock at birth, the ring full, the face as it will be.
+        float patience = Target.TicketPatience;
         RefreshIdentity(patience);
         var call = Target.ActiveJob as HoldCallJob;
         bool ringing = false;
@@ -347,13 +364,15 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         float rowWidth = inRow * (size + gap) - gap;
         if (form == Form.Narrow) iconsRow.anchoredPosition = new Vector2((cardWidth - Mathf.Max(0f, rowWidth)) * .5f, NarrowRowY);
         if (clockIcon.gameObject.activeSelf != clock) clockIcon.gameObject.SetActive(clock);
+        // Its place, whether or not it is up (6 Nov 2026: the HUD lab looks for it in the pixels there): on the narrow docket the
+        // top-right corner, clear of the ring (its fill runs clockwise from the top, so the arc still showing at under half is the
+        // right side's; the corner is outside it but for 2 px at one point); otherwise the row's next place.
+        bool corner = form == Form.Narrow;
+        float side = corner ? ClockBadge : clock ? size : RowIconSize(form, inRow + 1, cardWidth);
+        Vector2 at = corner ? new Vector2(cardWidth - ClockBadge - 1f, -2f) : iconsRow.anchoredPosition + new Vector2(n * (side + gap), 0f);
+        Place(clockIcon.rectTransform, at, new Vector2(side, side));
         if (clock)
         {
-            float side = badge ? ClockBadge : size;
-            // the narrow docket's top-right corner: clear of the ring (its fill runs clockwise from the top, so the arc
-            // still showing at under half is the right side's; the corner is outside it but for 2 px at one point)
-            Vector2 at = badge ? new Vector2(cardWidth - ClockBadge - 1f, -2f) : iconsRow.anchoredPosition + new Vector2(n * (size + gap), 0f);
-            Place(clockIcon.rectTransform, at, new Vector2(side, side));
             Place(clockInitial.rectTransform, Vector2.zero, new Vector2(side, side));
             Sprite s = NoteIcons.SpriteOf(NoteIcons.ItemClock);
             clockIcon.sprite = s;

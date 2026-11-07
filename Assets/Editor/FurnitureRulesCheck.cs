@@ -14,33 +14,54 @@ using UnityEngine;
 // Fixit Fidget > Checks > Furniture rules. Pure functions, no scene and no Play: FurnitureRules on today's café as data, the
 // café as the reference scene has it and Furniture 1 will make it (the 17 pieces' shapes in their own frames, the room's 49
 // fixed solids with the lounge's floor lamp among them, the four waiting spots, the queue's three places, the three stations,
-// the repair bar's three stools), read from the scene by the rules' Python twin on 24 Oct and pasted here. The same numbers
-// the twin found are the expected ones below; a FAIL means the C# and the twin disagree, or a rule changed.
-//   1. Each of the café's 17 own pieces fits against the rest.
-//   2. Today's café (28 seats) passes both guards: 38 of 38 places reached from the door, 35 of 35 served with all taken.
-//   3. A square table at (1.0, 9.5), in the aisle: "Keep the way from the door clear" (mockup 2; the spec's 0.9 isn't on
-//      the 25 cm grid).
-//   4. The half-finished café (his answer of 24 Oct, r1: 10 seats; its sheets' boxes solid for the guards): 20 of 20, 17 of
-//      17; a bistro at (-3.0, 10.25) fits, and one turned a quarter at (-2.5, 10.25) (the spec's (3.1, 9.75) and (3.05,
-//      11.55) were on its 3-seat Day 1: the lounge and the window counter stand there now).
-//   5. A bay on the west wall at z 2.25 fits; a second touching it (z 4.35) fits; overlapping it by 1 cm doesn't.
-//   6. The cram: today's café plus six bistros, each where the twin's search put it nearest the counter, fits (40 seats,
-//      50 of 50, 47 of 47), and no seventh fits anywhere on the grid, either way round (the spec's five and sixth: the lamp
-//      left as the room's frees the corner by the counter).
-//   7. A bistro whose stand point is 0.89 m from the waiting nook's spot (half-finished): "Too close to where people wait".
+// the repair bar's three stools). The rules' Python twin (Tools/Furniture/furniture_rules.py) READS THIS FILE's data and
+// gives the same numbers: run it (python3 Tools/Furniture/furniture_rules.py) and it proves itself on the rules as built on
+// 24 Oct (every number this check expected then), then checks every number below. A FAIL means the C# and the twin disagree,
+// or a rule changed.
+//
+// 7 NOV 2026 (Round 4 F): THE RULES TRIMMED (his D2 A of 1 Nov; l4 a of 6 Nov). N059: "'Keep the way from the door clear.'
+// That truly I'm not a fan of... NPCs should know that there's a table here and just walk around it." Kept: the floor, the
+// queue's clear zone, the gap (R2), a seat's room for every seat and waiting spot (R5, 0.40 m), every place reached (R6a).
+// Gone: the aisle (R3), the two other aprons, the old R4's larger distances. Yellow: "Ace can pass a full café" (R6b), placed
+// anyway ("Tight for Ace"). Eighth turns, judged on the turned boxes' bounding boxes, a piece's own seats in its own frame.
+// Flat pieces (a rug) walked over. Plain dust sheets (N028: "these boxes"). At most four words on the plate.
+//   1. Each of the café's 17 own pieces fits against the rest, green.
+//   2. Today's café (28 seats) passes both guards, green: 38 of 38 places reached from the door, 35 of 35 served with all taken.
+//   3. The old aisle is open (N059): a bistro at (-0.25, 10.5), in front of the queue, is green; the square table at (1.0, 9.5),
+//      which "Keep the way from the door clear" refused, goes down yellow ("Tight for Ace").
+//   4. The half-finished café (his answer r1: 10 seats), plain sheets with nothing solid on them: 20 of 20, 17 of 17; a bistro
+//      at (-3.0, 10.25) fits, and one turned a quarter at (-2.5, 10.25).
+//   5. A wall booth (the bay) on the west wall at z 2.25 fits; a second touching it (z 4.35) fits; 1 cm into it at 4.34 doesn't:
+//      "Too close · Wall booth".
+//   6. The crowded café: today's 17 and six bistros, each where Arrange's search waits green, one after another nearest the
+//      counter (the twin): two in the old aisle, one in Ace's old way out: 40 seats, 50 of 50, 47 of 47, green; and no seventh
+//      bistro fits green anywhere, either way round (the yellow spots left are counted and noted).
+//   7. A seat's room: the bistro 0.89 m from the waiting nook's spot, refused before (1.05 m), isn't refused for it now; a
+//      monstera at (-4.5, 12.0) "Blocks a seat" (a repair-bar stool's), one at (5.75, 0.75) "Blocks a waiting spot".
 //   8. The communal table with $300 in the till: "You need $60 more".
-//   9. Every verdict's words are at most seven words.
-//  10. Day 1's first ghost (Arrange's search: on a sheet first, nearest the counter) at (-4.75, 10.0) turned: it fits and
-//      folds sheets 2 and 3.
+//   9. Every verdict's words are at most four words.
+//  10. Day 1's first ghost (Arrange's search: green, on a sheet first, nearest the counter) at (-4.75, 10.0) turned: it fits,
+//      green, and folds sheets 2 and 3.
 //  11. 26 Oct 2026 (Days and first table): today's price (FurnitureRules.PriceOn, the one price function). Day 1 with no table
 //      bought: the bistro and the square table $0, the plant its $35, a Day 2 kind its price; once a table is bought, and on
 //      Day 2, every price is full again; the words are "<s>$80</s> Free today" only for the free one. With $70 in the till
 //      (his Mac's second Day 1), the first ghost at its free price fits; at the full $80 it says "You need $10 more". With
 //      no clock (Edit mode, the steps) the price is the full one.
+//  12. Eighth turns (l4 a): a bistro turned 45 degrees at (-1.0, 1.75) in today's café is green; its table is judged on the
+//      turned box's bounding box (1.018 m square, not 0.72); judged with its own seats on those boxes too (no own frame) it
+//      would be refused ("No room to sit"): the own frame is what lets a turned piece stand at all, and it is exact. A rug at
+//      45 degrees fits.
+//  13. A square table in the doorway at (0, 1.25): "Blocks the door".
+//  14. Flat pieces (a rug, looks only): under the bistro at (2.75, 1.75) it fits; a second overlapping it: "Too close · Rug";
+//      one touching it fits; one in the queue's zone fits; one half past the counter's front: "Off the café floor".
+//  15. The décor (looks only, his f5): a floor lamp at (-1.0, 4.0) and a plant stand at (1.5, 9.0) are green; a bookshelf at
+//      (0, 7.0), square and at 45 degrees, goes down yellow.
+//  16. Every authored layout passes both guards, green: today's café, the half-finished café, the Days labs' week (Day 1's
+//      bistro where its ghost first waits; Day 2's square table at (0.75, 7.0), where Arrange's search puts it), the save
+//      lab's layout (with its rug and its bookshelf at 45 degrees), the crowded café.
 // 26 Oct 2026 (Mac run fix): the data is now the café as his Mac has it: a43's repair-bar stools and stand points 10 cm back,
 // and the counter's box from its MeshCollider's bounds (the customers' foot rail, z 13.16), which BuildMap reads; c12's
-// window-counter stools (Snap To Seat, Max Lift, Approach Side) move no stand point or collider. Items 4 and 10 moved to the
-// twin's new first spots; every other number is as it was.
+// window-counter stools (Snap To Seat, Max Lift, Approach Side) move no stand point or collider.
 // Report: Logs/Furniture/rules-<time>.txt; the Console's last line "[Furniture rules] All N checks passed." or
 // "[Furniture rules] N of M checks FAILED. <folder>".
 // ---------------------------------------------------------------------------
@@ -66,13 +87,17 @@ internal static class FurnitureRulesCheck
         public readonly Vector3[] stands;
         public Kind(Bounds[] b, string[] p, Vector3[] s) { boxes = b; parts = p; stands = s; }
 
-        public FurnitureRules.Shape At(Vector3 pivot, float yaw, string name, bool wall = false) => new FurnitureRules.Shape
+        // 7 Nov 2026: with its own frame (ownBoxes, ownStands), as PlacedPiece.ShapeAt gives it; ownFrame false judges its own
+        // seats on its world boxes (item 12 shows why the own frame matters).
+        public FurnitureRules.Shape At(Vector3 pivot, float yaw, string name, bool wall = false, bool ownFrame = true) => new FurnitureRules.Shape
         {
             name = name,
             solids = boxes.Select(b => PlacedPiece.ToWorld(b, pivot, yaw)).ToList(),
             stands = stands.Select(p => PlacedPiece.ToWorld(p, pivot, yaw)).ToList(),
             parts = parts.ToList(),
             againstAWall = wall,
+            ownBoxes = ownFrame ? boxes.ToList() : null,
+            ownStands = ownFrame ? stands.ToList() : null,
         };
     }
 
@@ -190,19 +215,33 @@ internal static class FurnitureRulesCheck
         (Rect.MinMaxRect(1.55f, 3.4f, 3.75f, 6.65f), B(2.3865f, 3.0135f, 0.006f, 1.146f, 4.531f, 5.069f)),
     };
 
-    // The cram: six bistros where the twin's search (nearest the counter, one after another) put them.
+    // 7 Nov 2026 (l4 a: "3-4 looks-only pieces"): the four décor pieces as Furniture 4 builds them (FurnitureDecorSteps: their
+    // colliders, the same numbers; Tools/Blender/cafe_decor.py models them to these sizes). The rug is flat (12 mm: walked over).
+    static readonly Kind Rug = new Kind(new[] { B(-1f, 1f, 0f, 0.012f, -0.7f, 0.7f) }, new[] { "CK_Rug" }, new Vector3[0]);
+    static readonly Kind FloorLamp = new Kind(new[] { B(-0.21f, 0.21f, 0f, 1.56f, -0.21f, 0.21f) }, new[] { "CK_FloorLamp" }, new Vector3[0]);
+    static readonly Kind Bookshelf = new Kind(new[] { B(-0.4f, 0.4f, 0f, 1.05f, -0.16f, 0.16f) }, new[] { "CK_Bookshelf" }, new Vector3[0]);
+    static readonly Kind PlantStand = new Kind(new[] { B(-0.36f, 0.36f, 0f, 0.96f, -0.19f, 0.19f) }, new[] { "CK_PlantStand" }, new Vector3[0]);
+
+    // The crowded café: six bistros where Arrange's search waits green, one after another nearest the counter (the twin), and
+    // how each is turned.
     static readonly Vector3[] Cram =
     {
-        new Vector3(-3.25f, 0f, 10f), new Vector3(2.75f, 0f, 8.75f), new Vector3(3f, 0f, 5.5f),
-        new Vector3(3f, 0f, 3.75f), new Vector3(-2.5f, 0f, 2.75f), new Vector3(-2.75f, 0f, 1.75f),
+        new Vector3(-0.25f, 0f, 10.5f), new Vector3(6.5f, 0f, 11.5f), new Vector3(-1.5f, 0f, 9.5f),
+        new Vector3(2f, 0f, 7f), new Vector3(-0.5f, 0f, 3.75f), new Vector3(3f, 0f, 3.75f),
     };
+    static readonly float[] CramTurns = { 0f, 90f, 0f, 0f, 90f, 0f };
+
+    // The Days labs' week (FurnitureLabMenus): Day 1's bistro where its ghost first waits, Day 2's square table where the search
+    // puts it on the Day 1 layout.
+    static readonly Vector3 WeekBistro = new Vector3(-4.75f, 0f, 10f), WeekSquare = new Vector3(0.75f, 0f, 7f);
+    const float WeekBistroTurn = 90f, WeekSquareTurn = 0f;
 
     [MenuItem("Fixit Fidget/Checks/Furniture rules")]
     static void Run()
     {
         report.Clear();
         checks = failures = 0;
-        report.AppendLine(Tag + " FurnitureRules on today's café as data (furniture-spec.md §5.1; his answers of 24 Oct)");
+        report.AppendLine(Tag + " FurnitureRules on today's café as data (furniture-spec.md §5.1; his answers of 24 Oct; his D2 A of 1 Nov and l4 a of 6 Nov)");
         report.AppendLine(DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
         report.AppendLine();
         try { Checks(); }
@@ -215,21 +254,28 @@ internal static class FurnitureRulesCheck
         report.AppendLine(verdict);
         try { File.WriteAllText(file, report.ToString()); }
         catch (Exception e) { Debug.LogWarning(Tag + " Couldn't write the report: " + e.Message); }
-        if (failures == 0) Debug.Log(report + "\n" + verdict);
-        else Debug.LogError(report + "\n" + verdict);
+        // 7 Nov 2026: the verdict first (the lab queue reads the first line of the message its pattern matches), the report under it.
+        if (failures == 0) Debug.Log(verdict + "\n" + report);
+        else Debug.LogError(verdict + "\n" + report);
     }
 
+    // 7 Nov 2026 (N028, D2 A: plain sheets): the half-finished café's sheets lie with nothing solid on them (their areas only).
     static FurnitureRules.FloorMap Map(bool sheets) => FurnitureRules.MapFromData(
         FixedSolids.Select(f => f.box).ToList(), Waiting, Queue, Stations, Door, AceStart, RepairBarStands, FixedSolids.Select(f => f.name).ToList(),
-        sheets ? Sheets.Select(s => s.boxes).ToList() : null, sheets ? Sheets.Select(s => s.area).ToList() : null);
+        null, sheets ? Sheets.Select(s => s.area).ToList() : null);
 
-    static string Say(FurnitureRules.Result r) => r.Fits ? "fits" : $"{r.verdict} (\"{r.words}\")";
+    static string Say(FurnitureRules.Result r) => r.ToString();
+
+    // Green: fits with nothing to say. Yellow: fits with its warning.
+    static bool Yellow(FurnitureRules.Result r, string words) => r.Fits && r.warning && r.words == words;
+    static bool Guards(FurnitureRules.Result r, int reached, int served) =>
+        r.Green && r.reached == reached && r.places == reached && r.served == served && r.servedOf == served;
 
     static void Checks()
     {
         FurnitureRules.FloorMap today = Map(false), half = Map(true);
         Note($"the map: {today.FixedCount} fixed solids, {today.waiting.Count} waiting spots, {today.queue.Count} queue places, {today.stations.Count} stations, " +
-             $"{today.fixedSeatStands.Count} repair-bar stools; the half-finished café's {half.sheetBoxes.Count} box stacks");
+             $"{today.fixedSeatStands.Count} repair-bar stools; the half-finished café's {Sheets.Length} sheets, {half.sheetBoxes.Count} things solid on them");
         List<FurnitureRules.Shape> all = Own.Select(p => p.Shape).ToList();
 
         // 1. Each own piece against the rest.
@@ -237,58 +283,59 @@ internal static class FurnitureRulesCheck
         for (int i = 0; i < all.Count; i++)
         {
             FurnitureRules.Result r = FurnitureRules.Check(today, all.Where((s, j) => j != i).ToList(), all[i]);
-            if (r.Fits) fit++;
+            if (r.Green) fit++;
             else Note($"{Own[i].name}: {Say(r)}");
         }
-        Check(fit == Own.Length && Own.Length == 17, $"1. each of the café's {Own.Length} own pieces fits against the rest ({fit} of {Own.Length})");
+        Check(fit == Own.Length && Own.Length == 17, $"1. each of the café's {Own.Length} own pieces fits against the rest, green ({fit} of {Own.Length})");
 
         // 2. Today's café, both guards.
         FurnitureRules.Result whole = FurnitureRules.CheckWholeLayout(today, all);
         int seats = all.Sum(s => s.stands.Count) + RepairBarStands.Length;
-        Check(whole.Fits && seats == 28 && whole.reached == 38 && whole.places == 38 && whole.served == 35 && whole.servedOf == 35,
-              $"2. today's café ({seats} seats) passes both guards: {whole.reached} of {whole.places} reached, {whole.served} of {whole.servedOf} served (38 and 35)");
+        Check(seats == 28 && Guards(whole, 38, 35),
+              $"2. today's café ({seats} seats) passes both guards: {whole.reached} of {whole.places} reached, {whole.served} of {whole.servedOf} served (38 and 35), {Say(whole)}");
 
-        // 3. The square table in the aisle.
+        // 3. The old aisle (N059).
+        FurnitureRules.Result front = FurnitureRules.Check(today, all, Bistro.At(new Vector3(-0.25f, 0f, 10.5f), 0f, "Bistro table"));
         FurnitureRules.Result aisle = FurnitureRules.Check(today, all, Square.At(new Vector3(1f, 0f, 9.5f), 0f, "Square table"), 90, 10000);
-        Check(aisle.verdict == FurnitureRules.Verdict.Aisle && aisle.words == "Keep the way from the door clear", $"3. a square table at (1.0, 9.5): {Say(aisle)}");
+        Check(front.Green, $"3. the old aisle is open: a bistro at (-0.25, 10.5), in front of the queue: {Say(front)} (green)");
+        Check(Yellow(aisle, FurnitureRules.TightWords),
+              $"...the square table at (1.0, 9.5), refused before (\"Keep the way from the door clear\"): {Say(aisle)} (yellow, \"{FurnitureRules.TightWords}\": placed anyway)");
 
-        // 4. The half-finished café.
+        // 4. The half-finished café, plain sheets.
         List<FurnitureRules.Shape> open = Own.Where(p => p.open).Select(p => p.Shape).ToList();
         int halfSeats = open.Sum(s => s.stands.Count) + RepairBarStands.Length;
         FurnitureRules.Result h = FurnitureRules.CheckWholeLayout(half, open);
-        Check(halfSeats == 10 && h.Fits && h.reached == 20 && h.places == 20 && h.served == 17 && h.servedOf == 17,
-              $"4. the half-finished café ({halfSeats} seats, its box stacks solid): {h.reached} of {h.places} reached, {h.served} of {h.servedOf} served (20 and 17)");
-        // 26 Oct 2026 (Mac run fix): (-3.0, 10.25), not (-3.0, 11.0): with a43's stools 10 cm back, the table's north edge (z 11.36) is
-        // 0.73 m from the east stool's stand point, under the 0.75 m a seat keeps clear (BlocksAChair). The twin's first green square bistro now.
+        Check(halfSeats == 10 && half.sheetBoxes.Count == 0 && Guards(h, 20, 17),
+              $"4. the half-finished café ({halfSeats} seats, {half.sheetBoxes.Count} things solid on its sheets): {h.reached} of {h.places} reached, {h.served} of {h.servedOf} served (20 and 17), {Say(h)}");
         FurnitureRules.Result b1 = FurnitureRules.Check(half, open, Bistro.At(new Vector3(-3f, 0f, 10.25f), 0f, "Bistro table"));
         FurnitureRules.Result b2 = FurnitureRules.Check(half, open, Bistro.At(new Vector3(-2.5f, 0f, 10.25f), 90f, "Bistro table"));
-        Check(b1.Fits && b2.Fits, $"4. there a bistro at (-3.0, 10.25) {Say(b1)}, and one turned at (-2.5, 10.25) {Say(b2)}");
+        Check(b1.Green && b2.Green, $"4. there a bistro at (-3.0, 10.25) {Say(b1)}, and one turned at (-2.5, 10.25) {Say(b2)}");
 
-        // 5. Bays joining on the west wall (half-finished: the café's own bays are under the sheets).
-        FurnitureRules.Shape bayA = Bay.At(new Vector3(FurnitureRules.WestWall, 0f, 2.25f), FurnitureRules.WestWallYaw, "Banquette bay", true);
+        // 5. Wall booths joining on the west wall (half-finished: the café's own are under the sheets).
+        FurnitureRules.Shape bayA = Bay.At(new Vector3(FurnitureRules.WestWall, 0f, 2.25f), FurnitureRules.WestWallYaw, "Wall booth", true);
         FurnitureRules.Result a = FurnitureRules.Check(half, open, bayA);
         var withA = new List<FurnitureRules.Shape>(open) { bayA };
-        FurnitureRules.Result touch = FurnitureRules.Check(half, withA, Bay.At(new Vector3(FurnitureRules.WestWall, 0f, 4.35f), FurnitureRules.WestWallYaw, "Banquette bay", true));
-        FurnitureRules.Result over = FurnitureRules.Check(half, withA, Bay.At(new Vector3(FurnitureRules.WestWall, 0f, 4.34f), FurnitureRules.WestWallYaw, "Banquette bay", true));
-        Check(a.Fits && touch.Fits && over.verdict == FurnitureRules.Verdict.TooClose && over.words == "Too close to the banquette bay",
-              $"5. a bay at z 2.25 {Say(a)}; one touching it at 4.35 {Say(touch)}; 1 cm into it at 4.34: {Say(over)}");
+        FurnitureRules.Result touch = FurnitureRules.Check(half, withA, Bay.At(new Vector3(FurnitureRules.WestWall, 0f, 4.35f), FurnitureRules.WestWallYaw, "Wall booth", true));
+        FurnitureRules.Result over = FurnitureRules.Check(half, withA, Bay.At(new Vector3(FurnitureRules.WestWall, 0f, 4.34f), FurnitureRules.WestWallYaw, "Wall booth", true));
+        Check(a.Green && touch.Green && over.verdict == FurnitureRules.Verdict.TooClose && over.words == "Too close · Wall booth",
+              $"5. a wall booth at z 2.25 {Say(a)}; one touching it at 4.35 {Say(touch)}; 1 cm into it at 4.34: {Say(over)}");
 
-        // 6. The cram.
+        // 6. The crowded café.
         var crammed = new List<FurnitureRules.Shape>(all);
         int placed = 0;
-        foreach (Vector3 p in Cram)
+        for (int i = 0; i < Cram.Length; i++)
         {
-            FurnitureRules.Shape c = Bistro.At(p, 0f, "Bistro table");
+            FurnitureRules.Shape c = Bistro.At(Cram[i], CramTurns[i], "Bistro table");
             FurnitureRules.Result r = FurnitureRules.Check(today, crammed, c);
-            if (!r.Fits) { Note($"the cram's bistro at ({p.x:0.00}, {p.z:0.00}): {Say(r)}"); break; }
+            if (!r.Green) { Note($"the crowded café's bistro at ({Cram[i].x:0.00}, {Cram[i].z:0.00}) turned {CramTurns[i]:0}: {Say(r)}"); break; }
             crammed.Add(c);
             placed++;
         }
         FurnitureRules.Result cram = FurnitureRules.CheckWholeLayout(today, crammed);
         int cramSeats = crammed.Sum(s => s.stands.Count) + RepairBarStands.Length;
-        Check(placed == Cram.Length && cram.Fits && cramSeats == 40 && cram.reached == cram.places && cram.served == cram.servedOf,
-              $"6. today's café plus {placed} bistros fits ({cramSeats} seats; {cram.reached} of {cram.places} reached, {cram.served} of {cram.servedOf} served)");
-        int tried = 0, local = 0;
+        Check(placed == Cram.Length && cramSeats == 40 && Guards(cram, 50, 47),
+              $"6. the crowded café: today's 17 and {placed} bistros, each green where it went ({cramSeats} seats; {cram.reached} of {cram.places} reached, {cram.served} of {cram.servedOf} served: 50 and 47; {Say(cram)})");
+        int tried = 0, local = 0, yellow = 0;
         string seventh = "";
         for (float x = -7.25f; x <= 7.25f && seventh.Length == 0; x += FurnitureRules.Grid)
             for (float z = FurnitureRules.Grid; z < FurnitureRules.CounterFront && seventh.Length == 0; z += FurnitureRules.Grid)
@@ -298,34 +345,39 @@ internal static class FurnitureRulesCheck
                     FurnitureRules.Shape c = Bistro.At(new Vector3(x, 0f, z), y, "Bistro table");
                     if (!FurnitureRules.CheckLocal(today, crammed, c).Fits) continue;
                     local++;
-                    if (FurnitureRules.Check(today, crammed, c).Fits) { seventh = $"({x:0.00}, {z:0.00}) at {y:0}"; break; }
+                    FurnitureRules.Result r = FurnitureRules.Check(today, crammed, c);
+                    if (r.Green) { seventh = $"({x:0.00}, {z:0.00}) at {y:0}"; break; }
+                    if (r.Fits) yellow++;
                 }
-        Check(seventh.Length == 0, $"6. ...and no seventh bistro fits anywhere ({tried} cells and turns tried, {local} passing the quick rules, " +
-                                   (seventh.Length == 0 ? "none both guards" : "one fits at " + seventh) + ")");
+        Check(seventh.Length == 0, $"6. ...and no seventh bistro fits green anywhere ({tried} cells and turns tried, {local} passing the local rules, " +
+                                   (seventh.Length == 0 ? "none green" : "one green at " + seventh) + ")");
+        Note($"in the crowded café, {yellow} spot(s) would still take a seventh bistro yellow (\"{FurnitureRules.TightWords}\"): D2 A places them anyway");
 
-        // 7. Too close to where people wait.
+        // 7. A seat's room.
         FurnitureRules.Shape nook = Bistro.At(new Vector3(-4.25f, 0f, 10.25f), 0f, "Bistro table");
         float toNook = nook.stands.Min(s => Waiting.Min(w => Vector2.Distance(new Vector2(s.x, s.z), new Vector2(w.x, w.z))));
         FurnitureRules.Result wait = FurnitureRules.Check(half, open, nook);
-        Check(wait.verdict == FurnitureRules.Verdict.NearWaiting && wait.words == "Too close to where people wait",
-              $"7. a bistro at (-4.25, 10.25), its stand point {toNook:0.00} m from a waiting spot: {Say(wait)}");
+        Check(wait.Fits, $"7. a bistro at (-4.25, 10.25), its stand point {toNook:0.00} m from the waiting nook's spot (refused before: 1.05 m): {Say(wait)}");
+        FurnitureRules.Result stool = FurnitureRules.Check(today, all, Monstera.At(new Vector3(-4.5f, 0f, 12f), 0f, "Plant"));
+        FurnitureRules.Result spot = FurnitureRules.Check(today, all, Monstera.At(new Vector3(5.75f, 0f, .75f), 0f, "Plant"));
+        Check(stool.verdict == FurnitureRules.Verdict.BlocksAChair && stool.words == FurnitureRules.SeatWords && stool.round
+              && spot.verdict == FurnitureRules.Verdict.NearWaiting && spot.words == FurnitureRules.WaitingWords && spot.round,
+              $"...a monstera at (-4.5, 12.0): {Say(stool)}; one at (5.75, 0.75): {Say(spot)} (each lights a ring round the place)");
 
         // 8. Money.
         FurnitureRules.Result money = FurnitureRules.Check(half, open, Communal.At(new Vector3(-3f, 0f, 8.75f), 0f, "Communal table"), 360, 300);
         Check(money.verdict == FurnitureRules.Verdict.NotEnoughMoney && money.words == "You need $60 more", $"8. the communal table with $300 in the till: {Say(money)}");
 
         // 9. Words.
-        List<string> longWords = FurnitureRules.AllWords().Where(w => w.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length > 7).ToList();
-        Check(longWords.Count == 0, $"9. every verdict's words are at most seven words ({FurnitureRules.AllWords().Count()} of them" +
+        List<string> longWords = FurnitureRules.AllWords().Where(w => FurnitureRules.Words(w) > 4).ToList();
+        Check(longWords.Count == 0, $"9. every verdict's words are at most four words ({FurnitureRules.AllWords().Count()} of them" +
                                     (longWords.Count > 0 ? "; too long: " + string.Join(" | ", longWords) : "") + ")");
 
         // 10. Day 1's first ghost.
-        // 26 Oct 2026 (Mac run fix): (-4.75, 10.0), not 10.25: with a43's stools 10 cm back, the north chair's stand point at 11.59 was
-        // 0.67 m from the west stool's, under the 0.70 m a seat claims (NearSeat). The twin's first ghost now folds sheets 2 and 3.
-        FurnitureRules.Shape first = Bistro.At(new Vector3(-4.75f, 0f, 10f), 90f, "Bistro table");
+        FurnitureRules.Shape first = Bistro.At(WeekBistro, WeekBistroTurn, "Bistro table");
         FurnitureRules.Result firstFits = FurnitureRules.Check(half, open, first);
         List<int> folded = Enumerable.Range(0, Sheets.Length).Where(i => FurnitureRules.FoldsSheet(first, Sheets[i].area)).Select(i => i + 1).ToList();
-        Check(firstFits.Fits && folded.Count == 2 && folded[0] == 2 && folded[1] == 3, $"10. Day 1's first ghost at (-4.75, 10.00) turned {Say(firstFits)}, folding sheet(s) {string.Join(", ", folded)}");
+        Check(firstFits.Green && folded.Count == 2 && folded[0] == 2 && folded[1] == 3, $"10. Day 1's first ghost at (-4.75, 10.00) turned {Say(firstFits)}, folding sheet(s) {string.Join(", ", folded)}");
 
         // 11. Day 1's first table is free (26 Oct 2026, Days and first table).
         FurnitureDefinition bistroKind = TempKind("Bistro table", 80, 2, 1), squareKind = TempKind("Square table", 90, 2, 1);
@@ -352,6 +404,73 @@ internal static class FurnitureRulesCheck
         {
             foreach (FurnitureDefinition k in new[] { bistroKind, squareKind, plantKind, counterKind }) if (k != null) UnityEngine.Object.DestroyImmediate(k);
         }
+
+        // 12. Eighth turns (l4 a).
+        FurnitureRules.Shape turned = Bistro.At(new Vector3(-1f, 0f, 1.75f), 45f, "Bistro table");
+        FurnitureRules.Result eighth = FurnitureRules.Check(today, all, turned);
+        float tableWide = turned.solids[0].size.x;
+        FurnitureRules.Result boxesOnly = FurnitureRules.Check(today, all, Bistro.At(new Vector3(-1f, 0f, 1.75f), 45f, "Bistro table", false, false));
+        Check(eighth.Green && Mathf.Abs(tableWide - 1.018f) < .002f && FurnitureRules.Diagonal(45f) && !FurnitureRules.Diagonal(90f),
+              $"12. a bistro turned 45 degrees at (-1.0, 1.75): {Say(eighth)}; its table judged on the turned box's bounding box, {tableWide:0.000} m wide (0.72 square)");
+        Check(boxesOnly.verdict == FurnitureRules.Verdict.NoRoomToSit,
+              $"...its own seats judged on those boxes too (no own frame): {Say(boxesOnly)} (the own frame is exact, and lets a turned piece stand)");
+        FurnitureRules.Result rug45 = FurnitureRules.Check(today, all, Rug.At(new Vector3(0f, 0f, 6f), 45f, "Rug"));
+        Check(rug45.Green && Mathf.Approximately(FurnitureRules.Eighth(44f), 45f) && Mathf.Approximately(FurnitureRules.Eighth(315f + 45f), 0f),
+              $"...a rug at 45 degrees at (0, 6.0): {Say(rug45)}; a turn is an eighth (Eighth: 44 -> 45, 360 -> 0)");
+
+        // 13. The door.
+        FurnitureRules.Result door = FurnitureRules.Check(today, all, Square.At(new Vector3(0f, 0f, 1.25f), 0f, "Square table"));
+        Check(door.verdict == FurnitureRules.Verdict.BlocksTheDoor && door.words == FurnitureRules.DoorWords, $"13. a square table in the doorway at (0, 1.25): {Say(door)}");
+
+        // 14. Flat pieces.
+        FurnitureRules.Shape table = Bistro.At(new Vector3(2.75f, 0f, 1.75f), 0f, "Bistro table");
+        var withTable = new List<FurnitureRules.Shape>(all) { table };
+        FurnitureRules.Shape rug = Rug.At(new Vector3(2.75f, 0f, 1.75f), 0f, "Rug");
+        FurnitureRules.Result under = FurnitureRules.Check(today, withTable, rug);
+        var withRug = new List<FurnitureRules.Shape>(withTable) { rug };
+        FurnitureRules.Result onRug = FurnitureRules.Check(today, withRug, Rug.At(new Vector3(3.5f, 0f, 2.25f), 0f, "Rug"));
+        FurnitureRules.Result byRug = FurnitureRules.Check(today, withRug, Rug.At(new Vector3(4.75f, 0f, 1.75f), 0f, "Rug"));
+        FurnitureRules.Result inQueue = FurnitureRules.Check(today, all, Rug.At(new Vector3(0f, 0f, 11.75f), 0f, "Rug"));
+        FurnitureRules.Result pastFront = FurnitureRules.Check(today, all, Rug.At(new Vector3(0f, 0f, 12.75f), 0f, "Rug"));
+        Check(under.Green && onRug.verdict == FurnitureRules.Verdict.TooClose && onRug.words == "Too close · Rug" && byRug.Green && inQueue.Green
+              && pastFront.verdict == FurnitureRules.Verdict.OffTheFloor && pastFront.words == FurnitureRules.OffFloorWords,
+              $"14. a rug under the bistro at (2.75, 1.75) {Say(under)}; a second over it {Say(onRug)}; one touching it {Say(byRug)}; " +
+              $"one in the queue's zone {Say(inQueue)}; one half past the counter's front {Say(pastFront)}");
+
+        // 15. The décor.
+        FurnitureRules.Result lamp = FurnitureRules.Check(today, all, FloorLamp.At(new Vector3(-1f, 0f, 4f), 0f, "Floor lamp"));
+        FurnitureRules.Result stand = FurnitureRules.Check(today, all, PlantStand.At(new Vector3(1.5f, 0f, 9f), 0f, "Plant stand"));
+        FurnitureRules.Result shelf = FurnitureRules.Check(today, all, Bookshelf.At(new Vector3(0f, 0f, 7f), 0f, "Bookshelf"));
+        FurnitureRules.Result shelf45 = FurnitureRules.Check(today, all, Bookshelf.At(new Vector3(0f, 0f, 7f), 45f, "Bookshelf"));
+        Check(lamp.Green && stand.Green && Yellow(shelf, FurnitureRules.TightWords) && Yellow(shelf45, FurnitureRules.TightWords),
+              $"15. the décor: a floor lamp at (-1.0, 4.0) {Say(lamp)}; a plant stand at (1.5, 9.0) {Say(stand)}; a bookshelf at (0, 7.0) {Say(shelf)}, at 45 degrees {Say(shelf45)}");
+
+        // 16. Every authored layout.
+        var week2 = new List<FurnitureRules.Shape>(open) { first };
+        FurnitureRules.Shape weekSquare = Square.At(WeekSquare, WeekSquareTurn, "Square table");
+        FurnitureRules.Result squareThere = FurnitureRules.Check(half, week2, weekSquare);
+        var week3 = new List<FurnitureRules.Shape>(week2) { weekSquare };
+        FurnitureRules.Result w2 = FurnitureRules.CheckWholeLayout(half, week2), w3 = FurnitureRules.CheckWholeLayout(half, week3);
+        Check(squareThere.Green && Guards(w2, 22, 19) && Guards(w3, 24, 21),
+              $"16. the Days labs' week: Day 2 (the bistro) {w2.reached} of {w2.places}, {w2.served} of {w2.servedOf} (22 and 19); Day 2's square table at (0.75, 7.0) {Say(squareThere)}; " +
+              $"Day 3 {w3.reached} of {w3.places}, {w3.served} of {w3.servedOf} (24 and 21)");
+        // The save lab's layout (FurnitureSaveCheck 2): the lounge by the counter and the communal table sold, the south bistro moved.
+        var save = Own.Where(p => p.name != "Lounge corner, by the counter" && p.name != "Communal table, west of the aisle" && p.name != "Bistro table, south")
+                      .Select(p => p.Shape).ToList();
+        save.Add(Bistro.At(new Vector3(3f, 0f, 11.25f), 90f, "Bistro table"));
+        save.Add(Square.At(new Vector3(-2.5f, 0f, 10.25f), 90f, "Square table"));
+        save.Add(Monstera.At(new Vector3(4f, 0f, 12.5f), 0f, "Plant"));
+        save.Add(Bistro.At(new Vector3(-2f, 0f, 7f), 90f, "Bistro table"));
+        FurnitureRules.Result saveRug = FurnitureRules.Check(today, save, Rug.At(new Vector3(-2f, 0f, 7f), 90f, "Rug"));
+        save.Add(Rug.At(new Vector3(-2f, 0f, 7f), 90f, "Rug"));
+        FurnitureRules.Result saveShelf = FurnitureRules.Check(today, save, Bookshelf.At(new Vector3(0f, 0f, 5f), 45f, "Bookshelf"));
+        save.Add(Bookshelf.At(new Vector3(0f, 0f, 5f), 45f, "Bookshelf"));
+        FurnitureRules.Result s = FurnitureRules.CheckWholeLayout(today, save);
+        Check(saveRug.Green && saveShelf.Green && Guards(s, 32, 29),
+              $"...the save lab's layout: its rug under the moved bistro {Say(saveRug)}, its bookshelf at 45 degrees at (0, 5.0) {Say(saveShelf)}; " +
+              $"{s.reached} of {s.places}, {s.served} of {s.servedOf} (32 and 29)");
+        Check(Guards(whole, 38, 35) && Guards(h, 20, 17) && Guards(cram, 50, 47),
+              "...today's café, the half-finished café and the crowded café pass both guards green (2, 4 and 6 above)");
     }
 
     static FurnitureDefinition TempKind(string displayName, int price, int seats, int fromDay)

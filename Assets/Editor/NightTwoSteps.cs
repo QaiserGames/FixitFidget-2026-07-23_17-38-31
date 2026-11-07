@@ -476,13 +476,14 @@ internal static class NightTwoSteps
         Debug.Log(Tag + (check > 0
             ? "Night 2 play check: it drives itself from Day 2's recap (a few minutes). Keep the Game view in front and leave the mouse and keyboard alone."
             : "Night 2 lab: Day 2's recap, after Night 1 (the man met, Barnaby given, Nerve, Grace's morning held). Its button leads into Night 2: " +
-              "the bins, his verdict, and the cups. Grace's house is the yellow house with the porch light (12 West Street); the cups are on her kitchen worktop.")
+              "the bins, his verdict, and the cups. Grace's house is the yellow house with the porch light (12 West Street); by night the cups are in her kitchen cupboard, top shelf (her neighbour said so on Day 2).")
             + $" Test save {path}; your playtest save is not used.");
         EditorApplication.EnterPlaymode();
     }
 
     // A made-up Day 2, after Night 0 and Night 1: the deal made, Barnaby given to him (Nerve, his Thursdays page), Grace's
-    // complaint about Barnaby held this morning, the officer in for a coffee on Day 1. He asks for the cups tonight;
+    // complaint about Barnaby held this morning, the officer in for a coffee on Day 1, and (Round 4) Day 2's two clues in the
+    // notebook: her neighbour Walter's (where her good cups are) and hers (her film and her bedtime). He asks for the cups tonight;
     // <paramref name="skips"/> > 0: he asked before and the nights ended without them (the third skip comes tonight).
     internal static SaveData DayTwoRecap(int skips)
     {
@@ -518,6 +519,15 @@ internal static class NightTwoSteps
         NotebookFactData photo = NotebookEntries.GraceReturn(NotebookEntries.GraceName, GracePhotoOutcome.Clear);
         photo.day = 2;
         facts.Add(photo);
+        // Round 4 (7 Nov 2026; his n9 pick a: the clues come from Grace, her neighbour and the man): Day 2 as a player who chatted
+        // gives two of them: her neighbour Walter's word on where her good cups are (the seated guest's line), and her evening in
+        // her own words with her thanks at the counter (GraceCameraEpisode.ShutterAcceptedLine). His word comes tonight.
+        NotebookFactData walter = NotebookEntries.Overheard(NotebookEntries.GossipFor(NotebookEntries.GossipGraceCups));
+        walter.day = 2;
+        facts.Add(walter);
+        NotebookFactData evening = NotebookEntries.GraceEvening(NotebookEntries.GraceName);
+        evening.day = 2;
+        facts.Add(evening);
         data.notebook = facts.ToArray();
         data.night = new NightSaveData
         {

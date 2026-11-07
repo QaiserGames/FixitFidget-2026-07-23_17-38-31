@@ -1,7 +1,7 @@
 {
  "version": 2,
  "kit": "drink_buttons",
- "note": "Unity (x, y, z) = Blender (-x, z, -y); the dispenser root's own frame is the machine's Blender frame as (x, z, y) (BeverageStationSetup.AlignModel; its working side -Z). Each cap is built in its paddle's frame: parent DB2_Cap_<Name> under \"<Name> ceramic paddle\" of BeverageDispenserV2 with no offset, turned as the root is, plus 180 degrees about Y. The rail is built in the machine's frame: parent DB2_NameRail under the dispenser root at its origin, turned 180 degrees about Y. The words' face is given in the root's frame (x across, y up, z deep).",
+ "note": "Unity (x, y, z) = Blender (-x, z, -y); the dispenser root's own frame is the machine's Blender frame as (x, z, y) (BeverageStationSetup.AlignModel; its working side -Z). Each cap is built in its paddle's frame: parent DB2_Cap_<Name> under \"<Name> ceramic paddle\" of BeverageDispenserV2 with no offset, turned as the root is, plus 180 degrees about Y. The rail is built in the machine's frame: parent DB2_NameRail under the dispenser root at its origin, turned 180 degrees about Y; its six DB2_NamePlate_<Name> come with it as its children, at no offset. The words' face is given in the root's frame (x across, y up, z deep).",
  "pressTravel": 0.009,
  "cap": {
   "across": 0.092,
@@ -268,7 +268,7 @@
  "rail": {
   "name": "DB2_NameRail",
   "fbx": "DB2_NameRail.fbx",
-  "material": "BF_Cream",
+  "material": "BF_Enamel",
   "halfLength": 0.475,
   "bottomY": 0.356,
   "topY": 0.4,
@@ -277,17 +277,16 @@
   "frontTopZ": -0.218,
   "piece": {
    "name": "DB2_NameRail",
-   "tris": 32,
+   "tris": 20,
    "across": 0.95,
    "up": 0.044,
    "deep": 0.021,
    "front": -0.229,
    "back": -0.208,
    "materials": [
-    "BF_Cream",
-    "DB2_NameStrip"
+    "BF_Enamel"
    ],
-   "islands": 2
+   "islands": 1
   }
  },
  "face": {
@@ -295,15 +294,145 @@
   "z": -0.2235,
   "tiltX": 14.036,
   "length": 0.04535,
-  "lift": 0.001,
-  "strip": "DB2_NameStrip"
+  "lift": 0.0028,
+  "strip": ""
+ },
+ "plates": {
+  "prefix": "DB2_NamePlate_",
+  "across": 0.132,
+  "up": 0.038,
+  "rim": 0.003,
+  "proud": 0.002,
+  "fieldProud": 0.0024,
+  "field": 0.126,
+  "fieldUp": 0.032,
+  "rule": 0.001,
+  "ruleU": 0.01261,
+  "ruleAcross": 0.108,
+  "fieldMaterial": "DB2_NameStrip",
+  "pieces": [
+   {
+    "name": "DB2_NamePlate_Coffee",
+    "tris": 388,
+    "across": 0.132,
+    "up": 0.037,
+    "deep": 0.011,
+    "front": -0.23,
+    "back": -0.219,
+    "materials": [
+     "BF_Coffee",
+     "DB2_NameStrip"
+    ],
+    "islands": 3,
+    "paddle": "Coffee",
+    "x": -0.395,
+    "bottom": 0.359,
+    "top": 0.397
+   },
+   {
+    "name": "DB2_NamePlate_Tea",
+    "tris": 388,
+    "across": 0.132,
+    "up": 0.037,
+    "deep": 0.011,
+    "front": -0.23,
+    "back": -0.219,
+    "materials": [
+     "BF_Tea",
+     "DB2_NameStrip"
+    ],
+    "islands": 3,
+    "paddle": "Tea",
+    "x": -0.237,
+    "bottom": 0.359,
+    "top": 0.397
+   },
+   {
+    "name": "DB2_NamePlate_Cocoa",
+    "tris": 388,
+    "across": 0.132,
+    "up": 0.037,
+    "deep": 0.011,
+    "front": -0.23,
+    "back": -0.219,
+    "materials": [
+     "BF_Cocoa",
+     "DB2_NameStrip"
+    ],
+    "islands": 3,
+    "paddle": "Cocoa",
+    "x": -0.079,
+    "bottom": 0.359,
+    "top": 0.397
+   },
+   {
+    "name": "DB2_NamePlate_Espresso",
+    "tris": 388,
+    "across": 0.132,
+    "up": 0.037,
+    "deep": 0.011,
+    "front": -0.23,
+    "back": -0.219,
+    "materials": [
+     "BF_Espresso",
+     "DB2_NameStrip"
+    ],
+    "islands": 3,
+    "paddle": "Espresso",
+    "x": 0.079,
+    "bottom": 0.359,
+    "top": 0.397
+   },
+   {
+    "name": "DB2_NamePlate_Americano",
+    "tris": 388,
+    "across": 0.132,
+    "up": 0.037,
+    "deep": 0.011,
+    "front": -0.23,
+    "back": -0.219,
+    "materials": [
+     "BF_Americano",
+     "DB2_NameStrip"
+    ],
+    "islands": 3,
+    "paddle": "Americano",
+    "x": 0.237,
+    "bottom": 0.359,
+    "top": 0.397
+   },
+   {
+    "name": "DB2_NamePlate_Latte",
+    "tris": 388,
+    "across": 0.132,
+    "up": 0.037,
+    "deep": 0.011,
+    "front": -0.23,
+    "back": -0.219,
+    "materials": [
+     "BF_Latte",
+     "DB2_NameStrip"
+    ],
+    "islands": 3,
+    "paddle": "Latte",
+    "x": 0.395,
+    "bottom": 0.359,
+    "top": 0.397
+   }
+  ]
  },
  "words": {
-  "em": 0.028,
-  "section": 0.15,
+  "em": 0.022,
+  "section": 0.126,
   "colour": "1f1b17",
-  "font": "UI/UI font",
-  "bold": true
+  "font": "Assets/Fonts/Oswald/Oswald-SemiBold SDF.asset",
+  "fontFile": "Assets/Fonts/Oswald/Oswald-SemiBold.ttf",
+  "bold": false,
+  "upperCase": false,
+  "spacing": 6.0,
+  "baseline": -0.00871,
+  "capEm": 0.81,
+  "descEm": 0.2
  },
  "materials": [
   {
@@ -461,7 +590,7 @@
    "hex": "c2b9a7",
    "smoothness": 0.0,
    "metallic": 0.0,
-   "why": "the names' strip: an unlit cream, its colour in any light, so the ink reads about 8:1 (2 Nov 2026, fix round 3: as plain lit paper it photographed #7E828B, the ink 4.3-4.5:1; a glow on it lost its _EMISSION keyword on import)",
+   "why": "the name plates' cream field (until 7 Nov 2026 the names' strip): an unlit cream, its colour in any light, so the ink reads about 8:1 (2 Nov 2026, fix round 3: as plain lit paper it photographed #7E828B, the ink 4.3-4.5:1; a glow on it lost its _EMISSION keyword on import)",
    "emission": "",
    "emissionLinear": 0.0,
    "unlit": true
@@ -495,6 +624,10 @@
   {
    "name": "BF_Cream",
    "hex": "decc9e"
+  },
+  {
+   "name": "BF_Enamel",
+   "hex": "13302d"
   }
  ]
 }

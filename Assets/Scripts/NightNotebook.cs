@@ -56,15 +56,57 @@ using UnityEngine.UI;
 // with its address ("12 West Street", its polaroid and its street map; behind the press her hours). Tonight's first entry keeps
 // the thing's chip (NoteIcons.ForStage); the Now line wears the key that opens the page instead, so on such a night the two no
 // longer match by picture: the line says where to look, the page shows what.
+//
+// His playtest of 6 Nov 2026:
+//   * 3.1, the freeze at the bins (M41: "I had the notebook open, I just binned it… It came froze… I couldn't do anything with the
+//     controller"). He binned the bag with the page open. The deal opens on a line Ace answers, so it was "choosing" from its first
+//     frame while the page hid it (barks hide behind the page and their clock stops: his line never drawn, the chips never up),
+//     and D-pad up wouldn't close the page over a choice, ✕ was the held scene's, Options refused while Ace was held: every pad
+//     button was dead. Now a scene that holds Ace closes the page as it begins (Barks.Begin calls CloseForScene), and closing never
+//     yields: with the page open, its key (N, D-pad up) or ○ always closes it and D-pad down or Tab always turns it (barks are
+//     hidden behind it, so the D-pad is the page's). The guard stays for opening only: over Ace's replies D-pad up moves the
+//     highlight and doesn't open the page (playtest 7's one way to choose); N opens it as before.
+//   * N5, the night's half (M42: "the notebook itself should be like an objective... I'm gonna press start to see on the objective
+//     what my current task is"; his pick n5 a): the page opens on tonight's task, big, before the addresses: the Now line's words for
+//     the page's stage with its chip (TaskFor), the entries under it. Where the Now line points here ("Grace's cups: see notes", his
+//     D10) the page says the errand itself ("Grace's cups"); where it is stays in the entries, as D10 has it.
+//   * N6 (M69: "an arrow that tells where the player should go at night if he wants to"; his pick n6 a): a press on the page's key
+//     (N, D-pad up) also shows the night's pointer for three seconds (NightPointer). ○ only closes. There is no arrow otherwise.
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public sealed class NightNotebook : MonoBehaviour
 {
     /// <summary>The page has been opened at least once this Play session (the Now line's nudge goes once it has).</summary>
     public static bool EverOpened { get; private set; }
+    /// <summary>
+    /// 6 Nov 2026 (3.1): the frame the night's page last closed (its key, ○, or a held scene beginning). Barks takes no D-pad or ✕
+    /// from that frame: the press that closed the page mustn't also move Ace's reply.
+    /// </summary>
+    public static int ClosedAtFrame { get; private set; } = -1;
+    /// <summary>6 Nov 2026 (3.1): times a scene that holds Ace closed the open page as it began, this Play session (labs).</summary>
+    public static int ClosedForScenes { get; private set; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() => EverOpened = false;
+    static void ResetStatics()
+    {
+        EverOpened = false;
+        ClosedAtFrame = -1;
+        ClosedForScenes = 0;
+    }
+
+    /// <summary>
+    /// 6 Nov 2026 (3.1, his freeze at the bins): a scene that holds Ace has begun (Barks.Begin), so the night's page, if it is open,
+    /// closes and his lines and Ace's replies have the screen. Its key opens it again (between his lines the scene waits behind it).
+    /// </summary>
+    public static void CloseForScene()
+    {
+        NightWalk walk = NightWalk.Instance;
+        NightNotebook page = walk != null && walk.Active ? walk.NotebookPage : null;
+        if (page == null || !page.Open) return;
+        page.Show(false);
+        ClosedForScenes++;
+        ClosedAtFrame = Time.frameCount;
+    }
 
     // ---------- sizes: reference pixels at 1920 x 1080 ----------
 
@@ -75,8 +117,13 @@ public sealed class NightNotebook : MonoBehaviour
     /// <summary>The first screen holds at most this many entries (the spec: "no more than 5-6").</summary>
     public const int MaxFirstScreen = 6;
 
+    /// <summary>6 Nov 2026 (N5): tonight's task at the top of the page, bigger than anything else on it (the page's title is 32).</summary>
+    public const float TaskSize = 34f;
+
     const float PageWidth = 560f, PageHeight = 860f, EdgeMargin = 28f, Pad = 24f;
     const float ViewTop = 76f, ViewHeight = 712f, FooterTop = 800f;
+    // N5: the task's panel (its words in from an amber bar, as tonight's entries wear one), and the gap before the entries.
+    const float TaskTextX = 22f, TaskPadY = 10f, TaskGap = 10f;
     const float RowWidth = PageWidth - 2f * Pad;
     const float TextX = 156f;                 // an entry's words, from its row's left: the polaroid and a map card before them
     const float RowMin = 124f, RowGap = 8f, HeadingHeight = 38f;
@@ -97,6 +144,11 @@ public sealed class NightNotebook : MonoBehaviour
     RectTransform moreAbove, moreBelow;
     float nextRefresh;
     string drawnFor = "";
+    // N5 (6 Nov 2026): the task's panel and words; the entries' view starts under it (viewTop) and is that much shorter.
+    RectTransform taskRow, taskBar;
+    TMP_Text taskText;
+    string taskWords = "", taskChip = "";
+    float viewTop = ViewTop, viewHeight = ViewHeight;
 
     List<NoteEntry> entries = new List<NoteEntry>();
     int open = -1;   // the entry whose notes are shown, or -1
@@ -159,6 +211,16 @@ public sealed class NightNotebook : MonoBehaviour
     /// <summary>There are entries above (scrolled past) or below (not on the screen yet).</summary>
     public bool MoreAbove => moreAbove != null && moreAbove.gameObject.activeSelf;
     public bool MoreBelow => moreBelow != null && moreBelow.gameObject.activeSelf;
+    /// <summary>6 Nov 2026 (N5): tonight's task as the page's top line says it (words alone), or "" with none.</summary>
+    public string TaskWords => TaskShowing ? taskWords : "";
+    /// <summary>6 Nov 2026 (N5): the chip before the task (a NoteIcons name, the Now line's for the page's stage), or "".</summary>
+    public string TaskChip => TaskShowing ? taskChip : "";
+    /// <summary>6 Nov 2026 (N5): the task's text on the page (labs: its size and where it sits), null before Begin.</summary>
+    public TMP_Text Task => taskText;
+    /// <summary>6 Nov 2026 (N5): the page is open with tonight's task at its top.</summary>
+    public bool TaskShowing => Open && taskRow != null && taskRow.gameObject.activeSelf && taskWords.Length > 0;
+    /// <summary>6 Nov 2026 (3.1): times ○ closed the page (labs).</summary>
+    public int ClosedByBack { get; private set; }
 
     public void Begin()
     {
@@ -179,6 +241,14 @@ public sealed class NightNotebook : MonoBehaviour
         title.alignment = TextAlignmentOptions.MidlineLeft;
         // A rule under the title, in the band's own line colour.
         UiSkin.Paint(Box("Rule", page, Pad, 66f, RowWidth, 2f), Panel, 0f);
+        // 6 Nov 2026 (N5): tonight's task, first and big, on a panel a shade lighter than the page with tonight's amber bar down its
+        // left (the entries' own "Now bar"); laid out with the entries (LayoutTask), hidden when there's no task.
+        taskRow = Box("Tonight's task", page, Pad, ViewTop, RowWidth, 60f);
+        UiSkin.Paint(taskRow, Panel, 12f);
+        taskBar = Box("Task bar", taskRow, 6f, 8f, 6f, 44f);
+        UiSkin.Paint(taskBar, NotePhotos.Next, 3f);
+        taskText = Words("Task", taskRow, "", TaskSize, Ink, FontStyles.Bold, TaskTextX, TaskPadY, RowWidth - TaskTextX - 14f, true);
+        taskRow.gameObject.SetActive(false);
         view = Box("Entries", page, 0f, ViewTop, PageWidth, ViewHeight);
         UiSkin.Paint(Box("Rule (footer)", page, Pad, FooterTop - 6f, RowWidth, 2f), Panel, 0f);
         footer = Words("Close", page, "", FooterSize, Faint, UiSkin.SemiBold, Pad, FooterTop, RowWidth, false);
@@ -195,6 +265,11 @@ public sealed class NightNotebook : MonoBehaviour
         canvas = null;
         page = null;
         view = rows = null;
+        taskRow = taskBar = null;
+        taskText = null;
+        taskWords = taskChip = "";
+        viewTop = ViewTop;
+        viewHeight = ViewHeight;
         shown.Clear();
         headings.Clear();
     }
@@ -250,11 +325,31 @@ public sealed class NightNotebook : MonoBehaviour
     void Update()
     {
         if (page == null || Time.timeScale <= 0f) return;
-        // While Ace is choosing a reply, the D-pad moves the highlight (Barks): it mustn't also open the page or turn its notes.
-        bool toggle = Keyboard.current != null && Keyboard.current.nKey.wasPressedThisFrame || PadInput.Pressed(PadButton.DpadUp) && !Barks.Choosing;
-        if (toggle) Show(!Open);
-        else if (Open && (Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame || PadInput.Pressed(PadButton.DpadDown) && !Barks.Choosing))
-            More();
+        Keyboard keys = Keyboard.current;
+        bool key = keys != null && keys.nKey.wasPressedThisFrame;
+        bool up = PadInput.Pressed(PadButton.DpadUp);
+        if (Open)
+        {
+            // 6 Nov 2026 (3.1, his freeze at the bins): closing never yields. The page has the screen (barks hide behind it, their
+            // clock stopped), so its keys are its own, whatever plays behind it: its key (N, D-pad up) or ○ (the day's back) closes
+            // it, Tab or D-pad down turns it. Before, D-pad up wouldn't close it over a choice, and nothing else on a pad could.
+            bool back = PadInput.Pressed(PadButton.East);
+            if (key || up || back)
+            {
+                Show(false);
+                ClosedAtFrame = Time.frameCount;
+                if (back) ClosedByBack++;
+                else NightPointer.Point();   // N6: the page's key shows the way for three seconds; ○ only closes
+            }
+            else if (keys != null && keys.tabKey.wasPressedThisFrame || PadInput.Pressed(PadButton.DpadDown)) More();
+        }
+        // Opening keeps playtest 7's rule: over Ace's replies the D-pad moves the highlight (Barks), so it doesn't open the page
+        // over the chips. N always opens it (it chooses nothing).
+        else if (key || up && !Barks.Choosing)
+        {
+            Show(true);
+            NightPointer.Point();   // N6 (his pick n6 a): "A press on the notebook key shows the arrow for three seconds"
+        }
         if (Open && Time.unscaledTime >= nextRefresh) Refresh(false);
     }
 
@@ -279,7 +374,79 @@ public sealed class NightNotebook : MonoBehaviour
         entries = NoteSubjects.Entries(notebook, ledger, stage, errand);
         open = keep.Length > 0 ? entries.FindIndex(e => e.key == keep) : -1;
         if (first >= entries.Count) first = 0;
+        // 6 Nov 2026 (N5): tonight's task first, then the entries in the room left under it.
+        LayoutTask(TaskFor(stage, errand, notebook, Night), tonightIcon);
         Layout();
+    }
+
+    // The night the page is for (the day just ended: Night 1 follows Day 1), as the Now line reads it.
+    static int Night => DayClock.Instance != null ? DayClock.Instance.Day : 0;
+
+    /// <summary>
+    /// 6 Nov 2026 (N5, his M42 and pick n5 a): tonight's task as the page's top line says it: the Now line's words for the page's
+    /// stage (NightCycle.NowLine's own table, read from the stage the way NoteIcons.ForStage reads its chip, so the HUD's line and the
+    /// page's top say the same thing: the Night 0 and night pointer labs hold them against each other live). Where the Now line
+    /// points here ("Grace's cups: see notes", his D10) the page says the errand itself ("Grace's cups"), and where it is stays in
+    /// the entries under it. "" for no task: no night, or his scene playing.
+    /// </summary>
+    public static string TaskFor(NoteStage stage, string errand, Notebook notebook, int night)
+    {
+        NightThing thing = NightThings.Find(errand);
+        string name = thing == null ? "" : notebook != null && notebook.Knows(thing.id) ? thing.name : thing.unknownName;
+        switch (stage)
+        {
+            case NoteStage.BagToDoor: return "Take the rubbish out the back door";
+            case NoteStage.BagToBins: return "Put the bag in the bins";
+            case NoteStage.InHand: return thing != null ? $"Bring {name} to the man at the bins" : "";
+            case NoteStage.OnShelf: return thing != null ? $"{Capital(name)} is on your shelf, behind the counter" : "";
+            case NoteStage.Home: return "Call it a night at a café door";
+            case NoteStage.ToTake:
+            {
+                if (thing == null) return "";
+                LodgerStory.Favour favour = LodgerStory.FindFavour(errand);
+                string seeNotes = LodgerStory.WhereInNotebook(night) ? LodgerStory.SeeNotes(favour) : "";
+                const string PointsHere = ": see notes";
+                if (seeNotes.EndsWith(PointsHere, System.StringComparison.Ordinal)) return seeNotes.Substring(0, seeNotes.Length - PointsHere.Length);
+                return seeNotes.Length > 0 ? seeNotes : LodgerStory.Now(favour, name, night);
+            }
+            default: return "";
+        }
+    }
+
+    static string Capital(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
+
+    // 6 Nov 2026 (N5): the task's panel at the top of the page (its chip first, the words wrapped to the panel), and the entries'
+    // view under it; with no task the view starts where it always did.
+    void LayoutTask(string words, string chip)
+    {
+        taskWords = words ?? "";
+        float top = ViewTop;
+        if (taskRow != null && taskText != null)
+        {
+            if (taskWords.Length > 0)
+            {
+                string lead = NoteIcons.Lead(chip);   // "" without the sheet: the words alone, never a raw tag
+                taskChip = lead.Length > 0 ? chip : "";
+                taskText.text = lead + "<noparse>" + taskWords + "</noparse>";
+                float width = RowWidth - TaskTextX - 14f;
+                float tall = Mathf.Ceil(Mathf.Max(taskText.GetPreferredValues(taskText.text, width, 10000f).y, TaskSize * 1.2f));
+                Place(taskText.rectTransform, TaskTextX, TaskPadY, width, tall);
+                float height = tall + 2f * TaskPadY;
+                Place(taskRow, Pad, ViewTop, RowWidth, height);
+                if (taskBar != null) Place(taskBar, 6f, 8f, 6f, height - 16f);
+                taskRow.gameObject.SetActive(true);
+                top = ViewTop + height + TaskGap;
+            }
+            else
+            {
+                taskChip = "";
+                taskRow.gameObject.SetActive(false);
+            }
+        }
+        viewTop = top;
+        viewHeight = ViewTop + ViewHeight - top;
+        if (view != null) Place(view, 0f, viewTop, PageWidth, viewHeight);
+        if (moreAbove != null) Place(moreAbove, PageWidth * .5f - 22f, viewTop - 8f, 44f, 8f);
     }
 
     /// <summary>
@@ -318,7 +485,8 @@ public sealed class NightNotebook : MonoBehaviour
     string State(Notebook notebook, NightLedger ledger, NoteStage stage, string errand)
     {
         stateText.Clear();
-        stateText.Append(stage).Append('|').Append(errand).Append('|').Append(PadInput.UsingPad ? 'p' : 'k');
+        // 6 Nov 2026 (N5): the night too (the task names Grace's bedtime on Night 1, and says the errand alone from Night 2).
+        stateText.Append(stage).Append('|').Append(errand).Append('|').Append(PadInput.UsingPad ? 'p' : 'k').Append('|').Append(Night);
         if (notebook != null)
         {
             int days = 0;
@@ -353,7 +521,7 @@ public sealed class NightNotebook : MonoBehaviour
             rows.gameObject.SetActive(false);   // gone from this frame's photos and checks at once
             Destroy(rows.gameObject);
         }
-        rows = Box("Rows", view, 0f, 0f, PageWidth, ViewHeight);
+        rows = Box("Rows", view, 0f, 0f, PageWidth, viewHeight);   // 6 Nov 2026 (N5): the room under tonight's task
         shown.Clear();
         headings.Clear();
         float y = 0f;
@@ -372,8 +540,8 @@ public sealed class NightNotebook : MonoBehaviour
             // than a whole screen holds (the man at the bins' pages, third on Night 0, show whole).
             // 26 Oct 2026 (Icons 2): the first entry of the page (tonight's, the one that says what to do) wears the Now
             // line's chip; the second tonight entry (where it is) and everything after are without.
-            Shown s = Row(e, i == open, top, ViewHeight - HeadingHeight, i == 0 && e.now ? tonightIcon : "", out float height);
-            if (top + height > ViewHeight && shown.Count > 0)
+            Shown s = Row(e, i == open, top, viewHeight - HeadingHeight, i == 0 && e.now ? tonightIcon : "", out float height);
+            if (top + height > viewHeight && shown.Count > 0)
             {
                 s.row.gameObject.SetActive(false);
                 Destroy(s.row.gameObject);
@@ -382,7 +550,7 @@ public sealed class NightNotebook : MonoBehaviour
             }
             if (heading) Heading(e.group, y);
             shown.Add(s);
-            if (i == open) openFits = top + height <= ViewHeight + .5f;
+            if (i == open) openFits = top + height <= viewHeight + .5f;
             y = top + height + RowGap;
             group = e.group;
         }
@@ -567,5 +735,6 @@ public sealed class NightNotebook : MonoBehaviour
     public string Describe() => page == null ? "Notebook page: not set up." :
         $"Notebook page: {(Open ? "open" : "closed")}, opened {Opened} times; {FactsShown} facts in {entries.Count} entries, " +
         $"{shown.Count} on the screen{(OpenKey.Length > 0 ? ", " + OpenKey + " pressed open" : "")}" +
-        $"{(TonightChip.Length > 0 ? ", tonight's chip " + TonightChip : "")}.";   // 26 Oct 2026 (Icons 2)
+        $"{(TonightChip.Length > 0 ? ", tonight's chip " + TonightChip : "")}" +   // 26 Oct 2026 (Icons 2)
+        $"{(TaskShowing ? $"; the task \"{taskWords}\"{(taskChip.Length > 0 ? " (" + taskChip + ")" : "")}" : "")}.";   // 6 Nov 2026 (N5)
 }

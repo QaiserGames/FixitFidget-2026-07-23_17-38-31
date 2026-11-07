@@ -1,6 +1,7 @@
 using TMPro;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
@@ -91,6 +92,22 @@ using UnityEngine.UI;
 //   - THE PINS ARE AN ICON AND ONE WORD ("Bench", "Tray", "Counter", "Drinks" with the machine's chip, "Shelf", "Table",
 //     "Guest", "Thrift" with the thrift chip, a device's picture with the place it lies: "📷 Tray"), never a sentence, and they
 //     don't bob: the mark is the one thing that moves.
+//
+// 6 NOV 2026 (his playtest; his pick N4 a: "Rings on things, discs on the floor at places, and the bench opens itself"). His words:
+// "like in Grand Theft Auto, the floor itself is highlighting in a circle ... So we then know where the bench is rather than just
+// saying bench" (Day 1); "just highlight on the floor where the player should have to go so that when the player is there, they
+// just know automatically, hey, you're at the right location" (Day 2). Each step names, beside its thing, the PLACE it sends Ace
+// to (PlaceKind, PlacePoint: GuideMark's floor disc where he stands to use it):
+//   - the counter ("Go behind the counter.": the till's stand; the ring that sat on the floor there is the disc now), the intake
+//     tray (a device on it, or the tray full: the counter's staff side across from that device's tray), the bench (carrying a
+//     device to it, a device on it), the drinks machine (every step at it), the back shelf (fetch, refill), the thrift shelf (the
+//     find on it; the find on the bench's corner is the bench);
+//   - a person is a thing, not a place (the ring on them, no disc), and so are a table and a guest; the rings stay as built;
+//   - the disc goes when Ace stands on it, and when the close-up opens (Builder B's bench opening itself; GuideMark listens).
+// And (Builder D's N1 a, the same round: the machine's selection starts where Ace looks, not on her drink): with an empty cup at the
+// machine the line names the goal, "Pour Latte for Nina." with the drink's picture (PourWords), not the button ("✕ Place the cup
+// under Latte." could stand beside the machine's own "✕ Pour Coffee"), and the ring follows her drink's cap (OverCap), the one ring
+// the drinks close-up shows.
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public class DayOneGuideUI : MonoBehaviour
@@ -134,6 +151,13 @@ public class DayOneGuideUI : MonoBehaviour
     private Transform markWho, markFollow;
     private Vector3 markPoint;
     private float markRadius = .25f;
+    // 6 Nov 2026 (N4 a): the place the step sends Ace to (GuideMark's floor disc there), and the disc's middle on the floor.
+    private GuideMark.Place place = GuideMark.Place.None;
+    private Vector3 placeAt;
+    // 6 Nov 2026 (N1 a, D's request): the ring is on her drink's cap, and may stay over the drinks close-up (OverCap).
+    private bool markOverDrinks;
+    // The shelves' floor points, worked out once a place (they move only with Arrange: looked at again when they have).
+    private readonly Dictionary<Transform, (Vector3 at, Vector3 floor)> shelfFloors = new();
     private CustomerBrain primary;
     private readonly List<CustomerBrain> present = new();
     private readonly List<CustomerBrain> guided = new();
@@ -281,6 +305,14 @@ public class DayOneGuideUI : MonoBehaviour
     public Transform MarkFollow => impatient != null ? null : markFollow;
     public Vector3 MarkPoint => impatient != null ? Vector3.zero : markPoint;
     public float MarkRadius => markRadius;
+    /// <summary>
+    /// 6 Nov 2026 (N4 a): the place the line sends Ace to (GuideMark's floor disc), None when it names only a thing or a person,
+    /// and the disc's middle on the floor (where Ace stands to use the place).
+    /// </summary>
+    public GuideMark.Place PlaceKind => impatient != null ? GuideMark.Place.None : place;
+    public Vector3 PlacePoint => impatient != null ? Vector3.zero : placeAt;
+    /// <summary>6 Nov 2026 (N1 a): the ring is on her drink's cap (followed), the one ring the drinks close-up shows.</summary>
+    public bool MarkOverDrinks => impatient == null && markOverDrinks;
     public float WalkedOnDayOne => walked;
     public bool UsedEOnDayOne => usedE;
 
@@ -414,9 +446,10 @@ public class DayOneGuideUI : MonoBehaviour
         }
         bool drinkLesson = spawner.OpeningStep == DayOneOpening.Step.Drink;
         bool visitor = featured != null && customer != null && customer != spawner.FeaturedCustomer;
+        // 7 Nov 2026 (Round 5, S's note; his 19 Oct standard: no labels in capitals): Title case, as every other label.
         string title = featured != null
-            ? $"DAY {clock.Day} · {(visitor ? Called(customer) : featured.characterName).ToUpperInvariant()}"
-            : drinkLesson ? "FIRST DRINK" : "FIRST REPAIR";
+            ? $"Day {clock.Day} · {(visitor ? Cap(Called(customer)) : featured.characterName)}"
+            : drinkLesson ? "First drink" : "First repair";
         string next = featured != null
             ? visitor ? VisitAction(customer) : FeaturedAction(customer, featured)
             : NextAction(customer, drinkLesson);
@@ -584,7 +617,7 @@ public class DayOneGuideUI : MonoBehaviour
         bool behind = StaffSide;
         cardNow = FirstNow(name, behind);
         stepAlso = FirstAlso(name, behind);
-        if (!behind) OverPlace(CounterStand(), CounterStand() - Vector3.up * .2f, .3f, BehindCounterName, "", null);
+        if (!behind) OverStand(CounterStand(), BehindCounterName, GuideMark.Place.Counter, CounterFloor(), null);
         else if (coming != null) Over(coming, null);
         return FirstCard(name, behind);
     }
@@ -616,11 +649,12 @@ public class DayOneGuideUI : MonoBehaviour
             string name = Called(customer);
             // 2 Nov 2026 (D5): each line at most six words; the mark says where (the counter's stand, the tray, the person).
             if (interactor == null || !interactor.BehindCounter)
-                return OverPlace(CounterStand(), CounterStand() - Vector3.up * .2f, .3f, BehindCounterName, "", "Go behind the counter.");
+                return OverStand(CounterStand(), BehindCounterName, GuideMark.Place.Counter, CounterFloor(), "Go behind the counter.");
             if (customer.OutOfStock)
                 return Over(customer, $"No stock. {E} Apologise to {name}.");
             if (customer.ShelfFull)
-                return OverPlace(TrayPoint(), TrayPoint() - Vector3.up * .25f, .25f, FocusNameUI.TrayName, "", "Take a device off the tray.");
+                return AtPlace(GuideMark.Place.Tray, TrayFloor(null),
+                    OverPlace(TrayPoint(), TrayPoint() - Vector3.up * .25f, .25f, FocusNameUI.TrayName, "", "Take a device off the tray."));
             if (customer.CanHearIntake || customer.CanDecide)
                 return Over(customer, TalkWords(name, FirstPerson, IsDrinkVisit(customer)));
             // 24 Oct 2026 (Days): the wait in words: a waiting job may stand in, naming them first (QuietStep).
@@ -652,6 +686,9 @@ public class DayOneGuideUI : MonoBehaviour
         if (FindAnyObjectByType<BeverageStation>() != null)
         {
             Vector3 top = DrinksPoint();
+            // 6 Nov 2026 (N4 a): from here on the step is at the machine: the disc on the floor where Ace stands to use it (the
+            // ring stays on the machine, the thing he uses). A step that names the customer instead takes the place away (Over).
+            AtPlace(GuideMark.Place.Machine, MachineFloor());
             if (held != null && !held.IsEmpty && !held.CanHandBack)
                 return OverPlace(top, top - Vector3.up * .25f, .35f, FocusNameUI.DrinksName, NoteIcons.Machine, Pictured(cup, "That drink is cold. Discard it."));
             if (held != null && held.CanHandBack && held.Drink == wanted)
@@ -682,12 +719,17 @@ public class DayOneGuideUI : MonoBehaviour
                 if (section.drink != wanted) continue;
                 if (section.IsPouring) return Waiting(Pictured(cup, $"{Cap(drink)} is pouring. Wait."));
                 if (section.Cup != null && section.Cup.IsEmpty)
-                    return Pictured(cup, $"{look} at the {drink} button.");   // 26 Oct 2026 (Drink buttons): picture buttons now; the machine's own line says Pour
+                    return OverCap(section, Pictured(cup, $"{look} at the {drink} button."));   // 26 Oct 2026 (Drink buttons): picture buttons now; the machine's own line says Pour
                 if (section.Cup != null && section.Cup.CanHandBack)
                     return $"{Cap(drink)} is ready. {E} Take it.";
             }
+            // 6 Nov 2026 (Round 3, Builder D's N1 a: "I can't press another cup and get something else. I can only grab whatever she
+            // ordered"): the selection starts where Ace looks now, not on her drink, so "✕ Place the cup under Latte." could stand
+            // beside the machine's own "✕ Pour Coffee": two ✕ for one press (E1 B8's rule). The Now line names the goal, her drink and
+            // who it's for, with its picture; the machine's line names the button. And her drink's cap wears the ring (OverCap), in
+            // the drinks close-up too: "her drink's cap wears the mark, like everything the Now line names" (the calls page, N1).
             if (held != null && held.IsEmpty)
-                return $"{E} Place the cup under {Cap(drink)}.";   // the nozzle's cap wears the drink's word (D3)
+                return OverCap(SlotOf(wanted), Pictured(cup, PourWords(drink, name)));
             if (carry != null && !carry.HasSpace)
                 return HandsFullWords;
             return $"{E} Take a cup from the stack.";
@@ -701,6 +743,7 @@ public class DayOneGuideUI : MonoBehaviour
         if (machine == null) machine = FindAnyObjectByType<EspressoMachine>();
         Vector3 machineTop = machine != null ? FocusNameUI.TopOf(machine.gameObject) + Vector3.up * .25f : Vector3.zero;
         OverPlace(machineTop, machineTop - Vector3.up * .25f, .35f, FocusNameUI.DrinksName, NoteIcons.Machine, null);
+        AtPlace(GuideMark.Place.Machine, MachineFloor());
         if (machine != null && machine.IsBrewing)
             return Waiting(Pictured(cup, "Brewing... wait for your drink."));
 
@@ -739,7 +782,9 @@ public class DayOneGuideUI : MonoBehaviour
         // 2 Nov 2026 (D5): the device by one word ("camera"), and its picture on a line with no button.
         string device = ShortDevice(customer, job);
         string picture = NoteIcons.ForDevice(device);
-        if (job == null) return Waiting(OverPlace(TrayPoint(), TrayPoint() - Vector3.up * .25f, .25f, FocusNameUI.TrayName, picture, Pictured(picture, $"The {device} goes on the tray.")));
+        if (job == null)
+            return Waiting(AtPlace(GuideMark.Place.Tray, TrayFloor(null),
+                OverPlace(TrayPoint(), TrayPoint() - Vector3.up * .25f, .25f, FocusNameUI.TrayName, picture, Pictured(picture, $"The {device} goes on the tray."))));
         bool inspecting = inspector != null && inspector.FocusedItem == job;
         bool carrying = carry != null && carry.Contains(job);
 
@@ -784,7 +829,11 @@ public class DayOneGuideUI : MonoBehaviour
             // (BenchGlow lights the mat there in the world); the bench's top when the stage can't say.
             Vector3 mat = BenchGlow.PutDownShowing ? BenchGlow.PutDownPoint : BenchPoint() - Vector3.up * .25f;
             float size = BenchGlow.PutDownShowing ? BenchGlow.PutDownRadius : .2f;
-            return OverPlace(BenchPoint(), mat, size, FocusNameUI.BenchName, "", $"{E} Set the {device} on the bench.");
+            // 6 Nov 2026 (N4 a; M07 "So we then know where the bench is rather than just saying bench"): the disc on the floor where
+            // Ace stands at the bench, the ring on the device's place on the mat. The disc goes when the close-up opens (B's
+            // bench opening itself as the device lands; GuideMark listens).
+            return AtPlace(GuideMark.Place.Bench, BenchFloor(),
+                OverPlace(BenchPoint(), mat, size, FocusNameUI.BenchName, "", $"{E} Set the {device} on the bench."));
         }
         // 1 Nov 2026 (verify q7, "Hands full" with one cup): only when no hand is free. It read IsCarrying, and with one cup in one
         // hand it sent him to the back counter and back, 8.5 s, while "Pick up" worked all along (ItemInteractable reads HandFree).
@@ -847,6 +896,13 @@ public class DayOneGuideUI : MonoBehaviour
     /// <summary>With a filled cup in hand: serve it to them ("✕ Serve Grace the latte."; the mark is on them).</summary>
     public static string TakeDrinkWords(string drink, string name) => $"{E} Serve {name} the {drink}.";
 
+    /// <summary>
+    /// 6 Nov 2026 (Round 3, Builder D's N1 a): with an empty cup at the machine, the goal and not the button, the drink's picture
+    /// before it: "Pour Latte for Nina." (five words at most: "Pour Hot Chocolate for Nina."); the ring is on her drink's cap, and
+    /// the machine's own line names the button ("✕ Pour Coffee" while Coffee is the one selected). PLACEHOLDER COPY.
+    /// </summary>
+    public static string PourWords(string drink, string name) => $"Pour {Cap(drink)} for {name}.";
+
     /// <summary>The device waits on the intake tray: "✕ Pick up Grace's camera." (the mark is on it; it said "from the intake tray").</summary>
     public static string PickUpFromTray(string name, string device) => $"{E} Pick up {Possessive(name)} {device}.";
 
@@ -877,6 +933,18 @@ public class DayOneGuideUI : MonoBehaviour
         : beans ? "Low on beans. Fetch more." : "Low on cups. Fetch more.";
 
     /// <summary>A guest's used cup on a table, by where it is (S's seat tags): "Clear the window table."</summary>
+    /// <summary>7 Nov 2026 (Round 4): the chore's last step, back at the table with the cups gone.</summary>
+    public static string WipeWords(SeatTag tags)
+    {
+        if ((tags & SeatTag.Window) != 0) return "Wipe the window table.";
+        if ((tags & SeatTag.Lounge) != 0) return "Wipe the table in the lounge.";
+        if ((tags & SeatTag.Bar) != 0) return "Wipe the bar.";
+        if ((tags & SeatTag.Communal) != 0) return "Wipe the long table.";
+        if ((tags & SeatTag.Quiet) != 0) return "Wipe the quiet corner table.";
+        if ((tags & SeatTag.NearDoor) != 0) return "Wipe the table by the door.";
+        return "Wipe the table.";
+    }
+
     public static string TableWords(SeatTag tags)
     {
         if ((tags & SeatTag.Window) != 0) return "Clear the window table.";
@@ -921,9 +989,11 @@ public class DayOneGuideUI : MonoBehaviour
         quietJob = Downtime.Job.None;
         if (!replaceable || impatient != null || clock == null || clock.DayOver || !Downtime.NobodyNeedsAce) return;
         Transform keepWho = pinWho, keepMarkWho = markWho, keepFollow = markFollow;
-        Vector3 keepPoint = pinPoint, keepMark = markPoint;
+        Vector3 keepPoint = pinPoint, keepMark = markPoint, keepPlaceAt = placeAt;
         string keepLabel = pinLabel, keepIcon = pinIcon, keepStepIcon = stepIcon;
         float keepRadius = markRadius;
+        GuideMark.Place keepPlace = place;
+        bool keepOverDrinks = markOverDrinks;
         Vector3 ace = interactor != null ? interactor.transform.position : Vector3.zero;
         string words = QuietWords(clock, ace, out Downtime.Job job);
         if (job == Downtime.Job.None || string.IsNullOrEmpty(words))
@@ -937,6 +1007,9 @@ public class DayOneGuideUI : MonoBehaviour
             markFollow = keepFollow;
             markPoint = keepMark;
             markRadius = keepRadius;
+            place = keepPlace;
+            placeAt = keepPlaceAt;
+            markOverDrinks = keepOverDrinks;
             return;
         }
         string lead = walker != null && Here(walker) ? OnTheWayWords(Called(walker)) : waitLead;
@@ -956,11 +1029,13 @@ public class DayOneGuideUI : MonoBehaviour
     private string QuietWords(DayClock clock, Vector3 ace, out Downtime.Job job)
     {
         job = Downtime.Job.None;
+        AtPlace(GuideMark.Place.None, Vector3.zero);   // 6 Nov 2026: a table or a guest is a thing, not a place (each case sets its own)
         // The crate in hand: the refill under way, to the machine (any spot on it takes the crate since 1 Nov).
         if (Downtime.CarryingCrate)
         {
             job = Downtime.Job.Refill;
-            return OverPlace(DrinksPoint(), DrinksPoint() - Vector3.up * .25f, .35f, FocusNameUI.DrinksName, NoteIcons.Machine, Pictured(NoteIcons.Machine, CarryCrateWords));
+            return AtPlace(GuideMark.Place.Machine, MachineFloor(),
+                OverPlace(DrinksPoint(), DrinksPoint() - Vector3.up * .25f, .35f, FocusNameUI.DrinksName, NoteIcons.Machine, Pictured(NoteIcons.Machine, CarryCrateWords)));
         }
         Downtime.Job next = Downtime.Next(ace, out Component target);
         if (next == Downtime.Job.None || target == null) return "";
@@ -974,11 +1049,28 @@ public class DayOneGuideUI : MonoBehaviour
                 bool cups = stock != null && stock.MachineCups <= Downtime.RefillAt && stock.ShelfCups > 0;
                 bool beans = stock != null && stock.MachineBeans <= Downtime.RefillAt && stock.ShelfBeans > 0;
                 Vector3 top = FocusNameUI.TopOf(target.gameObject);
-                return OverPlace(top + Vector3.up * .25f, DeviceBounds.Centre(target.gameObject), .3f, BackShelfName, NoteIcons.BackShelf,
-                    Pictured(NoteIcons.BackShelf, RefillWords(cups || !beans, beans)));
+                return AtPlace(GuideMark.Place.BackShelf, ShelfFloor(target.transform),
+                    OverPlace(top + Vector3.up * .25f, DeviceBounds.Centre(target.gameObject), .3f, BackShelfName, NoteIcons.BackShelf,
+                        Pictured(NoteIcons.BackShelf, RefillWords(cups || !beans, beans))));
             }
             case Downtime.Job.Table:
             {
+                // 7 Nov 2026 (Round 4, J; his n8 pick "carry the cups to the tray, then wipe"): the chore's three steps each say
+                // their own thing: the cups (below), the return tray with the cups in hand, the wipe back at the table.
+                if (target is CupReturn)
+                {
+                    Vector3 rtop = FocusNameUI.TopOf(target.gameObject);
+                    return OverPlace(rtop + Vector3.up * .2f, DeviceBounds.Centre(target.gameObject), .2f, "Tray", NoteIcons.Table,
+                        Pictured(NoteIcons.Table, CupReturn.CarryWords));
+                }
+                if (target is TableWipe wipe)
+                {
+                    DirtyCup first = wipe.Table != null ? wipe.Table.cups.Find(c => c != null && c.seat != null) : null;
+                    SeatTag wtags = first != null ? SeatTags.Of(first.seat) : SeatTag.None;
+                    Vector3 wtop = FocusNameUI.TopOf(target.gameObject);
+                    return OverPlace(wtop + Vector3.up * .2f, DeviceBounds.Centre(target.gameObject), .12f, TableName, NoteIcons.Table,
+                        Pictured(NoteIcons.Table, WipeWords(wtags)));
+                }
                 DirtyCup cup = target as DirtyCup;
                 SeatTag tags = cup != null && cup.seat != null ? SeatTags.Of(cup.seat) : SeatTag.None;
                 Vector3 top = FocusNameUI.TopOf(target.gameObject);
@@ -1009,14 +1101,16 @@ public class DayOneGuideUI : MonoBehaviour
         ShopInventory stock = ShopInventory.Instance;
         if (stock == null) return null;
         if (Downtime.CarryingCrate)
-            return OverPlace(DrinksPoint(), DrinksPoint() - Vector3.up * .25f, .35f, FocusNameUI.DrinksName, NoteIcons.Machine, Pictured(NoteIcons.Machine, CarryCrateWords));
+            return AtPlace(GuideMark.Place.Machine, MachineFloor(),
+                OverPlace(DrinksPoint(), DrinksPoint() - Vector3.up * .25f, .35f, FocusNameUI.DrinksName, NoteIcons.Machine, Pictured(NoteIcons.Machine, CarryCrateWords)));
         bool noCup = held == null && stock.MachineCups <= 0 && stock.ShelfCups > 0;
         bool noBeans = wanted != null && !stock.CanBrew(wanted) && stock.ShelfBeans > 0;
         if (!noCup && !noBeans) return null;
         GameObject back = BackShelf.Instance != null ? BackShelf.Instance.gameObject : null;
         Vector3 shelf = back != null ? FocusNameUI.TopOf(back) + Vector3.up * .25f : Vector3.zero;
-        return OverPlace(shelf, back != null ? DeviceBounds.Centre(back) : Vector3.zero, .3f, BackShelfName, NoteIcons.BackShelf,
-            Pictured(NoteIcons.BackShelf, noCup ? NoCupsLeftWords : NoBeansLeftWords));
+        return AtPlace(GuideMark.Place.BackShelf, back != null ? ShelfFloor(back.transform) : Vector3.zero,
+            OverPlace(shelf, back != null ? DeviceBounds.Centre(back) : Vector3.zero, .3f, BackShelfName, NoteIcons.BackShelf,
+                Pictured(NoteIcons.BackShelf, noCup ? NoCupsLeftWords : NoBeansLeftWords)));
     }
 
     /// <summary>A customer as a sentence says them: "Grace", "the Officer" (his name is his job).</summary>
@@ -1072,6 +1166,9 @@ public class DayOneGuideUI : MonoBehaviour
         markWho = markFollow = null;
         markPoint = Vector3.zero;
         markRadius = .25f;
+        place = GuideMark.Place.None;
+        placeAt = Vector3.zero;
+        markOverDrinks = false;
         stepKind = DayOneHintTimer.Kind.Step;
     }
 
@@ -1108,6 +1205,10 @@ public class DayOneGuideUI : MonoBehaviour
             markWho = who;
             markFollow = null;
             markPoint = Vector3.zero;
+            // 6 Nov 2026 (N4 a): a person is a thing to go to, not a place: the ring on them, no disc.
+            place = GuideMark.Place.None;
+            placeAt = Vector3.zero;
+            markOverDrinks = false;
         }
         return words;
     }
@@ -1125,17 +1226,198 @@ public class DayOneGuideUI : MonoBehaviour
             markWho = markFollow = null;
             markPoint = mark != Vector3.zero ? mark : pin;
             markRadius = size;
+            markOverDrinks = false;   // a place's ring keeps out of a close-up (only her drink's cap stays: OverCap)
         }
         return words;
     }
 
     // Over the device itself, named for where it is, wearing its picture; the mark follows the device (its drawn middle).
+    // 6 Nov 2026 (N4 a): and the disc on the floor where Ace stands to take it (PlaceOf: the tray, the bench, the thrift shelf).
     private string OverJob(JobBase job, string label, string icon, string words)
     {
         if (job == null) return words;
         OverPlace(FocusNameUI.TopOf(job.gameObject) + Vector3.up * .12f, DeviceBounds.Centre(job.gameObject), .08f, label, icon, null);
         markFollow = job.transform;
+        PlaceOf(job);
         return words;
+    }
+
+    // 6 Nov 2026 (Round 3, Builder D's N1 a; the calls page: "her drink's cap wears the mark, like everything the Now line names"):
+    // the ring on her drink's cap, following the paddle it rides on (it sinks as it pours); the only ring the drinks close-up shows
+    // (MarkOverDrinks). The pin and the disc stay the machine's. No paddle for the drink (another machine): the words alone.
+    private string OverCap(BeverageSlot slot, string words)
+    {
+        Transform cap = CapOf(slot);
+        if (cap == null) return words;
+        markWho = null;
+        markFollow = cap;
+        markPoint = Vector3.zero;
+        markOverDrinks = true;
+        return words;
+    }
+
+    private readonly Dictionary<BeverageSlot, Transform> caps = new();
+
+    private static BeverageSlot SlotOf(DrinkDefinition drink)
+    {
+        if (drink == null) return null;
+        foreach (BeverageSlot s in FindObjectsByType<BeverageSlot>(FindObjectsInactive.Exclude))
+            if (s != null && s.drink == drink) return s;
+        return null;
+    }
+
+    // The paddle a nozzle's cap rides on (BeveragePaddleMotion: the cap is its child since Buttons 1), found once a nozzle.
+    private Transform CapOf(BeverageSlot slot)
+    {
+        if (slot == null) return null;
+        if (caps.TryGetValue(slot, out Transform known) && known != null) return known;
+        Transform found = null;
+        foreach (BeveragePaddleMotion m in FindObjectsByType<BeveragePaddleMotion>(FindObjectsInactive.Exclude))
+            if (m != null && m.slot == slot) { found = m.transform; break; }
+        caps[slot] = found;
+        return found;
+    }
+
+    // ------------------------------------------------------------------ the places (6 Nov 2026, N4 a)
+    //
+    // His words (M07, Day 2): "just highlight on the floor where the player should have to go so that when the player is there,
+    // they just know automatically, hey, you're at the right location". A step that sends Ace somewhere names the place, and
+    // GuideMark lays a disc on the floor where he stands to use it: a station's stand point (the till, the bench, the drinks
+    // machine), the counter's staff side across from the device on the intake tray, the floor in front of a shelf (the back
+    // shelf, the thrift shelf). A ring on a thing says "this"; the disc says "here" (his pick N4 a: both, kept apart).
+
+    // The step's place and the disc's middle on the floor; a place with no floor point is no place. Returns the words, so a
+    // step can say it in its return.
+    private string AtPlace(GuideMark.Place kind, Vector3 floor, string words = null)
+    {
+        bool known = kind != GuideMark.Place.None && floor != Vector3.zero;
+        place = known ? kind : GuideMark.Place.None;
+        placeAt = known ? floor : Vector3.zero;
+        return words;
+    }
+
+    // A place with no thing to take there (the till's stand: "Go behind the counter."): the pin over it and the disc on the
+    // floor; no ring (it marked the floor there until 6 Nov: the disc is that mark now).
+    private string OverStand(Vector3 pin, string label, GuideMark.Place kind, Vector3 floor, string words)
+    {
+        if (pin != Vector3.zero)
+        {
+            pinWho = null;
+            pinPoint = pin;
+            pinLabel = label;
+            pinIcon = "";
+            markWho = markFollow = null;
+            markPoint = Vector3.zero;
+        }
+        return AtPlace(kind, floor, words);
+    }
+
+    // Where a device is, as a place: in Ace's hands, none; the find on its shelf, the thrift shelf; on the bench (or the find on
+    // the bench's corner), the bench; anywhere else, the intake tray (the only other place a device lies: PlaceName).
+    private void PlaceOf(JobBase job)
+    {
+        if (job == null || carry != null && carry.Contains(job)) { AtPlace(GuideMark.Place.None, Vector3.zero); return; }
+        ThriftShelf shelf = ThriftShelf.Instance;
+        bool find = shelf != null && shelf.Find == job;
+        if (find && shelf.OnTheShelf) { AtPlace(GuideMark.Place.ThriftShelf, ShelfFloor(shelf.transform)); return; }
+        if (OnBench(job) || find && shelf.OnTheCorner) { AtPlace(GuideMark.Place.Bench, BenchFloor()); return; }
+        if (find) { AtPlace(GuideMark.Place.None, Vector3.zero); return; }   // flying between them
+        AtPlace(GuideMark.Place.Tray, TrayFloor(job));
+    }
+
+    /// <summary>6 Nov 2026 (N4 a): the floor point of a place, as the Now line's disc puts it (labs; job: the device on the tray).</summary>
+    public Vector3 FloorOf(GuideMark.Place kind, JobBase job = null) => kind switch
+    {
+        GuideMark.Place.Counter => CounterFloor(),
+        GuideMark.Place.Tray => TrayFloor(job),
+        GuideMark.Place.Bench => BenchFloor(),
+        GuideMark.Place.Machine => MachineFloor(),
+        GuideMark.Place.BackShelf => BackShelf.Instance != null ? ShelfFloor(BackShelf.Instance.transform) : Vector3.zero,
+        GuideMark.Place.ThriftShelf => ThriftShelf.Instance != null ? ShelfFloor(ThriftShelf.Instance.transform) : Vector3.zero,
+        _ => Vector3.zero,
+    };
+
+    // The till's stand point, on the floor (the scene keeps it at floor level: y 0).
+    private Vector3 CounterFloor()
+    {
+        Transform stand = interactor != null && interactor.CounterStation != null ? interactor.CounterStation.StandPoint : null;
+        return stand != null ? stand.position : Vector3.zero;
+    }
+
+    private Vector3 BenchFloor()
+    {
+        Transform stand = interactor != null && interactor.BenchStation != null ? interactor.BenchStation.StandPoint : null;
+        return stand != null ? stand.position : Vector3.zero;
+    }
+
+    // The drinks machine's stand point; without one, the floor in front of the machine.
+    private Vector3 MachineFloor()
+    {
+        Transform stand = interactor != null && interactor.DrinksStation != null ? interactor.DrinksStation.StandPoint : null;
+        if (stand != null) return stand.position;
+        BeverageStation found = FindAnyObjectByType<BeverageStation>();
+        if (found != null) return ShelfFloor(found.transform);
+        if (machine == null) machine = FindAnyObjectByType<EspressoMachine>();
+        return machine != null ? ShelfFloor(machine.transform) : Vector3.zero;
+    }
+
+    /// <summary>How far along the counter (metres, either way) the tray's disc slides from the till's stand to stand across
+    /// from the device on its tray (the open trays reach 1.6 m either side of the middle).</summary>
+    public const float TraySlide = 2.2f;
+
+    // The intake tray as a place: the till's stand, slid along the counter (the stand's own right, flat) to stand across from
+    // the device (its tray), on the walkable floor; with no device, or no floor there, the stand itself.
+    private Vector3 TrayFloor(JobBase job)
+    {
+        Vector3 stand = CounterFloor();
+        Transform standPoint = interactor != null && interactor.CounterStation != null ? interactor.CounterStation.StandPoint : null;
+        if (stand == Vector3.zero || job == null || standPoint == null) return stand;
+        Vector3 across = standPoint.right;
+        across.y = 0f;
+        if (across.sqrMagnitude < 1e-6f) return stand;
+        across.Normalize();
+        float side = Mathf.Clamp(Vector3.Dot(job.transform.position - stand, across), -TraySlide, TraySlide);
+        Vector3 floor = stand + across * side;
+        if (Mathf.Abs(side) < .2f) return stand;
+        return NavMesh.SamplePosition(floor, out NavMeshHit hit, .6f, NavMesh.AllAreas)
+            ? new Vector3(hit.position.x, stand.y, hit.position.z) : stand;
+    }
+
+    // In front of a shelf (or a machine without a stand point): the walkable floor nearest it at the café's floor height; when
+    // the floor runs under it (nothing carved there), pushed out toward the staff's side (the till) past its edge. Worked out
+    // again only when the thing has moved (Arrange).
+    private Vector3 ShelfFloor(Transform thing)
+    {
+        if (thing == null) return Vector3.zero;
+        if (shelfFloors.TryGetValue(thing, out var known) && (known.at - thing.position).sqrMagnitude < 1e-4f) return known.floor;
+        Vector3 floor = Vector3.zero;
+        bool drawn = DeviceBounds.TryGet(thing.gameObject, out Bounds b);
+        Vector3 middle = drawn ? b.center : thing.position;
+        Vector3 extents = drawn ? b.extents : Vector3.zero;
+        Vector3 till = CounterFloor();
+        float floorY = till != Vector3.zero ? till.y : 0f;
+        var probe = new Vector3(middle.x, floorY, middle.z);
+        if (NavMesh.SamplePosition(probe, out NavMeshHit hit, 2f, NavMesh.AllAreas))
+        {
+            floor = new Vector3(hit.position.x, floorY, hit.position.z);
+            Vector3 flat = floor - probe;
+            flat.y = 0f;
+            if (flat.magnitude < .3f && till != Vector3.zero)
+            {
+                // The floor under it is walkable: step out toward the till's side, past its edge, onto the floor.
+                Vector3 toward = till - probe;
+                toward.y = 0f;
+                if (toward.sqrMagnitude > 1e-4f)
+                {
+                    toward.Normalize();
+                    float reach = Vector3.Dot(extents, new Vector3(Mathf.Abs(toward.x), 0f, Mathf.Abs(toward.z))) + .35f;
+                    if (NavMesh.SamplePosition(probe + toward * reach, out NavMeshHit outside, .8f, NavMesh.AllAreas))
+                        floor = new Vector3(outside.position.x, floorY, outside.position.z);
+                }
+            }
+        }
+        shelfFloors[thing] = (thing.position, floor);
+        return floor;
     }
 
     private Vector3 DrinksPoint()
@@ -1287,7 +1569,7 @@ public class DayOneGuideUI : MonoBehaviour
         Transform who = null;
         Vector3 point = Vector3.zero;
         string label = "", icon = "";
-        bool pinOn = on, markOn = on;
+        bool pinOn = on, markOn = on, placeOn = on, namesAPlace = false, overDrinks = false;
         if (on)
         {
             if (impatient != null)
@@ -1304,7 +1586,12 @@ public class DayOneGuideUI : MonoBehaviour
             }
             pinOn = view != null && view.OverheadShown && !string.IsNullOrEmpty(label) && (who != null || point != Vector3.zero);
             // 2 Nov 2026 (D5): the mark in both views, never in a close-up (the bench has its glow, the machine its own light).
-            markOn = (MarkWho != null || MarkFollow != null || MarkPoint != Vector3.zero) && !(interactor != null && interactor.InCloseUp);
+            // 6 Nov 2026 (N1 a): but for the ring on her drink's cap in the drinks close-up (the selection no longer starts on it).
+            overDrinks = MarkOverDrinks && interactor != null && interactor.IsAtBeverageStation;
+            markOn = (MarkWho != null || MarkFollow != null || MarkPoint != Vector3.zero) && (!(interactor != null && interactor.InCloseUp) || overDrinks);
+            // 6 Nov 2026 (N4 a): the disc on the floor at the place the line names, in both views, never in a close-up.
+            namesAPlace = PlaceKind != GuideMark.Place.None && PlacePoint != Vector3.zero;
+            placeOn = namesAPlace && !(interactor != null && interactor.InCloseUp);
         }
         UiPins pins = pinOn ? UiPins.Ensure() : UiPins.Instance;
         if (pins != null)
@@ -1313,10 +1600,13 @@ public class DayOneGuideUI : MonoBehaviour
             if (pinOn) pins.ShowGuide(label, who, point, impatient == null ? icon : "");
             else pins.HideGuide();
         }
-        GuideMark mark = markOn ? GuideMark.Ensure() : GuideMark.Instance;
+        GuideMark mark = markOn || placeOn ? GuideMark.Ensure() : GuideMark.Instance;
         if (mark == null) return;
-        if (markOn) markPopped |= mark.Show(MarkWho, MarkPoint, MarkRadius, MarkFollow);
+        if (markOn) markPopped |= mark.Show(MarkWho, MarkPoint, MarkRadius, MarkFollow, overDrinks);
         else mark.Hide();
+        // The ring and the disc landing in one frame sound once (GuideMark.PopSound); either landing quiets the line's tick.
+        if (placeOn) markPopped |= mark.ShowPlace(PlaceKind, PlacePoint);
+        else mark.HidePlace(on && !namesAPlace);   // the line moved on to no place: forgotten; hidden for a moment: kept
     }
 
     // The mark landed on a new thing this frame (its pop sounded): the line's tick stands aside (one sound for one change).
@@ -1345,8 +1635,9 @@ public class DayOneGuideUI : MonoBehaviour
     // (the full card at the bench is 580 too, and doesn't grow when it pulses).
     private const float BenchAlertWidth = 580f;
     private const float BenchCardBottom = 26f;   // the stage's zone U6 (966-1054 px down at 1080p)
-    /// <summary>The step's size (the full card's and the line's), the title's, and the second line's (reference pixels).</summary>
-    public const float FullSize = 26f, CompactSize = 26f, TitleSize = 20f, AlsoSize = 20f;
+    /// <summary>The step's size (the full card's and the line's), the title's, and the second line's (reference pixels).
+    /// 7 Nov 2026 (Round 5, T's note): the title and the second line at the 22 px floor (they were 20; RefillGuide's card is 22).</summary>
+    public const float FullSize = 26f, CompactSize = 26f, TitleSize = 22f, AlsoSize = 22f;
     private const float PadLeft = 26f, PadRight = 18f, PadFull = 12f, PadCompact = 9f;
     /// <summary>The change pulse: 1.06 to 1 over this long, with the tick.</summary>
     public const float ChangePulseSeconds = .25f;

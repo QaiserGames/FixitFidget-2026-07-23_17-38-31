@@ -33,15 +33,16 @@ using UnityEngine.UI;
 //   * CARDS: New Game over a save asks first ("Start a new café? Your café now is kept as a backup.", [Start new] [Keep
 //     playing], Keep playing selected: the safe answer under the thumb); Credits ("Fix It Fiasco", "Made by Mansoor Qaiser",
 //     the art credit's placeholder line). Back closes a card.
-//   * "BEFORE IT GOT LIKE THIS.": the cold open's New Game, a fast-rewind made as a UI overlay: streaks and scanlines racing
-//     right to left, a cool cast, a drawn "◀◀" (two triangles: no font is trusted with the glyph) and those words on a band.
-// Everything runs on unscaled time: the cold open freezes the game under it.
+//   * 7 NOV 2026 (Round 5, his D7 A): the rewind card ("Before it got like this.", his N008 "I don't understand this") and the
+//     frozen rush's warm grade are gone: New Game is a short cut to black (TitleScreen), and nothing freezes. While the pan
+//     plays, the strip in the menu's corner says "✕ Skip" (ShowSkip), as the morning's does (his N009: "I like the fact that
+//     you can skip this").
+// Everything runs on unscaled time.
 // ---------------------------------------------------------------------------
 public sealed class TitleMenuUI : MonoBehaviour
 {
     public const string ContinueId = "continue", NewGameId = "new", SettingsId = "settings", CreditsId = "credits", QuitId = "quit";
     public const string StartNewId = "startnew", KeepPlayingId = "keep", BackId = "back";
-    public const string RewindLine = "Before it got like this.";
     public const string ConfirmTitle = "Start a new café?";
     public const string ConfirmBody = "Your café now is kept as a backup.";
     public const string CreditsTitle = "Fix It Fiasco";
@@ -75,25 +76,22 @@ public sealed class TitleMenuUI : MonoBehaviour
         public float popAt = -10f;
     }
 
-    RectTransform screen, menuRoot, cardRoot, rewindRoot, logo, stripPlate;
-    Image grade, fade, dim, vignette, flash;
+    RectTransform screen, menuRoot, cardRoot, logo, stripPlate;
+    Image fade, dim, vignette;
     float vignetteTarget, vignetteNow;
     static Sprite vignetteSprite;
-    TextMeshProUGUI logoText, strip, problem, rewindLabel;
-    CanvasGroup menuGroup, rewindGroup;
+    TextMeshProUGUI logoText, strip, problem;
+    CanvasGroup menuGroup;
     readonly List<Slab> menu = new List<Slab>();
     readonly List<Slab> card = new List<Slab>();
     List<Slab> active;
     int selected = -1;
-    bool interactive, cardHorizontal, logoSlam;
-    float logoAt = -10f, menuAt = -10f, gradeTarget, gradeNow;
+    bool interactive, cardHorizontal, logoSlam, skipShown;
+    float logoAt = -10f, menuAt = -10f;
     int stripFrame = -2;
     Vector2 lastMouse;
     bool stickHeld;
     string returnTo;
-    readonly List<RectTransform> streaks = new List<RectTransform>();
-    readonly List<RectTransform> scanlines = new List<RectTransform>();
-    static Sprite triangle;
 
     // ------------------------------------------------------------------ what the lab reads
 
@@ -106,9 +104,12 @@ public sealed class TitleMenuUI : MonoBehaviour
     public string ContinueSubLine { get; private set; } = "";
     public bool MenuShowing => menuRoot != null && menuRoot.gameObject.activeSelf && active == menu;
     public bool CardShowing => cardRoot != null && cardRoot.gameObject.activeSelf;
-    public string RewindWords => rewindLabel != null && rewindRoot.gameObject.activeSelf ? rewindLabel.text : "";
+    public bool LogoShowing => logo != null && logo.gameObject.activeSelf;
     public bool LogoSettled => logo != null && logo.gameObject.activeSelf && Time.unscaledTime - logoAt > .45f;
-    public string StripText => strip != null ? strip.text : "";
+    /// <summary>The strip's words as drawn now (its plate showing), else "".</summary>
+    public string StripText => strip != null && stripPlate != null && stripPlate.gameObject.activeSelf ? strip.text : "";
+    /// <summary>The strip says "Skip" (the pan is playing; labs).</summary>
+    public bool SkipShowing => skipShown && stripPlate != null && stripPlate.gameObject.activeSelf;
 
     // ------------------------------------------------------------------ building
 
@@ -148,8 +149,6 @@ public sealed class TitleMenuUI : MonoBehaviour
     {
         screen = Stretch("Screen", transform);
 
-        // The cold open's warm grade over the frozen frame (under everything else).
-        grade = UiSkin.Paint(Stretch("Warm grade", screen), new Color(1f, .62f, .28f, 0f), 0f);
         // 26 Oct 2026 (Start screen polish): soft dark edges over the scene (a radial falloff drawn in code), under the words:
         // the frame reads as a title, not the game paused, and the menu's corner gains contrast whatever is behind it.
         RectTransform edges = Stretch("Vignette", screen);
@@ -180,8 +179,6 @@ public sealed class TitleMenuUI : MonoBehaviour
         cardRoot = Stretch("Card", screen);
         dim = UiSkin.Paint(cardRoot, new Color(0f, 0f, 0f, .5f), 0f);
         cardRoot.gameObject.SetActive(false);
-
-        BuildRewind();
 
         fade = UiSkin.Paint(Stretch("Fade", screen), new Color(0f, 0f, 0f, 0f), 0f);
         fade.gameObject.SetActive(false);
@@ -283,7 +280,21 @@ public sealed class TitleMenuUI : MonoBehaviour
         StepLogo();
     }
 
-    public void WarmGrade(bool on) => gradeTarget = on ? .2f : 0f;
+    /// <summary>
+    /// 7 Nov 2026 (the pan): while it plays, the strip in the menu's corner says "✕ Skip" (any press skips it; TitleScreen); off
+    /// as the menu comes, which puts its own words there.
+    /// </summary>
+    public void ShowSkip(bool on)
+    {
+        skipShown = on;
+        if (stripPlate == null) return;
+        if (on)
+        {
+            stripPlate.gameObject.SetActive(true);
+            RefreshStrip(true);
+        }
+        else if (!MenuShowing) stripPlate.gameObject.SetActive(false);
+    }
 
     /// <summary>The five slabs (four without Continue), the first selected at once.</summary>
     public void ShowMenu(bool withContinue, string continueLine)
@@ -312,6 +323,7 @@ public sealed class TitleMenuUI : MonoBehaviour
             y += h + gap;
         }
         menuRoot.gameObject.SetActive(true);
+        skipShown = false;
         stripPlate.gameObject.SetActive(true);
         menuAt = Time.unscaledTime;
         active = menu;
@@ -532,9 +544,7 @@ public sealed class TitleMenuUI : MonoBehaviour
     {
         StepLogo();
         StepSlabs();
-        StepGrade();
         StepVignette();
-        StepRewind();
         RefreshStrip(false);
         if (!interactive || active == null || active.Count == 0) return;
         if (PausePhone.Paused || Time.frameCount <= skipFrame + 1) return;
@@ -701,157 +711,18 @@ public sealed class TitleMenuUI : MonoBehaviour
         }
     }
 
-    void StepGrade()
-    {
-        gradeNow = Mathf.MoveTowards(gradeNow, gradeTarget, Time.unscaledDeltaTime / .3f * .2f);
-        Color c = grade.color;
-        c.a = gradeNow;
-        grade.color = c;
-    }
-
-    // The strip says what the hands do now, in icons for the device in hand (rebuilt when the device changes).
+    // The strip says what the hands do now, in icons for the device in hand (rebuilt when the device changes): "✕ Skip" while
+    // the pan plays (7 Nov 2026), "✕ Choose · ○ Back" once the menu is up.
     void RefreshStrip(bool force)
     {
         if (strip == null || !stripPlate.gameObject.activeSelf) return;
         if (!force && stripFrame == PadInput.SwitchedAtFrame) return;
         stripFrame = PadInput.SwitchedAtFrame;
-        strip.text = $"{ControlHints.Confirm} Choose   ·   {ControlHints.Back} Back";
+        strip.text = skipShown ? $"{ControlHints.Confirm} Skip" : $"{ControlHints.Confirm} Choose   ·   {ControlHints.Back} Back";
         Vector2 size = strip.GetPreferredValues(strip.text);
         stripPlate.sizeDelta = new Vector2(Mathf.Ceil(size.x) + 44f, 50f);
     }
 
-    // ------------------------------------------------------------------ "Before it got like this."
-
-    void BuildRewind()
-    {
-        rewindRoot = Stretch("Rewind", screen);
-        rewindGroup = rewindRoot.gameObject.AddComponent<CanvasGroup>();
-        rewindGroup.blocksRaycasts = false;
-        UiSkin.Paint(Stretch("Cool cast", rewindRoot), new Color(.55f, .7f, .95f, .22f), 0f);
-        for (int i = 0; i < 46; i++)
-        {
-            RectTransform line = Box("Scanline", rewindRoot);
-            line.anchorMin = new Vector2(0f, 0f); line.anchorMax = new Vector2(1f, 0f);
-            line.pivot = new Vector2(.5f, .5f);
-            line.sizeDelta = new Vector2(0f, 3f);
-            line.anchoredPosition = new Vector2(0f, i * 24f);
-            UiSkin.Paint(line, new Color(0f, 0f, 0f, .16f), 0f);
-            scanlines.Add(line);
-        }
-        var rng = new System.Random(7);
-        for (int i = 0; i < 16; i++)
-        {
-            RectTransform streak = Box("Streak", rewindRoot);
-            streak.anchorMin = streak.anchorMax = Vector2.zero;
-            streak.pivot = new Vector2(0f, .5f);
-            streak.sizeDelta = new Vector2(240f + (float)rng.NextDouble() * 700f, 3f + (float)rng.NextDouble() * 8f);
-            streak.anchoredPosition = new Vector2((float)rng.NextDouble() * 1920f, 60f + (float)rng.NextDouble() * 960f);
-            UiSkin.Paint(streak, new Color(1f, 1f, 1f, .18f + (float)rng.NextDouble() * .22f), 2f);
-            streaks.Add(streak);
-        }
-        RectTransform plate = Box("Band", rewindRoot);
-        Corner(plate, new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(820f, 120f));
-        UiSkin.Paint(plate, UiSkin.Band, 22f);
-        for (int i = 0; i < 2; i++)
-        {
-            RectTransform tri = Box("Rewind arrow", plate);
-            Corner(tri, new Vector2(0f, .5f), new Vector2(0f, .5f), new Vector2(34f + i * 34f, 0f), new Vector2(46f, 52f));
-            Image image = tri.gameObject.AddComponent<Image>();
-            image.sprite = Triangle();
-            image.color = Cream;
-            image.raycastTarget = false;
-        }
-        rewindLabel = UiSkin.Text("Words", plate, 48f, Cream, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
-        rewindLabel.text = RewindLine;
-        rewindLabel.rectTransform.anchorMin = Vector2.zero;
-        rewindLabel.rectTransform.anchorMax = Vector2.one;
-        rewindLabel.rectTransform.offsetMin = new Vector2(140f, 0f);
-        rewindLabel.rectTransform.offsetMax = new Vector2(-24f, 0f);
-        // 26 Oct 2026 (Start screen polish): the punch. A white flash on the first frame of the rewind (gone in 0.2 s), so the
-        // cut from the frozen rush to the running tape is felt; the band drops in over the first 0.25 s rather than being there.
-        flash = UiSkin.Paint(Stretch("Flash", rewindRoot), new Color(1f, 1f, 1f, 0f), 0f);
-        rewindBand = plate;
-        rewindRoot.gameObject.SetActive(false);
-    }
-
-    RectTransform rewindBand;
-
-    float rewindAt = -10f, rewindLength = 1.8f;
-
-    public IEnumerator PlayRewind(float seconds)
-    {
-        rewindLength = Mathf.Max(.5f, seconds);
-        rewindAt = Time.unscaledTime;
-        rewindRoot.gameObject.SetActive(true);
-        menuRoot.gameObject.SetActive(false);
-        stripPlate.gameObject.SetActive(false);
-        gradeTarget = 0f;
-        StepRewind();
-        while (Time.unscaledTime - rewindAt < rewindLength) yield return null;
-    }
-
-    void StepRewind()
-    {
-        if (rewindRoot == null || !rewindRoot.gameObject.activeSelf) return;
-        float t = Time.unscaledTime - rewindAt;
-        float dt = Time.unscaledDeltaTime;
-        rewindGroup.alpha = Mathf.Clamp01(t / .12f);
-        // The streaks race right to left (a tape running back), the scanlines roll, the frame shivers.
-        foreach (RectTransform s in streaks)
-        {
-            Vector2 p = s.anchoredPosition;
-            p.x -= 4200f * dt;
-            if (p.x < -s.sizeDelta.x) p.x = 1920f + UnityEngine.Random.value * 400f;
-            s.anchoredPosition = p;
-        }
-        float roll = Mathf.Repeat(t * 260f, 24f);
-        for (int i = 0; i < scanlines.Count; i++) scanlines[i].anchoredPosition = new Vector2(0f, i * 24f - roll);
-        // The shiver is strongest as the tape catches (the first half second) and settles to a tremor.
-        float shiver = Mathf.Lerp(5f, 2f, Mathf.Clamp01(t / .5f));
-        screen.anchoredPosition = new Vector2(Mathf.Sin(t * 90f) * shiver, Mathf.Sin(t * 61f) * shiver * .4f);
-        if (flash != null) flash.color = new Color(1f, 1f, 1f, .7f * (1f - Mathf.Clamp01(t / .2f)));
-        if (rewindBand != null)
-        {
-            float d = UiTween.Eased(UiTween.Ease.OutBack, Mathf.Clamp01(t / .25f));
-            rewindBand.anchoredPosition = new Vector2(0f, Mathf.LerpUnclamped(60f, 0f, d));
-            rewindBand.localScale = Vector3.one * Mathf.LerpUnclamped(.92f, 1f, d);
-        }
-    }
-
-    // A triangle pointing left, edges smoothed (the "◀" of the rewind).
-    static Sprite Triangle()
-    {
-        if (triangle != null) return triangle;
-        const int size = 64;
-        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
-        {
-            name = "Start screen - rewind arrow", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave,
-        };
-        var pixels = new Color32[size * size];
-        for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                float px = x + .5f, py = y + .5f;
-                // Inside the triangle (4, 32), (60, 4), (60, 60): the distance to its nearest edge, antialiased over a pixel.
-                float d = Mathf.Min(Edge(px, py, 4f, 32f, 60f, 4f), Mathf.Min(Edge(px, py, 60f, 4f, 60f, 60f), Edge(px, py, 60f, 60f, 4f, 32f)));
-                pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(d + .5f) * 255f));
-            }
-        texture.SetPixels32(pixels);
-        texture.Apply(false, true);
-        triangle = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(.5f, .5f), 100f);
-        triangle.name = texture.name;
-        triangle.hideFlags = HideFlags.DontSave;
-        return triangle;
-    }
-
-    // Signed distance from (px, py) to the edge a->b, positive on the inside of a counter-clockwise triangle.
-    static float Edge(float px, float py, float ax, float ay, float bx, float by)
-    {
-        float ex = bx - ax, ey = by - ay;
-        float len = Mathf.Sqrt(ex * ex + ey * ey);
-        return ((px - ax) * ey - (py - ay) * ex) / Mathf.Max(.0001f, len) * -1f;
-    }
-
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { triangle = null; vignetteSprite = null; }
+    static void ResetStatics() { vignetteSprite = null; }
 }

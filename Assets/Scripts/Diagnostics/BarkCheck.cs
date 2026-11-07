@@ -261,6 +261,46 @@ public sealed class BarkCheck : MonoBehaviour
         OrderShown(speaker, "his gnome ask, in first person", ask, sheet && NoteIcons.Tag(NoteIcons.Gnome).Length > 0 ? NoteIcons.Gnome : "");
         yield return Photo("8-first-person-gnome-ask");
 
+        // 7 Nov 2026 (Round 5, D8 A: "every thank-you and reply goes through the same plate as the order"): a customer's
+        // thank-you can be a whole sentence, up to the house's 150 characters. On the plate it is read whole (the wide plate, no
+        // ellipsis): three lines in the skin's lettering, up to Barks.MostLines (four) in the reading set (Settings'
+        // dyslexia-friendly text), inside the screen. Measured offline (Baloo 2 SemiBold, Open Sans SemiBold at 7/7/14): 3 and 4.
+        const string thanks = "Oh, you got the film path clean too? He'd have loved that. I'll bring the prints round the moment they're back from the lab, and cake for the bench.";
+        bool readingWas = GameSettings.DyslexiaText;
+        try
+        {
+            foreach (bool reading in new[] { false, true })
+            {
+                GameSettings.DyslexiaText = reading;
+                Barks.ClearAll();
+                yield return null;
+                Barks.Say(speaker, "Grace", thanks, 30f);
+                yield return Seconds(.6f);
+                string what = $"a {thanks.Length}-character thank-you{(reading ? ", dyslexia-friendly text on" : "")}";
+                OrderShown(speaker, what, thanks, "");
+                if (Barks.TryGetShown(speaker, out Barks.Shown s))
+                {
+                    // 7 Nov 2026 (run 2 on his Mac): the plain font's 148 characters take four lines on the 820 px plate (S's call: up
+                    // to four), the reading set's a fifth (Barks.MostLines); the plate never ends in an ellipsis (OrderShown above).
+                    int most = Barks.MostLines;
+                    Check(s.lines >= 2 && s.lines <= most && s.band.xMin >= 0f && s.band.xMax <= Screen.width
+                          && s.band.yMin >= 0f && s.band.yMax <= Screen.height,
+                        $"{what}: on the plate in {s.lines} lines ({most} at most), inside the screen (plate {Box(s.band)}; font {s.font}).");
+                    if (reading) Check(UiSkin.ReadingFont == null || s.font == UiSkin.ReadingFont.name, $"{what}: in the reading set ({s.font}).");
+                }
+                yield return Photo(reading ? "8-thank-you-dyslexia-friendly" : "8-thank-you");
+            }
+        }
+        finally { GameSettings.DyslexiaText = readingWas; }   // the player's own setting, as it was, whatever happened
+
+        // The time-of-day greeting (D8 A; pt26: "Morning!" said in the evening): a line's greeting follows the clock.
+        Check(CustomerIdentity.Greeting("Morning! My phone keeps restarting.", 18.4f) == "Evening! My phone keeps restarting."
+              && CustomerIdentity.Greeting("Good morning. It's the camera again.", 13.5f) == "Good afternoon. It's the camera again."
+              && CustomerIdentity.Greeting("Morning! Early, I know.", 8.25f) == "Morning! Early, I know."
+              && CustomerIdentity.Greeting("{greeting}! Back again.", 17f) == "Evening! Back again.",
+              "The greeting follows the clock: \"Morning!\" at 18:24 is \"Evening!\", \"Good morning\" at 13:30 is \"Good afternoon\", "
+              + "8:15 keeps \"Morning!\", and {greeting} at 17:00 is \"Evening\".");
+
         Barks.ClearAll();
         view.SetFirstPerson(false);
         yield return Seconds(1.4f);
@@ -481,7 +521,9 @@ public sealed class BarkCheck : MonoBehaviour
     {
         if (!Barks.TryGetShown(who, out Barks.Shown s)) { Check(false, $"{where}: the line is on screen."); return; }
         bool inside = s.band.xMin >= -.5f && s.band.xMax <= Screen.width + .5f && s.band.yMin >= -.5f && s.band.yMax <= Screen.height + .5f;
-        Check(s.clamped && s.arrow && !s.tail && inside, $"{where}: clamped to the screen's edge with its arrow (band {s.band}).");
+        Check(s.clamped && s.arrow && !s.tail && inside,
+            $"{where}: clamped to the screen's edge with its arrow (band {s.band}; clamped {s.clamped}, arrow {s.arrow}, tail {s.tail}, " +
+            $"inside {inside}; the head at {s.anchor.x:0}, {s.anchor.y:0} of {Screen.width} x {Screen.height}).");
     }
 
     // ================================================================== helpers

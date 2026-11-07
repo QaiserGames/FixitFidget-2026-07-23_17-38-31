@@ -16,6 +16,13 @@
 //
 // The second pass is tagged SRPDefaultUnlit: URP draws one pass per LightMode tag in its forward pass, so a second
 // UniversalForward pass would never be drawn.
+//
+// THE BAND SIZED TO THE PIECE (7 Nov 2026; his playtest of 6 Nov, M59: "on the screwdriver specifically does not look good";
+// fix 3.10). About 8-9 px a side at the bench was more than half of the driver's 3 mm blade or a 3.8 mm screw head: the line
+// swallowed the steel. BenchOutline writes each vertex's island thickness into the hull's copy (TEXCOORD7.x: 1 + the island's
+// middle extent in object units; 0 when the mesh couldn't be read), and BandScale eases the push from _ThinBand of the width
+// (a piece under _ThinBelow per metre of distance on screen) up to all of it (over _ThickFrom). Both the band and the piece
+// grow with the lens zoom, so only the distance matters. The two tones keep their proportion (both hulls scale alike).
 Shader "Fixit Fidget/Bench outline"
 {
     Properties
@@ -25,6 +32,9 @@ Shader "Fixit Fidget/Bench outline"
         _XRay ("Drawn dashed where hidden (0 off, 1 on)", Float) = 0
         _Dash ("Dash length, pixels at 1080p", Float) = 4
         _Rim ("Hidden: how near the silhouette (0 all of it, 1 only the very edge)", Range(0, 1)) = 0.35
+        _ThinBelow ("A piece thinner than this per metre of distance gets the thin band", Float) = 0.0108
+        _ThickFrom ("A piece thicker than this per metre of distance gets the whole band", Float) = 0.0175
+        _ThinBand ("The thin band, as a share of the whole", Range(0.1, 1)) = 0.47
     }
     SubShader
     {
@@ -39,9 +49,23 @@ Shader "Fixit Fidget/Bench outline"
         float _XRay;
         float _Dash;
         float _Rim;
+        float _ThinBelow;
+        float _ThickFrom;
+        float _ThinBand;
         CBUFFER_END
 
-        struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
+        struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 thickness : TEXCOORD7; };
+
+        // The share of the band this vertex's piece gets (7 Nov 2026, the header): its island's thickness (object units, stored
+        // as 1 + it) in world units through the object's scale, per metre of distance, eased from _ThinBand to 1.
+        float BandScale(float stored, float distanceToEye)
+        {
+            if (stored < 0.5) return 1.0;   // unmeasured (a mesh that couldn't be read): the whole band, as before
+            float3x3 m = (float3x3)GetObjectToWorldMatrix();
+            float scale = (length(m._m00_m10_m20) + length(m._m01_m11_m21) + length(m._m02_m12_m22)) / 3.0;
+            float perMetre = (stored - 1.0) * scale / max(distanceToEye, 0.05);
+            return lerp(_ThinBand, 1.0, smoothstep(_ThinBelow, _ThickFrom, perMetre));
+        }
         ENDHLSL
 
         Pass
@@ -63,7 +87,7 @@ Shader "Fixit Fidget/Bench outline"
                 float3 positionWS = TransformObjectToWorld(IN.positionOS.xyz);
                 float3 normalWS = normalize(TransformObjectToWorldNormal(IN.normalOS));
                 float distanceToEye = distance(positionWS, _WorldSpaceCameraPos);
-                positionWS += normalWS * _Width * max(distanceToEye, 0.05);
+                positionWS += normalWS * _Width * BandScale(IN.thickness.x, distanceToEye) * max(distanceToEye, 0.05);
                 OUT.positionHCS = TransformWorldToHClip(positionWS);
                 return OUT;
             }
@@ -94,7 +118,7 @@ Shader "Fixit Fidget/Bench outline"
                 float3 toEye = _WorldSpaceCameraPos - positionWS;
                 float distanceToEye = max(length(toEye), 1e-4);
                 OUT.rim = 1.0 - abs(dot(normalWS, toEye / distanceToEye));
-                positionWS += normalWS * _Width * max(distanceToEye, 0.05);
+                positionWS += normalWS * _Width * BandScale(IN.thickness.x, distanceToEye) * max(distanceToEye, 0.05);
                 // 26 Oct 2026 (Art fixes) a25: "the amber help line breaks into dashes along the frame's edge and floats in pieces
                 // over the middle" (the art audit, 23 Oct; "two surfaces fight at the same depth"). The hidden pass took any surface a
                 // hair in front of the hull as "covering" it, so a part lying flush in the phone's frame drew dashes along the frame

@@ -1,0 +1,14 @@
+TitlePlaceholder.wav: the title screen's music, a PLACEHOLDER until Mansoor's own.
+
+Synthesized for Fix It Fiasco on 7 Nov 2026 (Round 3, Builder H) by Tools/Audio/make_title_placeholder.py, from
+nothing but numpy and scipy: no samples, recordings, loops or presets from anywhere. It is ours outright; treat it as
+CC0 (no rights reserved, no credit needed), to ship or to throw away.
+
+What it is: a cozy cafe loop in A major (the key of the cafe's own door bell), 84 BPM, a little swing, 28 bars,
+80.0 s, a seamless loop: a Rhodes-like electric piano, a round bass, brushes on the hat and the snare, a
+vibraphone-like tune, a small room. 44.1 kHz, 16-bit, stereo, peak -3 dBFS.
+
+To replace it with yours: put your file here under the same name (TitlePlaceholder.wav), or set the scene's Start
+screen object's TitleScreen > Music to your clip; then Fixit Fidget > Start screen > Start screen 2 - The title's own
+music (scene, with Undo), and save the scene. The title fades it in with the picture, loops it, and fades it out into
+the day; Settings' music volume sets how loud.

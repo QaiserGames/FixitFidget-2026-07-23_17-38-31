@@ -20,16 +20,17 @@ using UnityEngine.UI;
 //   1. it is up and the scene's three-column recap isn't; the HUD hides behind it; its button is the
 //      recap's button (what the Night 1 checks press) and reads "Close up for the night";
 //   2. Tonight, the home screen (2 Nov 2026): no tab bar, nothing to scroll, within the word budget: the day and its
-//      takings, the star bar, a new star, the reviews' count, the three lines worth reading, and the dock's five tiles
+//      takings, the star bar, a new star, the reviews' count, the three lines worth reading, and the bar's five tiles
 //      with their badges, each opening its app in one press (no More: until 2 Nov, More opened the apps);
-//   3. Reviews: a card for every review, newest first, the summary, the day's lesson, no average; Details opens and closes;
+//   3. Reviews: the money card's pictures (7 Nov 2026: no Details any more), a card for every review, newest first, the
+//      summary, the day's lesson, no average;
 //   4. the badges: Franchise's star (a star was earned today), Shop's "!" (beans are low), Notes' count;
-//   5. switching apps by key (E, Q, 4, the arrows) and by clicking a tab; Franchise (the picture), Shop and Notes read right;
-//      Notes is a list, one line a person, and a tap opens one, three facts and "N more";
+//   5. switching apps by key (E, Q, 4, the arrows) and by pressing a tile on the bar; Franchise (the picture), the Shop's tiles
+//      and Notes read right; Notes is a list, one line a person, and a tap opens one, three facts and "N more";
 //   6. Shop: the packs and an upgrade bought with clicks, saved at once (in the lab save), the badge gone and the prices
 //      (and the packs' size) moved on;
-//   7. W/S scroll, and a pad (a virtual one, added for the check and removed after): LB/RB, the right
-//      stick, the D-pad and A, and the gold ring that shows the pad's selection;
+//   7. W/S scroll, and a pad (a virtual one, added for the check and removed after): LB/RB, the right stick, the D-pad along
+//      the bar and up into the app, A, ○ home, ○ out of Arrange, and the gold ring that shows the pad's selection;
 //   8. back on Tonight, Close up puts the phone away, and the night begins.
 // Playtest 4 (10 Oct 2026): every review says its verdict in words ("Loved it" ... "Never again"), with no stars on a
 // review (the reputation spec §10.2); the summary's bars are the verdicts'; before the first star Tonight says what it
@@ -71,6 +72,26 @@ using UnityEngine.UI;
 //   * Notes (the Notes page): the evening's Grace, opened, three facts and "N more", the lapsed one left out, kinds in order and
 //     today's never folded; and a made-up copy of his 1 Nov page (ten lines, a twin, a lapsed one: PreviewNotes) shown as
 //     eight, three at first.
+// 7 Nov 2026 (Round 3; his 6 Nov playtest and his pick N3 a, "All three: the dock everywhere, the Shop as tiles, Details as
+// pictures"; his words: "whenever we go to franchise and other tabs on the phone, the apps go away, which I would prefer to kind of
+// look like a phone in itself"). About ten checks changed, and these came:
+//   * THE BAR ON EVERY PAGE (BarRight): the home's five tiles on Reviews, Franchise, the Shop and Notes too, in the very place they
+//     are on the home (each tile and Close up within half a pixel of the home's), named, badged as the evening says and clickable;
+//     the open app's tile lit (on its plate, its name in another colour than the rest's) and nothing lit on the home; no tab bar
+//     anywhere; "‹ Tonight" on every app and none on the home, and its press goes home. On a pad ○ goes home (his N3: "○ goes
+//     home"), the D-pad walks the bar and up into the app, and the ○ that leaves Arrange the café brings the phone back on the page
+//     Arrange was opened from (the Shop), not home. The Café tile opens Arrange from the home and from the Shop, and leaving it
+//     comes back to the page it was opened from (RecapUI.ReturnFromArrange).
+//   * DETAILS AS PICTURES (MoneyCardRight): Reviews' dark card is the day's figure, "earned today" and four tiles, each a picture,
+//     a number and a word, worked out here from the day (your work, the café's guests, the reviews or the finds, the reputation);
+//     the tiles' money adds up to the figure (3.13: his Day 1 card said $300 and Details "Earned today $245"; his numbers are put
+//     through RecapPhone.MoneyTiles as well); no Details button and none of its rows' words; every word on it 22 px or more.
+//   * THE SHOP AS TILES (ShopTilesRight): For Tomorrow (the find when there is one, the sleeve, the bag) and Upgrades (a tile
+//     each), three to a row; each tile a picture, its name, its line (the find's sale, what's left of a pack) or an upgrade's
+//     level dots (gold for each bought), and its price as its button; the till a chip by the title; the low pack wearing the
+//     Shop's "!"; within RecapPhone.ShopWords words (the rows had about 150), every one 22 px or more.
+//   * TITLE CASE (his 19 Oct review standard): the weekday as "Wednesday · Day 3", a fact learned today marked "New", an upgrade at
+//     its last level "Max".
 // ---------------------------------------------------------------------------
 public sealed class RecapPhoneCheck : MonoBehaviour
 {
@@ -99,6 +120,14 @@ public sealed class RecapPhoneCheck : MonoBehaviour
     int looks;
     readonly List<string> lookedMoving = new List<string>();
     bool shotMoving;   // the mid-motion photo caught the phone moving
+    // 7 Nov 2026 (ONE BAR ON EVERY PAGE): the evening the bar's badges answer to (BarRight), and where the bar's tiles and Close up
+    // stood on the home, so every page's can be held to the same place.
+    ReputationLedger barRep;
+    ShopInventory barStock;
+    int barFresh, barDay;
+    readonly Dictionary<RecapPhone.App, Rect> homeTiles = new Dictionary<RecapPhone.App, Rect>();
+    Rect homeClose;
+    bool homeKnown;
 
 #if UNITY_EDITOR
     // Asked for by the editor (RecapPhoneSteps) for this lab Play session: start once the scene is up.
@@ -212,12 +241,15 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         if (guestsPaid > 0) yield return Until(() => phone.TonightSplitShown, 2f, "...and as they land, the split comes up under them");
         yield return Settle();
         string tonight = phone.ContentText();
-        Check(!phone.Tab(RecapPhone.App.Reviews).gameObject.activeInHierarchy, "no tab bar on Tonight");
+        // 7 Nov 2026 (ONE BAR ON EVERY PAGE): no tab bar on any page (it was "no tab bar on Tonight": the apps had one).
+        Check(NoTabBar(), "no tab bar (on no page: the bar of app tiles is every page's bottom)");
         Looking("Tonight's scroll range");
         Check(phone.ScrollRange <= .5f, $"nothing to scroll ({phone.ScrollRange:0} over)");
         Check(WithinBudget(out string budget), "within the budget: " + budget);
-        Check(tonight.Contains(Weekdays.Label(day).ToUpperInvariant()) && tonight.Contains("$" + DayClock.Instance.Earned) && tonight.Contains("earned today"),
-            "the day (its weekday too), and what it earned");
+        // 7 Nov 2026: the weekday in title case ("Wednesday · Day 3"; it was in capitals: his 19 Oct standard, no label in capitals).
+        Check(tonight.Contains(Weekdays.Label(day)) && !tonight.Contains(Weekdays.Label(day).ToUpperInvariant())
+              && tonight.Contains("$" + DayClock.Instance.Earned) && tonight.Contains("earned today"),
+            $"the day (\"{Weekdays.Label(day)}\", in title case), and what it earned");
         if (guestsPaid > 0)
         {
             Check(phone.TonightSplit == splitLine && tonight.Contains(splitLine),
@@ -249,7 +281,11 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         int fresh = NotebookRecap.People(saves.Notebook).Sum(p => RecapPhone.NotesOf(p, saves.Notebook, day).Count(l => l.fresh));
         Check(fresh <= learnedToday && (fresh == learnedToday || saves.Notebook.LearnedOn(day).Any(f => NotebookEntries.Twin(f.id).Length > 0)),
             $"Notes' number: {fresh} new line(s) from the {learnedToday} fact(s) learned today");
-        Check(DockRight(rep, stock, fresh, day, out string dockSays), "the dock: " + dockSays);
+        barRep = rep;
+        barStock = stock;
+        barFresh = fresh;
+        barDay = day;
+        Check(BarRight(out string dockSays), "the bar on the home: " + dockSays);
         Check(phone.Bounces == 0, $"no hop on an evening after the first (Day {day}: {phone.Bounces} tiles hopped)");
         Check(Fits(), "every line fits the phone's width");
         // 1 Nov 2026 (his playtest, N104: "Why does Grace have an icon and then on top Grace doesn't have an icon?"): one person, one
@@ -343,8 +379,11 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         Check(phone.Current == RecapPhone.App.Tonight && phone.ContentText().Contains("New star!"), "...and back to the evening's own");
 
         // ---------- one press from the home (2 Nov 2026; N048, "I'm not gonna know that I could be able to franchise") ----------
-        // Every app on the dock opens in one press of its tile, and 1 brings the home back; the Café opens Arrange, and leaving
-        // Arrange brings the phone back up (on the Shop, as from the Shop's own button).
+        // Every app on the bar opens in one press of its tile. 7 Nov 2026 (ONE BAR ON EVERY PAGE; his: "i like how the logos or apps
+        // look now on the phone but still see it change whenever we move to a different page"): the bar stays on the app, in the same
+        // place, its tile lit (it went for a tab bar until today); "‹ Tonight" brings the home back from Franchise, 1 from the Shop
+        // and Notes. The Café opens Arrange from the home and from the Shop, and leaving Arrange brings the phone back on the page
+        // it was opened from (CafeInOnePress).
         foreach (RecapPhone.App app in new[] { RecapPhone.App.Franchise, RecapPhone.App.Shop, RecapPhone.App.Notes })
         {
             yield return Settle();
@@ -352,18 +391,23 @@ public sealed class RecapPhoneCheck : MonoBehaviour
             Check(tile != null && Clickable(tile), $"the {phone.LabelOf(app)} tile can be clicked (nothing covers it; on top: {LastHit})");
             Click(tile);
             yield return null;
-            Check(phone.Current == app && phone.Tab(app).gameObject.activeInHierarchy && phone.Dock != null && !phone.Dock.gameObject.activeInHierarchy,
-                $"...one press opens {phone.LabelOf(app)}, with the tab bar (the dock is the home's)");
-            yield return PressKey(Key.Digit1, RecapPhone.App.Tonight, "...and 1 brings the home back");
+            yield return Settle();
+            bool barFine = BarRight(out string barOn);   // first: an out after a short-circuit && would be CS0165
+            Check(phone.Current == app && barFine, $"...one press opens {phone.LabelOf(app)}, the bar still under it: {barOn}");
+            if (app == RecapPhone.App.Franchise) yield return HomeByTheBackLink();
+            else yield return PressKey(Key.Digit1, RecapPhone.App.Tonight, "...and 1 brings the home back");
         }
-        yield return CafeInOnePress();
+        yield return CafeInOnePress(RecapPhone.App.Tonight);
+        yield return CafeInOnePress(RecapPhone.App.Shop);
         yield return Settle();
         Button reviewsTile = phone.DockTile(RecapPhone.App.Reviews);
         Check(reviewsTile != null && Clickable(reviewsTile), $"the Reviews tile can be clicked (on top: {LastHit})");
         Click(reviewsTile);
         yield return null;
-        Check(phone.Current == RecapPhone.App.Reviews && phone.Tab(RecapPhone.App.Reviews).gameObject.activeInHierarchy,
-            "one press of the Reviews tile opens Reviews, with the tab bar");
+        yield return Settle();
+        bool reviewsBarFine = BarRight(out string barOnReviews);
+        Check(phone.Current == RecapPhone.App.Reviews && reviewsBarFine,
+            "one press of the Reviews tile opens Reviews, the bar under it: " + barOnReviews);
 
         // ---------- Reviews ----------
         string reviews = phone.ContentText();
@@ -381,15 +425,25 @@ public sealed class RecapPhoneCheck : MonoBehaviour
             $"the day's lesson, under the bars (\"{lesson}\")");
         Check(RecapPhone.VerdictOrder.All(v => reviews.Contains(RecapPhone.VerdictWord(v))) && StarsUnder("Summary") == 0,
             "the summary has a bar for each verdict, by name (Loved it ... Never again)");
-        int guests = DayClock.Instance.PatronIncome;
-        string split = RecapPhone.TakingsSplit(DayClock.Instance.Earned, guests);
-        Check(guests > 0 ? reviews.Contains(split) : !reviews.Contains("from café guests"),
-            guests > 0 ? $"the takings say what Ace's work earned apart from the café's guests (\"{split}\")" : "no guests paid: no split line");
         Check(reviews.Contains("regular") && reviews.Contains("a walk-in") && !reviews.Contains("Walk-in 2"),
             "a regular is tagged, and a walk-in signs \"a walk-in\"");
         Check(reviews.IndexOf("average", StringComparison.OrdinalIgnoreCase) < 0, "no average anywhere");
-        Check(reviews.Contains(Weekdays.Label(day).ToUpperInvariant()) && reviews.Contains("$" + DayClock.Instance.Earned), "the takings card: the day (its weekday too), and what it earned");
         yield return Settle();   // Reviews slid in and its rows arrived: the lines' places are read where they come to rest
+        // 7 Nov 2026 (DETAILS AS PICTURES; his 6 Nov: "Details... It looks very, very ugly. Just a bunch of words"): the money card is
+        // the day's figure and four pictured tiles, always shown (until today the takings, a split sentence and a Details button over
+        // twelve label-and-number rows). What Ace's work earned apart from the guests is its first two tiles now.
+        Check(MoneyCardRight(rep, day, out string moneyCard), "the money card: " + moneyCard);
+        Check(phone.ContentButton("details") == null && !reviews.Contains("Closing till") && !reviews.Contains("People served")
+              && !reviews.Contains("Passable") && !reviews.Contains("from café guests"),
+            "...no Details button, none of its rows' words (\"People served\", \"Closing till\", the grades), no split sentence");
+        // 3.13, ONE NUMBER (his Day 1: the card said $300, the find's $55 counted in, and Details "Earned today $245"): an evening like
+        // his through the card's own tiles. The work and the guests are the day's $245, the find its $55; the money adds up to $300.
+        List<(string picture, string number, string word)> hisDay1 = RecapPhone.MoneyTiles(245, 20, 55, 4, 3);
+        int hisSum = MoneyOf(hisDay1);
+        Check(hisSum == 300 && hisDay1.Count == 4 && hisDay1[0].number == "$225" && hisDay1[1].number == "$20"
+              && hisDay1[2].word == "finds" && hisDay1[2].number == "$55" && hisDay1[3].number == "+3",
+            $"his Day 1 through the tiles (3.13): {string.Join(", ", hisDay1.Select(t => t.number + " " + t.word))}: the money adds up to " +
+            $"${hisSum}, the card's $300 (245 earned, 55 from the find)");
         Check(Fits(), "every line fits the phone's width");
         // 1 Nov 2026 (N104): the same rule on every review card (Grace's picture, a walk-in's lettered disc).
         var cardFaces = new Dictionary<string, string>();
@@ -398,20 +452,9 @@ public sealed class RecapPhoneCheck : MonoBehaviour
             $"one picture per person on every review card: {string.Join(", ", cardFaces.Select(f => f.Key + " " + FaceWords(f.Value)))}" +
             (wrongCards.Count > 0 ? "; wrong: " + string.Join("; ", wrongCards) : ""));
         yield return Photo("02-reviews");
+        // (Details' two photos and three checks went on 7 Nov 2026 with its button: the money card above is its pictures.)
 
-        Button details = phone.ContentButton("details");
-        Check(details != null && Clickable(details), "Details can be clicked (nothing covers it)");
-        Click(details);
-        yield return null;
-        string opened = phone.ContentText();
-        Check(phone.DetailsOpen && opened.Contains("People served") && opened.Contains("Closing till") && opened.Contains("Passable")
-              && opened.Contains("Café guests"), "Details shows the day's full numbers");
-        yield return Photo("03-reviews-details");
-        Click(phone.ContentButton("details"));
-        yield return null;
-        Check(!phone.DetailsOpen && !phone.ContentText().Contains("Closing till"), "…and a second click hides them");
-
-        // ---------- the badges (the tab bar's; the dock's wore the same above) ----------
+        // ---------- the badges (their truth; the bar's tiles wore the same above, on every page: BarRight) ----------
         Check(rep.EarnedStarToday && phone.BadgeShowing(RecapPhone.App.Franchise) && phone.BadgeIsStar(RecapPhone.App.Franchise)
               && phone.BadgeText(RecapPhone.App.Franchise) == "",
             "Franchise wears a star (his D6: \"a star on Franchise the day a star lands\"): a star was earned today");
@@ -425,6 +468,8 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         // ---------- switching apps by key ----------
         yield return PressKey(Key.E, RecapPhone.App.Franchise, "E opens the next app (Franchise)");
         yield return Settle();   // the picture's places are read where they come to rest
+        // 7 Nov 2026: by a key too, the bar's plate goes with the app (it slid from Reviews' tile to Franchise's).
+        Check(BarRight(out string barByKey), "...the bar under it, Franchise's tile lit now: " + barByKey);
         string franchise = phone.ContentText();
         // 2 Nov 2026 (his D11, after N053: "I'm clueless what that part means"): the goal as a picture. Ace's café, the second Ace's
         // greyed beside it, the five stars between them (the earned ones gold), his line, and the bar's numbers; nothing of the old
@@ -442,42 +487,68 @@ public sealed class RecapPhoneCheck : MonoBehaviour
 
         yield return PressKey(Key.Q, RecapPhone.App.Reviews, "Q goes back (Reviews)");
         yield return PressKey(Key.Digit4, RecapPhone.App.Shop, "4 jumps to the fourth app (Shop)");
+        yield return Settle();   // the tiles' places are read where they come to rest
         string shop = phone.ContentText();
-        Check(shop.Contains("In the till: $" + till.Money), "Shop: what's in the till");
+        // 7 Nov 2026 (THE SHOP AS TILES; his 6 Nov: "I would prefer it to look like an actual shopping screen with apps, with icons.
+        // The whole premise of phone, it should be less words and more pictures"): the till a chip by the title ("In the till: $199"
+        // until today), then the tiles.
+        string chip = TillChip();
+        Check(chip == "$" + till.Money && !shop.Contains("In the till"), $"Shop: the till as a chip by its title (\"{chip}\", the till's ${till.Money})");
+        Check(ShopTilesRight(stock, till, upgrades, out string tilesSay), "the Shop's tiles: " + tilesSay);
         // 2 Nov 2026 (his N056: "it just adds twenty... it needs to feel and have more logic"): two packs, each its own button, at
         // the price a drink's stock always had ($12 for 20 cups and $18 for 20 beans: $1.50 a drink, as $30 for 20 of each was).
-        Button cupsPack = phone.ContentButton(RecapPhone.PackKey(ShopInventory.Pack.Cups)), beansPack = phone.ContentButton(RecapPhone.PackKey(ShopInventory.Pack.Beans));
-        string cupsName = stock.PackName(ShopInventory.Pack.Cups), beansName = stock.PackName(ShopInventory.Pack.Beans);
-        Check(shop.Contains("Paper cups") && shop.Contains("Coffee beans") && shop.Contains(cupsName) && shop.Contains(beansName)
-              && (stock.RestockAdds != 20 || cupsName == "A sleeve of 20 cups" && beansName == "A 1 kg bag of beans")
+        // 7 Nov 2026: each a tile named by its size ("20 cups", "1 kg beans"), the picture saying sleeve and bag; what's left under it.
+        string cupsKey = RecapPhone.PackKey(ShopInventory.Pack.Cups), beansKey = RecapPhone.PackKey(ShopInventory.Pack.Beans);
+        Button cupsPack = phone.ContentButton(cupsKey), beansPack = phone.ContentButton(beansKey);
+        string cupsName = stock.PackShortName(ShopInventory.Pack.Cups), beansName = stock.PackShortName(ShopInventory.Pack.Beans);
+        Check(TileWords(cupsKey, "Name") == cupsName && TileWords(beansKey, "Name") == beansName
+              && (stock.RestockAdds != 20 || cupsName == "20 cups" && beansName == "1 kg beans")
+              // 7 Nov 2026 (Round 5, T; his D14 A): what's left is the two numbers, the HUD chip's own ("Machine 2" over "Shelf 27").
+              && TileWords(cupsKey, "Line") == stock.StockLines(ShopInventory.Pack.Cups) && TileWords(beansKey, "Line") == stock.StockLines(ShopInventory.Pack.Beans)
               && PriceOn(cupsPack) == "$" + stock.PackCost(ShopInventory.Pack.Cups) && PriceOn(beansPack) == "$" + stock.PackCost(ShopInventory.Pack.Beans)
               && stock.PackCost(ShopInventory.Pack.Cups) + stock.PackCost(ShopInventory.Pack.Beans) == stock.RestockCost
-              && !shop.Contains("each, on the back shelf") && !shop.Contains("Restock cups"),
-            $"cups, beans and the two packs: \"{cupsName}\" {PriceOn(cupsPack)} and \"{beansName}\" {PriceOn(beansPack)} (together the old ${stock.RestockCost})");
-        Check(shop.Contains("Low on beans") && shop.Contains(RecapPhone.LowStockHint(stock.CupsLow, stock.BeansLow)),
-            $"the low beans are called out, in the packs' words (\"{RecapPhone.LowStockHint(stock.CupsLow, stock.BeansLow)}\")");
-        // 2 Nov 2026 (his N106: "I don't understand why we're doing this"): the thrift card says why, when a find is on offer.
-        if (shop.Contains("THRIFT FIND FOR TOMORROW"))
-            Check(shop.Contains(RecapPhone.ThriftWhy) && RecapPhone.ThriftWhy == "Junk Ace fixes and sells. Junk pays the mortgage.",
-                $"the thrift card says why (\"{RecapPhone.ThriftWhy}\")");
-        else Note("no thrift find on offer this evening: the thrift card's line of why isn't checked here");
+              && !shop.Contains("A sleeve of") && !shop.Contains("Paper cups") && !shop.Contains("Coffee beans") && !shop.Contains("Packs go on"),
+            $"the two packs as tiles: \"{cupsName}\" ({TileWords(cupsKey, "Line").Replace("\n", " / ")}) {PriceOn(cupsPack)} and \"{beansName}\" ({TileWords(beansKey, "Line").Replace("\n", " / ")}) " +
+            $"{PriceOn(beansPack)} (together the old ${stock.RestockCost}); no rows' words");
+        // The low beans: the Shop's "!" on their own tile (it points at the thing to buy), and no low-stock box.
+        Check(stock.BeansLow && TileBadged(beansKey) && TileBadged(cupsKey) == stock.CupsLow && !shop.Contains("Low on"),
+            $"the low beans wear the Shop's \"!\" on their tile ({(TileBadged(beansKey) ? "it does" : "it DOESN'T")}; the cups' {(TileBadged(cupsKey) ? "too" : "not")}), no low-stock box");
+        // 2 Nov 2026 (his N106: "I don't understand why we're doing this"): the find said why in a line. 7 Nov 2026 (his 6 Nov: fewer
+        // words): its tile says it in numbers, what it sells for, over what it costs.
+        ThriftShelf shelf = ThriftShelf.Instance;
+        string findPrice = PriceOn(phone.ContentButton("thrift"));
+        ThriftShelf.Offer find = null;
+        bool offered = shelf != null && shelf.TomorrowsOffer(out find);
+        if (offered)
+            Check(TileWords("thrift", "Name") == "Thrift " + find.thing && TileWords("thrift", "Line") == "sells $" + find.sale
+                  && findPrice == (find.bought ? "Bought" : find.buy > 0 ? "$" + find.buy : "Free") && !shop.Contains("Junk Ace fixes"),
+                $"tomorrow's find: \"{TileWords("thrift", "Name")}\", \"{TileWords("thrift", "Line")}\" (the why, in numbers), {findPrice}");
+        else if (shelf != null && shelf.Find != null)
+            Check(TileWords("thrift", "Line") == RecapPhone.FindWaitsLine && findPrice == RecapPhone.FindWaitsPrice,
+                $"today's find still on the shelf: \"{TileWords("thrift", "Line")}\", \"{findPrice}\"");
+        else Note("no thrift find on offer this evening: the find's tile isn't checked here");
         Check(shop.IndexOf("parts", StringComparison.OrdinalIgnoreCase) < 0 && shop.IndexOf("tonight", StringComparison.OrdinalIgnoreCase) < 0,
             "no repair parts and no \"find some tonight\" yet (they come with the break-ins)");
-        int rows = phone.ContentButtons.Count(b => b != null && phone.ContentButton("upgrade:" + UpgradeName(b)) == b);
+        int rows = phone.ShopTileKeys.Count(k => k.StartsWith("upgrade:", StringComparison.Ordinal));
+        int priced = phone.ContentButtons.Count(b => b != null && phone.ContentButton("upgrade:" + UpgradeName(b)) == b);
         int catalogue = upgrades.Catalogue.Count(d => d != null);
-        Check(rows == catalogue, $"a row for every upgrade ({rows} of {catalogue})");
-        yield return Settle();
+        Check(rows == catalogue && priced == catalogue, $"a tile for every upgrade, each with its price ({rows} tiles and {priced} prices of {catalogue})");
+        Check(BarRight(out string barOnShop), "the bar under the Shop: " + barOnShop);
         Check(Fits(), "every line fits the phone's width");
         yield return Photo("05-shop");
 
         // ---------- the motion (23 Oct 2026): a switch's timing, a photo mid-motion, a press during a switch ----------
         yield return TheMotion();
 
-        // ---------- clicking a tab; Notes as a list ----------
-        Check(Clickable(phone.Tab(RecapPhone.App.Notes)), "the Notes tab can be clicked");
-        Click(phone.Tab(RecapPhone.App.Notes));
+        // ---------- a tile from another app (7 Nov 2026: it was the tab bar's tab); Notes as a list ----------
+        yield return Settle();
+        Check(Clickable(phone.DockTile(RecapPhone.App.Notes)), $"on the Shop, the bar's Notes tile can be clicked (on top: {LastHit})");
+        Click(phone.DockTile(RecapPhone.App.Notes));
         yield return null;
-        Check(phone.Current == RecapPhone.App.Notes, "clicking a tab opens its app (Notes)");
+        yield return Settle();
+        bool notesBarFine = BarRight(out string barOnNotes);
+        Check(phone.Current == RecapPhone.App.Notes && notesBarFine,
+            "clicking it opens Notes straight from the Shop, the bar under it: " + barOnNotes);
         string notes = phone.ContentText();
         List<NotebookPerson> people = NotebookRecap.People(saves.Notebook);
         Check(people.Count > 0 && phone.PeopleListed == people.Count && people.All(p => notes.Contains(p.name)), $"Notes lists everyone ({people.Count}), one line each");
@@ -485,7 +556,7 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         Check(people.All(p => RecapPhone.NotesRowFact(p, saves.Notebook, day) == null
                               || notes.Contains(NotebookRecap.Sentence(RecapPhone.NotesRowFact(p, saves.Notebook, day).text))),
             "each line is the latest thing known about them (today's if there is one)");
-        Check(phone.OpenPerson == "" && Count(notes, ">NEW<") == 0 && notes.Contains(" new"), "nobody is open yet: what's new today is a count, not the facts");
+        Check(phone.OpenPerson == "" && Count(notes, NewMark) == 0 && notes.Contains(" new"), "nobody is open yet: what's new today is a count, not the facts");
         int sentences = people.Sum(p => p.facts.Count(f => notes.Contains(NotebookRecap.Sentence(f.text))));
         Check(sentences == people.Count, $"one fact a person on the list, not every fact ({sentences} for {people.Count}; the notebook has {saves.Notebook.Count})");
         yield return Settle();
@@ -509,12 +580,14 @@ public sealed class RecapPhoneCheck : MonoBehaviour
             List<RecapPhone.NoteLine> lines = RecapPhone.NotesOf(grace, his, day);
             int cupsLines = lines.Count(l => l.fact.id == NightThings.GraceCups || l.fact.id == NotebookEntries.GossipGraceCups);
             RecapPhone.NoteLine cupsLine = lines.FirstOrDefault(l => l.fact.id == NightThings.GraceCups || l.fact.id == NotebookEntries.GossipGraceCups);
-            Check(NotebookEntries.GraceCupsThing == NightThings.GraceCups && NotebookEntries.Twin(NotebookEntries.GossipGraceCups) == NightThings.GraceCups
-                  && cupsLines == 1 && cupsLine != null && cupsLine.fact.sure == Notebook.Sureness.Sure,
-                $"the cups said twice show once, the surer (his word, not the guest's): {cupsLines} line, \"{(cupsLine != null ? cupsLine.fact.text : "")}\"");
+            // 7 Nov 2026 (Round 4, E; his n9 a): the two cups lines say different things now (Walter: where they are; the man: when
+            // she's out cold), so both show, and the twin is gone from NotebookEntries.
+            Check(NotebookEntries.GraceCupsThing == NightThings.GraceCups && string.IsNullOrEmpty(NotebookEntries.Twin(NotebookEntries.GossipGraceCups))
+                  && cupsLines == 2 && cupsLine != null,
+                $"the cups' two lines both show (Walter's where, his when): {cupsLines} line(s), first \"{(cupsLine != null ? cupsLine.fact.text : "")}\"");
             Check(lines.All(l => l.fact.id != "grace.reunion.date") && his.Knows("grace.reunion.date"),
                 "\"Family reunion tomorrow\" is left out (her photo is back: it's over); the notebook still has it");
-            Check(lines.Count == 8, $"eight lines of ten ({lines.Count}: one over, one twin)");
+            Check(lines.Count == 9, $"nine lines of ten ({lines.Count}: one over; no twin since 7 Nov 2026)");
             yield return NotesPage(grace, his, day, "07b-notes-his-grace", "his 1 Nov");
         }
         phone.PreviewNotes(null);
@@ -553,8 +626,9 @@ public sealed class RecapPhoneCheck : MonoBehaviour
             $"a bag adds {adds} beans and no cups for ${bagCost} (beans {stock.Beans}, cups {stock.Cups}, ${till.Money} left)");
         DateTime labAfter = File.Exists(labSave) ? File.GetLastWriteTimeUtc(labSave) : DateTime.MinValue;
         Check(labAfter > labBefore, "…saved at once (the lab save)");
-        Check(!stock.CupsLow && !stock.BeansLow && !phone.BadgeShowing(RecapPhone.App.Shop) && !phone.ContentText().Contains("Low on"),
-            "nothing is low now: Shop's \"!\" and the warning are gone");
+        Check(!stock.CupsLow && !stock.BeansLow && !phone.BadgeShowing(RecapPhone.App.Shop) && phone.DockBadge(RecapPhone.App.Shop) == ""
+              && !TileBadged(RecapPhone.PackKey(ShopInventory.Pack.Beans)) && !phone.ContentText().Contains("Low on"),
+            "nothing is low now: the Shop's \"!\" is gone from the bar and from the bag's tile");
         // Then the sleeve: the cups alone. Scrolled to (above the bag, so most likely in view already), and read once the bag's
         // press has sprung back (fix round 3: the run read the sleeve's place while the bag still squished).
         cups = stock.Cups;
@@ -592,19 +666,23 @@ public sealed class RecapPhoneCheck : MonoBehaviour
             Check((File.Exists(labSave) ? File.GetLastWriteTimeUtc(labSave) : DateTime.MinValue) > labBefore, "…saved at once");
             Button after = phone.ContentButton("upgrade:" + cheapest.name);
             string label = after != null ? after.GetComponentInChildren<TMP_Text>(true).text : "";
-            string expected = upgrades.IsMaxed(cheapest) ? "MAX" : "$" + cheapest.CostAt(level + 1);
-            Check(phone.ContentText().Contains("Lv." + (level + 1)) && label == expected && after.interactable == upgrades.CanAfford(cheapest),
-                $"its row shows the level, and the button the next price, greyed out of reach (\"{label}\")");
-            Check(phone.ContentText().Contains("In the till: $" + till.Money), "the till on the phone follows");
-            // Bulk Restock (2 Nov 2026): the packs grow, at the same price (a sleeve of 25, a 1.25 kg bag).
+            // 7 Nov 2026: "Max" in title case at the last level (it was "MAX"), and the level as its tile's dots (it was "Lv.2").
+            string expected = upgrades.IsMaxed(cheapest) ? RecapPhone.MaxWord : "$" + cheapest.CostAt(level + 1);
+            int gold = DotsOn("upgrade:" + cheapest.name, "Level bought"), white = DotsOn("upgrade:" + cheapest.name, "Level to come");
+            Check(gold == level + 1 && gold + white == Mathf.Max(1, cheapest.MaxLevel) && !phone.ContentText().Contains("Lv.")
+                  && label == expected && after != null && after.interactable == upgrades.CanAfford(cheapest),
+                $"its tile shows the level as dots ({gold} gold of {gold + white}), and its price the next level's, greyed out of reach (\"{label}\")");
+            Check(TillChip() == "$" + till.Money, $"the till's chip follows (\"{TillChip()}\")");
+            // Bulk Restock (2 Nov 2026): the packs grow, at the same price (a sleeve of 25, a 1.25 kg bag). 7 Nov 2026: their tiles
+            // say the new size ("25 cups", "1.25 kg beans").
             if (cheapest.type == UpgradeType.RestockSize)
             {
-                string shopNow = phone.ContentText();
                 int bigger = stock.RestockAdds;
-                Check(bigger > adds && shopNow.Contains($"A sleeve of {bigger} cups") && shopNow.Contains(stock.PackName(ShopInventory.Pack.Beans))
-                      && stock.PackName(ShopInventory.Pack.Beans) == $"A {(bigger / (float)ShopInventory.BeansPerKilo).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} kg bag of beans"
+                string beansNow = $"{(bigger / (float)ShopInventory.BeansPerKilo).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} kg beans";
+                Check(bigger > adds && TileWords(RecapPhone.PackKey(ShopInventory.Pack.Cups), "Name") == $"{bigger} cups"
+                      && TileWords(RecapPhone.PackKey(ShopInventory.Pack.Beans), "Name") == beansNow && stock.PackShortName(ShopInventory.Pack.Beans) == beansNow
                       && stock.PackCost(ShopInventory.Pack.Beans) == bagCost && stock.PackCost(ShopInventory.Pack.Cups) == sleeveCost,
-                    $"...and the packs are bigger at the same price: \"A sleeve of {bigger} cups\", \"{stock.PackName(ShopInventory.Pack.Beans)}\"");
+                    $"...and the packs are bigger at the same price: \"{bigger} cups\", \"{beansNow}\"");
             }
         }
         yield return Photo("08-shop-after-buying");
@@ -638,8 +716,8 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         yield return PressKey(Key.Digit1, RecapPhone.App.Tonight, "1 goes back to Tonight");
         yield return Settle();
         Looking("Tonight's scroll range, again");
-        Check(phone.Root.activeInHierarchy && phone.Current == RecapPhone.App.Tonight && !phone.Tab(RecapPhone.App.Reviews).gameObject.activeInHierarchy
-              && phone.ScrollRange <= .5f, "Tonight again: the phone up, no tab bar, nothing to scroll");
+        Check(phone.Root.activeInHierarchy && phone.Current == RecapPhone.App.Tonight && NoTabBar() && phone.DockPlate == null
+              && phone.BackLink == null && phone.ScrollRange <= .5f, "Tonight again: the phone up, no tab bar, nothing lit on the bar, nothing to scroll");
         Check(Clickable(phone.CloseButton), $"Close up can be clicked (nothing covers it; on top: {LastHit})");
         Click(phone.CloseButton);
         yield return Until(() => !RecapUI.Showing, 5f, "Close up for the night puts the phone away");
@@ -658,9 +736,10 @@ public sealed class RecapPhoneCheck : MonoBehaviour
     // ---------- the motion (23 Oct 2026; his note: "I want there to be a feeling, I want there to feel good") ----------
 
     // An app switch has settled within 0.25 s (its motion as the phone times it, and as seen here, three frames' grace for the
-    // frame rate); one photo mid-motion for him (05b, the motion slowed sixteen times so the frame is the one a player sees early in
-    // Shop's slide, its rows still arriving); and a press during a switch acts on the first press (a tab clicked mid-slide, a
-    // card's button while its row arrives). Nothing is bought: the till's money is the later checks'. Ends on Shop, still.
+    // frame rate; since 7 Nov 2026 the bar's plate slides in that time too); one photo mid-motion for him (05b, the motion slowed
+    // sixteen times so the frame is the one a player sees early in Shop's slide, its rows still arriving); and a press during a
+    // switch acts on the first press (a tile clicked mid-slide, a card's button while its row arrives: a person in Notes, since
+    // Details went). Nothing is bought: the till's money is the later checks'. Ends on Shop, still.
     IEnumerator TheMotion()
     {
         phone.Open(RecapPhone.App.Franchise);   // the app left of Shop
@@ -685,7 +764,7 @@ public sealed class RecapPhoneCheck : MonoBehaviour
 
         // The photo: Franchise again, then Shop slowed sixteen times, photographed about 0.035-0.04 s into its motion (at 60 fps or
         // at 15: the half second waited here, and the photo's own frames): the app still sliding in from the right, its top rows
-        // fading in and rising, the tab's pill on its way between Franchise and Shop.
+        // fading in and rising, the bar's plate on its way from Franchise's tile to the Shop's (7 Nov 2026: the tab's pill until then).
         phone.Step(-1);
         yield return Settle();
         phone.MotionScale = 1f / 16f;
@@ -695,24 +774,26 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         Check(shotMoving && phone.Current == RecapPhone.App.Shop,
             $"05b-shop-sliding-in: Shop photographed mid-motion (slowed sixteen times for the shot; {phone.MotionLeft:0.0} s of the slowed motion still to run)");
 
-        // Still slowed, so the switches below are surely under way when pressed. A click on a tab mid-slide opens that app there
+        // Still slowed, so the switches below are surely under way when pressed. A click on a tile mid-slide opens that app there
         // and then (the slide finishes at once).
         phone.Step(-1);
         yield return null;
         bool sliding = !phone.Settled;
-        Click(phone.Tab(RecapPhone.App.Notes));
+        Click(phone.DockTile(RecapPhone.App.Notes));
         Check(sliding && phone.Current == RecapPhone.App.Notes && phone.ContentText().Contains("Press a name for everything"),
-            "a press during a transition acts on the first press: Notes' tab clicked while Franchise slid in opens Notes at once");
-        // A card's button while its row arrives: Reviews' Details opens on the first click, and closes on the second.
-        Click(phone.Tab(RecapPhone.App.Reviews));
+            "a press during a transition acts on the first press: the Notes tile clicked while Franchise slid in opens Notes at once");
+        // A card's button while its row arrives (7 Nov 2026: a person in Notes; it was Reviews' Details, gone with its button): Notes'
+        // rows are arriving after that press, and a person's row opens on the first click and closes on the second.
         yield return null;
         bool arriving = !phone.Settled;
-        Button details = phone.ContentButton("details");
-        Click(details);
-        bool shown = phone.DetailsOpen && phone.ContentText().Contains("Closing till");
-        Click(phone.ContentButton("details"));
-        Check(arriving && details != null && shown && !phone.DetailsOpen,
-            "...and a press on a card's button while its row arrives acts at once too (Details opens; a second press closes it)");
+        Notebook book = SaveManager.Instance != null ? SaveManager.Instance.Notebook : null;
+        NotebookPerson someone = book != null ? NotebookRecap.People(book).FirstOrDefault() : null;
+        Button row = someone != null ? phone.ContentButton("person:" + someone.who) : null;
+        Click(row);
+        bool opened = someone != null && phone.OpenPerson == someone.who;
+        if (someone != null) Click(phone.ContentButton("person:" + someone.who));
+        Check(arriving && row != null && opened && phone.OpenPerson == "",
+            $"...and a press on a card while its row arrives acts at once too ({(someone != null ? someone.name : "nobody")}'s row opens them; a second press closes them)");
 
         phone.MotionScale = 1f;
         phone.Open(RecapPhone.App.Shop);
@@ -738,8 +819,9 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         return off <= .5f && Mathf.Abs(dw) <= .5f && Mathf.Abs(dh) <= .5f;
     }
 
-    // A virtual pad, added for these steps and removed after: LB/RB switch apps, the pad's hint, the gold
-    // ring, the D-pad down and up the app, A to buy, the right stick to scroll.
+    // A virtual pad, added for these steps and removed after: LB/RB switch apps, the pad's hint, the gold ring, the D-pad up from
+    // Close up onto the bar and into the app, A to buy, down to the bar and along it, A on the Café tile and ○ out of Arrange (back
+    // on the Shop, not home), A on a tile, the right stick to scroll, ○ home (7 Nov 2026), and the home's bar.
     IEnumerator PadSteps(ShopInventory stock, ShopEconomy till)
     {
         // The keyboard lets go of everything first: W, S and the arrows also move the UI's selection, and a key the
@@ -773,8 +855,11 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         Check(RingOn(Selected(), out string ringOnClose), "the gold ring sits exactly on the pad's button (Close up): " + ringOnClose);
         yield return Photo("10-pad-close-up");
 
-        // Up from Close up: the app's last button that can be pressed. With the upgrades out of reach now, that's the last pack, the
-        // bag of beans (2 Nov 2026: the packs; until then the one restock).
+        // 7 Nov 2026 (ONE BAR ON EVERY PAGE): up from Close up is the bar, on the open app's tile (the Shop's, lit); up again is the
+        // app's last row of things that can be pressed. With the upgrades out of reach now, that's the packs' row, and the Shop's
+        // column lands on its last pack, the bag of beans (2 Nov 2026: the packs; until then the one restock). Until today Close up's
+        // up was the bag itself (the tab bar was under Close up).
+        Button shopTile = phone.DockTile(RecapPhone.App.Shop);
         Selectable upFromClose = phone.CloseButton.navigation.selectOnUp;
         string routes = ($"before the D-pad: Close up's up leads to {Name(upFromClose != null ? upFromClose.gameObject : null)}" +
              (upFromClose != null ? $" ({(upFromClose.IsActive() ? "active" : "not active")}, {(upFromClose.IsInteractable() ? "pressable" : "not pressable")})" : "") +
@@ -785,17 +870,32 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         yield return Frames(2);
         string heard = probe.heard.Count == 0 ? "none" : string.Join(", ", probe.heard);
         Destroy(probe);
-        Button restock = phone.ContentButton(RecapPhone.PackKey(ShopInventory.Pack.Beans));
-        if (restock != null && Selected() != restock.gameObject) Note("moves Close up heard: " + heard);
-        if (restock != null && Selected() != restock.gameObject)
-            Note(routes + $"; after the D-pad: selected {Name(Selected())}; the restock is {(restock.IsActive() ? "active" : "not active")}, " +
-                 $"{(restock.IsInteractable() ? "pressable" : "not pressable")}, its routes {restock.navigation.mode} (down to {Name(restock.navigation.selectOnDown != null ? restock.navigation.selectOnDown.gameObject : null)})");
-        Check(restock != null && Selected() == restock.gameObject, $"the D-pad goes up to the bag of beans (on {Name(Selected())})");
-        if (restock == null || Selected() != restock.gameObject)
+        if (shopTile == null || Selected() != shopTile.gameObject) Note("moves Close up heard: " + heard + "; " + routes);
+        yield return Settle();
+        string ringOnShopTile = "";
+        bool onShopTile = shopTile != null && Selected() == shopTile.gameObject && phone.DockLit(RecapPhone.App.Shop) && RingOn(shopTile.gameObject, out ringOnShopTile);
+        Check(onShopTile, $"up from Close up onto the bar, on the open app's tile, the Shop's (on {Name(Selected())}), the ring exactly on it: {ringOnShopTile}");
+        if (shopTile == null || Selected() != shopTile.gameObject)
         {
             // A would press whatever is selected: on Close up, that closes the evening and every check after it means nothing.
             Note("the D-pad's steps, frame by frame: " + padTrace);
-            Note("the pad isn't on the restock: the rest of the pad's steps are skipped (A would press Close up)");
+            Note("the pad isn't on the Shop's tile: the rest of the pad's steps are skipped (A would press Close up)");
+            InputSystem.RemoveDevice(pad);
+            pad = null;
+            yield break;
+        }
+        yield return PadPress(GamepadButton.DpadUp);
+        yield return Frames(2);
+        Button restock = phone.ContentButton(RecapPhone.PackKey(ShopInventory.Pack.Beans));
+        if (restock != null && Selected() != restock.gameObject)
+            Note($"after the second up: selected {Name(Selected())}; the Shop tile's up leads to {Name(shopTile.navigation.selectOnUp != null ? shopTile.navigation.selectOnUp.gameObject : null)}; " +
+                 $"the bag is {(restock.IsActive() ? "active" : "not active")}, {(restock.IsInteractable() ? "pressable" : "not pressable")}, " +
+                 $"its routes {restock.navigation.mode} (down to {Name(restock.navigation.selectOnDown != null ? restock.navigation.selectOnDown.gameObject : null)})");
+        Check(restock != null && Selected() == restock.gameObject, $"...and up again into the app, to the bag of beans (on {Name(Selected())})");
+        if (restock == null || Selected() != restock.gameObject)
+        {
+            Note("the D-pad's steps, frame by frame: " + padTrace);
+            Note("the pad isn't on the bag: the rest of the pad's steps are skipped (A would press whatever is selected)");
             InputSystem.RemoveDevice(pad);
             pad = null;
             yield break;
@@ -804,7 +904,7 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         Looking("the restock in view, with the ring");
         Check(phone.IsFullyVisible((RectTransform)restock.transform) && phone.FocusRingShowing, "…scrolled into view, with the ring on it");
         Check(RingOn(restock.gameObject, out string ringOnRestock),
-            "the gold ring glided up from Close up and ends exactly on the bag of beans: " + ringOnRestock);
+            "the gold ring glided up from the bar and ends exactly on the bag of beans: " + ringOnRestock);
         yield return Photo("11-pad-on-the-restock");
         int beans = stock.Beans, money = till.Money;
         yield return PadPress(GamepadButton.South);
@@ -813,26 +913,43 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         Button again = phone.ContentButton(RecapPhone.PackKey(ShopInventory.Pack.Beans));
         Check(again != null && Selected() == again.gameObject, "…and the pad stays on the bag after the phone rebuilds");
 
+        // Down from the app's last row is the bar again (the tab bar under Close up went); along it to the Café.
         yield return PadPress(GamepadButton.DpadDown);
         yield return Frames(2);
-        Note($"one down from the restock: on {Name(Selected())}; Close up's down leads to {Name(phone.CloseButton.navigation.selectOnDown?.gameObject)}; " +
-             $"the tab bar is {(phone.Tab(RecapPhone.App.Shop).gameObject.activeInHierarchy ? "on" : "off")}, its Shop tab {(phone.Tab(RecapPhone.App.Shop).IsInteractable() ? "pressable" : "not pressable")}");
-        yield return PadPress(GamepadButton.DpadDown);
-        yield return Frames(2);
-        Check(Selected() == phone.Tab(RecapPhone.App.Shop).gameObject, $"down past Close up to the tab bar (on {Name(Selected())})");
-        if (Selected() != phone.Tab(RecapPhone.App.Shop).gameObject || padTrace.ToString().Contains("not in use"))
-            Note("the D-pad's steps, frame by frame: " + padTrace);
-        if (Selected() != phone.Tab(RecapPhone.App.Shop).gameObject)
+        RecapPhone.App? onBar = OnTheBar();
+        Check(onBar.HasValue, $"down from the bag is the bar (on {Name(Selected())})");
+        if (!onBar.HasValue) Note("the D-pad's steps, frame by frame: " + padTrace);
+        Button cafeTile = phone.DockTile(RecapPhone.App.Cafe);
+        if (onBar.HasValue && cafeTile != null && ArrangeMode.Instance != null)
         {
-            Note("the pad isn't on the tab bar: the rest of the pad's steps are skipped (A would press whatever is selected)");
+            for (int step = 0; step < 4 && Selected() != cafeTile.gameObject; step++) yield return PadPress(GamepadButton.DpadRight);
+            yield return Frames(2);
+            Check(Selected() == cafeTile.gameObject, $"...right along the bar to the Café tile (on {Name(Selected())})");
+            if (Selected() == cafeTile.gameObject) yield return ArrangeAndBackOnAPad();
+        }
+        else if (cafeTile == null) Note("no Café tile in this scene: the pad's way through Arrange isn't checked");
+
+        // Back on the Shop (Close up selected, as on any page the pad has lost its place on): up onto the Shop's tile, left along the
+        // bar to Franchise, and A opens it, the pad staying on its tile, lit now.
+        yield return Frames(2);
+        if (Selected() != phone.CloseButton.gameObject) Note($"before the walk to Franchise the pad is on {Name(Selected())} (Close up expected)");
+        yield return PadPress(GamepadButton.DpadUp);
+        yield return PadPress(GamepadButton.DpadLeft);
+        Button franchiseOnShop = phone.DockTile(RecapPhone.App.Franchise);
+        Check(franchiseOnShop != null && Selected() == franchiseOnShop.gameObject, $"up onto the bar and left along it to Franchise's tile (on {Name(Selected())})");
+        if (franchiseOnShop == null || Selected() != franchiseOnShop.gameObject)
+        {
+            Note("the D-pad's steps, frame by frame: " + padTrace);
+            Note("the pad isn't on Franchise's tile: the rest of the pad's steps are skipped (A would press whatever is selected)");
             InputSystem.RemoveDevice(pad);
             pad = null;
             yield break;
         }
-        yield return PadPress(GamepadButton.DpadLeft);
         yield return PadPress(GamepadButton.South);
         yield return Frames(2);
-        Check(phone.Current == RecapPhone.App.Franchise, $"left along the tabs and A opens Franchise (on {phone.Current}, {Name(Selected())} selected)");
+        Button franchiseLit = phone.DockTile(RecapPhone.App.Franchise);
+        Check(phone.Current == RecapPhone.App.Franchise && phone.DockLit(RecapPhone.App.Franchise) && franchiseLit != null && Selected() == franchiseLit.gameObject,
+            $"...and A opens Franchise, its tile lit, the pad still on it (on {phone.Current}, {Name(Selected())} selected)");
         if (phone.Current != RecapPhone.App.Franchise) Note("the pad's steps, frame by frame: " + padTrace);
 
         yield return PadPress(GamepadButton.LeftShoulder);   // to Reviews, longer than the window
@@ -848,26 +965,35 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         Check(phone.Current == RecapPhone.App.Reviews && phone.ScrollOffset > before + 1f,
             $"LB to Reviews, and the right stick scrolls it (from {before:0} to {phone.ScrollOffset:0})");
 
-        // 2 Nov 2026 (THE HOME SCREEN): the pad on the home. LB brings it back; up from Close up is the dock (its first tile,
-        // Reviews), right along it is Franchise, the gold ring exactly on each, and A opens Franchise: every app is a press away.
-        yield return PadPress(GamepadButton.LeftShoulder);
-        yield return Settle();
-        Check(phone.Current == RecapPhone.App.Tonight, $"LB brings the home back (on {phone.Current})");
+        // 7 Nov 2026 (his N3: "○ goes home"): on an app the hint says ○ goes to Tonight, and ○ does; on the home the hint drops it.
+        string homeHint = PadInput.Label(PadButton.East) + "  " + phone.LabelOf(RecapPhone.App.Tonight);
+        Check(phone.HintText.Contains(homeHint), $"on an app the pad's hint says where ○ goes (\"{phone.HintText}\")");
+        yield return PadPress(GamepadButton.East);
         yield return Frames(2);
-        Check(Selected() == phone.CloseButton.gameObject, $"...and a pad on the home stands on Close up (on {Name(Selected())})");
+        yield return Settle();
+        Check(phone.Current == RecapPhone.App.Tonight && phone.Root.activeInHierarchy && RecapUI.Showing && !phone.HintText.Contains(homeHint),
+            $"○ goes home (on {phone.Current}; the phone still up), and the home's hint has no ○");
+
+        // 2 Nov 2026 (THE HOME SCREEN): the pad on the home. Down from the bar is Close up (the pad kept its place on the bar); up from
+        // Close up is the bar's first tile, Reviews (nothing is lit on the home), right along it is Franchise, the gold ring exactly
+        // on each, and A opens Franchise: every app is a press away.
+        yield return PadPress(GamepadButton.DpadDown);
+        yield return Frames(2);
+        Check(Selected() == phone.CloseButton.gameObject, $"on the home, down from the bar is Close up (on {Name(Selected())})");
+        if (Selected() != phone.CloseButton.gameObject && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(phone.CloseButton.gameObject);
         yield return PadPress(GamepadButton.DpadUp);
         yield return Frames(2);
         yield return Settle();
         Button reviewsTile = phone.DockTile(RecapPhone.App.Reviews), franchiseTile = phone.DockTile(RecapPhone.App.Franchise);
         string ringOnTile = "";
         bool onReviews = reviewsTile != null && Selected() == reviewsTile.gameObject && RingOn(reviewsTile.gameObject, out ringOnTile);
-        Check(onReviews, $"up from Close up onto the dock, its first tile (on {Name(Selected())}), the ring exactly on it: {ringOnTile}");
+        Check(onReviews, $"up from Close up onto the bar, its first tile (on {Name(Selected())}), the ring exactly on it: {ringOnTile}");
         yield return PadPress(GamepadButton.DpadRight);
         yield return Frames(2);
         yield return Settle();
         string ringOnFranchise = "";
         bool onFranchise = franchiseTile != null && Selected() == franchiseTile.gameObject && RingOn(franchiseTile.gameObject, out ringOnFranchise);
-        Check(onFranchise, $"...right along the dock to Franchise (on {Name(Selected())}), the ring exactly on it: {ringOnFranchise}");
+        Check(onFranchise, $"...right along the bar to Franchise (on {Name(Selected())}), the ring exactly on it: {ringOnFranchise}");
         yield return Photo("11b-pad-on-the-dock");
         if (onFranchise)
         {
@@ -1292,13 +1418,17 @@ public sealed class RecapPhoneCheck : MonoBehaviour
                && even && fillRight && atEnd;
     }
 
-    // The home's dock (his D6): five tiles in order (Reviews, Franchise, Shop, Notes, the Café), every one on the phone, clear of
-    // Close up, clickable (nothing over it) and named under it; the evening's badges (Franchise's star the day a star lands, the
-    // Shop's "!" while cups or beans are low, Notes' count, nothing on Reviews, the Café's "!" for Day 1's first table only); and
-    // the dock the phone's own (outside the scrolling window: it never scrolls away).
-    bool DockRight(ReputationLedger rep, ShopInventory stock, int fresh, int day, out string what)
+    // The bar (his D6's dock; 7 Nov 2026, ONE BAR ON EVERY PAGE: on every page, where it was the home's alone, as DockRight). Its
+    // tiles in order (Reviews, Franchise, Shop, Notes, the Café), every one on the phone, over Close up and clear of it, clickable
+    // (nothing over it) and named under it in words of 22 px or more; the evening's badges (Franchise's star the day a star lands,
+    // the Shop's "!" while cups or beans are low, Notes' count, nothing on Reviews, the Café's "!" for Day 1's first table only); the
+    // bar the phone's own (outside the scrolling window: it never scrolls away). On the home nothing is lit and there is no back
+    // link; on an app its tile is lit (the plate under it, its name in another colour than the others') and "‹ Tonight" is in the
+    // status bar. And every tile and Close up stand where they stand on the home (the first call, on the home, keeps those places;
+    // within half a pixel), so nothing at the foot moves as the app changes. No tab bar anywhere. What it found goes in what.
+    bool BarRight(out string what)
     {
-        Looking("the dock");
+        Looking("the bar on " + phone.Current);
         // The Café's tile is there wherever there is a café to arrange (the café scene has its layout and Arrange: CafeInOnePress).
         bool cafeHere = CafeLayout.Instance != null && ArrangeMode.Instance != null;
         RecapPhone.App[] want = cafeHere
@@ -1307,27 +1437,292 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         List<RecapPhone.App> apps = phone.DockApps.ToList();
         var problems = new List<string>();
         if (!apps.SequenceEqual(want)) problems.Add("the tiles are " + string.Join(", ", apps));
+        bool home = phone.Current == RecapPhone.App.Tonight;
         Rect body = ScreenRect(phone.PhoneRect), close = ScreenRect((RectTransform)phone.CloseButton.transform);
-        string Want(RecapPhone.App app) => app == RecapPhone.App.Franchise ? (rep.EarnedStarToday ? "star" : "")
-            : app == RecapPhone.App.Shop ? (stock.CupsLow || stock.BeansLow ? "!" : "")
-            : app == RecapPhone.App.Notes ? (fresh <= 0 ? "" : fresh > 9 ? "9+" : fresh.ToString())
-            : app == RecapPhone.App.Cafe ? (day == 1 && phone.FirstTableBadge ? "!" : "") : "";
+        ReputationLedger rep = barRep;
+        ShopInventory stock = barStock;
+        string Want(RecapPhone.App app) => app == RecapPhone.App.Franchise ? (rep != null && rep.EarnedStarToday ? "star" : "")
+            : app == RecapPhone.App.Shop ? (stock != null && (stock.CupsLow || stock.BeansLow) ? "!" : "")
+            : app == RecapPhone.App.Notes ? (barFresh <= 0 ? "" : barFresh > 9 ? "9+" : barFresh.ToString())
+            : app == RecapPhone.App.Cafe ? (barDay == 1 && phone.FirstTableBadge ? "!" : "") : "";
+        Color litInk = Color.clear;
+        bool litSeen = false;
+        var otherInks = new List<Color>();
         foreach (RecapPhone.App app in apps)
         {
             Button tile = phone.DockTile(app);
             if (tile == null) { problems.Add(app + " has no tile"); continue; }
             Rect r = ScreenRect((RectTransform)tile.transform);
             if (r.xMin < body.xMin - .5f || r.xMax > body.xMax + .5f || r.yMin < body.yMin - .5f || r.yMax > body.yMax + .5f) problems.Add(app + " off the phone");
-            if (r.Overlaps(close)) problems.Add(app + " over Close up");
+            if (r.yMin < close.yMax - .5f) problems.Add(app + " not over Close up (it overlaps it or sits under it)");
             if (!Clickable(tile)) problems.Add($"{app} covered ({LastHit})");
-            if (!tile.GetComponentsInChildren<TMP_Text>(true).Any(x => x.text == phone.LabelOf(app))) problems.Add(app + " not named \"" + phone.LabelOf(app) + "\"");
+            TMP_Text name = phone.DockName(app);
+            if (name == null || name.text != phone.LabelOf(app)) problems.Add(app + " not named \"" + phone.LabelOf(app) + "\"");
+            else if (name.fontSize < 22f - .01f) problems.Add($"{app}'s name at {name.fontSize:0.#} px (under 22)");
             if (phone.DockBadge(app) != Want(app)) problems.Add($"{app}'s badge \"{phone.DockBadge(app)}\" (wants \"{Want(app)}\")");
+            bool lit = phone.DockLit(app);
+            if (lit != (app == phone.Current)) problems.Add(lit ? app + " lit (it isn't open)" : app + " NOT lit (it's open)");
+            if (name != null)
+            {
+                if (app == phone.Current) { litInk = name.color; litSeen = true; }
+                else otherInks.Add(name.color);
+            }
+            Rect was = default;
+            if (homeKnown && homeTiles.TryGetValue(app, out was) && !SamePlace(r, was)) problems.Add($"{app} moved from the home's place ({R(was)} to {R(r)})");
+            if (home && !homeKnown) homeTiles[app] = r;
         }
-        if (phone.Dock == null || phone.Dock.IsChildOf(phone.Viewport) || !phone.Dock.gameObject.activeInHierarchy) problems.Add("the dock isn't the phone's own, up");
-        what = string.Join(", ", apps.Select(a => phone.LabelOf(a) + (phone.DockBadge(a).Length > 0 ? $" [{phone.DockBadge(a)}]" : ""))) +
-               (problems.Count == 0 ? "; each on the phone, clickable and named, over Close up, never scrolled" : "; WRONG: " + string.Join("; ", problems));
+        // The plate: none on the home (it has no tile); on an app under the open app's tile.
+        RectTransform plate = phone.DockPlate;
+        if (home && plate != null) problems.Add("a tile lit on the home");
+        if (!home)
+        {
+            Button open = phone.DockTile(phone.Current);
+            if (plate == null || open == null) problems.Add("no plate under the open app's tile");
+            else if (Mathf.Abs(ScreenRect(plate).center.x - ScreenRect((RectTransform)open.transform).center.x) > 1f) problems.Add("the plate isn't under the open app's tile");
+            if (litSeen && otherInks.Any(c => SameColour(c, litInk))) problems.Add("the open app's name is the colour of the others'");
+        }
+        // The way home: "‹ Tonight" on an app, nothing on the home.
+        Button back = phone.BackLink;
+        if (home && back != null) problems.Add("a back link on the home");
+        if (!home && (back == null || PriceOn(back) != RecapPhone.BackWords)) problems.Add($"no \"{RecapPhone.BackWords}\" on the app");
+        if (phone.Dock == null || phone.Dock.IsChildOf(phone.Viewport) || !phone.Dock.gameObject.activeInHierarchy) problems.Add("the bar isn't the phone's own, up");
+        if (!NoTabBar()) problems.Add("a tab bar");
+        if (homeKnown && !SamePlace(close, homeClose)) problems.Add($"Close up moved from the home's place ({R(homeClose)} to {R(close)})");
+        bool recorded = home && !homeKnown;
+        if (recorded)
+        {
+            homeClose = close;
+            homeKnown = true;
+        }
+        what = string.Join(", ", apps.Select(a => phone.LabelOf(a) + (phone.DockBadge(a).Length > 0 ? $" [{phone.DockBadge(a)}]" : "") + (phone.DockLit(a) ? " (lit)" : ""))) +
+               (problems.Count > 0 ? "; WRONG: " + string.Join("; ", problems)
+                : (home ? "; nothing lit, no back link" : $"; its tile lit, \"{RecapPhone.BackWords}\" up top") +
+                  "; each on the phone over Close up, clickable and named, never scrolled" +
+                  (recorded ? " (the home's places kept, for every page)" : homeKnown ? "; every tile and Close up where they are on the home" : ""));
         return problems.Count == 0;
     }
+
+    // 7 Nov 2026: the grey tab bar ("Tabs": the apps' bottom until today) is nowhere on the phone.
+    bool NoTabBar() => phone != null && phone.Root != null && phone.Root.GetComponentsInChildren<Transform>(true).All(t => t.name != "Tabs");
+
+    // The bar's tile the pad is on now, or null when it is on none.
+    RecapPhone.App? OnTheBar()
+    {
+        GameObject selected = Selected();
+        foreach (RecapPhone.App app in phone.DockApps)
+        {
+            Button tile = phone.DockTile(app);
+            if (tile != null && tile.gameObject == selected) return app;
+        }
+        return null;
+    }
+
+    static bool SamePlace(Rect a, Rect b) => Mathf.Abs(a.xMin - b.xMin) <= .5f && Mathf.Abs(a.xMax - b.xMax) <= .5f
+                                              && Mathf.Abs(a.yMin - b.yMin) <= .5f && Mathf.Abs(a.yMax - b.yMax) <= .5f;
+    static bool SameColour(Color a, Color b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < .02f;
+    static string R(Rect r) => $"{r.xMin:0}-{r.xMax:0} x {r.yMin:0}-{r.yMax:0}";
+
+    // 7 Nov 2026: "‹ Tonight", where a phone keeps its back link, on an app: its words, clickable, and its press goes home (nothing
+    // lit there and no back link).
+    IEnumerator HomeByTheBackLink()
+    {
+        Button back = phone.BackLink;
+        string said = PriceOn(back);
+        Check(back != null && said == RecapPhone.BackWords && Clickable(back),
+            $"...\"{RecapPhone.BackWords}\" in the status bar's left (it says \"{said}\"; on top: {LastHit})");
+        if (back == null)
+        {
+            phone.Open(RecapPhone.App.Tonight);
+            yield return null;
+            yield break;
+        }
+        Click(back);
+        yield return null;
+        yield return Settle();
+        Check(phone.Current == RecapPhone.App.Tonight && phone.BackLink == null && phone.DockPlate == null && phone.DockApps.All(a => !phone.DockLit(a)),
+            "...and its press brings the home back: no back link there, nothing lit on the bar");
+    }
+
+    // 7 Nov 2026 (his N3: "○ goes home", and ○ leaves Arrange the café): A on the Café tile opens Arrange; ○ puts the card in hand
+    // down and ○ again leaves; the phone comes back up on the page Arrange was opened from, and that same ○ doesn't also take it
+    // home (RecapPhone takes no ○ in the frame it comes back up, nor the next).
+    IEnumerator ArrangeAndBackOnAPad()
+    {
+        RecapPhone.App from = phone.Current;
+        yield return PadPress(GamepadButton.South);
+        yield return Until(() => ArrangeMode.Active, 3f, "...A on it opens Arrange the café (the phone drops away)");
+        if (!ArrangeMode.Active) yield break;
+        yield return Seconds(ArrangeMode.EaseSeconds + .2f);
+        for (int press = 0; press < 3 && ArrangeMode.Active; press++)
+        {
+            yield return PadPress(GamepadButton.East);
+            yield return Frames(2);
+        }
+        yield return Until(() => !ArrangeMode.Active && RecapUI.Showing && phone.Root.activeInHierarchy, 3f,
+            "...○ leaves Arrange (a first ○ puts down the card in hand), the phone back up");
+        yield return Frames(3);
+        yield return Settle();
+        Check(phone.Current == from && RecapUI.Showing,
+            $"...on the {phone.LabelOf(from)}, where Arrange was opened from: the ○ that left Arrange didn't also go home (on {phone.LabelOf(phone.Current)})");
+    }
+
+    // 7 Nov 2026 (DETAILS AS PICTURES, 3.13). Reviews' dark card ("Today"): the weekday, the day's figure (the day's takings, the find's
+    // sale counted in) and "earned today", then four tiles side by side inside the card, each a picture ("Picture - <icon>"), a
+    // number and a word, as worked out here from the day: your work (the day's earned less the café's guests'), the guests, the finds
+    // on an evening a find sold (else the reviews), the reputation the reviews made. The money tiles add up to the figure, and every
+    // word on the card is 22 px or more. What it found goes in what.
+    bool MoneyCardRight(ReputationLedger rep, int day, out string what)
+    {
+        Looking("the money card");
+        DayClock clock = DayClock.Instance;
+        Transform card = phone.Viewport.GetComponentsInChildren<Transform>(false).FirstOrDefault(t => t.name == "Today");
+        if (card == null || clock == null || rep == null)
+        {
+            what = "no money card";
+            return false;
+        }
+        int finds = clock.DayOver ? ThriftShelf.SoldFor(clock.Day) : 0;
+        int figure = clock.Earned + finds, guests = Mathf.Max(0, clock.PatronIncome);
+        var want = new List<(string number, string word)>
+        {
+            ("$" + Mathf.Max(0, clock.Earned - guests), "work"),
+            ("$" + guests, "guests"),
+            finds > 0 ? ("$" + finds, "finds") : (rep.ReviewCount.ToString(), rep.ReviewCount == 1 ? "review" : "reviews"),
+            (ReputationRecap.Signed(rep.TodayChange), "reputation"),
+        };
+        var problems = new List<string>();
+        TMP_Text[] texts = card.GetComponentsInChildren<TMP_Text>(false);
+        TMP_Text shown = texts.FirstOrDefault(t => t.name == "The day's figure");
+        if (shown == null || shown.text != "$" + figure) problems.Add($"the figure reads \"{(shown != null ? shown.text : "none")}\" (wants ${figure})");
+        if (!texts.Any(t => t.name == "Earned today" && t.text == "earned today")) problems.Add("no \"earned today\"");
+        if (!texts.Any(t => t.text == Weekdays.Label(day))) problems.Add($"no \"{Weekdays.Label(day)}\"");
+        List<Transform> tiles = card.Cast<Transform>().Where(t => t.gameObject.activeSelf && t.name.StartsWith("Stat: ", StringComparison.Ordinal)).ToList();
+        if (tiles.Count != want.Count) problems.Add($"{tiles.Count} tiles (wants {want.Count})");
+        Rect box = ScreenRect((RectTransform)card);
+        int money = 0;
+        var said = new List<string>();
+        for (int i = 0; i < tiles.Count; i++)
+        {
+            Transform tile = tiles[i];
+            TMP_Text[] inside = tile.GetComponentsInChildren<TMP_Text>(false);
+            TMP_Text number = inside.FirstOrDefault(t => t.name == "Number"), word = inside.FirstOrDefault(t => t.name == "Word");
+            bool picture = tile.GetComponentsInChildren<Transform>(false).Any(t => t.name.StartsWith("Picture - ", StringComparison.Ordinal));
+            string n = number != null ? number.text : "?", w = word != null ? word.text : "?";
+            said.Add(n + " " + w);
+            if (!picture) problems.Add($"\"{w}\" has no picture");
+            if (i < want.Count && (n != want[i].number || w != want[i].word)) problems.Add($"tile {i + 1} says \"{n} {w}\" (wants \"{want[i].number} {want[i].word}\")");
+            if (n.StartsWith("$", StringComparison.Ordinal)
+                && int.TryParse(n.Substring(1), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int dollars))
+                money += dollars;
+            Rect r = ScreenRect((RectTransform)tile);
+            if (r.xMin < box.xMin - .5f || r.xMax > box.xMax + .5f || r.yMin < box.yMin - .5f || r.yMax > box.yMax + .5f) problems.Add($"\"{w}\" outside the card");
+            if (i > 0 && r.xMin < ScreenRect((RectTransform)tiles[i - 1]).xMax - .5f) problems.Add($"\"{w}\" over the tile before it");
+        }
+        if (money != figure) problems.Add($"the tiles' money is ${money}, the figure ${figure} (3.13: one number)");
+        TMP_Text small = texts.Where(t => !string.IsNullOrWhiteSpace(t.text)).OrderBy(t => t.fontSize).FirstOrDefault();
+        if (small != null && small.fontSize < 22f - .01f) problems.Add($"\"{small.text}\" at {small.fontSize:0.#} px (under 22)");
+        what = $"\"{(shown != null ? shown.text : "?")} earned today\" over {string.Join(" | ", said)}" +
+               (problems.Count == 0 ? $"; the money adds up to the figure (${figure}), every word 22 px or more" : "; WRONG: " + string.Join("; ", problems));
+        return problems.Count == 0;
+    }
+
+    // The money in a list of the card's tiles: every number that is dollars ("$225"), added up.
+    static int MoneyOf(List<(string picture, string number, string word)> tiles)
+    {
+        int sum = 0;
+        foreach (var tile in tiles)
+            if (tile.number.StartsWith("$", StringComparison.Ordinal)
+                && int.TryParse(tile.number.Substring(1), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int dollars))
+                sum += dollars;
+        return sum;
+    }
+
+    // 7 Nov 2026 (THE SHOP AS TILES). The Shop's page as a grid, worked out here from the game: For Tomorrow (the find when the shelf
+    // offers one or still holds today's, then the sleeve and the bag) and Upgrades (the catalogue's, in its order), each a tile
+    // ("Shop tile: <key>") with its picture ("Picture - <icon>"), its name, its line or (an upgrade's) its level dots, and its price
+    // as its button; three to a row, the same width, side by side and none over another, inside the phone's window; the page's words
+    // (the tiles', the headings', the till's chip) within RecapPhone.ShopWords, every one 22 px or more. What it found goes in what.
+    bool ShopTilesRight(ShopInventory stock, ShopEconomy till, UpgradeManager upgrades, out string what)
+    {
+        Looking("the Shop's tiles");
+        var want = new List<string>();
+        ThriftShelf shelf = ThriftShelf.Instance;
+        if (shelf != null && (shelf.TomorrowsOffer(out _) || shelf.Find != null)) want.Add("thrift");
+        want.Add(RecapPhone.PackKey(ShopInventory.Pack.Cups));
+        want.Add(RecapPhone.PackKey(ShopInventory.Pack.Beans));
+        foreach (UpgradeDefinition d in upgrades.Catalogue) if (d != null) want.Add("upgrade:" + d.name);
+        var problems = new List<string>();
+        List<string> keys = phone.ShopTileKeys.ToList();
+        if (!keys.SequenceEqual(want)) problems.Add("the tiles are " + string.Join(", ", keys) + " (wants " + string.Join(", ", want) + ")");
+        var rects = new List<Rect>();
+        foreach (string key in keys)
+        {
+            Transform tile = ShopTile(key);
+            if (tile == null) { problems.Add(key + " not drawn"); continue; }
+            if (!tile.GetComponentsInChildren<Transform>(false).Any(t => t.name.StartsWith("Picture - ", StringComparison.Ordinal))) problems.Add(key + " has no picture");
+            if (TileWords(key, "Name").Length == 0) problems.Add(key + " has no name");
+            bool upgrade = key.StartsWith("upgrade:", StringComparison.Ordinal);
+            if (upgrade ? DotsOn(key, "Level bought") + DotsOn(key, "Level to come") == 0 : TileWords(key, "Line").Length == 0)
+                problems.Add(key + (upgrade ? " has no level dots" : " has no line"));
+            Button price = phone.ContentButton(key);
+            if (price == null || !price.transform.IsChildOf(tile) || PriceOn(price).Length == 0) problems.Add(key + "'s price isn't its button");
+            rects.Add(ScreenRect((RectTransform)tile));
+        }
+        // Three to a row: the tiles by their tops, row by row, left to right.
+        List<List<Rect>> rows = rects.GroupBy(r => Mathf.Round(r.yMax)).OrderByDescending(g => g.Key).Select(g => g.OrderBy(r => r.xMin).ToList()).ToList();
+        foreach (List<Rect> row in rows)
+        {
+            if (row.Count > 3) problems.Add($"a row of {row.Count}");
+            for (int i = 1; i < row.Count; i++) if (row[i].xMin < row[i - 1].xMax - .5f) problems.Add("two tiles over each other");
+        }
+        if (rects.Count > 0 && rects.Any(r => Mathf.Abs(r.width - rects[0].width) > .5f)) problems.Add("the tiles aren't all one width");
+        Rect window = ScreenRect(phone.Viewport);
+        if (rects.Any(r => r.xMin < window.xMin - .5f || r.xMax > window.xMax + .5f)) problems.Add("a tile outside the phone's width");
+        TMP_Text[] texts = phone.Viewport.GetComponentsInChildren<TMP_Text>(false).Where(t => !string.IsNullOrWhiteSpace(t.text)).ToArray();
+        int words = texts.Sum(t => WordBudget.Words(t.text));
+        if (words > RecapPhone.ShopWords) problems.Add($"{words} words (the most is {RecapPhone.ShopWords})");
+        TMP_Text small = texts.OrderBy(t => t.fontSize).FirstOrDefault();
+        if (small != null && small.fontSize < 22f - .01f) problems.Add($"\"{small.text}\" at {small.fontSize:0.#} px (under 22)");
+        what = $"{keys.Count} tiles in {rows.Count} rows ({string.Join(" / ", rows.Select(r => r.Count))}), " +
+               string.Join(", ", keys.Select(k => $"{TileWords(k, "Name")} {PriceOn(phone.ContentButton(k))}")) +
+               $"; {words} words on the page (at most {RecapPhone.ShopWords}; the rows had about 150)" +
+               (problems.Count == 0 ? ", every one 22 px or more" : "; WRONG: " + string.Join("; ", problems));
+        return problems.Count == 0;
+    }
+
+    // A Shop tile by its price's key, as drawn; the words named part on it ("Name", "Line"); whether it wears a badge; how many of
+    // its level dots are of this kind ("Level bought", "Level to come").
+    Transform ShopTile(string key) => phone.Viewport.GetComponentsInChildren<Transform>(false).FirstOrDefault(t => t.name == "Shop tile: " + key);
+
+    string TileWords(string key, string part)
+    {
+        Transform tile = ShopTile(key);
+        TMP_Text words = tile != null ? tile.GetComponentsInChildren<TMP_Text>(false).FirstOrDefault(t => t.name == part) : null;
+        return words != null ? words.text : "";
+    }
+
+    bool TileBadged(string key)
+    {
+        Transform tile = ShopTile(key);
+        return tile != null && tile.Cast<Transform>().Any(t => t.gameObject.activeSelf && t.name == "Badge");
+    }
+
+    int DotsOn(string key, string kind)
+    {
+        Transform tile = ShopTile(key);
+        return tile != null ? tile.GetComponentsInChildren<Transform>(false).Count(t => t.name == kind) : 0;
+    }
+
+    // The Shop's till as a chip by its title (7 Nov 2026: "Till", RecapPhone.AppHeader's chip): its words, "" for none.
+    string TillChip()
+    {
+        Transform chip = phone.Viewport.GetComponentsInChildren<Transform>(false).FirstOrDefault(t => t.name == "Till");
+        TMP_Text words = chip != null ? chip.GetComponentInChildren<TMP_Text>(false) : null;
+        return words != null ? words.text : "";
+    }
+
+    // A fact learned today, as Notes marks it after its line (7 Nov 2026: "New" in title case; it was "NEW").
+    static readonly string NewMark = ">" + RecapPhone.NewWord + "<";
 
     // The Franchise picture (his D11): Ace's café on the left, the second one on the right (greyed until five stars: "Second café (to
     // come)"), the five stars between them, the earned ones gold.
@@ -1360,29 +1755,36 @@ public sealed class RecapPhoneCheck : MonoBehaviour
     }
 
     // The Café tile opens Arrange the café in one press (N048: "...that I could be able to upgrade or increase whatever I want with
-    // furniture"); the phone drops away for it, and leaving Arrange brings it back up (on the Shop, as from the Shop's own button).
-    // Then the home again.
-    IEnumerator CafeInOnePress()
+    // furniture"); the phone drops away for it, and leaving Arrange brings it back up. 7 Nov 2026 (ONE BAR ON EVERY PAGE): the tile is
+    // on every page's bar, so it is pressed from the home and from the Shop, and the phone comes back on the page it was pressed from
+    // (RecapUI.ReturnFromArrange; it always came back on the Shop, where YOUR CAFÉ's button was). Then the home again.
+    IEnumerator CafeInOnePress(RecapPhone.App from)
     {
         ArrangeMode arrange = ArrangeMode.Instance;
-        Button cafe = phone.DockTile(RecapPhone.App.Cafe);
         if (arrange == null || CafeLayout.Instance == null)
         {
-            Check(cafe == null, "no café to arrange in this scene, and no Café tile");
+            Check(phone.DockTile(RecapPhone.App.Cafe) == null, "no café to arrange in this scene, and no Café tile");
             yield break;
         }
+        if (phone.Current != from)
+        {
+            phone.Open(from);
+            yield return null;
+        }
         yield return Settle();
-        Check(cafe != null && Clickable(cafe), $"the Café tile can be clicked (on top: {LastHit})");
+        Button cafe = phone.DockTile(RecapPhone.App.Cafe);
+        string where = from == RecapPhone.App.Tonight ? "the home" : "the " + phone.LabelOf(from);
+        Check(cafe != null && Clickable(cafe), $"on {where}, the Café tile can be clicked (on top: {LastHit})");
         if (cafe == null) yield break;
         Click(cafe);
         yield return Until(() => ArrangeMode.Active, 3f, "...one press opens Arrange the café (the phone drops away)");
         if (!ArrangeMode.Active) yield break;
         yield return Seconds(ArrangeMode.EaseSeconds + .2f);
         arrange.Close();
-        yield return Until(() => !ArrangeMode.Active && RecapUI.Showing && phone.Root.activeInHierarchy && phone.Current == RecapPhone.App.Shop, 3f,
-            "...and leaving Arrange brings the phone back up, on the Shop");
+        yield return Until(() => !ArrangeMode.Active && RecapUI.Showing && phone.Root.activeInHierarchy && phone.Current == from, 3f,
+            $"...and leaving Arrange brings the phone back up, on {where}, where the tile was pressed");
         yield return Settle();
-        yield return PressKey(Key.Digit1, RecapPhone.App.Tonight, "...and 1 brings the home back");
+        if (from != RecapPhone.App.Tonight) yield return PressKey(Key.Digit1, RecapPhone.App.Tonight, "...and 1 brings the home back");
     }
 
     // The order the plan groups a person's facts in (where, when, what they own, what they said; then who they are to someone, Ace's
@@ -1425,7 +1827,7 @@ public sealed class RecapPhoneCheck : MonoBehaviour
 
     // The Notes page (his N155: "this is just word vomit... I'm not reading all this as a player"; his D6: "Notes grouped and folded,
     // three facts shown"): one person opened, as RecapPhone.NotesOf orders them. Nothing lapsed and a twin once (the callers check
-    // which); by kind, newest first; three shown and today's wherever they fall, each with its kind's chip and today's marked NEW;
+    // which); by kind, newest first; three shown and today's wherever they fall, each with its kind's chip and today's marked "New";
     // "N more" its own button, which shows the rest in their places; a second tap of the card closes it. Photographed both ways.
     IEnumerator NotesPage(NotebookPerson person, Notebook book, int day, string photo, string whose)
     {
@@ -1455,7 +1857,9 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         Check(chips == shown.Count && shown.All(l => card != null && card.GetComponentsInChildren<Transform>(false).Any(x => x.name == "Kind - " + NoteIcons.ForFact(l.fact))),
             $"...each with its kind's chip, the night page's mark ({chips} for {shown.Count})");
         if (lines.Any(l => l.fact.sure == Notebook.Sureness.Hunch && !l.folded)) Check(open.Contains("(hunch)"), "...a guess says so (\"hunch\")");
-        Check(Count(open, ">NEW<") == fresh && lines.Where(l => l.fresh).All(l => !l.folded), $"...today's are marked NEW and never folded ({Count(open, ">NEW<")} of {fresh})");
+        // 7 Nov 2026: "New" in title case (it was "NEW"), at 22 px (92% of the line's 24: the round's floor).
+        Check(Count(open, NewMark) == fresh && Count(open, ">NEW<") == 0 && lines.Where(l => l.fresh).All(l => !l.folded),
+            $"...today's are marked \"{RecapPhone.NewWord}\" and never folded ({Count(open, NewMark)} of {fresh})");
         Check(Fits(), "every line fits the phone's width");
         yield return Photo(photo);
         if (folded.Count > 0)
@@ -1474,7 +1878,7 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         }
         Click(phone.ContentButton("person:" + person.who));
         yield return null;
-        Check(phone.OpenPerson == "" && Count(phone.ContentText(), ">NEW<") == 0, "…and a second tap closes them");
+        Check(phone.OpenPerson == "" && Count(phone.ContentText(), NewMark) == 0, "…and a second tap closes them");
     }
 
     // His Day 3 Grace page (1 Nov, F2203-F2212), made up for the Notes page: what the game wrote him, on the days he learned it

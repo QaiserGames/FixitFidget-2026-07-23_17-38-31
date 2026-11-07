@@ -36,6 +36,13 @@ using Object = UnityEngine.Object;
 // other: the bistro pair sits 1.18 m apart). Before Seats 1, and after its Undo,
 // everything is checked as it was.
 // Reports: <project>/Logs/NpcLife/.
+//
+// ROUND 5 (7 Nov 2026; the 1 Nov plan, Theme 12; his N030 "He should look at me", N125 "Why is their hands going through the
+// table?"). Section 8: a drink-only walk-in seated at a table is served through the game's own ServeDrink (a cup of what they
+// asked for in a stand-in pair of hands, as CustomerDeliveryHandsChecks serves): they look round at Ace (the chest too when Ace
+// is past the head's reach), stay on at the table as a guest with the drink, sip it, and get up 20-40 s after the hand-over.
+// Throughout sections 5-8: every sip in the café is measured (the cup's rim at the mouth), and every body getting up from a
+// chair at a table is watched for a wrist inside the table top. Photos (the served look, a sip): Logs/NpcLife/<run>-photos/.
 public static class NpcLifeChecks
 {
     private const string SetupMenu = "Fixit Fidget/Checks/Café life setup";
@@ -222,6 +229,7 @@ public static class NpcLifeChecks
         checks = failures = 0;
         temporary.Clear();
         routine.Clear();
+        ResetRound5();
         routine.Push(Sequence());
         EditorApplication.update += Step;
         Debug.Log("[Café life check] Watching the café...");
@@ -389,11 +397,16 @@ public static class NpcLifeChecks
                           + NpcAttentionDirector.CountOf(NpcSocial.Beat.Gesture) + NpcAttentionDirector.CountOf(NpcSocial.Beat.LookCounter);
         // A chat between the two reading-sofa sitters (same table by distance), forced.
         NpcSocial a = null, b = null;
+        // 7 Nov 2026 (run 3 on his Mac; the guests chat more on their own since Round 5's people): a pair with neither in a chat
+        // first; failing that, any pair, waiting for their chats to end before forcing one.
         foreach (NpcSocial x in seatedSocial) foreach (NpcSocial y in seatedSocial)
             if (x != y && x.Seating != null && y.Seating != null && x.Seating.Seat != null && y.Seating.Seat != null
-                && Vector3.Distance(x.Seating.Seat.SeatPose.position, y.Seating.Seat.SeatPose.position) < 1.2f) { a = x; b = y; }
+                && Vector3.Distance(x.Seating.Seat.SeatPose.position, y.Seating.Seat.SeatPose.position) < 1.2f
+                && (a == null || (!x.InChat && !y.InChat && (a.InChat || b.InChat)))) { a = x; b = y; }
         if (a != null && b != null)
         {
+            float freeBy = Time.time + 14f;
+            while ((a.InChat || b.InChat) && !(a.InChat && b.InChat && a.Chat != null && a.Chat == b.Chat) && Time.time < freeBy) yield return null;
             bool started = NpcAttentionDirector.ForceChat(a, b);
             yield return Wait(2.2f);
             NpcLookAt la = a.LookAt, lb = b.LookAt;
@@ -474,8 +487,315 @@ public static class NpcLifeChecks
         while (Time.time < exitsUntil) { WatchSteps(); yield return null; }
         FinishExits(true);
         ReportExits();
+
+        // ---------- 8. the drink before they go, the served look, the sip (Round 5) ----------
+        yield return DrinkBeforeTheyGo(lab);
+        ReportSips();
+        ReportHands();
         lab.CustomersLeaveNow();
         foreach (Component h in holders) WaitingArea.Instance.Release(h);
+    }
+
+    // ---------- 8. the drink before they go, the served look, the sip, the hands (Round 5, 7 Nov 2026) ----------
+    // See the class notes. Three patrons come in first (cups on their tables, sips to measure, a stand-up at the end); then a
+    // drink-only walk-in (others are turned away at the counter, up to six) is heard, waits at a table, and is served there.
+
+    private const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+    private static string photoFolder;
+
+    private static void ResetRound5()
+    {
+        photoFolder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "NpcLife",
+            "life-check-" + DateTime.Now.ToString("yyyy-MM-dd_HHmmss", CultureInfo.InvariantCulture) + "-photos"));
+        handFrames.Clear();
+        handNotes.Clear();
+        sipBest.Clear();
+        sipResults.Clear();
+        sipsUnmeasured = 0;
+        sipsAtStart = NpcCup.SipsTaken;
+    }
+
+    private static IEnumerator DrinkBeforeTheyGo(CafeLabDirector lab)
+    {
+        bool pilot = lab.Autopilot;
+        lab.Autopilot = false;   // the lab serves this one itself
+        try
+        {
+            // The room cleared and the tables free (the walk-outs watched for their hands).
+            lab.CustomersLeaveNow();
+            lab.PatronsLeaveNow();
+            float until = Time.time + 30f;
+            while (Time.time < until && Object.FindObjectsByType<NpcSeating>(FindObjectsInactive.Exclude).Any(x => x.IsSeated)) { WatchSteps(); yield return null; }
+            lab.SendPatronsNow(3);
+
+            // Three walk-ins at a time (the counter's three places), heard as they reach it: the first who came only for a drink
+            // is taken, the rest turned away (on Day 5 three in four bring a repair). Up to five threes.
+            CustomerBrain guest = null;
+            int heard = 0;
+            for (int round = 0; round < 5 && guest == null; round++)
+            {
+                var before = new HashSet<CustomerBrain>(Object.FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude));
+                if (lab.SendCustomersNow(3) == 0) { yield return Wait(3f); continue; }
+                yield return null;
+                yield return null;
+                var fresh = Object.FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude).Where(x => !before.Contains(x)).ToList();
+                var done = new HashSet<CustomerBrain>();
+                float by = Time.time + 45f;
+                while (Time.time < by && fresh.Any(x => x != null && !x.IsLeaving && !done.Contains(x)))
+                {
+                    foreach (CustomerBrain c in fresh)
+                    {
+                        if (c == null || done.Contains(c) || !c.CanHearIntake) continue;
+                        done.Add(c);
+                        c.HearIntake();
+                        heard++;
+                        if (guest == null && c.Record != null && c.Record.kind == JobKind.Drink && c.CanAcceptJob)
+                        {
+                            c.AcceptJob();
+                            guest = c;
+                            continue;
+                        }
+                        c.RefuseJob();
+                        Note($"{c.CustomerName} came for {(c.Record != null ? c.Record.kind.ToString().ToLowerInvariant() : "nothing")}{(guest != null ? " (a drink taken already)" : "")}: turned away.");
+                    }
+                    WatchSteps();
+                    yield return null;
+                }
+                if (guest == null) yield return Wait(2f);
+            }
+            if (guest == null) { Check(false, $"A walk-in who came only for a drink was found to serve at a table ({heard} heard)"); yield break; }
+            string who = guest.CustomerName;
+            GameObject body = guest.gameObject;
+            NpcSeating seating = guest.GetComponent<NpcSeating>();
+            float seatBy = Time.time + 45f;
+            while (guest != null && Time.time < seatBy && !(seating != null && seating.Current == NpcSeating.Phase.Seated && seating.Seat != null))
+            {
+                KeepPatient(guest);
+                WatchSteps();
+                yield return null;
+            }
+            bool seated = guest != null && seating != null && seating.Current == NpcSeating.Phase.Seated && seating.Seat != null;
+            Check(seated, $"{who} sat down at a table to wait for the drink ({(seated ? seating.Seat.name : "not seated within 45 s")})");
+            if (!seated) yield break;
+            float settle = Time.time + 1.5f;
+            while (Time.time < settle) { KeepPatient(guest); WatchSteps(); yield return null; }
+
+            // Ace beside them (to their right, a step back from the table), facing them, as a player hands a cup over.
+            Vector3 forward = Flat(guest.transform.forward).normalized;
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            Vector3 at = guest.transform.position + right * 1.0f - forward * .25f;
+            at.y = seating.Seat.StandPoint.position.y;
+            lab.MoveAce(at, Quaternion.LookRotation(Flat(guest.transform.position - at)).eulerAngles.y);
+            yield return null;
+            Transform ace = Object.FindAnyObjectByType<PlayerMovement>() is PlayerMovement pm ? pm.transform : null;
+
+            // The hand-over, through the game's own ServeDrink: a cup of what they asked for, in a stand-in pair of hands.
+            var host = new GameObject("Café life check - the drink's hands");
+            host.SetActive(false);
+            temporary.Add(host);
+            var hands = new GameObject("Hands");
+            hands.transform.SetParent(host.transform, false);
+            var carry = hands.AddComponent<PlayerCarry>();
+            carry.SetCapacity(2);
+            var cupObject = new GameObject("Their drink");
+            cupObject.transform.SetParent(host.transform, false);
+            var drink = cupObject.AddComponent<DrinkJob>();
+            drink.SetDrink(guest.WantedDrink, true);
+            bool inHand = carry.TryPickUp(drink);
+            int stayedBefore = CustomerBrain.StayedForDrinks;
+            string said = guest.ServeDrink(carry);
+            float servedAt = Time.time;
+            bool lingering = guest.IsLingering;
+            Check(inHand && lingering, $"{who} was served at the table and stays on with the drink ({(lingering ? "the thanks, then sitting on" : "not lingering: they left at once")}" +
+                                      $"{(string.IsNullOrEmpty(said) ? "" : ": \"" + said + "\"")})");
+
+            // The served look: within 1.6 s, the look is on Ace and turns most of the way round (the chest too past the head's reach).
+            NpcLookAt look = body.GetComponentInChildren<NpcLookAt>();
+            float error = 999f, turned = 0f, chest = 0f, bearing = 0f;
+            bool photographed = false;
+            float lookUntil = Time.time + 1.6f;
+            while (Time.time < lookUntil && body != null)
+            {
+                if (look != null && ace != null)
+                {
+                    bearing = Bearing(body.transform, ace.position);
+                    if (look.Looking) error = Mathf.Min(error, Mathf.Abs(Mathf.DeltaAngle(look.TargetYaw, bearing)));
+                    turned = Mathf.Max(turned, (look.AppliedYaw + look.ChestYaw) * Mathf.Sign(bearing));
+                    chest = Mathf.Max(chest, look.ChestYaw * Mathf.Sign(bearing));
+                }
+                if (!photographed && Time.time - servedAt > .9f && ace != null)
+                {
+                    photographed = true;
+                    Photo("8-served-look", ace.position + Vector3.up * 1.75f - Flat(body.transform.position - ace.position).normalized * .6f,
+                          body.transform.position + Vector3.up * 1.3f, 50f);
+                }
+                WatchSteps();
+                yield return null;
+            }
+            float reachable = Mathf.Min(Mathf.Abs(bearing), 72f + 40f);
+            Check(look != null && error <= 15f && turned >= reachable * .6f,
+                  $"{who} looks round at Ace when served (the look {(error < 999f ? $"{error:0}°" : "never")} off Ace; turned {turned:0}° of {bearing:0}°, the chest {chest:0}°)");
+            if (Mathf.Abs(bearing) > 77f) Check(chest >= 5f, $"Ace past the head's reach ({bearing:0}°): the chest turns too ({chest:0}°)");
+
+            // A guest at the table now (a PatronBrain that stayed for the drink), the customer's brain gone.
+            PatronBrain asGuest = null;
+            float convertBy = servedAt + 6f;
+            while (Time.time < convertBy && body != null && (asGuest = body.GetComponent<PatronBrain>()) == null) { WatchSteps(); yield return null; }
+            yield return null;
+            bool converted = body != null && asGuest != null && asGuest.StayedForDrink && body.GetComponent<CustomerBrain>() == null;
+            Check(converted, $"{who} sits on as a guest at the table after the thanks ({(converted ? $"{Time.time - servedAt:0.0} s after the hand-over" : "not converted")}; " +
+                             $"{CustomerBrain.StayedForDrinks - stayedBefore} stayed on for a drink)");
+
+            // Sitting on: they sip; they get up 20-40 s after the hand-over (the thanks are inside that), and go.
+            NpcCup theirCup = body != null ? NpcCup.Of(body) : null;
+            int sipsBefore = theirCup != null ? theirCup.Sips : 0;
+            float upAt = -1f;
+            bool sipPhoto = false;
+            float leaveBy = servedAt + 50f;
+            while (Time.time < leaveBy && body != null)
+            {
+                NpcSeating s = body.GetComponent<NpcSeating>();
+                if (theirCup != null && theirCup.Sipping && theirCup.RimFromMouth >= 0f && !sipPhoto)
+                {
+                    sipPhoto = true;
+                    Vector3 face = Flat(body.transform.forward).normalized;
+                    Photo("8-a-sip", theirCup.MouthPoint + face * 1.3f + Vector3.up * .15f + Vector3.Cross(Vector3.up, face) * .5f, theirCup.MouthPoint - Vector3.up * .15f, 45f);
+                }
+                if (upAt < 0f && s != null && s.Current != NpcSeating.Phase.Seated && s.Current != NpcSeating.Phase.SittingDown) upAt = Time.time;
+                if (upAt >= 0f && Time.time > upAt + 3f) break;
+                WatchSteps();
+                yield return null;
+            }
+            float stayed = upAt >= 0f ? upAt - servedAt : -1f;
+            int sips = theirCup != null ? theirCup.Sips - sipsBefore : 0;
+            Check(stayed >= 19f && stayed <= 42f, $"{who} sat on with the drink and got up {(stayed >= 0f ? $"{stayed:0.0} s" : "not within 50 s")} after the hand-over (20-40 s)");
+            Check(sips >= 1, $"{who} sipped the drink while sitting on ({sips} sip(s))");
+
+            // The patrons go too: their stand-ups watched for the hands.
+            lab.PatronsLeaveNow();
+            float exits = Time.time + 12f;
+            while (Time.time < exits) { WatchSteps(); yield return null; }
+        }
+        finally { lab.Autopilot = pilot; }
+    }
+
+    // Patience topped up while the lab stages the hand-over (it isn't this check's subject).
+    private static void KeepPatient(CustomerBrain c)
+    {
+        if (c == null) return;
+        var max = typeof(CustomerBrain).GetField("serviceMax", Hidden);
+        var left = typeof(CustomerBrain).GetField("patienceLeft", Hidden);
+        if (max != null && left != null) left.SetValue(c, max.GetValue(c));
+    }
+
+    // ---------- the sips: every one in the café, its rim at the mouth ----------
+    private static readonly Dictionary<NpcCup, float> sipBest = new();
+    private static readonly List<float> sipResults = new();
+    private static int sipsAtStart, sipsUnmeasured;
+
+    private static void WatchSips()
+    {
+        foreach (NpcCup cup in Object.FindObjectsByType<NpcCup>(FindObjectsInactive.Exclude))
+        {
+            if (cup == null) continue;
+            if (cup.Sipping)
+            {
+                if (cup.RimFromMouth >= 0f) sipBest[cup] = Mathf.Min(sipBest.TryGetValue(cup, out float b) ? b : 99f, cup.RimFromMouth);
+                else if (!sipBest.ContainsKey(cup)) sipBest[cup] = 99f;
+            }
+            else if (sipBest.TryGetValue(cup, out float best))
+            {
+                // 7 Nov 2026 (run 3 on his Mac: "within 9900 cm at worst"): a sip that ended before the cup was ever at the mouth (a
+                // guest getting up mid-reach, since Round 5's stays) measured nothing; it is counted apart, not as a 99 m miss.
+                if (best < 99f) sipResults.Add(best); else sipsUnmeasured++;
+                sipBest.Remove(cup);
+            }
+        }
+    }
+
+    private static void ReportSips()
+    {
+        int sips = NpcCup.SipsTaken - sipsAtStart;
+        Check(sips >= 3, $"Seated guests sip their drinks ({sips} sips while the check ran; the hand to the cup, the cup to the mouth and back)");
+        if (sipResults.Count == 0) { Check(false, "A sip was watched at the mouth"); return; }
+        float worst = sipResults.Max(), best = sipResults.Min();
+        Check(worst <= .08f, $"Every sip brings the cup's rim to the mouth (within {worst * 100f:0} cm at worst, {best * 100f:0} cm at best, over {sipResults.Count} sips" +
+                             (sipsUnmeasured > 0 ? $"; {sipsUnmeasured} cut short before the mouth, not judged" : "") + ")");
+    }
+
+    // ---------- the hands while they get up from a table ----------
+    // A wrist inside a table top (within its edge, under its surface by up to 10 cm: deeper is a lap under the table) while the
+    // body is getting up. City bodies are held off the top (PolygonNpcVisual) as well as slid clear (NpcSeating); CC0 bodies are
+    // only slid clear: both are counted, separately.
+    private static readonly Dictionary<NpcSeating, (int frames, int inside, float depth, bool city)> handFrames = new();
+    private static readonly List<string> handNotes = new();
+
+    private static void WatchHands()
+    {
+        foreach (NpcSeating s in Object.FindObjectsByType<NpcSeating>(FindObjectsInactive.Exclude))
+        {
+            if (s == null || s.Current != NpcSeating.Phase.StandingUp || !s.HasTableTop) continue;
+            PolygonNpcVisual visual = s.GetComponent<PolygonNpcVisual>();
+            bool city = visual != null && visual.VisualInstance != null;
+            Bounds top = s.TableOutline;
+            float surface = s.TableSurface;
+            handFrames.TryGetValue(s, out var w);
+            w.frames++;
+            w.city = city;
+            for (int side = 0; side < 2; side++)
+            {
+                Transform wrist = city ? visual.CityHand(side == 0) : RigWrist(s.transform, side == 0);
+                if (wrist == null) continue;
+                Vector3 p = wrist.position;
+                if (p.x < top.min.x + .02f || p.x > top.max.x - .02f || p.z < top.min.z + .02f || p.z > top.max.z - .02f) continue;
+                float depth = surface - p.y;
+                if (depth <= .005f || depth > .10f) continue;
+                w.inside++;
+                if (depth > w.depth && handNotes.Count < 8) handNotes.Add($"{s.name.Replace("(Clone)", "")} at t={Time.time:0.0}: a wrist {depth * 100f:0} cm into {(s.Seat != null ? s.Seat.name : "the table")}'s top");
+                w.depth = Mathf.Max(w.depth, depth);
+            }
+            handFrames[s] = w;
+        }
+    }
+
+    private static Transform RigWrist(Transform root, bool left)
+    {
+        string name = left ? "Wrist.L" : "Wrist.R";
+        foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+        {
+            if (t.name != name) continue;
+            bool underLook = false;
+            for (Transform p = t.parent; p != null && p != root; p = p.parent)
+                if (p.name.StartsWith("City look", StringComparison.Ordinal)) { underLook = true; break; }
+            if (!underLook) return t;
+        }
+        return null;
+    }
+
+    private static void ReportHands()
+    {
+        var watched = handFrames.Values.Where(v => v.frames > 0).ToList();
+        var cities = watched.Where(v => v.city).ToList();
+        var own = watched.Where(v => !v.city).ToList();
+        Check(watched.Count >= 3, $"People getting up from a table were watched for their hands ({watched.Count}: {cities.Count} city bodies, {own.Count} CC0)");
+        float cityWorst = cities.Count > 0 ? cities.Max(v => v.depth) : 0f;
+        int cityFrames = cities.Sum(v => v.inside);
+        Check(cityFrames == 0, $"Getting up, no hand goes through the table top ({cityFrames} frame(s) with a wrist inside a top, " +
+                               $"deepest {cityWorst * 100f:0} cm; {PolygonNpcVisual.HandsKeptOffTables} frame-hands held on the top)"
+                               + (handNotes.Count > 0 ? " - " + string.Join("; ", handNotes.Take(4)) : ""));
+        if (own.Count > 0)
+            Note($"CC0 bodies getting up (the stand-up's slide only, no hand guard): {own.Sum(v => v.inside)} frame(s) with a wrist inside a top, deepest {own.Max(v => v.depth) * 100f:0} cm.");
+    }
+
+    private static void Photo(string name, Vector3 eye, Vector3 target, float fov)
+    {
+        try
+        {
+            Directory.CreateDirectory(photoFolder);
+            CafeSecondPassSteps.Capture(Path.Combine(photoFolder, name + ".png"), eye, target, fov, false);
+            Note($"photo: {name}");
+        }
+        catch (Exception e) { Note($"photo {name} failed: {e.Message}"); }
     }
 
     // ---------- walking into and out of the seats (pass 2b) ----------
@@ -494,6 +814,8 @@ public static class NpcLifeChecks
     private static void WatchSteps()
     {
         float dt = Time.deltaTime;
+        WatchHands();
+        WatchSips();
         WatchFlicker(dt);
         FinishExits(false);
         foreach (NpcSeating s in Object.FindObjectsByType<NpcSeating>(FindObjectsInactive.Exclude))

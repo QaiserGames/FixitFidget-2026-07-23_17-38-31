@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 
@@ -28,7 +29,7 @@ using UnityEngine.InputSystem.LowLevel;
 //   7. set down on the bench; 8. worked on: the card over the bottom prompt near the work, no pins, no job number, the
 //      mouse's tools line; stepped back;
 //   9. Grace frustrated (her patience set low): the impatience card once, with her pin; reassured, it goes;
-//  10. the Officer, if he comes in within the check's time: his talk card ("DAY 1 · THE OFFICER"), his coffee's first
+//  10. the Officer, if he comes in within the check's time: his talk card ("Day 1 · The Officer"), his coffee's first
 //      steps (the drinks machine on the back bar, "Drinks" pinned over it, the cup stack in its close-up).
 // Playtest 4 run 2 (11 Oct): right after the pickup at the till, E won't give the camera straight back unfixed; a walk-in
 // sent in at the door as the Officer sets off reaches the counter first, and the card names whoever E talks to (that
@@ -50,6 +51,20 @@ using UnityEngine.InputSystem.LowLevel;
 // while carrying (the mat's mark in the world and the ring over it; Grace while her fixed camera would be in hand is the
 // Stations lab's); the pins still; and from above the sweat drop, the burst and the tick over Grace at Juice's overhead size
 // (80 px) for its overhead life (2.4 s), photographed close.
+// 6 NOV 2026 (his pick N4 a: "Rings on things, discs on the floor at places, and the bench opens itself"; M07: "just highlight on
+// the floor where the player should have to go so that when the player is there, they just know automatically, hey, you're at
+// the right location"). The check now also holds the FLOOR DISC (GuideMark): off the staff's side, "Go behind the counter." puts
+// it at the till's stand with no ring (02c); her camera on the tray puts it on the staff's side across from her tray (05e);
+// carried, at the bench's stand, with the ring on the mat, the two landing on one sound (06c); at the bench it brightens and
+// goes; set down, the bench opens itself (Builder B's lines in step 7, as he wrote them: the Day 1 card stands aside, ○ steps
+// back, then "E Work on the camera") and in no frame of that close-up, the landing frame included, does the guide's disc or
+// ring show, and the mark hears it open (ItemInspector.CloseUpOpened: so this lab needs B's branch merged); the
+// Officer's coffee puts it at the machine's stand (11c), gone when Ace is there and in the machine's close-up; and, by the lab's
+// hand, every place's disc (the back shelf and the thrift shelf too) sits on walkable floor (13-...). Each from above and in
+// first person (the view turned onto it), on its spot, at screen size, and in the photo's pixels (its amber rim at four points);
+// all through, the disc is only ever at the place the line names and never over a close-up. And (Builder D's N1 a: the selection
+// starts where Ace looks now) with a cup in hand in the machine's close-up the line names the goal, "Pour Coffee for the Officer.",
+// never "✕ Place the cup under ..." beside the machine's own "✕ Pour ...", and the ring is on his drink's cap there (12b).
 // The repair itself is the bench's (Bench 3). Photos and report.txt go to Logs/UI/day1-guide-<time>/. Nothing is saved in
 // the scene; the lab's save is the only file the game writes. Play mode ends by itself when it reports.
 // ---------------------------------------------------------------------------
@@ -132,7 +147,7 @@ public sealed class Day1GuideCheck : PlayLab
         yield return Until(() => guide.CardShowing && guide.CardText.Contains(TheGoal.Words), 15f,
             $"the first card says the goal (\"{TheGoal.Words}.\")");
         string first = guide.CardText;
-        Check(first.Contains("DAY 1 · GRACE") && (first.Contains(DayOneGuideUI.FirstCard("Grace", true)) || first.Contains(DayOneGuideUI.FirstCard("Grace", false)))
+        Check(first.Contains("Day 1 · Grace") && (first.Contains(DayOneGuideUI.FirstCard("Grace", true)) || first.Contains(DayOneGuideUI.FirstCard("Grace", false)))
               && (first.Contains(DayOneGuideUI.FirstAlso("Grace", true)) || first.Contains(DayOneGuideUI.FirstAlso("Grace", false))),
             $"...and who is on the way, in the guide's words: \"{Plain(first)}\"");
         string goalChip = NoteIcons.Tag(TheGoal.Chip);
@@ -174,6 +189,9 @@ public sealed class Day1GuideCheck : PlayLab
         yield return Frames(3);
         if (youWasUp) Check(!pins.SelfShowing, $"\"You\" goes once Ace moves (he walked {guide.WalkedOnDayOne:0.0} m)");
         Check(DayOneGuideUI.MovementHintWanted, "the strip's \"WASD Move · E Use\" stays until he has walked a few metres and used E");
+
+        // ---------- 2b. 6 Nov 2026 (N4 a): off the staff's side, "Go behind the counter." with the disc at the till's stand ----------
+        yield return TheCounterDisc(till);
 
         // ---------- 3. Grace at the counter ----------
         CustomerBrain grace = null;
@@ -319,6 +337,9 @@ public sealed class Day1GuideCheck : PlayLab
         }
         yield return Photo1080("05-the-intake-tray");
         if (tagged) yield return CloseOnHead("05b-patience-bar-close-her-job-colour", grace.transform);
+        // 6 Nov 2026 (N4 a): the tray as a place: the disc on the counter's staff side, across from her camera's tray.
+        Check(guide.PlaceKind == GuideMark.Place.Tray, $"the Now line's place is the intake tray (\"{Plain(guide.NowText)}\": {guide.PlaceKind})");
+        yield return DiscAt("her camera on the tray: the tray", GuideMark.Place.Tray, guide.FloorOf(GuideMark.Place.Tray, camera), "05e-the-disc-at-the-tray");
 
         // ---------- 6. picked up ----------
         PutAce(till.position, till.eulerAngles.y);
@@ -326,6 +347,9 @@ public sealed class Day1GuideCheck : PlayLab
         ItemInteractable item = camera.GetComponentInChildren<ItemInteractable>();
         Check(item != null, "the camera can be picked up");
         if (item == null) yield break;
+        // 6 Nov 2026 (N4 a): the mark's sounds before the pickup (the ring to the mat and the disc to the bench land together).
+        GuideMark before = GuideMark.Instance;
+        int soundsBefore = before != null ? before.Sounds : 0, popsBefore = before != null ? before.Pops : 0, discsBefore = before != null ? before.DiscPops : 0;
         item.Interact(interactor);
         yield return Until(() => carry.Contains(camera), 3f, "Ace picks the camera up (as E on it does)");
         // Grace is still within E's reach on her way to a seat: E must not give her the camera straight back unfixed (playtest
@@ -345,15 +369,50 @@ public sealed class Day1GuideCheck : PlayLab
         // 2 Nov 2026 (D5; N034 "we need to know where exactly to put it down"): the destination lights while carrying: the
         // camera's own place on the mat is marked in the world (BenchGlow) and the one ring on the screen sits on it.
         Check(BenchGlow.PutDownShowing, "carried, the camera's place on the mat is marked in the world (BenchGlow's put-down mark)");
+        // 6 Nov 2026 (N4 a; M07 "So we then know where the bench is rather than just saying bench"): a disc on the floor where Ace
+        // stands at the bench, the ring on the mat; the two came out on the same change, with one sound.
+        GuideMark after = GuideMark.Instance;
+        if (after != null)
+            Check(after.DiscPops == discsBefore + 1 && after.Sounds - soundsBefore == after.Pops - popsBefore,
+                $"picked up, the disc came out at the bench with the ring's landing: {after.Sounds - soundsBefore} sound(s) for {after.Pops - popsBefore} ring landing(s) and {after.DiscPops - discsBefore} disc (one change, one sound)");
+        Check(guide.PlaceKind == GuideMark.Place.Bench, $"...the Now line's place is the bench ({guide.PlaceKind})");
+        yield return DiscAt("the camera in hand: the bench", GuideMark.Place.Bench, bench.StandPoint.position, "06c-the-disc-at-the-bench");
         yield return MarkOn("the camera's place on the mat", null, null, BenchGlow.PutDownPoint, "06b-the-mark-on-the-mat");
         yield return Photo1080("06-carry-it-to-the-bench");
 
         // ---------- 7. on the bench ----------
         PutAce(bench.StandPoint.position, bench.StandPoint.eulerAngles.y);
         yield return Frames(3);
+        // 6 Nov 2026 (N4 a): "when the player is there, they just know automatically, hey, you're at the right location": on the
+        // disc, it brightens once and goes, and stays gone while he's there.
+        GuideMark there = GuideMark.Instance;
+        yield return Await(() => there != null && there.DiscArrived && !there.DiscShowing, 1.5f);
+        Check(there != null && there.DiscArrived && !there.DiscShowing && there.DiscArrivals > 0,
+            $"standing at the bench, the disc has done its job: it brightened and went ({(there != null ? there.DiscArrivals : 0)} arrival(s))");
+        // 7 Nov 2026 (N4 a, with Builder B's bench opening itself). The nine lines from bench.Interact on are B's, from his report
+        // (5.1), as he wrote them. Around them: every frame that close-up is up is read once it is drawn (WatchTheBenchOpen), for
+        // the guide's disc and ring, from the landing frame on; and the mark must have heard it open (B's ItemInspector.CloseUpOpened).
+        GuideMark heard = GuideMark.Instance;
+        int heardBefore = heard != null ? heard.CloseUpsHeard : 0;
+        benchFrames = benchFramesMarked = 0;
+        watchingTheBench = true;
+        StartCoroutine(WatchTheBenchOpen());
         bench.Interact(interactor);
         yield return Until(() => !carry.Contains(camera) && StationInteractable.BenchHolds(camera), 3f, "...and sets it down on the bench (as E there does)");
+        // 7 Nov 2026 (N4 a, B): set down, the bench opens itself: no second press, and no Day 1 card over the bench's own.
+        yield return Until(() => inspector.IsHoldingItem && inspector.FocusedItem == camera && ItemInspector.OpenedByItself, 1f, "the bench opens itself on her camera");
+        Check(!guide.CardShowing, "...and the Day 1 card stands aside for the bench's card");
+        // ○ steps back at once: the camera on the mat, and the card says the press that opens it again (a press still works).
+        inspector.StepBack();
+        yield return Until(() => !inspector.IsHoldingItem && StationInteractable.BenchHolds(camera), 1f, "○ steps back at once, the camera left on the mat");
         yield return Until(() => guide.CardText.Contains($"{ControlHints.Interact} Work on the camera"), 4f, "the card: E at the bench works on it (2 Nov 2026: four words)");
+        watchingTheBench = false;
+        Check(benchFrames > 0 && benchFramesMarked == 0,
+            $"...over the close-up that opened by itself nothing of the guide's showed, from its first frame: no disc, no ring ({benchFramesMarked} of {benchFrames} frames)");
+        Check(heard != null && heard.CloseUpsHeard > heardBefore,
+            $"...and the mark heard it open (ItemInspector.CloseUpOpened: {(heard != null ? heard.CloseUpsHeard - heardBefore : 0)} heard)");
+        Check(guide.PlaceKind == GuideMark.Place.Bench && (GuideMark.Instance == null || !GuideMark.Instance.DiscShowing),
+            "...the place is still the bench, and Ace is at it: no disc under him");
         Check(!BenchGlow.PutDownShowing, "set down, the mark on the mat is gone");
         yield return MarkOn("the camera on the bench", null, camera.transform, null, "07b-the-mark-on-the-bench");
         // Within a second (15 Oct: four frames at 15 fps caught the green pin giving way to the name as it faded in).
@@ -375,6 +434,7 @@ public sealed class Day1GuideCheck : PlayLab
         Check(BenchGlow.SeatRinged && BenchGlow.RingsShowing >= 1, $"...with the beacon on the screen at its seat ({BenchGlow.RingsShowing} rings)");
         Check(pins.AllHidden, "no pins over the close-up");
         Check(GuideMark.Instance == null || !GuideMark.Instance.Showing, "no guide mark over the close-up (the bench's glow is the mark there)");
+        Check(GuideMark.Instance == null || !GuideMark.Instance.DiscShowing, "no floor disc over the close-up (6 Nov 2026: it goes when the close-up opens)");
         JobMarker[] markers = FindObjectsByType<JobMarker>(FindObjectsInactive.Exclude);
         Check(markers.All(m => m.LabelText.Length == 0), $"no job number anywhere ({markers.Length} job tags up in the café)");
         Check(!markers.Any(m => m.TagShowing && m.GetComponentInParent<JobBase>(true) == inspector.FocusedItem), "no tag over the device on the mat");
@@ -403,6 +463,9 @@ public sealed class Day1GuideCheck : PlayLab
         // ---------- 10. the Officer's coffee, if he comes in within the check's time ----------
         yield return TheOfficer(grace, till);
 
+        // ---------- 10b. 6 Nov 2026 (N4 a): every place's disc, by the lab's hand (the back shelf and the thrift shelf too) ----------
+        yield return EveryPlace();
+
         // ---------- 11. the quiet moments' line (24 Oct 2026; Designer P's §2.1 and §6.7), watched all through ----------
         Check(waitingWhileNeeded == 0, $"no waiting job on the Now line while anyone needed Ace ({waitingWhileNeeded} of {quietSamples} samples)");
         Check(findEarly == 0, $"the thrift find's line never came before Grace's visit was over ({findEarly} samples)");
@@ -415,6 +478,10 @@ public sealed class Day1GuideCheck : PlayLab
         Check(longPins.Count == 0, $"every pin was an icon and one word ({pinSamples} samples; over: {(longPins.Count == 0 ? "none" : string.Join(" | ", longPins))})");
         Check(bobSamples == 0, $"no pin bobbed ({bobSamples} samples moved while its thing stood still)");
         Note($"the mark was up in {markSamples} of {lineSamples} samples, and landed on a new thing {(GuideMark.Instance != null ? GuideMark.Instance.Pops : 0)} times (its pop sounded each time)");
+        // 6 Nov 2026 (N4 a): the disc only ever at the place the line names, and never over a close-up.
+        Check(discWrongPlace == 0 && discOverCloseUp == 0,
+            $"the floor disc was only ever at the place the Now line named ({discWrongPlace} samples elsewhere) and never over a close-up ({discOverCloseUp}); up in {discSamples} samples, " +
+            $"it came out {(GuideMark.Instance != null ? GuideMark.Instance.DiscPops : 0)} times, {(GuideMark.Instance != null ? GuideMark.Instance.Sounds : 0)} sounds in all for the ring and the disc");
     }
 
     // 24 Oct 2026 (Days): the Now line's waiting jobs, ten times a second while the check runs: never while anyone needs Ace,
@@ -445,14 +512,44 @@ public sealed class Day1GuideCheck : PlayLab
         }
     }
 
+    // 7 Nov 2026 (N4 a, with Builder B's bench opening itself): while step 7 asks, every frame the bench's close-up is up, read once
+    // the frame is drawn (the mark places itself as the canvases draw, so the landing frame itself is read too): the guide's disc
+    // and its ring there. B: "A disc that hides on CloseUpOpened (or while ItemInspector.Working) never shows for a frame over the
+    // close-up."
+    bool watchingTheBench;
+    int benchFrames, benchFramesMarked;
+
+    IEnumerator WatchTheBenchOpen()
+    {
+        var drawn = new WaitForEndOfFrame();
+        while (watchingTheBench && this != null)
+        {
+            yield return drawn;
+            if (!ItemInspector.Working) continue;
+            benchFrames++;
+            GuideMark mark = GuideMark.Instance;
+            if (mark != null && (mark.DiscShowing || mark.Showing)) benchFramesMarked++;
+        }
+    }
+
     // 2 Nov 2026 (D5): every Now line at most six words (the step in full and the settled line alike), every pin an icon and one
     // word (a drink's own name may be two: it is the name on its cap), the pins still, the one mark counted.
     int lineSamples, pinSamples, markSamples, bobSamples;
     readonly System.Collections.Generic.List<string> longLines = new(), longPins = new();
     string pinWas = ""; Rect pinRectWas; Vector3 pinThingWas;
 
+    int discSamples, discWrongPlace, discOverCloseUp;
+
     void WatchTheGrammar()
     {
+        // 6 Nov 2026 (N4 a): the floor disc, whenever it shows (the lab's own hand on it aside: EveryPlace).
+        GuideMark disc = GuideMark.Instance;
+        if (disc != null && disc.DiscShowing && !labHoldsTheDisc)
+        {
+            discSamples++;
+            if (guide != null && (disc.DiscPlace != guide.PlaceKind || (disc.DiscPoint - guide.PlacePoint).sqrMagnitude > .25f)) discWrongPlace++;
+            if (inspector != null && inspector.IsHoldingItem || interactor != null && interactor.InCloseUp) discOverCloseUp++;
+        }
         if (guide == null || !guide.CardShowing || guide.NightLine) return;
         lineSamples++;
         string line = guide.NowText;
@@ -639,7 +736,7 @@ public sealed class Day1GuideCheck : PlayLab
         CustomerBrain officer = null;
         // Once he's on his way (from the street, about 45 s), one walk-in goes in at the café's door: they reach the counter
         // first, so E talks to them first (PlayerInteractor.QueueHead), and the card has to say so (playtest 4 run 2, the first
-        // hour's #3: "DAY 1 · THE OFFICER" for 52 s while E talked to Tomas). The lab's hand keeps them waiting till he's there.
+        // hour's #3: "Day 1 · The Officer" for 52 s while E talked to Tomas). The lab's hand keeps them waiting till he's there.
         yield return Await(() => (officer = FindRegular(OfficerStory.ProfileId)) != null, 60f);
         CustomerBrain sentIn = null;
         if (officer != null && CafeLabDirector.Instance != null)
@@ -671,7 +768,7 @@ public sealed class Day1GuideCheck : PlayLab
         CustomerBrain ahead = head != null ? head.Brain : null;
         if (ahead != null && ahead != officer)
         {
-            yield return Until(() => guide.CardText.Contains("DAY 1 · " + ahead.CustomerName.ToUpperInvariant())
+            yield return Until(() => guide.CardText.Contains("Day 1 · " + ahead.CustomerName)
                                      && guide.CardText.Contains("Officer is waiting too"), 5f,
                 $"{ahead.CustomerName} reached the counter before him, so E talks to {ahead.CustomerName} first: the card names them, and the Officer as waiting too");
             Check(interactor.CurrentPrompt != null && interactor.CurrentPrompt.Contains(ahead.CustomerName),
@@ -683,10 +780,11 @@ public sealed class Day1GuideCheck : PlayLab
         }
         else Note("nobody reached the counter before the Officer this run: the card following E to someone else isn't checked");
         string talk = DayOneGuideUI.TalkWords("the Officer", false, true);
-        yield return Until(() => guide.CardText.Contains("DAY 1 · THE OFFICER") && guide.CardText.Contains(talk), 5f,
+        yield return Until(() => guide.CardText.Contains("Day 1 · The Officer") && guide.CardText.Contains(talk), 5f,
             $"the Officer at the counter: his own card (\"{talk}\")");
-        yield return Frames(4);
-        Check((pins.FocusShowing && pins.FocusText == officer.CustomerName) || (pins.GuideShowing && pins.GuideText == officer.CustomerName),
+        // 7 Nov 2026 (run 4 on his Mac): a pin fades in over an eighth of a second (UiPins.FadeRate), so four frames left it at the
+        // edge of "showing"; waited for, up to a second.
+        yield return Until(() => (pins.FocusShowing && pins.FocusText == officer.CustomerName) || (pins.GuideShowing && pins.GuideText == officer.CustomerName), 1f,
             "his name is pinned over him");
         yield return Photo1080("10-the-officer-at-the-counter");
 
@@ -710,24 +808,77 @@ public sealed class Day1GuideCheck : PlayLab
             Check(guide.PinIcon == NoteIcons.Machine && guide.NowChip == NoteIcons.Machine, $"...wearing the machine's chip, as the line does (\"{guide.PinIcon}\", \"{guide.NowChip}\")");
         yield return Seconds(.6f);
         yield return MarkOn("the drinks machine", null, null, guide.MarkPoint, "11b-the-mark-on-the-machine");
+        // 6 Nov 2026 (N4 a): the machine is a place as well as the thing used: the ring on it, the disc where Ace stands at it.
+        StationInteractable drinks = interactor.DrinksStation;
+        Check(guide.PlaceKind == GuideMark.Place.Machine, $"the Now line's place is the drinks machine ({guide.PlaceKind})");
+        if (drinks != null && drinks.StandPoint != null)
+            yield return DiscAt("his coffee: the drinks machine", GuideMark.Place.Machine, drinks.StandPoint.position, "11c-the-disc-at-the-machine");
         yield return Photo1080("11-his-coffee-the-drinks-machine");
 
-        StationInteractable drinks = interactor.DrinksStation;
         if (drinks == null || drinks.StandPoint == null) { Note("the drinks machine has no stand point here"); yield break; }
         PutAce(drinks.StandPoint.position, drinks.StandPoint.eulerAngles.y);
         yield return Frames(4);
+        GuideMark atMachine = GuideMark.Instance;
+        yield return Await(() => atMachine != null && atMachine.DiscArrived && !atMachine.DiscShowing, 1.5f);
+        Check(atMachine != null && atMachine.DiscArrived && !atMachine.DiscShowing, "standing at the machine, its disc has gone (he's there)");
         interactor.EnterStation(drinks);
         yield return Seconds(1.6f);
         Check(interactor.IsAtBeverageStation && guide.CardText.Contains("Take a cup from the stack"), $"in its close-up the card says to take a cup: \"{Plain(guide.CardText)}\"");
         Check(GuideMark.Instance == null || !GuideMark.Instance.Showing, "no guide mark in the machine's close-up (the machine has its own light)");
+        Check(GuideMark.Instance == null || !GuideMark.Instance.DiscShowing, "...and no floor disc in it");
         // Still his coffee: the card follows the order Ace just took (playtest 4 run 2, the first hour's #3: at the machine it
-        // turned to "DAY 1 · GRACE" and her latte, which was on order too).
+        // turned to "Day 1 · Grace" and her latte, which was on order too).
         bool latteOwed = grace != null && !grace.IsLeaving && grace.HasDrinkOrder;
-        Check(guide.GuidedCustomer == officer && !guide.CardText.Contains("DAY 1 · GRACE") && !guide.CardText.Contains("Latte"),
+        Check(guide.GuidedCustomer == officer && !guide.CardText.Contains("Day 1 · Grace") && !guide.CardText.Contains("Latte"),
             $"...his coffee's, not Grace's latte{(latteOwed ? " (her latte is on order too)" : " (her latte isn't on order this run)")}: the card follows the Officer");
         yield return Photo1080("12-at-the-drinks-machine");
+        // 6 Nov 2026 (Round 3, Builder D's N1 a): a cup in hand, the selection starts where Ace looks, not on his drink.
+        yield return HisDrinksCap(officer);
         interactor.ExitStation();
         yield return Seconds(1f);
+    }
+
+    // 6 Nov 2026 (Round 3, Builder D's N1 a: "I can only grab whatever she ordered. I would want there to be more freedom"). With an
+    // empty cup in hand at the machine the Now line names the goal, never the button ("Pour Coffee for the Officer.", his drink's
+    // picture before it: the machine's own line says "✕ Pour <whatever is selected>"), and the ring is on his drink's cap, the one
+    // ring over the drinks close-up (the calls page: "her drink's cap wears the mark, like everything the Now line names"); no disc.
+    IEnumerator HisDrinksCap(CustomerBrain who)
+    {
+        BeverageCupSupply stack = FindObjectsByType<BeverageCupSupply>(FindObjectsInactive.Exclude).FirstOrDefault(supply => supply != null && !supply.discard && supply.IsAvailable);
+        if (who == null || stack == null || carry == null || !carry.HasSpace)
+        {
+            Note("no cup could be taken here (no stack offering one, or no hand free): his drink's cap isn't checked");
+            yield break;
+        }
+        stack.Interact(interactor);
+        yield return Until(() => carry.Carried is DrinkJob cup && cup.IsEmpty, 3f, "a cup from the stack (as ✕ on it does)");
+        if (!lastWait) yield break;
+        string pour = DayOneGuideUI.PourWords(who.WantedDrinkName, DayOneGuideUI.Called(who));
+        yield return Until(() => guide.NowText == pour || guide.CardText.Contains(pour), 4f, $"a cup in hand, the Now line names the goal, not the button: \"{pour}\"");
+        Check(!guide.CardText.Contains("Place the cup under") && !WordBudget.Over(pour, WordBudget.DayNowLine)
+              && (!PadInput.IconsAvailable || guide.NowChip == JobTicket.DrinkIconName(who.WantedDrink)),
+            $"...in at most {WordBudget.DayNowLine} words with his drink's picture (\"{guide.NowChip}\"), never \"✕ Place the cup under ...\" beside the machine's own \"✕ Pour ...\"");
+        BeverageSlot slot = FindObjectsByType<BeverageSlot>(FindObjectsInactive.Exclude).FirstOrDefault(section => section != null && section.drink == who.WantedDrink);
+        BeveragePaddleMotion paddle = slot != null ? FindObjectsByType<BeveragePaddleMotion>(FindObjectsInactive.Exclude).FirstOrDefault(m => m != null && m.slot == slot) : null;
+        if (paddle == null) Note($"no paddle for {who.WantedDrinkName} on this machine: the ring on its cap isn't measured");
+        else
+        {
+            GuideMark mark = null;
+            yield return Await(() => (mark = GuideMark.Instance) != null && mark.Showing && mark.Follow == paddle.transform, 2f);
+            Vector3 s = Camera.main != null ? Camera.main.WorldToScreenPoint(DeviceBounds.Centre(paddle.gameObject)) : new Vector3(0f, 0f, -1f);
+            float sf = PinsScale();
+            bool on = mark != null && mark.Showing && mark.Follow == paddle.transform;
+            float off = on ? ((Vector2)s - mark.ScreenCentre).magnitude : float.PositiveInfinity;
+            Check(on && off <= 3f * sf && guide.MarkOverDrinks,
+                $"...and over the close-up the ring is on his {who.WantedDrinkName}'s cap ({(on ? $"{off / sf:0.0} px off its middle" : "no ring on it")}), whatever is selected");
+            Check(GuideMark.Instance == null || !GuideMark.Instance.DiscShowing, "...and no floor disc over the close-up");
+            yield return Photo1080("12b-the-ring-on-his-drinks-cap");
+        }
+        // The cup goes (the lab's hand), so the rest isn't about it.
+        DrinkJob taken = carry.Carried as DrinkJob;
+        carry.Consume();
+        if (taken != null && taken.gameObject != null && !carry.Contains(taken)) Destroy(taken.gameObject);
+        yield return Seconds(.4f);
     }
 
     protected override void Restore()
@@ -843,6 +994,217 @@ public sealed class Day1GuideCheck : PlayLab
         string after = interactor.CurrentPrompt ?? "";
         Check(!after.Contains("quiet"), $"the hold's words are gone with it: \"{after}\"");
         setPad?.Invoke(null, new object[] { false });   // the pad's press switched the words; the check keeps the keyboard's
+    }
+
+    // ---------- 6 Nov 2026 (N4 a): the floor disc at places ----------
+    //
+    // His words (M07): "like in Grand Theft Auto, the floor itself is highlighting in a circle ... So we then know where the bench is
+    // rather than just saying bench"; "just highlight on the floor where the player should have to go so that when the player is
+    // there, they just know automatically, hey, you're at the right location". The disc lies where Ace stands to use the place the
+    // Now line names; it is checked from above and in first person, at screen size, on its spot, and in the photo's pixels (its
+    // amber rim at its four points); it goes when he stands on it and when the close-up opens.
+
+    Vector3 awayFromTheCounter;   // the customers' side, a step back from the counter (2b)
+    bool labHoldsTheDisc;          // EveryPlace has the disc in hand: the grammar watch leaves it be
+
+    // Day 1, Ace off the staff's side: "Go behind the counter." with the disc at the till's stand and no ring; back behind it, gone.
+    IEnumerator TheCounterDisc(Transform till)
+    {
+        CounterQueue queue = FindAnyObjectByType<CounterQueue>();
+        Transform slot = queue != null && queue.SlotCount > 0 ? queue.SlotPoint(0) : null;
+        if (slot == null || till == null) { Note("no queue slot or till here: the counter's disc isn't checked"); yield break; }
+        Vector3 back = slot.forward;
+        back.y = 0f;
+        if (back.sqrMagnitude < 1e-4f) back = Vector3.back;
+        back.Normalize();
+        awayFromTheCounter = slot.position - back * 1.6f;
+        GuideMark mark = GuideMark.Instance;
+        int sounds = mark != null ? mark.Sounds : 0, discs = mark != null ? mark.DiscPops : 0;
+        PutAce(awayFromTheCounter, YawTo(awayFromTheCounter, till.position));
+        yield return Until(() => guide.PlaceKind == GuideMark.Place.Counter, 4f, "off the staff's side, the Now line's place is the counter");
+        if (!lastWait) { PutAce(till.position, till.eulerAngles.y); yield break; }
+        Check(guide.CardText.Contains("Go behind the counter"), $"...in its words: \"{Plain(guide.CardText)}\"");
+        yield return DiscAt("\"Go behind the counter.\": the till's stand", GuideMark.Place.Counter, till.position, "02c-the-disc-at-the-counter");
+        mark = GuideMark.Instance;
+        if (mark != null)
+        {
+            Check(mark.DiscPops == discs + 1 && mark.Sounds == sounds + 1,
+                $"...it came out once, with one soft sound ({mark.DiscPops - discs} time(s), {mark.Sounds - sounds} sound(s))");
+            Check(!mark.Showing, "...and no ring with it: the till's stand is a place, not a thing (the disc is its mark now)");
+        }
+        PutAce(till.position, till.eulerAngles.y);
+        yield return Until(() => GuideMark.Instance == null || !GuideMark.Instance.DiscShowing, 3f, "back behind the counter, the disc goes");
+    }
+
+    // The disc at `place`, its middle at `floor`: on the floor where the line puts it, from above and in first person (the view
+    // turned onto it), at screen size, in the pixels. On it, it has gone (that's the point), so Ace is taken a few metres off it
+    // first, and put back after.
+    IEnumerator DiscAt(string what, GuideMark.Place place, Vector3 floor, string photo)
+    {
+        Vector3 aceWas = movement.transform.position;
+        float yawWas = movement.transform.eulerAngles.y;
+        bool moved = false;
+        if (Flat(aceWas - floor) < 2.2f)
+        {
+            Vector3 to = AwayFrom(floor);
+            if (to != Vector3.zero) { PutAce(to, YawTo(to, floor)); moved = true; }
+        }
+        GuideMark mark = null;
+        yield return Await(() => (mark = GuideMark.Instance) != null && mark.DiscShowing && mark.DiscPlace == place, 2f);
+        bool up = mark != null && mark.DiscShowing && mark.DiscPlace == place;
+        Check(up && Flat(mark.DiscPoint - floor) < .25f,
+            $"{what}: a disc on the floor at the {Words(place)}, where Ace stands to use it ({(up ? $"{Flat(mark.DiscPoint - floor):0.00} m off that point" : "no disc")})");
+        foreach (bool firstPerson in new[] { false, true })
+        {
+            if (firstPerson)
+            {
+                view.SetFirstPerson(true);
+                yield return Seconds(1.6f);
+                AimAt(floor);
+                yield return Seconds(.5f);
+            }
+            yield return DiscInPixels(what, floor, firstPerson ? "first person" : "from above", firstPerson ? null : photo);
+            if (firstPerson)
+            {
+                view.SetFirstPerson(false);
+                yield return Seconds(1.6f);
+            }
+        }
+        if (moved) PutAce(aceWas, yawWas);
+        yield return Frames(3);
+    }
+
+    // The disc as drawn this frame: on its spot, at screen size, and in the photo its amber rim at its four points (left, right, top,
+    // bottom); a note instead when its floor is off the screen (or down at its foot, where the controls are) from this view.
+    IEnumerator DiscInPixels(string what, Vector3 floor, string viewName, string photo)
+    {
+        yield return new WaitForEndOfFrame();
+        GuideMark mark = GuideMark.Instance;
+        Camera cam = Camera.main;
+        Vector3 s = cam != null ? cam.WorldToScreenPoint(floor) : new Vector3(0f, 0f, -1f);
+        float sf = PinsScale();
+        bool onScreen = s.z > 0f && s.x >= 0f && s.x <= Screen.width && s.y >= (GuideMark.DiscFootFadeFrom + 20f) * sf && s.y <= Screen.height;
+        if (!onScreen)
+        {
+            Note($"{what}, {viewName}: its floor isn't on the screen from here (or is down by the controls at its foot): not measured ({(mark != null && mark.DiscShowing ? "the disc shows" : "no disc")})");
+            yield break;
+        }
+        bool on = mark != null && mark.DiscShowing;
+        Check(on, $"{what}, {viewName}: the disc is drawn");
+        if (!on) yield break;
+        Vector2 c = mark.DiscScreenCentre;
+        float hw = mark.DiscHalfWidth, hh = mark.DiscHalfHeight;
+        float inside = hw > 0f && hh > 0f ? Mathf.Pow((s.x - c.x) / hw, 2f) + Mathf.Pow((s.y - c.y) / hh, 2f) : 99f;
+        Check(inside <= .36f,
+            $"...on its spot: the floor point is {Mathf.Sqrt(inside):0.00} of the way from its middle to its rim (middle {c.x:0}, {c.y:0}; the point {s.x:0}, {s.y:0})");
+        Check(hw / sf >= GuideMark.DiscMinRadius - GuideMark.BreathGrow - .5f && hw / sf <= (GuideMark.DiscMaxRadius + GuideMark.BreathGrow) * GuideMark.PopFrom + .5f
+              && hh <= hw + .5f,
+            $"...at screen size: {hw / sf:0} px across its half and {hh / sf:0} px down it at 1080p (the rule: {GuideMark.DiscMinRadius:0} to {GuideMark.DiscMaxRadius:0}, flatter along the floor)");
+        Texture2D shot = ScreenCapture.CaptureScreenshotAsTexture();
+        int amber = 0;
+        var seen = new System.Collections.Generic.List<string>();
+        try
+        {
+            float sx = shot.width / (float)Mathf.Max(1, Screen.width), sy = shot.height / (float)Mathf.Max(1, Screen.height);
+            // 7 Nov 2026 (run 3 on his Mac: the small discs from above, 50 px across their half, read the floor and the ink band at
+            // the rim's middle while the big ones read amber; in the bench's photo the drawn disc is about two thirds of the size
+            // its data gives): each point is looked for along its radial, from half to 1.25 of the way out, and counts when any
+            // pixel there is the stroke's amber; the best pixel is the one reported. The size itself is noted below, for G.
+            foreach (Vector2 dir in new[] { new Vector2(-hw, 0f), new Vector2(hw, 0f), new Vector2(0f, hh), new Vector2(0f, -hh) })
+            {
+                bool found = false;
+                Color bestPx = Color.black;
+                float bestScore = float.MinValue, foundAt = 0f;
+                for (float t = .5f; t <= 1.2501f; t += .03f)
+                {
+                    Vector2 at = c + dir * t;
+                    int x = Mathf.Clamp(Mathf.RoundToInt(at.x * sx), 0, shot.width - 1), y = Mathf.Clamp(Mathf.RoundToInt(at.y * sy), 0, shot.height - 1);
+                    Color px = shot.GetPixel(x, y);
+                    bool isAmber = px.r > .55f && px.r >= px.g && px.g >= px.b && px.r - px.b > .3f;
+                    float score = px.r - px.b;
+                    if (score > bestScore) { bestScore = score; bestPx = px; }
+                    if (isAmber) { found = true; foundAt = t; bestPx = px; break; }
+                }
+                if (found) amber++;
+                seen.Add("#" + ColorUtility.ToHtmlStringRGB(bestPx) + (found ? $" at {foundAt:0.00}" : ""));
+            }
+        }
+        finally { Destroy(shot); }
+        // 7 Nov 2026 (the first run on his Mac): the disc's data was right in every one of 20 photos and its rim in none: its object
+        // had no CanvasRenderer, so it drew nothing (GuideMark makes it with one now). The pixels are the check again.
+        Check(amber >= 3, $"...in the photo its amber rim is there at {amber} of its four points ({string.Join(", ", seen)})");
+        if (photo != null) yield return Photo1080(photo);
+    }
+
+    // Every place the Now line can name, by the lab's hand (GuideMark.LabShowPlace), the back shelf and the thrift shelf with the
+    // rest: each one's floor point is on the walkable floor, and its disc is drawn on it from above and in first person.
+    IEnumerator EveryPlace()
+    {
+        GuideMark mark = GuideMark.Ensure();
+        if (mark == null) { Check(false, "the guide's mark can be made"); yield break; }
+        labHoldsTheDisc = true;
+        foreach (GuideMark.Place p in new[] { GuideMark.Place.Counter, GuideMark.Place.Tray, GuideMark.Place.Bench, GuideMark.Place.Machine,
+                     GuideMark.Place.BackShelf, GuideMark.Place.ThriftShelf })
+        {
+            Vector3 floor = guide.FloorOf(p);
+            bool walkable = floor != Vector3.zero && NavMesh.SamplePosition(floor, out NavMeshHit _, .5f, NavMesh.AllAreas);
+            Check(walkable, $"the {Words(p)}: its disc's point is on the walkable floor ({(floor == Vector3.zero ? "none found" : $"{floor.x:0.00}, {floor.y:0.00}, {floor.z:0.00}")})");
+            if (!walkable) continue;
+            mark.LabShowPlace(p, floor);
+            yield return DiscAt($"the {Words(p)} (the lab's hand)", p, floor, $"13-the-disc-at-the-{Slug(p)}");
+        }
+        mark.LabRelease();
+        labHoldsTheDisc = false;
+    }
+
+    static string Words(GuideMark.Place p) => p switch
+    {
+        GuideMark.Place.Counter => "counter",
+        GuideMark.Place.Tray => "intake tray",
+        GuideMark.Place.Bench => "bench",
+        GuideMark.Place.Machine => "drinks machine",
+        GuideMark.Place.BackShelf => "back shelf",
+        GuideMark.Place.ThriftShelf => "thrift shelf",
+        _ => "nowhere",
+    };
+
+    static string Slug(GuideMark.Place p) => Words(p).Replace(' ', '-');
+
+    // Somewhere at least 2.5 m off a floor point, from the places a lab puts Ace: the customers' side, the till, the bench, the machine.
+    Vector3 AwayFrom(Vector3 floor)
+    {
+        var spots = new System.Collections.Generic.List<Vector3>();
+        if (awayFromTheCounter != Vector3.zero) spots.Add(awayFromTheCounter);
+        foreach (StationInteractable s in new[] { interactor.CounterStation, interactor.BenchStation, interactor.DrinksStation })
+            if (s != null && s.StandPoint != null) spots.Add(s.StandPoint.position);
+        foreach (Vector3 spot in spots)
+            if (Flat(spot - floor) >= 2.5f) return spot;
+        return Vector3.zero;
+    }
+
+    // First person: the view turned onto a floor point, a little under the middle of the screen.
+    void AimAt(Vector3 floor)
+    {
+        Camera cam = Camera.main;
+        if (cam == null) return;
+        Vector3 d = floor - cam.transform.position;
+        float flat = new Vector2(d.x, d.z).magnitude;
+        float yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+        float down = Mathf.Atan2(-d.y, Mathf.Max(.1f, flat)) * Mathf.Rad2Deg;
+        view.LookTo(yaw, down - 8f);
+    }
+
+    static float Flat(Vector3 v)
+    {
+        v.y = 0f;
+        return v.magnitude;
+    }
+
+    static float YawTo(Vector3 from, Vector3 to)
+    {
+        Vector3 d = to - from;
+        d.y = 0f;
+        return d.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(d).eulerAngles.y : 0f;
     }
 
     // ---------- helpers ----------

@@ -110,6 +110,27 @@ using UnityEngine;
 // (Logs/CafeLife/HalfFinished/), so its medians never mix with today's 28-seat café's. At the closing FurnitureCheck.AtClosing
 // adds its lines: on Day 1 the Shop's badge and YOUR CAFÉ card and the first table placed from Arrange; on Days 2 and 3
 // what goes on sale. The day's own bars are P2's, unchanged.
+//
+// THE CROWDED CAFÉ (7 Nov 2026, Round 4 F; D2 A, "Day 3 with a crowded layout, 0 storm-outs"): Fixit Fidget > Days > Lab - Day 3
+// at the counter (crowded café) (FurnitureLabMenus) runs Day 3's bars on today's café with six bistros crammed in (40 seats,
+// FurnitureCheck.CrowdedBistros). One bar is its own: no storm-out at all (the rules let the player crowd the room; the guests
+// must still get through it). Its runs file is its own (Logs/CafeLife/Crowded/); FurnitureCheck.Crowded adds its closing line.
+//
+// THE DAY ENDS WHEN THE WORK ENDS (7 Nov 2026, Round 5, Builder T; his D4 A: "once the last guest inside has been served and the
+// pads are empty, the clock runs to 8 PM in a few seconds and closing comes"; DayClock). This lab asks for it (DayClock.
+// LabEndWhenDone: a lab session runs it only when asked), so closing comes when the clock says it did (DayClock.ClosedAtSeconds),
+// no longer at the day's 420 s; "after closing" is read from there. The bar that changes is the day's end: "the day ends by
+// 7:30" (Days 1-2; 8:30 on Day 3) only ever caught a late customer, never a day that waited out an empty minute for 8 PM (Day 2's
+// last ~60 s were empty by design, observer B), and a day that ends when the work ends ends sooner still. So, every run:
+//   * the café never stands empty after last orders, nobody on the way, for more than the settle and the run to 8 PM (DayClock's
+//     2 s and 3 s, and 1.5 s to spare) before closing (Downtime.Today.emptyAfterLastOrders): the minute the old day waited out;
+//   * when the work was done before 8 PM: the clock ran to 8 PM in its 3 s, nobody reached the till after, nobody stormed out
+//     after; when it wasn't (someone still in service at 8 PM), the day closed at its hour as before (noted, with who);
+// and "the day ends by 7:30 / 8:30" stays, on the median of the day's last 3 runs, only as the outer limit for a day whose work
+// ran past 8 PM. Day 3 at three walk-ins at once (his D4 A; Fixit Fidget > Days > I) keeps its bar of at most one storm-out (the
+// median); Days 1-2 keep 0. The dead-air file gains five columns at its end (after the result: older rows read as before): the
+// nothing after closing, the café empty after last orders, when the work was done, when closing came, and whether the clock ran;
+// the report sets the runs before the change (19 columns) against the runs since, for "the idle meter's totals fall".
 // ---------------------------------------------------------------------------
 public sealed class DayShapeCheck : PlayLab
 {
@@ -134,10 +155,14 @@ public sealed class DayShapeCheck : PlayLab
     /// <summary>24 Oct 2026 (Furniture): the day runs on the half-finished café (FurnitureLabMenus' Days labs; FurnitureCheck.AtClosing at its closing).</summary>
     public bool halfFinished;
 
+    /// <summary>7 Nov 2026 (Round 4 F): the day runs on the crowded café (40 seats): no storm-out allowed (FurnitureCheck.Crowded at its closing).</summary>
+    public bool crowded;
+
     protected override string Title => "The day's shape at the counter - play check" +
                                        (dayNumber > 0 ? $", Day {dayNumber} by the Days 1-3 bars" : "") +
                                        (dayLength > 0f ? $", a {dayLength:0} s day" : "") +
                                        (halfFinished ? ", on the half-finished café" : "") +   // 24 Oct 2026 (Furniture)
+                                       (crowded ? ", on the crowded café (40 seats)" : "") +   // 7 Nov 2026 (Round 4 F)
                                        (CafeLabDirector.Instance != null && CafeLabDirector.Instance.HumanSpeed ? ", the autopilot at human speed" : "");
     protected override string Tag => "[Day shape check]";
 
@@ -150,10 +175,12 @@ public sealed class DayShapeCheck : PlayLab
         bool ship = PlayerPrefs.GetInt(ShipLengthKey, 0) == 1;
         int number = PlayerPrefs.GetInt(DayKey, 0);
         bool half = PlayerPrefs.GetInt(FurnitureCheck.HalfFinishedKey, 0) == 1;   // 24 Oct 2026 (Furniture)
+        bool crowd = PlayerPrefs.GetInt(FurnitureCheck.CrowdedKey, 0) == 1;       // 7 Nov 2026 (Round 4 F)
         PlayerPrefs.DeleteKey(PendingKey);
         PlayerPrefs.DeleteKey(ShipLengthKey);
         PlayerPrefs.DeleteKey(DayKey);
         PlayerPrefs.DeleteKey(FurnitureCheck.HalfFinishedKey);   // 24 Oct 2026 (Furniture)
+        PlayerPrefs.DeleteKey(FurnitureCheck.CrowdedKey);        // 7 Nov 2026 (Round 4 F)
         PlayerPrefs.Save();
         if (!CafeLab.Active)
         {
@@ -165,7 +192,8 @@ public sealed class DayShapeCheck : PlayLab
         check.dayLength = ship ? ShipDayLength : 0f;
         check.dayNumber = Mathf.Clamp(number, 0, 3);
         check.halfFinished = half;   // 24 Oct 2026 (Furniture): its folder, and so its runs file, under HalfFinished
-        check.folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "CafeLife", half ? "HalfFinished" : "",
+        check.crowded = crowd && !half;   // 7 Nov 2026 (Round 4 F): under Crowded
+        check.folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "CafeLife", half ? "HalfFinished" : check.crowded ? "Crowded" : "",
             (check.dayNumber > 0 ? $"days-1-3-day{check.dayNumber}-" : "day-shape-") + $"{DateTime.Now:yyyy-MM-dd_HHmmss}"));
     }
 #endif
@@ -202,6 +230,9 @@ public sealed class DayShapeCheck : PlayLab
     float closedAt = -1f, endedAt = -1f;
     bool firstPhoto;
     int lostAtEnd = -1;   // the day's storm-outs (DayClock.Lost) when it ended
+    int lostAtWorkDone = -1;   // 7 Nov 2026 (D4 A): ...and when the clock began to run to 8 PM, the work done (-1: it didn't)
+    // 7 Nov 2026 (D4 A): when closing came, seconds into the day (the clock's own, once it has closed; the day's length before).
+    float ClosingAt(float day) => closedAt >= 0f ? closedAt : day;
 
     // ---------- seat variety (23 Oct 2026; the header) ----------
 
@@ -231,12 +262,18 @@ public sealed class DayShapeCheck : PlayLab
     readonly List<Sitting> sittings = new List<Sitting>();
     readonly List<Sitting> patronSittings = new List<Sitting>();
 
+    // 7 Nov 2026 (Round 5, D4 A): this lab's day ends when its work ends, as his does; put back however the check ends.
+    protected override void Restore() => DayClock.LabEndWhenDone = false;
+
     protected override IEnumerator Run()
     {
+        DayClock.LabEndWhenDone = true;   // before the day's first frame of last orders, long before
         yield return Until(() => DayClock.Instance != null && DayClock.Instance.IsOpen && !DayClock.Instance.DayOver
                                  && FindAnyObjectByType<CustomerSpawner>() != null, 30f, "the lab's day is open");
         if (!lastWait) yield break;
         DayClock clock = DayClock.Instance;
+        Note($"The day ends when the work ends (7 Nov 2026, his D4 A): on in this lab; once the work is done and has stayed done " +
+             $"{DayClock.WorkDoneSettleSeconds:0} s, the clock runs to 8 PM in {DayClock.FastForwardSeconds:0} s.");
         CustomerSpawner spawner = FindAnyObjectByType<CustomerSpawner>();
         CounterQueue queue = FindAnyObjectByType<CounterQueue>();
 
@@ -292,6 +329,8 @@ public sealed class DayShapeCheck : PlayLab
         while (clock != null && clock.IsOpen && !clock.DayOver)
         {
             float now = clock.SecondsIntoDay;
+            // 7 Nov 2026 (D4 A): the storm-outs so far when the clock began to run to 8 PM (nobody may storm out after it).
+            if (clock.FastForwarding && lostAtWorkDone < 0) lostAtWorkDone = clock.Lost;
             yield return Watch(now);
             if (queue != null)
             {
@@ -311,7 +350,9 @@ public sealed class DayShapeCheck : PlayLab
         if (clock == null) yield break;
 
         // Closing time (12 Oct): who is inside, and how they are. Then watch on until the day ends.
-        closedAt = Mathf.Max(day, clock.SecondsIntoDay);
+        // 7 Nov 2026 (D4 A): when the clock says closing came (its run to 8 PM can bring it before the day's 420 s).
+        if (lostAtWorkDone < 0 && clock.FastForwarded) lostAtWorkDone = clock.Lost;
+        closedAt = clock.ClosedAtSeconds >= 0f ? clock.ClosedAtSeconds : Mathf.Max(day, clock.SecondsIntoDay);
         int insideCount = 0, waitingOnAce = 0;
         foreach (CustomerBrain c in FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude))
         {
@@ -351,6 +392,7 @@ public sealed class DayShapeCheck : PlayLab
         Report(today, day, spawner);
         // 24 Oct 2026 (Furniture): the half-finished café's evening (furniture-spec.md §5.5).
         if (halfFinished) yield return FurnitureCheck.AtClosing(dayNumber, Check, Note, Photo);
+        if (crowded) yield return FurnitureCheck.Crowded(dayNumber, Check, Note, Photo);   // 7 Nov 2026 (Round 4 F)
     }
 
     // One look at everyone in the café (and on the street with a café brain): who has reached the counter, and how each
@@ -361,10 +403,13 @@ public sealed class DayShapeCheck : PlayLab
         if (pins != null)
         {
             pinLooks++;
-            if (pins.FocusShowing && pins.GuideShowing && pins.FocusText.Length > 0 && pins.FocusText == pins.GuideText)
+            // 7 Nov 2026: judged by the words each pin DRAWS (FocusDrawnText), not the words wanted: the wanted word changes in
+            // Update and goes up where the pin is placed next (after this coroutine's look), so a look between the two saw
+            // "Grace" wanted by the name while the green pin still drew its "Grace" from the frame before (run 1, 19.6 s).
+            if (pins.FocusShowing && pins.GuideShowing && pins.FocusDrawnText.Length > 0 && pins.FocusDrawnText == pins.GuideDrawnText)
             {
                 doubledNames++;
-                if (firstDoubled.Length == 0) firstDoubled = $"\"{pins.FocusText}\" at {now:0.0} s";
+                if (firstDoubled.Length == 0) firstDoubled = $"\"{pins.FocusDrawnText}\" at {now:0.0} s";
             }
         }
         foreach (CustomerBrain c in FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude))
@@ -431,13 +476,13 @@ public sealed class DayShapeCheck : PlayLab
             report.AppendLine($"   {today.phases[i].phaseName,-14} {from,5:0}-{to,4:0} s, authored every {today.phases[i].spawnInterval,2:0} s: " +
                               $"{counts[i]} at the counter ({rates[i]:0.0} a minute)");
         }
-        int afterClosing = arrivals.Count(a => a.atCounter >= day);
+        int afterClosing = arrivals.Count(a => a.atCounter >= ClosingAt(day));   // 7 Nov 2026 (D4 A): the clock's closing
         report.AppendLine($"   after closing: {afterClosing} at the counter (12 Oct: nobody new reaches the till after closing)");
         report.AppendLine("   (10 Oct, before: Opening 0 / Morning rush 2 / Lull 3 / Lunch rush 1 / Last orders 3; the first at the till at 41 s.)");
         foreach (Arrival a in arrivals.OrderBy(x => x.atCounter))
             report.AppendLine($"     {a.atCounter,6:0.0} s  {a.name}{(a.regular ? " (a regular)" : "")}" +
                               (a.seen >= OpenerSeenBefore ? $"  (on the way {a.atCounter - a.seen:0.0} s)" : "  (on the way already at the open)") +
-                              (a.atCounter >= day ? "  AFTER CLOSING" : ""));
+                              (a.atCounter >= ClosingAt(day) ? "  AFTER CLOSING" : ""));
         var walks = arrivals.Where(a => a.seen >= OpenerSeenBefore).Select(a => a.atCounter - a.seen).OrderBy(x => x).ToList();
         if (walks.Count > 0)
             Note($"From the street to the counter: {walks.First():0}-{walks.Last():0} s, median {walks[walks.Count / 2]:0} s " +
@@ -457,6 +502,9 @@ public sealed class DayShapeCheck : PlayLab
 
         // Last orders (12 Oct).
         LastOrders(day, spawner);
+
+        // 7 Nov 2026 (Round 5, D4 A): the day ends when the work ends.
+        EndWhenDone(day);
 
         // Seat variety (23 Oct): this run's sittings and numbers (two Checks on Days 1-3); their medians in DaysBars.
         SeatVariety();
@@ -511,9 +559,10 @@ public sealed class DayShapeCheck : PlayLab
         if (namedLate.Count > 0)
             Note($"Named visits that set off after last orders, by their own rules: {string.Join(", ", namedLate.Select(a => $"{a.name} at {a.seen:0.0} s"))}.");
 
-        var late = arrivals.Where(a => a.atCounter >= day).ToList();
+        float closing = ClosingAt(day);   // 7 Nov 2026 (D4 A): closing as the clock had it
+        var late = arrivals.Where(a => a.atCounter >= closing).ToList();
         Check(late.Count == 0, $"nobody new reached the till after closing ({late.Count}" +
-                               (late.Count > 0 ? ": " + string.Join(", ", late.Select(a => $"{a.name} {a.atCounter - day:0.0} s after")) : "") +
+                               (late.Count > 0 ? ": " + string.Join(", ", late.Select(a => $"{a.name} {a.atCounter - closing:0.0} s after")) : "") +
                                "; the human-speed day of 11 Oct: 2, at 6.5 and 11.7 s after)");
 
         // Who was inside at closing, and how each left.
@@ -529,6 +578,51 @@ public sealed class DayShapeCheck : PlayLab
         int servedInside = inside.Count(a => a.served);
         Note($"Of the {inside.Count} inside at closing, {servedInside} were served; the rest left on their own patience or the autopilot's dice " +
              "(a decline, a lost race): the rule is that the day waits for them, not that every one is won.");
+    }
+
+    // ---------- the day ends when the work ends (7 Nov 2026, Round 5; his D4 A; the header) ----------
+
+    /// <summary>
+    /// The café may stand empty after last orders, nobody on the way, at most this long before closing (seconds): the clock's settle
+    /// and its run to 8 PM, and a moment to spare. Before 7 Nov 2026 Day 2's last minute stood empty by design (observer B).
+    /// </summary>
+    public const float EmptyBeforeClosingAtMost = DayClock.WorkDoneSettleSeconds + DayClock.FastForwardSeconds + 1.5f;
+
+    void EndWhenDone(float day)
+    {
+        DayClock clock = DayClock.Instance;
+        report.AppendLine();
+        report.AppendLine("The day ends when the work ends (7 Nov 2026, his D4 A: \"once the last guest inside has been served and the pads are empty, " +
+                          "the clock runs to 8 PM in a few seconds and closing comes\"):");
+        if (clock == null) { Check(false, "the day's clock is there"); return; }
+        float closing = clock.ClosedAtSeconds;
+        Check(closing >= 0f, $"closing came {(closing >= 0f ? $"{closing:0.0} s into the day ({day - closing:0.0} s before the day's own {day:0} s)" : "never")}");
+        if (clock.FastForwarded)
+        {
+            float ran = closing >= 0f ? closing - clock.WorkDoneAt : -1f;
+            Check(ran >= DayClock.FastForwardSeconds - .5f && ran <= DayClock.FastForwardSeconds + .75f && clock.FastForwardStops == 0,
+                $"the work was done at {DayClock.HourWords(clock.WorkDoneHour)} ({clock.WorkDoneAt:0.0} s in: everyone served, nobody on the way, last orders " +
+                $"called), and the clock ran to 8 PM in {ran:0.0} s (its {DayClock.FastForwardSeconds:0} s; somebody needed Ace while it ran {clock.FastForwardStops} time(s))");
+            var after = arrivals.Where(a => a.atCounter >= clock.WorkDoneAt).ToList();
+            Check(after.Count == 0, $"nobody reached the till once the work was done ({after.Count}" +
+                                    (after.Count > 0 ? ": " + string.Join(", ", after.Select(a => a.name)) : "") + ")");
+            int lostAfter = lostAtWorkDone >= 0 && lostAtEnd >= 0 ? lostAtEnd - lostAtWorkDone : 0;
+            Check(lostAfter == 0, $"nobody stormed out once the work was done ({lostAfter})");
+            Note($"{day - clock.WorkDoneAt:0} s of the day's clock went by in {ran:0.0} s: the empty stretch the day used to wait out for 8 PM.");
+        }
+        else
+        {
+            var inService = people.Values.Where(a => a.insideAtClosing && !a.leavingAtClosing).Select(a => a.name).ToList();
+            Note("The work wasn't done before 8 PM, so the day closed at its hour, as before" + (inService.Count > 0
+                ? $" (still inside and not yet leaving at closing: {string.Join(", ", inService)})."
+                : " (nobody was in service at 8 PM: a named visit still to come, a find left half done, or Ace in a waiting job)."));
+        }
+        DowntimeDay t = Downtime.Today;
+        Check(t.emptyAfterLastOrders <= EmptyBeforeClosingAtMost + .05f,
+            $"after last orders the café stood empty, nobody on the way, for {t.emptyAfterLastOrders:0.0} s before closing (at most {EmptyBeforeClosingAtMost:0.0}: " +
+            "the clock's settle and its run to 8 PM; Day 2's last minute stood empty before, observer B)");
+        Note($"After last orders: nothing to do {t.nothingAfterLastOrders:0.0} s before closing (of it {t.emptyAfterLastOrders:0.0} s with the café empty), " +
+             $"and {t.nothingAfterClosing:0.0} s after it while the last guests went.");
     }
 
     static string Slug(string name) => string.IsNullOrEmpty(name) ? "phase" : name.ToLowerInvariant().Replace(' ', '-');
@@ -642,6 +736,8 @@ public sealed class DayShapeCheck : PlayLab
         report.AppendLine($"Days 1-3: Day {d}'s bars (specs/days-1-3.md §10; T19: Days 1-2 lose nobody, Day 3 at most one, the median):");
         Check(DayClock.Instance != null && DayClock.Instance.Day == d, $"the lab played Day {d} ({(DayClock.Instance != null ? DayClock.Instance.Day : 0)})");
         Check(Mathf.Abs(day - 420f) < 1f, $"the day is {day:0} s (the scene's 420; Fixit Fidget › Days › A)");
+        // 7 Nov 2026 (Round 5, his D4 A): Day 3 lets three walk-ins in at once (it was two, his p3 of 24 Oct).
+        if (d == 3) Check(today.maxCustomers >= 3, $"Day 3 lets {today.maxCustomers} walk-ins in at once (3 since 7 Nov 2026: Fixit Fidget › Days › I - Day 3: three at once)");
 
         var walkIns = people.Values.Where(a => !a.regular).OrderBy(a => a.seen).ToList();
         var atTill = walkIns.Where(a => a.atCounter >= 0f).Select(a => a.atCounter).ToList();
@@ -664,7 +760,9 @@ public sealed class DayShapeCheck : PlayLab
                 $"T11: the first repair took {graceDone - grace.atCounter:0} s from the till to the hand-back, {100f * (graceDone - grace.atCounter) / day:0}% of the day (at most 50%)");
 
         int stormOuts = Mathf.Max(0, lostAtEnd);
-        Check(lostAtEnd >= 0 && stormOuts <= StormOutsAtMost[d], $"{stormOuts} storm-out(s) (at most {StormOutsAtMost[d]}{(d == 3 ? " in the median run" : "")})");
+        int stormOutsAtMost = crowded ? 0 : StormOutsAtMost[d];   // 7 Nov 2026 (Round 4 F): the crowded café loses nobody
+        Check(lostAtEnd >= 0 && stormOuts <= stormOutsAtMost, $"{stormOuts} storm-out(s) (at most {stormOutsAtMost}" +
+              $"{(crowded ? ": the crowded café, 40 seats" : d == 3 ? " in the median run" : "")})");
         // 24 Oct 2026 (Days): noted here; the median of the day's last 3 runs is judged (DeadAir), as the seat medians are.
         Note($"the day ended at {Clock(endedAt)} (by {Clock(DayEndsBy[d])}: judged on the median of the day's last 3 runs)");
         Check(endedAt >= 0f, "the day ended");
@@ -721,11 +819,14 @@ public sealed class DayShapeCheck : PlayLab
     const string DeadAirHeader = "when,day,first at till,nothing after 15 s,longest after 15 s,nothing first 15 s,nothing after last orders," +
                                  "nothing rest,nobody needs Ace,with someone walking in,bench jobs,finds finished,tables cleared,chats,refills," +
                                  "waiting line while needed,cap waits over 2 s,day ended,result";
+    // 7 Nov 2026 (Round 5, D4 A): five columns after the result, so every older read of a row still works (the header).
+    const string DeadAirHeaderWithTheEnd = DeadAirHeader + ",nothing after closing,empty after last orders,work done at,closing at,the clock";
     float firstAtTill = -1f;
 
     void DeadAir(int d, List<Arrival> walkIns, CustomerSpawner spawner)
     {
         DowntimeDay t = Downtime.Today;
+        DayClock clock = DayClock.Instance;   // 7 Nov 2026 (D4 A): the day's end, for the runs file
         report.AppendLine();
         report.AppendLine($"Day {d}: dead air (P's §3.2, §6.8), sampled 10 times a second: {t}.");
         CafeLabDirector lab = CafeLabDirector.Instance;
@@ -763,13 +864,34 @@ public sealed class DayShapeCheck : PlayLab
         string row = string.Join(",", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), d, Num(firstAtTill), Num(t.NothingAfterOpening),
             Num(t.longestNothingAfter15), Num(t.nothingFirst15), Num(t.nothingAfterLastOrders), Num(t.nothingRest), Num(t.nobodyNeedsAce),
             Num(t.nobodyNeedsAceWalkingIn), benchJobs, t.findsFinished, t.tablesCleared, t.chats, t.refills, t.waitingLineWhileNeeded,
-            capWaits, Num(endedAt), failures == 0 ? "pass" : "fail");
+            capWaits, Num(endedAt), failures == 0 ? "pass" : "fail",
+            // 7 Nov 2026 (D4 A): the day's end, after the result.
+            Num(t.nothingAfterClosing), Num(t.emptyAfterLastOrders), Num(clock != null ? clock.WorkDoneAt : -1f), Num(clock != null ? clock.ClosedAtSeconds : -1f),
+            clock != null && clock.FastForwarded ? "ran to 8 PM" : "kept its hour");
         string file = Path.Combine(Path.GetDirectoryName(folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) ?? folder, DeadAirFile);
         try
         {
-            if (!File.Exists(file)) File.WriteAllText(file, DeadAirHeader + "\n");
+            if (!File.Exists(file)) File.WriteAllText(file, DeadAirHeaderWithTheEnd + "\n");
+            else
+            {
+                // A file from before 7 Nov 2026: its header gains the five columns (its old rows simply have none).
+                string[] lines = File.ReadAllLines(file);
+                if (lines.Length > 0 && lines[0] == DeadAirHeader)
+                {
+                    lines[0] = DeadAirHeaderWithTheEnd;
+                    File.WriteAllLines(file, lines);
+                }
+            }
             File.AppendAllText(file, row + "\n");
             var runs = File.ReadAllLines(file).Skip(1).Select(l => l.Split(',')).Where(c => c.Length >= 19 && c[1] == d.ToString()).ToList();
+            // 7 Nov 2026 (D4 A): "the idle meter's totals fall": this day's runs before the day ended when the work ended (19 columns)
+            // set against the runs since (24). Reported, not judged: the older runs were other builds in other ways too.
+            var before = runs.Where(c => c.Length == 19).ToList();
+            var since = runs.Where(c => c.Length > 19).ToList();
+            if (before.Count > 0 && since.Count > 0)
+                Note($"The idle meter, Day {d}: before the day ended when the work ended ({before.Count} run(s)) and since ({since.Count}): nothing to do " +
+                     $"after the first 15 s, median {Median(before, 3):0} s, now {Median(since, 3):0} s; after last orders {Median(before, 6):0} s, now " +
+                     $"{Median(since, 6):0} s before closing and {Median(since, 19):0} s after it; the café empty after last orders, now {Median(since, 20):0.0} s.");
             if (runs.Count < DeadAirRunsForMedian)
             {
                 Note($"Dead air: {runs.Count} of the {DeadAirRunsForMedian} runs of Day {d} its medians need are in {file}; the first customer, " +
@@ -860,8 +982,11 @@ public sealed class DayShapeCheck : PlayLab
     {
         var values = new List<float>();
         foreach (string[] cells in runs)
+        {
+            if (column >= cells.Length) continue;   // 7 Nov 2026: a row from before a column was added has fewer cells
             if (float.TryParse(cells[column], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v))
                 values.Add(v);
+        }
         if (values.Count == 0) return -1f;
         values.Sort();
         return values[values.Count / 2];

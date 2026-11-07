@@ -28,7 +28,7 @@ MonoBehaviour:
     startsAt: 0.75
     spawnInterval: 24
   patienceMultiplier: 1.6
-  maxCustomers: 2
+  maxCustomers: 3
   drinkOnlyChance: 0.35
   guidedOpening: 0
   openingDrink: {fileID: 0}

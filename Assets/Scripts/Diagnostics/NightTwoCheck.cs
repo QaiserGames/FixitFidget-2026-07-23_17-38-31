@@ -32,9 +32,9 @@ using UnityEngine.UI;
 //   * Visit (one skip): the ask, then calling it a night without the cups: a skip. On Day 3 he comes into the café at
 //     opening on foot in his own look, takes a table, says one line when Ace is near, and sits until about 1:30 PM.
 //   * Note (the third skip; playtest 3): he has asked twice before: tonight he asks again, colder (no reply); calling it
-//     a night is the third skip. Day 3 opens with his mess (a dirty cup on every seat, cleared with E), his planted
-//     one-star review in the day, his note on the counter (and in the notebook), his table, and the officer coming in
-//     for his word, a harder question. The cups are still what he wants.
+//     a night is the third skip. Day 3 opens with his mess (a dirty cup on every seat; a table cleared in Builder J's two
+//     trips, its cups to the return tray, then a wipe), his planted one-star review in the day, his note on the counter (and
+//     in the notebook), his table, and the officer coming in for his word, a harder question. The cups are still what he wants.
 // A photo at each step and report.txt go to Logs/Night/night-two-check-<mode>-<time>/. Nothing is saved in the scene;
 // the lab save is the only file written (by the game).
 // 26 Oct 2026 (Icons 2), Cups: after his ask the real notebook page is opened: tonight's entry wears the Now line's chip,
@@ -45,6 +45,22 @@ using UnityEngine.UI;
 // (photos 04d, 04e), and with a pad in hand the pad's notebook button instead of N (04f, a virtual pad); the page, opened, holds
 // where (its second tonight entry is her house, titled "12 West Street", with where in it), its first entry still wearing the
 // cups' chip while the line wears the key.
+// 7 Nov 2026 (Round 4: his n7 pick a, the errand inside in three beats, "two or three minutes" once you know the house; a7, the
+// scare; n9 a, who knows about Grace; D13 A, the meter rebalanced around Nerve, four colours as colours only). Cups:
+//   * at the night's start the Nerve card (Builder J's LessonCard, through LessonMoment): found in the photo by its bar's
+//     inks, its green growing to more than twice its width (02b, 02c);
+//   * Day 2 gave Ace two clues (NightTwoSteps.DayTwoRecap): her neighbour Walter's word on where her good cups are and her
+//     own evening; after his ask the page's line for her house is the spot ("Kitchen cupboard, top shelf. After her bedtime.");
+//   * beat 1: at night the cups are in her kitchen cupboard, top shelf (GraceHouse), inside its carcass, the box off her
+//     worktop; from her front room nothing marks or offers them (E's reach is about 2 m), at her cupboard "Take the reunion cups";
+//   * beat 2: the scare (Ace's first: the save has had none): a moment after the take the creak, her lamp, the landing light
+//     on, her steps down to the half landing; the Now line says "Hold still."; Ace holds still at her cupboard, she never
+//     knows, and the landing light goes off 8-12 s after the creak (06c, 06d); then out of her door, she back in bed;
+//   * the three beats' times (in the night's own seconds), and from her stoop to out of her door within two or three minutes;
+//   * Day 3: the first meter with Nerve grows its green before the needle runs (drawn and photographed: the green's pixels
+//     more than double), the four colours drawn across the bar in order (red, orange, yellow, green and out again, found in
+//     the photo's pixels), the result's word in its band's colour;
+//   * Visit: a mark over the table he takes (Juice), gone when he leaves. Note: his mess's badges counted without it.
 // ---------------------------------------------------------------------------
 public sealed class NightTwoCheck : MonoBehaviour
 {
@@ -160,6 +176,13 @@ public sealed class NightTwoCheck : MonoBehaviour
         Check(mode == Mode.Note ? ledger.AskedOn > 0 && ledger.Skips == LodgerStory.WordAtSkips - 1 : ledger.AskedOn == 0 && ledger.Skips == 0,
             mode == Mode.Note ? $"he has asked for them before, and been let down {ledger.Skips} time(s)" : "he hasn't asked for them yet");
         CheckTheOfficerIsSetUp();
+        // Round 4 (7 Nov 2026; his n9 pick a: "the clues come from Grace, her neighbour and the man"): Day 2 gave Ace two of the
+        // cups' three clues, as a player who chatted would have them (NightTwoSteps.DayTwoRecap): her neighbour Walter's word on
+        // where, and hers on her evening. His word (when she's out cold) comes with his ask tonight.
+        NotebookFactData walterSaid = saves.Notebook.Find(NotebookEntries.GossipGraceCups), herEvening = saves.Notebook.Find(NotebookEntries.GraceEveningId);
+        Check(walterSaid != null && walterSaid.text.IndexOf("top shelf", StringComparison.OrdinalIgnoreCase) >= 0 && walterSaid.source == Notebook.Sources.Overheard
+              && herEvening != null && herEvening.source == Notebook.Sources.Told,
+            $"Day 2's clues are in the notebook: her neighbour's (\"{walterSaid?.text}\") and her own (\"{herEvening?.text}\")");
         if (trophy == null || shelf == null || house == null) yield break;
         if (view.FirstPersonSelected) view.SetFirstPerson(false);
         yield return Photo("01-day-2-recap");
@@ -182,6 +205,8 @@ public sealed class NightTwoCheck : MonoBehaviour
         yield return Seconds(1.6f);
         yield return Until(() => interactor.CurrentPrompt == "Take the bins out", 4f, "the prompt reads \"Take the bins out\"");
         yield return Photo("02-night-2-at-the-back-door");
+        // Round 4: the Nerve card, played again here (the recap holds the world still, and the card with it).
+        if (mode == Mode.Cups) yield return TheNerveCard();
         // Any door (playtest 3): out the front with the bag, the step follows Ace; back in, the back door is the way again.
         Vector3 insideBefore = movement.transform.position;
         MoveAce(new Vector3(.12f, 0f, -2.2f));
@@ -307,7 +332,13 @@ public sealed class NightTwoCheck : MonoBehaviour
             new Vector3(set.binSpot.position.x, 0f, BackStreet), new Vector3(WestStreet, 0f, BackStreet), new Vector3(WestStreet, 0f, stoop.z), stoop,
         }, new List<float> { .8f, .9f, .6f, .35f }, "along Back Street and down West Street to Grace's stoop");
         Vector3 there = movement.transform.position;
-        MoveAce(house.World(2.93f, -.75f));
+        // Round 4 (7 Nov 2026; his n7 pick a, "the thing is not in plain sight"): at nightfall her good cups went into her kitchen
+        // cupboard, top shelf, and their box off her worktop (GraceHouse).
+        Vector3 cupsPlan = house.Plan(trophy.transform.position);
+        Check(house.GoodCupsPutAway && house.BoxPutAway && Vector3.Distance(cupsPlan, GraceHouse.GoodCupsShelf) < .05f && !trophy.Taken,
+            $"at night her cups are put away: her kitchen cupboard's top shelf (plan {cupsPlan.x:0.00}, {cupsPlan.y:0.00}, {cupsPlan.z:0.00} m up), the box off her worktop");
+        Check(InsideTheCupboard(house, trophy, out string inside), $"...inside the cupboard, out of plain sight ({inside})");
+        MoveAce(house.World(GraceHouse.GoodCupsShelf.x, -.75f));
         yield return null;
         yield return null;
         yield return null;
@@ -322,6 +353,9 @@ public sealed class NightTwoCheck : MonoBehaviour
         // on the pavement; and at her first pause at the glass this check steps down a pace, as a nervous player might, to measure
         // what that costs ("Hm?", how fast her mark fills), then steps back up before she has had a proper look.
         GraceAtHome atHome = GraceAtHome.Instance;
+        // The errand at her house, in the night's own seconds (Time.time: the night's clock runs on it; a photo's long frame is
+        // not the player's time): from her stoop, in at her door, the take, the landing light off, out of her door.
+        float atHerStoop = Time.time, inAt = -1f, tookAt = -1f, darkAt = -1f, outAt = -1f;
         if (atHome != null && atHome.NightOn)
         {
             Check(atHome.Home && !atHome.Asleep, $"Grace is home and up ({atHome.Doing}; {atHome.LightsNow()}; from the street: {atHome.Outside()})");
@@ -377,22 +411,43 @@ public sealed class NightTwoCheck : MonoBehaviour
         else Note("Grace isn't at home in this scene (no GraceAtHome): straight in");
         yield return Until(() => house.DoorPromptShown && house.DoorPrompt == "Let yourself in", 4f, "at her stoop the way in is offered");
         house.LetAceIn();
+        inAt = Time.time;
         yield return Until(() => house.door == null || house.door.IsOpen, 3f, "her door opened");
         // Sneaking inside, as a player would with her asleep upstairs (walking, a step near the kitchen's back corner is within
         // 4 m of her pillow).
         movement.ScriptedSneak = true;
-        // Round the end of her breakfast bar (playtest 3 session 5), as a player would.
-        yield return Walk(Plan(house, (1.11f, 4.05f), (1.11f, 3.35f), (2.06f, 3.20f), (1.95f, 2.80f), (2.00f, 2.30f), (2.22f, 2.08f), (3.00f, 2.02f),
-                (3.28f, 1.50f), (3.20f, 1.30f)),
-            new List<float> { .35f, .3f, .3f, .3f, .3f, .3f, .3f, .3f, .25f }, "in at her door and through to the kitchen, sneaking");
+        // ---------- beat 1, in and find (Round 4: his n7 pick a) ----------
+        // In at her door to the end of her breakfast bar (playtest 3 session 5), as a player would: from her front room nothing
+        // marks her cups or offers them (the glint and the prompt come only within E's reach, about 2 m: PlayerInteractor), and
+        // nothing of them is in sight; the clue says where. Then round into her kitchen, to her cupboard.
+        // 7 Nov 2026 (run 2 on his Mac): judged by the glint and the prompt, what the player gets. IsAvailable is the line of
+        // sight alone (NightTrophy: "could be taken from here if in reach"), and from the bar's end the cupboard's door is in
+        // plain sight across her open room, 3.7 m off; the interactor's reach is what keeps the glint and the prompt away.
         string take = "Take " + cups.name;
-        yield return Until(() => interactor.CurrentPrompt == take, 3f, $"at the worktop the prompt reads \"{take}\" (Ace knows them from his ask)");
-        Check(trophy.Seen, "in the kitchen Ace can see them");
+        yield return Walk(Plan(house, (1.11f, 4.05f), (1.11f, 3.35f), (2.06f, 3.20f), (1.95f, 2.80f)),
+            new List<float> { .35f, .3f, .3f, .25f }, "in at her door and to the end of her breakfast bar, sneaking");
+        yield return Seconds(.3f);
+        float fromHerFrontRoom = Vector3.Distance(movement.transform.position, trophy.transform.position);
+        Check(interactor.Focused != trophy && interactor.CurrentPrompt != take,
+            $"from her front room ({fromHerFrontRoom:0.0} m from them) nothing marks the cups or offers them (the prompt \"{interactor.CurrentPrompt}\"; " +
+            $"in sight from here: {trophy.Seen}, out of reach)");
+        yield return Photo("05a-her-front-room-nothing-in-sight");
+        // To her cupboard, as the clue says: round into the kitchen, then the sink under the cupboard's third door.
+        yield return Walk(Plan(house, (2.00f, 2.30f), (2.22f, 2.08f), (3.00f, 2.02f)), new List<float> { .3f, .3f, .25f }, "round toward her kitchen, sneaking");
+        Note($"at her kitchen's way in ({Vector3.Distance(movement.transform.position, trophy.transform.position):0.0} m from the cups): " +
+             (interactor.CurrentPrompt == take ? "the cupboard's glint and the prompt are already there" : "nothing offered yet"));
+        yield return Walk(Plan(house, (3.28f, 1.50f), (3.90f, 1.45f), (4.16f, 1.05f)), new List<float> { .3f, .3f, .2f },
+            "to her kitchen cupboard, as her neighbour said (top shelf), sneaking");
+        yield return Until(() => interactor.CurrentPrompt == take, 3f, $"at her cupboard the prompt reads \"{take}\" (Ace knows them from his ask)");
+        Check(trophy.Seen, "at her cupboard's door Ace can see them (the ray reaches the door they're behind)");
         yield return Photo("05-grace-kitchen-the-cups");
         Press();
+        tookAt = Time.time;
+        int scaresAtTake = ledger.Scares;
+        bool asleepAtTake = atHome != null && atHome.Asleep;
         yield return null;
         yield return null;
-        Check(trophy.Taken && ledger.HasTrophy(cups.id) && !trophy.visual.activeSelf, "E took them: Ace's deed, gone from her worktop");
+        Check(trophy.Taken && ledger.HasTrophy(cups.id) && !trophy.visual.activeSelf, "E took them: Ace's deed, gone from her cupboard");
         Check(NightCarry.Current != null && NightCarry.Current.HeldId == cups.id && shelf.Showing == 0, "in Ace's hand, for him, not on the shelf");
         Check(saves.Notebook.Find(cups.id + ".taken")?.text == cups.notebookTakenFor, "the notebook says who they were for");
         Check(NoteShowing().Contains("back to the man at the bins"), $"the note says where to take them (\"{Short(NoteShowing())}\")");
@@ -402,13 +457,31 @@ public sealed class NightTwoCheck : MonoBehaviour
         yield return Seconds(.6f);
         yield return Photo("06-the-cups-in-hand");
 
-        // ---------- back to the bins ----------
-        yield return Walk(Plan(house, (3.20f, 1.85f), (2.40f, 2.05f), (1.98f, 2.25f), (1.95f, 2.95f), (1.90f, 3.25f), (1.11f, 3.35f), (1.11f, 4.05f),
-                (1.11f, 5.30f)),
-            new List<float> { .3f, .3f, .3f, .3f, .3f, .3f, .35f, .4f }, "out of the kitchen and out of her door, sneaking");
+        // ---------- beat 2, the scare (Round 4, 7 Nov 2026; his a7: "a real scare now and then: a light switches on, footsteps on
+        // the stairs") ----------
+        // Ace's first (the save has had none): soon after the take a creak, her lamp, the landing light, her steps on the stairs;
+        // the Now line says "Hold still." until the landing light goes off. Ace holds still at her cupboard, as the line says.
+        if (atHome != null && atHome.NightOn) yield return HoldStill(atHome, scaresAtTake, asleepAtTake, () => darkAt = Time.time);
+        else Note("Grace isn't at home in this scene: no scare");
+
+        // ---------- beat 3, out (and the morning: Day 3 below) ----------
+        yield return Walk(Plan(house, (3.90f, 1.45f), (3.28f, 1.50f), (3.20f, 1.85f), (2.40f, 2.05f), (1.98f, 2.25f), (1.95f, 2.95f), (1.90f, 3.25f),
+                (1.11f, 3.35f), (1.11f, 4.05f), (1.11f, 5.30f)),
+            new List<float> { .3f, .3f, .3f, .3f, .3f, .3f, .3f, .3f, .35f, .4f }, "out of the kitchen and out of her door, sneaking");
+        outAt = Time.time;
         movement.ScriptedSneak = null;
         if (atHome != null && atHome.NightOn)
-            Check(atHome.Asleep && atHome.Catches == 0 && atHome.Wakes == 0, $"she slept through it ({atHome.Doing}; woken {atHome.Wakes} times)");
+        {
+            yield return Until(() => !atHome.ScareOn && atHome.InBed, 12f, $"she's back in bed ({atHome.Doing})");
+            Check(atHome.Catches == 0 && atHome.Wakes == 0 && atHome.ScaresTonight == 1,
+                $"the scare came and went and she never knew Ace was there ({atHome.Doing}; woken {atHome.Wakes} times, caught {atHome.Catches}, scares tonight {atHome.ScaresTonight})");
+            // n7t, his pick: "Two or three minutes" once you know the house. In the night's seconds, from her stoop to out of her door.
+            float total = outAt - atHerStoop;
+            Note($"the errand at her house, in the night's seconds: waiting her out {inAt - atHerStoop:0} s; beat 1, in and find, {tookAt - inAt:0} s; " +
+                 $"beat 2, the scare, {darkAt - tookAt:0} s from the take to the landing light off; beat 3, out of her door, {outAt - darkAt:0} s");
+            Check(inAt > 0f && tookAt > inAt && darkAt > tookAt && outAt > darkAt && total >= 110f && total <= 190f,
+                $"the three beats, from her stoop to out of her door: {total:0} s ({total / 60f:0.0} minutes; his pick: two or three minutes once you know the house)");
+        }
         // Playtest 4 (N5): on her stoop with the cups in hand, her door doesn't offer the way back in: the errand's way wins.
         yield return Walk(Plan(house, (1.11f, 4.90f)), new List<float> { .25f }, "back up onto her stoop, the cups in hand");
         yield return null;
@@ -467,6 +540,9 @@ public sealed class NightTwoCheck : MonoBehaviour
         Check(replied && ledger.Warmth == warmth + 1, $"Ace answered once, warmly (+1: his warmth {ledger.Warmth})");
         Check(mostCups == 4 && man.CupsOut == 4, $"he set four cups out on the crate ({mostCups})");
         Check(ledger.Knows(LodgerStory.Feet) && !ledger.Knows(LodgerStory.Doors), "he taught Ace Soft feet (Doors waits for the keys)");
+        // Round 4 (his N072): the lesson's moment is Builder J's lesson card (LessonMoment; the six-second note only if it fails).
+        Check(LessonMoment.LastShown == LodgerStory.Feet && LessonMoment.LastOnCard,
+            $"...the lesson's moment, on the lesson card (\"{LodgerStory.FindLesson(LodgerStory.Feet)?.card}\")");
         Check(!saves.Notebook.Knows("lodger.page.grace.photos"), "no page about her photos: they aren't in the game yet");
         Check(ledger.Favour == LodgerStory.Cones && LodgerStory.Errand(ledger) == "", "the cups are done: his next favour comes up (the cones, not in the game yet)");
         Note($"Soft feet came with {cupsWhenPaid} cup(s) out");
@@ -483,7 +559,7 @@ public sealed class NightTwoCheck : MonoBehaviour
         if (!lastWait) yield break;
         Check(ledger.Nights == 2 && ledger.HasGiven(cups.id) && ledger.Knows(LodgerStory.Feet) && ledger.Skips == 0 && !ledger.VisitDue(3) && !ledger.MessDue(3),
             $"the night's record: two nights, the cups given, Soft feet, no skip and nothing due (warmth {ledger.Warmth})");
-        Check(shelf.Showing == 0 && !set.cornerCups.activeSelf && !trophy.visual.activeSelf, "by day: nothing on Ace's shelf, his corner put away, her worktop without the sleeve");
+        Check(shelf.Showing == 0 && !set.cornerCups.activeSelf && !trophy.visual.activeSelf, "by day: nothing on Ace's shelf, his corner put away, her cupboard without the sleeve");
         SaveData disk = null;
         try { disk = SaveCheckpointStorage.Read(Path.Combine(Application.persistentDataPath, CafeLab.SaveFileName)); }
         catch (Exception e) { Note("could not read the lab save: " + e.Message); }
@@ -508,11 +584,33 @@ public sealed class NightTwoCheck : MonoBehaviour
         if (!lastWait) yield break;
         Check(face.Nerve && Mathf.Abs(face.Meter.Green - LodgerStory.Green(cups.green, true)) < .001f && cups.green < NightThings.GnomeOfGrace.green,
             $"with Nerve the green is wider ({face.Meter.Green:0.000}); the cups' own ({cups.green:0.00}) is narrower than Barnaby's");
-        yield return Seconds(.35f);
+        // Round 4 (7 Nov 2026; the brief: "the green visibly grows when Nerve is learned (on the lesson card and the next morning's
+        // meter)"): this save's first meter with Nerve opens on the beat in which the green grows, the needle waiting.
+        Check(face.Grew && face.Growing && Mathf.Abs(face.BaseGreen - cups.green) < .001f && ledger.NerveGrown,
+            $"the first meter with Nerve: the green grows from the cups' own {face.BaseGreen:0.000} before the needle runs (once a save)");
+        float drawnFirst = StraightFaceUI.DrawnGreen;
+        int[] inksFirst = null;
+        yield return Inks(StraightFaceUI.BarOnScreen, (c, o) => inksFirst = c);
         yield return Photo("11-grace-her-cups");
+        yield return Until(() => !face.Growing, MorningFace.GrowSeconds + 1f, "...then the needle runs");
+        yield return Seconds(.1f);
+        float drawnGrown = StraightFaceUI.DrawnGreen;
+        int[] inks = null;
+        string order = "";
+        yield return Inks(StraightFaceUI.BarOnScreen, (c, o) => { inks = c; order = o; });
+        Check(drawnFirst < drawnGrown * .6f && Mathf.Abs(drawnGrown - face.Meter.Green) < .002f && inksFirst != null && inks != null && inksFirst[0] > 0
+              && inks[0] >= inksFirst[0] * 1.8f,
+            $"the green grew on the bar: drawn {drawnFirst:0.000} of it, then {drawnGrown:0.000}; in the photo {inksFirst?[0]} px of green across it, then {inks?[0]}");
+        Check(inks != null && inks.All(n => n > 0) && order == "ROYGYOR",
+            $"four colours drawn: green {inks?[0]} px, yellow {inks?[1]}, orange {inks?[2]}, red {inks?[3]} across the bar, in the order \"{order}\" (red, orange, yellow, green and out again)");
+        Check(Mathf.Abs(StraightFaceUI.DrawnYellow - face.Meter.Near * 2f) < .002f && Mathf.Abs(StraightFaceUI.DrawnOrange - face.Meter.Close * 2f) < .002f,
+            $"...drawn as the meter holds them: the yellow {StraightFaceUI.DrawnYellow:0.000} of the bar (held, nervously), the orange {StraightFaceUI.DrawnOrange:0.000} (cracked, close)");
         yield return Hold(face.Meter);
         yield return Until(() => face.Now == MorningFace.Step.Result || face.Now == MorningFace.Step.Done, 4f, "the needle stopped");
         Check(face.Meter.Held && ledger.Deeds.Any(d => d.thing == cups.id && d.faced && !d.cracked), "Ace kept a straight face");
+        Check(face.Meter.StoppedIn == StraightFaceMeter.Band.Green && TitleShowing().StartsWith("Straight face!", StringComparison.Ordinal)
+              && TitleColour() == StraightFaceUI.WordColourOf(StraightFaceMeter.Band.Green),
+            $"stopped in the green: \"{Short(TitleShowing())}\", in the green's colour");
         yield return Photo("12-straight-face");
         yield return Until(() => conversation.Face == null, 8f, "her scene is over: on to her order");
         yield return Until(() => conversation.RepliesShowing, 8f, $"she orders (\"{Short(conversation.CurrentLine)}\")");
@@ -642,7 +740,8 @@ public sealed class NightTwoCheck : MonoBehaviour
                 $"his cups sorted into {tables} table(s), every cup on exactly one");
             yield return Seconds(.4f);   // the badges spring up
             int badges = day.Tables.Count(t => Juice.MarkShowing(t.Badge, out _));
-            Check(badges == tables && Juice.MarksUp == tables, $"a badge over each table ({badges} of {tables} showing; {Juice.MarksUp} up)");
+            // Round 4: once he's sat down his own table wears a badge too (LodgerDay.TableMark): counted apart.
+            Check(badges == tables && Juice.MarksUp - (day.TableMark != 0 ? 1 : 0) == tables, $"a badge over each table ({badges} of {tables} showing; {Juice.MarksUp} up)");
             yield return Until(() => NoteShowing().Contains(LodgerStory.MessNote), 6f, "the note says so, and whose mess it is");
             // 26 Oct 2026 (Icons on notes): "Clear the tables" wears the table chip, first.
             if (PadInput.IconsAvailable)
@@ -661,7 +760,10 @@ public sealed class NightTwoCheck : MonoBehaviour
             Check(day.ReviewPlanted && saves.Reputation.Count(Review.NeverAgain) >= 1 && saves.Reputation.TodayChange <= -2,
                 $"his one-star review is in the day already (today {ReputationRecap.Signed(saves.Reputation.TodayChange)})");
 
-            // Ace clears one table: E at any cup on it clears every cup on it (one press a table).
+            // Ace clears one table, in Builder J's two trips (Round 4, his n8 pick a: "carry the cups to the tray, then wipe"; until
+            // 7 Nov one press cleared it): E at any cup gathers the table's cups into Ace's hand (the seats stay out of play, the
+            // badge up); "Set the cups down" at the machine's return tray frees its seats and the day counts it (MessTable.Cleared);
+            // back at the table, the wipe takes its badge down (J's requests: the tray's and the wipe's own calls, as a lab may).
             DirtyCup cup = FindObjectsByType<DirtyCup>(FindObjectsInactive.Exclude).OrderBy(c => Flat(c.transform.position - new Vector3(0f, 0f, 9f)).sqrMagnitude).FirstOrDefault();
             Check(cup != null && cup.seat != null && cup.table != null, "one of his cups is on a table");
             if (cup == null || cup.table == null) yield break;
@@ -672,13 +774,18 @@ public sealed class NightTwoCheck : MonoBehaviour
             MoveAce(cup.transform.position + fromCup * .9f);
             yield return Until(() => interactor.CurrentPrompt == LodgerStory.ClearPrompt, 4f, $"at the table the prompt reads \"{LodgerStory.ClearPrompt}\"");
             Press();
-            yield return Until(() => tableSeats.All(t => !t.IsDirty), 3f, $"one press clears the whole table: its {onIt} seat(s) are free again");
+            yield return Seconds(.3f);
+            Check(day.TablesLeft == tablesLeft && !table.Cleared && Juice.MarkShowing(badge, out _) && tableSeats.All(t => !t.IsAvailable),
+                $"the first trip: E gathers its {onIt} cup(s) into Ace's hand; its seats stay out of play and its badge up until the wipe");
+            CupReturn.Ensure().SetDown(interactor);
+            yield return Until(() => table.Cleared && tableSeats.All(t => !t.IsDirty), 3f, $"at the machine's return tray the cups go down: its {onIt} seat(s) are free again");
             Check(day.CupsLeft == left - onIt && day.TablesLeft == tablesLeft - 1,
                 $"{day.CupsLeft} of his cups left (from {left}), on {day.TablesLeft} table(s) (from {tablesLeft})");
-            yield return null;
-            Check(badge != 0 && !Juice.MarkShowing(badge, out _) && Juice.MarksUp == day.TablesLeft
+            table.WipeSpot.WipeNow();
+            yield return Until(() => !Juice.MarkShowing(badge, out _), 3f, "the second trip, the wipe: its badge comes down");
+            Check(badge != 0 && Juice.MarksUp - (day.TableMark != 0 ? 1 : 0) == day.TablesLeft
                   && day.Tables.Where(t => !t.Cleared).All(t => Juice.MarkShowing(t.Badge, out _)),
-                $"its badge comes down; the other tables keep theirs ({Juice.MarksUp} up)");
+                $"...the other tables keep theirs ({Juice.MarksUp} up)");
             yield return Photo("07-one-table-cleared");
 
             // His table, from opening.
@@ -737,6 +844,14 @@ public sealed class NightTwoCheck : MonoBehaviour
         yield return Until(() => visitor == null || brain.IsSeated, 120f, "he takes a table");
         if (!lastWait || visitor == null) yield break;
         float seatedAt = Time.time, seatedDay = DayClock.Instance.NormalizedDay;
+        // Round 4 (7 Nov 2026; his D13 A: "the man's costs visible"; the 1 Nov plan: "a mark over his table"): while he sits, a
+        // badge over him, his mess's own (the used cup).
+        yield return Until(() => day.TableMark != 0 && Juice.MarkShowing(day.TableMark, out _), 3f, "a mark over the table he takes (his mess's badge)");
+        Juice.MarkShowing(day.TableMark, out Vector2 markOnScreen);
+        Camera eye = Camera.main;
+        Vector3 headOnScreen = eye != null ? eye.WorldToScreenPoint(FocusNameUI.TopOf(visitor)) : Vector3.zero;
+        Check(eye != null && headOnScreen.z > 0f && Mathf.Abs(markOnScreen.x - headOnScreen.x) < 40f && markOnScreen.y > headOnScreen.y - 10f,
+            $"...over him, where he sits (the badge at {markOnScreen.x:0}, {markOnScreen.y:0} px; his head at {headOnScreen.x:0}, {headOnScreen.y:0})");
         // No mess to say it, so a note does: he's taken a table, and why.
         yield return Until(() => day.TableNoteShown, 3f, "once he's sat down, a note is put up");
         yield return Until(() => NoteShowing() == LodgerStory.TableNote, 12f, "...and shows, after any note already up");
@@ -753,6 +868,7 @@ public sealed class NightTwoCheck : MonoBehaviour
         yield return Seconds(.3f);
         yield return Photo("05-his-table");
         yield return Until(() => visitor == null || brain.IsLeaving, length * (LodgerStory.VisitUntil - seatedDay) + 25f, "he gets up and goes about 1:30 PM");
+        yield return Until(() => day.TableMark == 0, 3f, "...and the mark over his table goes with him");
         float sat = Time.time - seatedAt, dayWhenUp = DayClock.Instance.NormalizedDay;
         Check(dayWhenUp > LodgerStory.VisitUntil - .08f && dayWhenUp < LodgerStory.VisitUntil + .08f,
             $"he sat all morning: {sat:0} s, up at {dayWhenUp:0.00} of the day (about {LodgerStory.VisitUntil:0.00})");
@@ -783,15 +899,196 @@ public sealed class NightTwoCheck : MonoBehaviour
         Check(deal != null && deal.lines.Contains("lodger.night0.12"), "Night 0's deal ends with the cop line (Barks 1)");
     }
 
+    // ---------- the scare, held still (Round 4, 7 Nov 2026; his a7, n7 pick a) ----------
+
+    // Ace's first scare, at her cupboard with the cups in hand: a moment after the take the creak upstairs (her lamp on), the
+    // landing light, her steps down to the half landing; the Now line says "Hold still." until the landing light goes off,
+    // 8-12 s after the creak. Ace doesn't move; she never notices him (no "Hm?", her mark under a third), and the Now line is
+    // the errand's again. scaresAtTake, asleepAtTake: as they were at the take; dark: called when the landing light goes off.
+    IEnumerator HoldStill(GraceAtHome atHome, int scaresAtTake, bool asleepAtTake, Action dark)
+    {
+        int noticesBefore = atHome.Notices, heardBefore = atHome.SoundsHeard;
+        Check(atHome.TookAt > 0f && scaresAtTake == 0 && asleepAtTake,
+            $"the take started the scare's clock, with her asleep; Ace's first scare (none on record before it)");
+        yield return Until(() => atHome.ScareOn, NightScare.FirstDelay + 3f, "a moment after the take: a creak upstairs, her lamp on (the scare)");
+        if (!lastWait) yield break;
+        float after = atHome.ScareStartedAt - atHome.TookAt;
+        Check(atHome.ScareTeaching && atHome.ScaresTonight == 1 && ledger.Scares == 1 && after >= NightScare.FirstDelay - .05f && after < NightScare.FirstDelay + 1f,
+            $"...{after:0.0} s after the take, the first scare (it teaches); the record counts it ({ledger.Scares})");
+        yield return NowLine(NightScare.HoldStill, "the Now line says to hold still");
+        Check(guide.NowChip == "" && guide.NowText == NightScare.HoldStill, $"...the two words alone, no chip (\"{guide.NowText}\")");
+        yield return Until(() => atHome.LandingLitAt > 0f && atHome.Lit(atHome.landingLight), 6f, "the landing light switches on");
+        yield return Until(() => atHome.Feet.z > .3f && atHome.Feet.z < 2.2f, 8f, $"footsteps on her stairs: she comes down ({atHome.Doing})");
+        yield return Photo("06c-hold-still-the-landing-light");
+        // Ace holds still until the light goes off (Walk left the input at rest).
+        Vector3 standing = movement.transform.position;
+        float most = 0f, lowest = 9f, giveUp = Time.realtimeSinceStartup + NightScare.LightOffBy + 6f;
+        while (atHome.LandingDarkAt < atHome.ScareStartedAt && Time.realtimeSinceStartup < giveUp)
+        {
+            most = Mathf.Max(most, atHome.Mark);
+            lowest = Mathf.Min(lowest, atHome.Feet.z);
+            yield return null;
+        }
+        float lit = atHome.LandingDarkAt - atHome.ScareStartedAt;
+        Check(atHome.LandingDarkAt >= atHome.ScareStartedAt && lit >= NightScare.LightOffFrom && lit <= NightScare.LightOffBy && !atHome.Lit(atHome.landingLight),
+            $"the landing light goes off {lit:0.0} s after the creak (8-12 s), she back up her stairs (down to {lowest:0.00} m: the half landing is 1.20)");
+        dark?.Invoke();
+        Check(Flat(movement.transform.position - standing).magnitude < .05f && atHome.Notices == noticesBefore && atHome.SoundsHeard == heardBefore
+              && atHome.Catches == 0 && most < GraceNight.Third,
+            $"Ace held still and she never knew he was there: nothing heard, no \"Hm?\" (her mark at most {most:0.00})");
+        yield return NowLine("Bring the reunion cups to the man at the bins", "the light off, the Now line is the errand's again", NoteIcons.Bins);
+        yield return Photo("06d-the-landing-dark-again");
+    }
+
+    // The cups' sleeve inside her kitchen cupboard's carcass (GH_WallCupboards' bounds, a centimetre's give): out of plain sight.
+    static bool InsideTheCupboard(GraceHouse house, NightTrophy trophy, out string how)
+    {
+        how = "no cupboard";
+        Transform cupboard = null;
+        foreach (Transform root in new[] { house.transform, house.house != null ? house.house.transform : null })
+        {
+            if (root == null || cupboard != null) continue;
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true)) if (t.name == "GH_WallCupboards") { cupboard = t; break; }
+        }
+        if (cupboard == null || trophy == null || trophy.visual == null) return false;
+        Renderer[] carcass = cupboard.GetComponentsInChildren<Renderer>(true), sleeve = trophy.visual.GetComponentsInChildren<Renderer>(true);
+        if (carcass.Length == 0 || sleeve.Length == 0) { how = "nothing drawn"; return false; }
+        Bounds c = carcass[0].bounds, s = sleeve[0].bounds;
+        foreach (Renderer r in carcass) c.Encapsulate(r.bounds);
+        foreach (Renderer r in sleeve) s.Encapsulate(r.bounds);
+        c.Expand(.02f);
+        how = $"the sleeve {s.min.y - house.World(0f, 0f, 0f).y:0.00}-{s.max.y - house.World(0f, 0f, 0f).y:0.00} m up, the cupboard {c.min.y - house.World(0f, 0f, 0f).y:0.00}-{c.max.y - house.World(0f, 0f, 0f).y:0.00} m";
+        return c.Contains(s.min) && c.Contains(s.max);
+    }
+
+    // ---------- the Nerve card (Round 4, 7 Nov 2026; his N072: "'Learned: Nerve.' Like, what? This needs to be juicier") ----------
+
+    // The lesson's moment goes to Builder J's lesson card (LessonMoment): the skill's picture, a sting, its line, and for Nerve the
+    // straight face's bar with its green growing, from its width without Nerve to its width with it (LessonMoment.NerveGrowth).
+    // Ace learned Nerve last night (Day 2's save): the moment plays again here, at the back door with the bag (nothing is saved:
+    // it only shows), and the card's bar is found in the photo by its inks, its green measured before it grows and after.
+    IEnumerator TheNerveCard()
+    {
+        LodgerStory.Lesson nerve = LodgerStory.FindLesson(LodgerStory.Nerve);
+        if (nerve == null) { Check(false, "Nerve is one of his lessons"); yield break; }
+        int shown = LessonMoment.Shown;
+        LessonMoment.Learned(nerve);
+        Check(LessonMoment.Shown == shown + 1 && LessonMoment.LastShown == LodgerStory.Nerve && LessonMoment.LastOnCard && NightCycle.NoteShowing != nerve.learned,
+            $"Nerve's moment goes on the lesson card (\"{nerve.name}\", \"{nerve.card}\"), not the note");
+        yield return Seconds(.38f);  // in, before its green grows (from 0.45 s)
+        int before = -1, after = -1;
+        string beforeOrder = "", afterOrder = "";
+        yield return CardBar((g, o) => { before = g; beforeOrder = o; });
+        yield return Seconds(1.5f);  // grown (by 1.45 s), before it flies off (from 4 s)
+        yield return CardBar((g, o) => { after = g; afterOrder = o; });
+        Vector2 growth = LessonMoment.NerveGrowth;
+        Check(before > 0 && after >= before * 1.8f,
+            $"on the card the straight face's green grows: {before} px of green across its bar (\"{beforeOrder}\"), then {after} (\"{afterOrder}\"); " +
+            $"{growth.x:0.0%} of the bar to {growth.y:0.0%}");
+        yield return Seconds(1.1f);  // its line comes at 2.6 s
+        yield return Photo("02b-the-nerve-card");
+        yield return Seconds(2f);    // gone to the notebook's corner by 4.5 s
+        yield return Photo("02c-the-nerve-card-gone");
+    }
+
+    // The lesson card's bar in this frame, found by its inks: of the rows across the middle half of the screen with red and
+    // green on them, the one with the most green: how many pixels of green, and the inks' order along it.
+    IEnumerator CardBar(Action<int, string> result)
+    {
+        yield return new WaitForEndOfFrame();
+        Texture2D shot = ScreenCapture.CaptureScreenshotAsTexture();
+        Color32[] px = shot.GetPixels32();
+        int w = shot.width, h = shot.height, most = 0, at = -1;
+        string order = "";
+        for (int y = h / 4; y < h * 3 / 4; y++)
+        {
+            int[] counts = InksAlong(px, w, y, w / 5, w * 4 / 5, out string runs);
+            if (counts[3] < 3 || counts[0] <= most) continue;
+            most = counts[0];
+            at = y;
+            order = runs;
+        }
+        Destroy(shot);
+        Note(at >= 0 ? $"the lesson card's bar: row {at} of {h}, {most} px of green, \"{order}\"" : "no row across the middle with the card's red and green");
+        result?.Invoke(at >= 0 ? most : 0, order);
+    }
+
+    // ---------- the meter's four colours, as photographed (Round 4, 7 Nov 2026) ----------
+
+    static readonly Color[] MeterInks = { StraightFaceUI.GreenInk, StraightFaceUI.YellowInk, StraightFaceUI.OrangeInk, StraightFaceUI.RedInk };
+    const string InkLetters = "GYOR";
+
+    /// <summary>
+    /// The pixels along the middle row of <paramref name="rect"/> (screen pixels) in a photo, each named by the nearest of the
+    /// meter's four inks within a small distance, or none (the needle, a tick, an edge's blend): how many of each (green,
+    /// yellow, orange, red), and the order of their runs from left to right ("ROYGYOR"), runs under 2 px left out and a run
+    /// carried on over the needle. Public: the Night 1 check reads its meter with it too.
+    /// </summary>
+    public static int[] InksAlong(Texture2D shot, Rect rect, out string order)
+    {
+        order = "";
+        if (shot == null || rect.width < 6f || rect.height < 2f) return new int[4];
+        int y = Mathf.Clamp(Mathf.RoundToInt(rect.center.y), 0, shot.height - 1);
+        int x0 = Mathf.Clamp(Mathf.CeilToInt(rect.xMin) + 2, 0, shot.width - 1), x1 = Mathf.Clamp(Mathf.FloorToInt(rect.xMax) - 2, 0, shot.width - 1);
+        return InksAlong(shot.GetPixels32(), shot.width, y, x0, x1, out order);
+    }
+
+    /// <summary>The same along row <paramref name="y"/> of a photo's pixels (<paramref name="width"/> wide), from x0 to x1.</summary>
+    public static int[] InksAlong(Color32[] px, int width, int y, int x0, int x1, out string order)
+    {
+        var counts = new int[4];
+        var runs = new StringBuilder();
+        order = "";
+        if (px == null || width <= 0 || y < 0 || (y + 1) * width > px.Length) return counts;
+        int current = -1, length = 0;
+        void Close()
+        {
+            if (current >= 0 && length >= 2 && (runs.Length == 0 || runs[runs.Length - 1] != InkLetters[current])) runs.Append(InkLetters[current]);
+        }
+        for (int x = Mathf.Max(0, x0); x <= Mathf.Min(width - 1, x1); x++)
+        {
+            Color32 c = px[y * width + x];
+            float r = c.r / 255f, g = c.g / 255f, b = c.b / 255f;
+            int best = -1;
+            float nearest = .012f;
+            for (int i = 0; i < MeterInks.Length; i++)
+            {
+                float dr = r - MeterInks[i].r, dg = g - MeterInks[i].g, db = b - MeterInks[i].b, d = dr * dr + dg * dg + db * db;
+                if (d < nearest) { nearest = d; best = i; }
+            }
+            if (best < 0) continue;
+            counts[best]++;
+            if (best == current) { length++; continue; }
+            Close();
+            current = best;
+            length = 1;
+        }
+        Close();
+        order = runs.ToString();
+        return counts;
+    }
+
+    // The four inks along rect's middle row in this frame, once it's drawn.
+    IEnumerator Inks(Rect rect, Action<int[], string> result)
+    {
+        yield return new WaitForEndOfFrame();
+        Texture2D shot = ScreenCapture.CaptureScreenshotAsTexture();
+        int[] counts = InksAlong(shot, rect, out string order);
+        Destroy(shot);
+        Note($"the bar photographed at {rect.xMin:0}-{rect.xMax:0} px across, {rect.center.y:0} up: green {counts[0]}, yellow {counts[1]}, orange {counts[2]}, red {counts[3]} px; \"{order}\"");
+        result?.Invoke(counts, order);
+    }
+
     // ---------- the meter ----------
 
-    // A steady player: stop the needle in the middle of the green.
+    // A steady player: stop the needle in the green (its middle four fifths: Round 4's green is small, 5.5 cm of 54 on the
+    // gnome's bar without Nerve, so the window is the green itself, not its middle half, or a slow frame steps over it).
     IEnumerator Hold(StraightFaceMeter meter)
     {
-        float giveUp = Time.realtimeSinceStartup + meter.Patience + 2f;
+        float giveUp = Time.realtimeSinceStartup + meter.Patience + MorningFace.GrowSeconds + 2f;
         while (!meter.Stopped && Time.realtimeSinceStartup < giveUp)
         {
-            if (Mathf.Abs(meter.Needle - meter.GreenCentre) < meter.Green * .25f) meter.Stop();
+            if (meter.Elapsed > 0f && Mathf.Abs(meter.Needle - meter.GreenCentre) < meter.Green * .4f) meter.Stop();
             yield return null;
         }
     }
@@ -801,6 +1098,14 @@ public sealed class NightTwoCheck : MonoBehaviour
         object ui = typeof(StraightFaceUI).GetField("instance", BindingFlags.Static | BindingFlags.NonPublic)?.GetValue(null);
         TMP_Text title = Field<TMP_Text>(ui, "title");
         return title != null && title.gameObject.activeInHierarchy ? title.text ?? "" : "";
+    }
+
+    // The meter's title's colour (Round 4: the result's word in the colour of the band the needle stopped in).
+    static Color TitleColour()
+    {
+        object ui = typeof(StraightFaceUI).GetField("instance", BindingFlags.Static | BindingFlags.NonPublic)?.GetValue(null);
+        TMP_Text title = Field<TMP_Text>(ui, "title");
+        return title != null ? title.color : Color.clear;
     }
 
     // ---------- driving Ace ----------
@@ -868,6 +1173,12 @@ public sealed class NightTwoCheck : MonoBehaviour
         Check(where != null && where.entry.now && where.entry.key == NoteSubjects.GraceHouse && NightNotebook.Shown.Words(where.title) == address
               && NightNotebook.Shown.Words(where.line).Length > 0,
             $"...and it holds where they are: \"{NightNotebook.Shown.Words(where?.title)}\" (her house, the address), \"{NightNotebook.Shown.Words(where?.line)}\"");
+        // Round 4 (7 Nov 2026; his n7 pick a, "the notebook's clue says where"): with her neighbour's word in the notebook, the
+        // line for her house is the spot, not the room.
+        NoteSubjects.Errand cupsWhere = NoteSubjects.FindErrand(NightThings.GraceCups);
+        string spot = NightNotebook.Shown.Words(where?.line);
+        Check(cupsWhere != null && saves.Notebook.Knows(cupsWhere.clue) && spot == cupsWhere.whereKnown,
+            $"...where in it, by her neighbour's word: \"{spot}\" (\"{NotebookEntries.GossipFor(NotebookEntries.GossipGraceCups)?.fact}\")");
         yield return Photo(photo);
         page.Show(false);
         yield return null;

@@ -39,6 +39,14 @@ using Run = Playtest4Shared.Run;
 // Both are fixed things, not furniture (F2's floor map treats them as fixed, like the repair bar). One undo group; the scene is
 // saved when the checks pass; a second run changes nothing.
 // Reports: Logs/Days/<step>-<time>.txt and -last.txt, and one PASS/DONE line in the Console.
+//
+// PROPS 2 (7 Nov 2026, Round 3, his a3: "the back shelf by day: its 'Take cups and beans' line and the crate of three plain
+// boxes"):
+//   Fixit Fidget > Days > Props 2 - The refill: H's cup sleeve and bean bag (scene)
+// finds Builder H's two models by their prefab names anywhere under Assets (StockCrate_Sleeve, a sleeve of 20 cups;
+// StockCrate_Bag, a 1 kg bag of beans: Tools/Blender/stock_crate.py) and gives them to the back shelf (BackShelf.cupSleeve,
+// beanBag), so the crate in Ace's hand is those two instead of the code's three boxes (StockCrate.Make). Without them in the
+// project it changes nothing and says so (the crate stays the boxes). Checks: each is a prefab with a mesh, a hand's size.
 // ---------------------------------------------------------------------------
 public static class ThriftSteps
 {
@@ -78,8 +86,14 @@ public static class ThriftSteps
     [MenuItem(MenuProps, false, 32)]
     static void PropsMenu() => Perform("Props 1 - The thrift shelf and the back shelf (scene)", "props-1", true, PropsSurvey, PropsChange, PropsChecks);
 
+    public const string MenuRefill = Menu + "Props 2 - The refill: H's cup sleeve and bean bag (scene)";
+
+    [MenuItem(MenuRefill, false, 33)]
+    static void RefillMenu() => Perform("Props 2 - The refill: H's cup sleeve and bean bag (scene)", "props-2", true, RefillSurvey, RefillChange, RefillChecks);
+
     [MenuItem(MenuThrift, true)]
     [MenuItem(MenuProps, true)]
+    [MenuItem(MenuRefill, true)]
     static bool CanRun() => Playtest4Shared.NotPlaying();
 
     // ---------- the driver (DaysOneToThreeSteps' and PacingSteps' way) ----------
@@ -121,7 +135,9 @@ public static class ThriftSteps
             }
             run.Text.AppendLine().AppendLine(run.Changes == 0 ? $"NOTHING TO CHANGE: already done. {run.Passes} check(s) passed."
                 : $"DONE: {run.Changes} change(s); {run.Passes} check(s) passed; saved.");
-            Debug.Log(Tag + $"{(run.Changes == 0 ? "PASS" : "DONE")}: {title} ({run.Changes} change(s), {run.Passes} check(s) passed). Report: {Write(run)}");
+            // 7 Nov 2026: PASS either way (it said DONE when it changed something, and the lab queue reads only PASS, "passed, 0
+            // failed" or a lower-case "done" as a pass: the Round 3 brief's lesson 4).
+            Debug.Log(Tag + $"PASS: {title} ({run.Changes} change(s){(run.Changes > 0 ? ", saved" : "")}, {run.Passes} check(s) passed). Report: {Write(run)}");
         }
         catch (Exception e)
         {
@@ -542,5 +558,76 @@ public static class ThriftSteps
     }
 
     static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
+
+    // =================================================================================================================
+    // Props 2 (7 Nov 2026, a3): the refill in Ace's hand is H's cup sleeve and bean bag
+    // =================================================================================================================
+
+    static BackShelf refillShelf;
+    static GameObject sleeveModel, bagModel;
+
+    static void RefillSurvey(Run run)
+    {
+        BackShelf[] shelves = Object.FindObjectsByType<BackShelf>(FindObjectsInactive.Include);
+        run.Require(shelves.Length == 1, $"Expected one BackShelf in the café scene, found {shelves.Length} (Props 1 puts it on the back bar). Nothing changed.");
+        refillShelf = shelves[0];
+        run.Prop(new SerializedObject(refillShelf), "cupSleeve");   // refuses until the new fields have compiled
+        sleeveModel = PrefabNamed(run, StockCrate.SleevePrefab);
+        bagModel = PrefabNamed(run, StockCrate.BagPrefab);
+        if (sleeveModel == null || bagModel == null)
+            run.Info($"NOTE: Builder H's {(sleeveModel == null ? StockCrate.SleevePrefab : "")}{(sleeveModel == null && bagModel == null ? " and " : "")}" +
+                     $"{(bagModel == null ? StockCrate.BagPrefab : "")} isn't in the project yet: nothing changes, the crate stays the code's three boxes. " +
+                     "Run this again once H's models are in (Tools/Blender/stock_crate.py and its export).");
+    }
+
+    // A prefab by its exact name anywhere under Assets (the first by path when there are more, said so).
+    static GameObject PrefabNamed(Run run, string name)
+    {
+        string[] paths = AssetDatabase.FindAssets(name + " t:Prefab").Select(AssetDatabase.GUIDToAssetPath)
+            .Where(p => Path.GetFileNameWithoutExtension(p) == name).OrderBy(p => p, StringComparer.Ordinal).ToArray();
+        if (paths.Length == 0) return null;
+        if (paths.Length > 1) run.Info($"{name}: {paths.Length} prefabs by that name ({string.Join(", ", paths)}); the first is used.");
+        else run.Info($"{name}: {paths[0]}");
+        return AssetDatabase.LoadAssetAtPath<GameObject>(paths[0]);
+    }
+
+    static void RefillChange(Run run)
+    {
+        if (sleeveModel == null || bagModel == null) { run.Info("the back shelf keeps the code's crate"); return; }
+        run.SetObject(refillShelf, "cupSleeve", sleeveModel, "Back shelf · BackShelf.cupSleeve (H's sleeve of cups)");
+        run.SetObject(refillShelf, "beanBag", bagModel, "Back shelf · BackShelf.beanBag (H's bag of beans)");
+    }
+
+    static void RefillChecks(Run run)
+    {
+        if (sleeveModel == null || bagModel == null)
+        {
+            run.Check(true, "nothing to wire yet: the crate in hand is the code's three boxes (StockCrate.Make), as before");
+            return;
+        }
+        var so = new SerializedObject(refillShelf);
+        run.Check(so.FindProperty("cupSleeve").objectReferenceValue == sleeveModel && so.FindProperty("beanBag").objectReferenceValue == bagModel,
+            $"the back shelf has H's two models: {sleeveModel.name} and {bagModel.name}");
+        foreach (GameObject model in new[] { sleeveModel, bagModel })
+        {
+            MeshFilter[] meshes = model.GetComponentsInChildren<MeshFilter>(true).Where(f => f.sharedMesh != null).ToArray();
+            Bounds b = default;
+            bool any = false;
+            foreach (MeshFilter f in meshes)
+            {
+                Bounds m = f.sharedMesh.bounds;
+                Matrix4x4 toRoot = model.transform.worldToLocalMatrix * f.transform.localToWorldMatrix;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 corner = toRoot.MultiplyPoint3x4(new Vector3((i & 1) == 0 ? m.min.x : m.max.x, (i & 2) == 0 ? m.min.y : m.max.y, (i & 4) == 0 ? m.min.z : m.max.z));
+                    if (!any) { b = new Bounds(corner, Vector3.zero); any = true; }
+                    else b.Encapsulate(corner);
+                }
+            }
+            float longest = any ? Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)) : 0f;
+            run.Check(any && model.GetComponentInChildren<MeshRenderer>(true) != null && longest >= .03f && longest <= .5f,
+                $"{model.name}: a mesh with its renderer, {(any ? $"{b.size.x * 100f:0.#} x {b.size.y * 100f:0.#} x {b.size.z * 100f:0.#} cm" : "no mesh")} (a hand's size: its longest side 3-50 cm)");
+        }
+    }
 }
 #endif

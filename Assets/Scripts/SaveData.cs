@@ -110,6 +110,14 @@ public class NightSaveData
     public string noteFavour = "";                             // ...and the favour it's about
     public string[] dropped = new string[0];                   // favours he stopped asking for (before 6 Oct 2026; nothing adds to it now)
     public QuestionData[] questions = new QuestionData[0];     // what the officer has asked Ace, oldest first
+
+    // Round 4 (7 Nov 2026; his D13 A, "Grace's cold next day after Caught", and his a7, "a real scare now and then": additive, no
+    // version bump: an older save loads with nobody cold and no scares yet).
+    public string coldWho = "";                                // who caught Ace (a regular's profile id): their next day's visit is cold, "" none
+    public int coldNight;                                      // ...on which night (the day after it, they're cold)
+    public string coldWhere = "";                              // ...and where they saw Ace (NightThings.Cold's rooms), for the line that says why
+    public int scares;                                         // scares on the way out of her house Ace has had (the first says "Hold still.")
+    public bool nerveGrown;                                    // the morning meter has shown Nerve's green growing once (the first meter after it)
 }
 
 // A question someone asked Ace by day (the officer's "Have you seen a man of this description?": OfficerStory).

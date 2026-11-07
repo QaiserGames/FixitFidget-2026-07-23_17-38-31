@@ -14,6 +14,7 @@ using Object = UnityEngine.Object;
 //
 //   Fixit Fidget > Bench > Bench tools 1 - Import and check the tools (the models only)
 //   Fixit Fidget > Night > Grace's cover 1 - Import and check the pieces (the models only)
+//   Fixit Fidget > Bench > Bench outline 1 - Every outlined model readable (import settings)   (7 Nov 2026, fix 3.10; and its Undo)
 //
 // Both kits are built in Blender 5.2 by scripts in Tools/Blender (bench_tools.py, grace_cover.py; sources
 // BlenderSource/BenchTools_v1.blend and GraceCover_v1.blend), one FBX per piece with a manifest beside them
@@ -224,7 +225,8 @@ internal static class BlenderKitSteps
             report.AppendLine();
             report.AppendLine(failures == 0 ? "All good." : failures + " check(s) failed.");
             File.WriteAllText(Path.Combine(folder, "report.txt"), report.ToString());
-            string line = tag + (failures == 0 ? "Imported and checked. " : failures + " check(s) FAILED. ") + folder + "\n" + report;
+            // 7 Nov 2026: "PASS" in the line, so the lab queue (which reads only the line its pattern matches) counts a clean import as a pass.
+            string line = tag + (failures == 0 ? "PASS: imported and checked. " : failures + " check(s) FAILED. ") + folder + "\n" + report;
             if (failures == 0) Debug.Log(line); else Debug.LogError(line);
         }
         catch (Exception e)
@@ -382,6 +384,19 @@ internal static class BlenderKitSteps
     // blendShapes: the manifest lists keys for this piece (the held cloth's Press and Bunch, the brush's Bend). Off for
     // every other FBX, as before (14 Oct: "it must import blend shapes for BT_ClothHeld and BT_Brush", blender-wave1 §5).
     // A keyed mesh is also readable: the check measures each key, and the bench's code may read the pressed pad's size.
+    //
+    // 7 Nov 2026 (fix 3.10; his playtest of 6 Nov, M59: "The highlight on the tools, like on the screwdriver specifically does not
+    // look good. Or on the pry... on the cleaning brush, it looks really good."). Readable was tied to the keys alone
+    // (`isReadable = blendShapes`), so the brush's outline closed and every other tool's and device's opened at each edge: the
+    // outline smooths a copy of the mesh's normals, which needs Read/Write (BenchOutline.Smoothed). Every model the outline can
+    // touch is readable now (OutlinedModelFolders: the tools, the upgraded tools, the hero devices; Bench outline 1 below finds
+    // the rest through the prefabs and the scene). The cost is a CPU copy of each mesh: under 1 MB for the bench's kit.
+    internal static readonly string[] OutlinedModelFolders = { ToolModels, DeviceModels, "Assets/Data/Resources/BenchTools" };
+
+    /// <summary>A model in one of the folders whose meshes the bench's outline draws round (it must import readable).</summary>
+    internal static bool Outlined(string path) =>
+        path != null && OutlinedModelFolders.Any(folder => path.StartsWith(folder + "/", StringComparison.Ordinal));
+
     internal static void Configure(string path, Dictionary<string, Material> materials, SortedSet<string> unmapped, bool blendShapes = false)
     {
         var importer = (ModelImporter)AssetImporter.GetAtPath(path);
@@ -401,7 +416,7 @@ internal static class BlenderKitSteps
         // Blender 5.2's FBX writes each key's own normals (with a nudge for Unity when they are all zero), so they import.
         if (blendShapes) importer.importBlendShapeNormals = ModelImporterNormals.Import;
         importer.meshCompression = ModelImporterMeshCompression.Off;
-        importer.isReadable = blendShapes;
+        importer.isReadable = blendShapes || Outlined(path);   // 7 Nov 2026: every outlined model (the comment above)
         importer.addCollider = false;
         importer.importNormals = ModelImporterNormals.Import;
         importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
@@ -415,6 +430,164 @@ internal static class BlenderKitSteps
                 else unmapped.Add(m.name);
             }
         importer.SaveAndReimport();
+    }
+
+    // ------------------------------------------------------------------ Bench outline 1 (7 Nov 2026, fix 3.10)
+    //
+    //   Fixit Fidget > Bench > Bench outline 1 - Every outlined model readable (import settings)
+    //   Fixit Fidget > Bench > Bench outline 1 - Undo: put back each model's Read/Write as it was
+    //
+    // The models already in his project keep the import settings an older Configure gave them (the screwdriver, the pry, the
+    // tweezers, the cloth at rest and the hero devices unreadable, 26 Oct's .meta files), so this turns Read/Write on for every
+    // model whose meshes the outline can draw round, found three ways: the kit's folders (OutlinedModelFolders: every model in
+    // them), the device and tool prefabs (Assets/AssetsPrefabs, Assets/GraceShowcase, Assets/Data: any prefab with a job or a
+    // tool on it), and the open scene's tools on the rest and devices. Only that one flag changes, nothing in a scene or a
+    // prefab: nothing to save. Unity has no Undo for an import setting, so the step keeps the list it changed (EditorPrefs and
+    // the report) and the Undo menu turns exactly those back off. A mesh no import setting can make readable (a mesh asset, a
+    // built-in) is named and fails the step. Report: Logs/Bench/outline-readable-<time>/report.txt.
+
+    const string OutlineMenu = "Fixit Fidget/Bench/Bench outline 1 - Every outlined model readable (import settings)";
+    const string OutlineUndoMenu = "Fixit Fidget/Bench/Bench outline 1 - Undo: put back each model's Read/Write as it was";
+    const string OutlineTag = "[Bench outline] ";
+    const string OutlineChangedKey = "FixitFidget.BenchOutline1.Changed";
+    static readonly string[] OutlinedPrefabFolders = { "Assets/AssetsPrefabs", "Assets/GraceShowcase", "Assets/Data" };
+
+    [MenuItem(OutlineMenu)]
+    static void MakeOutlinedReadable()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) { Debug.LogError(OutlineTag + "FAILED: stop Play mode first (import settings change in Edit Mode)."); return; }
+        var report = new StringBuilder("Bench outline 1 - Every outlined model readable (import settings)\n" +
+                                       DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + "\n\n");
+        string folder = LogFolder(Path.Combine("Logs", "Bench"), "outline-readable");
+        try
+        {
+            var models = new SortedDictionary<string, string>(StringComparer.Ordinal);   // model path -> where it was found
+            var stuck = new SortedSet<string>(StringComparer.Ordinal);                     // meshes no import setting can fix
+            var meshes = new List<Mesh>();
+
+            // 1. Every model in the kit's folders.
+            foreach (string root in OutlinedModelFolders)
+            {
+                if (!AssetDatabase.IsValidFolder(root)) { report.AppendLine($"note  {root}: no such folder here"); continue; }
+                foreach (string guid in AssetDatabase.FindAssets("t:Model", new[] { root }))
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(guid);
+                    if (AssetImporter.GetAtPath(path) is ModelImporter && !models.ContainsKey(path)) models[path] = root;
+                }
+            }
+            // 2. The device and tool prefabs: the models their outlined meshes come from.
+            int prefabs = 0;
+            foreach (string root in OutlinedPrefabFolders)
+            {
+                if (!AssetDatabase.IsValidFolder(root)) continue;
+                foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { root }))
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(guid);
+                    GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                    if (prefab == null || prefab.GetComponentInChildren<JobBase>(true) == null && prefab.GetComponentInChildren<ToolPickup>(true) == null) continue;
+                    prefabs++;
+                    BenchOutline.OutlinedMeshes(prefab, meshes);
+                    Gather(meshes, Path.GetFileNameWithoutExtension(path), models, stuck);
+                }
+            }
+            // 3. The open scene's tools on the rest (scene objects in the café) and any device lying in it.
+            int sceneThings = 0;
+            foreach (ToolPickup tool in Object.FindObjectsByType<ToolPickup>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                sceneThings++;
+                BenchOutline.OutlinedMeshes(tool.gameObject, meshes);
+                Gather(meshes, "the scene's " + tool.name, models, stuck);
+            }
+            foreach (JobBase job in Object.FindObjectsByType<JobBase>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (EditorUtility.IsPersistent(job)) continue;
+                sceneThings++;
+                BenchOutline.OutlinedMeshes(job.gameObject, meshes);
+                Gather(meshes, "the scene's " + job.name, models, stuck);
+            }
+            report.AppendLine($"Looked at: the folders {string.Join(", ", OutlinedModelFolders)}; {prefabs} device or tool prefab(s) in " +
+                              $"{string.Join(", ", OutlinedPrefabFolders)}; {sceneThings} tool(s) and device(s) in the open scene " +
+                              $"({UnityEngine.SceneManagement.SceneManager.GetActiveScene().path}).");
+            report.AppendLine();
+
+            var changed = new List<string>();
+            int already = 0;
+            AssetDatabase.StartAssetEditing();
+            try
+            {
+                foreach (KeyValuePair<string, string> model in models)
+                {
+                    var importer = (ModelImporter)AssetImporter.GetAtPath(model.Key);
+                    if (importer.isReadable) { already++; report.AppendLine($"PASS  {model.Key}: already readable ({model.Value})"); continue; }
+                    importer.isReadable = true;
+                    importer.SaveAndReimport();
+                    changed.Add(model.Key);
+                    report.AppendLine($"PASS  {model.Key}: made readable ({model.Value})");
+                }
+            }
+            finally { AssetDatabase.StopAssetEditing(); }
+            foreach (string mesh in stuck) report.AppendLine($"FAIL  {mesh}: no import setting can make it readable (not from a model file): the outline round it opens at its edges");
+
+            // What the Undo puts back: the models this run changed, added to any an earlier run changed and the Undo hasn't put back.
+            var remembered = new SortedSet<string>(EditorPrefs.GetString(OutlineChangedKey, "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+            foreach (string path in changed) remembered.Add(path);
+            EditorPrefs.SetString(OutlineChangedKey, string.Join("\n", remembered));
+            File.WriteAllText(Path.Combine(folder, "changed.txt"), string.Join("\n", changed));
+
+            report.AppendLine();
+            string verdict = stuck.Count == 0
+                ? $"PASS: {models.Count} outlined model(s) readable ({changed.Count} made readable now, {already} already were)."
+                : $"FAILED: {stuck.Count} outlined mesh(es) can't be made readable by an import setting; {models.Count} model(s) readable ({changed.Count} now).";
+            report.AppendLine(verdict);
+            File.WriteAllText(Path.Combine(folder, "report.txt"), report.ToString());
+            string line = OutlineTag + verdict + " " + folder + "\n" + report;
+            if (stuck.Count == 0) Debug.Log(line); else Debug.LogError(line);
+        }
+        catch (Exception e)
+        {
+            Debug.LogError(OutlineTag + "FAILED: " + e.Message + "\n" + report + "\n" + e);
+        }
+    }
+
+    // The models the meshes come from (a model file's importer), or the meshes no import setting can make readable.
+    static void Gather(List<Mesh> meshes, string where, SortedDictionary<string, string> models, SortedSet<string> stuck)
+    {
+        foreach (Mesh mesh in meshes)
+        {
+            if (mesh == null) continue;
+            string path = AssetDatabase.GetAssetPath(mesh);
+            if (!string.IsNullOrEmpty(path) && AssetImporter.GetAtPath(path) is ModelImporter)
+            {
+                if (!models.ContainsKey(path)) models[path] = where;
+            }
+            else if (!mesh.isReadable) stuck.Add($"{mesh.name} ({(string.IsNullOrEmpty(path) ? "no file" : path)}, under {where})");
+        }
+    }
+
+    [MenuItem(OutlineUndoMenu)]
+    static void UndoOutlinedReadable()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) { Debug.LogError(OutlineTag + "FAILED: stop Play mode first."); return; }
+        string[] paths = EditorPrefs.GetString(OutlineChangedKey, "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
+        int put = 0;
+        var missing = new List<string>();
+        AssetDatabase.StartAssetEditing();
+        try
+        {
+            foreach (string path in paths)
+            {
+                if (!(AssetImporter.GetAtPath(path) is ModelImporter importer)) { missing.Add(path); continue; }
+                if (!importer.isReadable) continue;
+                importer.isReadable = false;
+                importer.SaveAndReimport();
+                put++;
+            }
+        }
+        finally { AssetDatabase.StopAssetEditing(); }
+        EditorPrefs.DeleteKey(OutlineChangedKey);
+        Debug.Log(OutlineTag + $"PASS: Undo: Read/Write put back off on {put} model(s) Bench outline 1 had turned on" +
+                  (missing.Count > 0 ? $" ({missing.Count} no longer there: {string.Join(", ", missing)})" : "") +
+                  ". A kit's own import (Bench tools 1, Devices 1, Bench tools 2) turns it on again for its models.");
     }
 
     // ------------------------------------------------------------------ the photos

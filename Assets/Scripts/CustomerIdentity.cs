@@ -194,6 +194,25 @@ public class CustomerIdentity : MonoBehaviour
     private bool HasGraceReturn => GraceCameraEpisode.HasPendingReturn(previousVisit,
         DayClock.Instance != null ? DayClock.Instance.Day : 0);
 
+    /// <summary>
+    /// Round 4 (7 Nov 2026; his D13 A, "Grace's cold next day after Caught... a cold greeting, no story, a smaller tip, one line
+    /// that says why"; his N122, "She needs to be mad at me"): this regular caught Ace in their house last night (NightLedger.
+    /// ColdFor), so today's visit is cold: their request opens with the line that says why (NightThings.Cold), taking it gets a
+    /// word ("Fine."), their news and their stories wait for a warmer visit, nothing to ask them about, and the tip is smaller.
+    /// </summary>
+    public bool ColdToday
+    {
+        get
+        {
+            if (profile == null) return false;
+            NightLedger night = SaveManager.Instance != null ? SaveManager.Instance.Night : null;
+            return night != null && night.ColdFor(profile.PersistentId, DayClock.Instance != null ? DayClock.Instance.Day : 0);
+        }
+    }
+
+    // Where they saw Ace (NightThings.Cold's rooms), for the line that says why.
+    private string ColdWhere => SaveManager.Instance != null ? SaveManager.Instance.Night.ColdWhere : "";
+
     // Called only after the player accepts the return visit. Opening/reopening
     // dialogue is read-only and cannot silently award the shop a keepsake.
     // Since the dialogue pass the photo's news is said here, once her order is taken, in place of her
@@ -201,6 +220,8 @@ public class CustomerIdentity : MonoBehaviour
     // closes (TakeClosingNote), never a narrator in the speech panel.
     public string AcceptReturnMemento(string acceptedLine)
     {
+        // Round 4 (D13 A): no story on a cold day; the photo's news waits for her next visit (it isn't acknowledged).
+        if (ColdToday) return acceptedLine;
         // Days 1-3 (14 Oct): the photo's news never comes with the camera in her hands. A save whose camera attempt is from
         // before the split (Day 1's four tasks) meets Day 2's shutter visit: the news waits for her next visit (Day 3).
         if (isGraceCameraRequest) return acceptedLine;
@@ -234,6 +255,7 @@ public class CustomerIdentity : MonoBehaviour
         if (topics != null) return topics;
         topics = new List<TopicChoice>();
         if (profile == null) return topics;
+        if (ColdToday) return topics;   // Round 4 (D13 A): a cold visit has nothing to chat about
         NightThing thing = MentionableThing();
         if (thing != null && !string.IsNullOrWhiteSpace(thing.topic) && !string.IsNullOrWhiteSpace(thing.mention))
             topics.Add(new TopicChoice(thing.id, thing.topic, thing.mention, thing));
@@ -270,7 +292,7 @@ public class CustomerIdentity : MonoBehaviour
     public bool PeekWaitingMention(out string line)
     {
         line = "";
-        if (nightMentionHeard) return false;
+        if (nightMentionHeard || ColdToday) return false;
         NightThing thing = MentionableThing();
         if (thing == null || string.IsNullOrWhiteSpace(thing.waitingMention)) return false;
         Notebook notebook = SaveManager.Instance != null ? SaveManager.Instance.Notebook : null;
@@ -328,7 +350,8 @@ public class CustomerIdentity : MonoBehaviour
                 profile != null ? profile.tipMultiplier :
                 archetype != null ? archetype.tipMultiplier : 1f;
 
-            return identityMultiplier * RelationshipTipMultiplier;
+            // Round 4 (D13 A): a smaller tip the day after they caught Ace.
+            return identityMultiplier * RelationshipTipMultiplier * (ColdToday ? NightThings.Cold.Tip : 1f);
         }
     }
 
@@ -371,6 +394,18 @@ public class CustomerIdentity : MonoBehaviour
             Beat.Reassured => PortraitExpression.Surprised,
             _ => PortraitExpression.Neutral
         };
+
+        // Round 4 (D13 A): the day after she caught Ace, the line that says why and what she came in for, nothing more; taking it
+        // gets a word. Her face says the rest (the annoyed portrait).
+        if (ColdToday && (beat == Beat.Intake || beat == Beat.Accepted))
+        {
+            Expression = PortraitExpression.Impatient;
+            feltAside = true;
+            if (beat == Beat.Accepted) return NightThings.Cold.Accepted;
+            string request = isGraceCameraRequest && graceVisit == GraceCameraVisit.Shutter ? NightThings.Cold.ShutterRequest
+                : drinkVisit ? NightThings.Cold.DrinkRequest : NightThings.Cold.RepairRequest;
+            return Format(NightThings.Cold.Intake(ColdWhere, request));
+        }
 
         // Her return visit asks for what she came in for first; the photo's news waits until Ace has
         // taken it (AcceptReturnMemento), so the request is short and one clear thing.
@@ -428,9 +463,13 @@ public class CustomerIdentity : MonoBehaviour
         // for a failed repair, nor a replacement for the current intake request.
         if (beat != Beat.Intake || profile == null || !profile.storyteller
             || !RemembersFocusBoundary || string.IsNullOrWhiteSpace(profile.focusReturnLine)) return line;
-        // Its own line on screen, after theirs (never a paragraph glued on).
+        // Its own line on screen (never a paragraph glued on), and BEFORE theirs (7 Nov 2026, Round 5; his D8 A: "the focus-return
+        // line separated from the order"). It came after the order, so it was the last line up when Ace's replies came: Grace on
+        // Day 3 ended her latte order with "I was going to... Later. You need quiet. Is now a good time?" and the replies were
+        // "Coming right up." / "Sorry, not today." (F1742): the question on screen didn't fit the answers. Now she says it first,
+        // on its own, and the line the replies answer is always the order.
         return string.IsNullOrWhiteSpace(line) ? Format(profile.focusReturnLine)
-            : line + "\n" + Format(profile.focusReturnLine);
+            : Format(profile.focusReturnLine) + "\n" + line;
     }
 
     public string SayRepairCompleted(JobGrade grade)
@@ -481,9 +520,35 @@ public class CustomerIdentity : MonoBehaviour
         profile != null ? profile.PortraitFor(PanelExpressionAt(patienceFraction)) : null;
 
     // {a drink} and {drink}: what they came in to order, lower case ("a latte", "an espresso").
-    private string Format(string line) => (line ?? "")
+    // 7 Nov 2026: and the hour's greeting (Greeting, below).
+    private string Format(string line) => Greeting((line ?? "")
         .Replace("{a drink}", WithArticle(drinkName)).Replace("{drink}", drinkName)
-        .Replace("{device}", deviceName).Replace("{fault}", faultName);
+        .Replace("{device}", deviceName).Replace("{fault}", faultName), HourNow());
+
+    // THE TIME OF DAY'S GREETING (7 Nov 2026, Round 5; his D8 A: "the time-of-day greeting fixed"). Priya said "Morning!" at 6:23
+    // PM on 1 Nov (Observer B): the Cheerful walk-ins' lines open "Morning! My {device}...", in the scene (CustomerSpawner's
+    // archetypes), and the officer's "Morning, Ace." could come at any hour. So a line that opens with a morning greeting says
+    // the hour's own: "Morning" before noon, "Afternoon" until five, "Evening" after (the café is open until eight), its
+    // punctuation and the rest of the line kept. {greeting} in a line (for his sister's) is replaced the same way. Without a
+    // clock (a lab's bare check) the words are left as written. PLACEHOLDER COPY stays his sister's to rewrite.
+    static readonly System.Text.RegularExpressions.Regex MorningOpening = new System.Text.RegularExpressions.Regex(
+        @"^(\s*)(Good morning|Morning)\b", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>The greeting for <paramref name="hour"/> (24 h): "Morning" before 12, "Afternoon" before 17, "Evening" after.</summary>
+    public static string GreetingFor(float hour) => hour < 12f ? "Morning" : hour < 17f ? "Afternoon" : "Evening";
+
+    /// <summary><paramref name="line"/> with a morning greeting at its start (and any {greeting}) said for <paramref name="hour"/>;
+    /// a negative hour leaves it as written (public for the checks).</summary>
+    public static string Greeting(string line, float hour)
+    {
+        if (string.IsNullOrEmpty(line) || hour < 0f) return line;
+        string word = GreetingFor(hour);
+        if (line.IndexOf("{greeting}", System.StringComparison.Ordinal) >= 0) line = line.Replace("{greeting}", word);
+        if (word == "Morning") return line;
+        return MorningOpening.Replace(line, m => m.Groups[1].Value + (m.Groups[2].Value == "Good morning" ? "Good " + word.ToLowerInvariant() : word), 1);
+    }
+
+    private static float HourNow() => DayClock.Instance != null ? DayClock.Instance.CurrentHour : -1f;
 
     private static string WithArticle(string noun) =>
         string.IsNullOrEmpty(noun) ? "a drink" : ("aeiou".IndexOf(char.ToLowerInvariant(noun[0])) >= 0 ? "an " : "a ") + noun;

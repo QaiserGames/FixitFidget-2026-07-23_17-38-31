@@ -23,7 +23,8 @@ using Run = Playtest4Shared.Run;
 //
 // His answers applied: Day 1's side project is a clean (p1: "a cleaning job, so Day 1 brings no new tool"), so Day 1's find is
 // the thrift watch's grimy glass (Fixit Fidget > Days > Thrift 1 makes it) and the chain of "tomorrow's job with nobody waiting"
-// starts on Day 2; finds one at a time, bought at closing and sold at the next (p2); Day 3 two walk-ins at once (p3); the
+// starts on Day 2; finds one at a time, bought at closing and sold at the next (p2); Day 3 two walk-ins at once (p3: three since 7
+// Nov 2026, his D4 A, Day3AtOnce); the
 // support call on Day 3 once its phone has the real model (p4, art finding a03: Fixit Fidget > Days > Support call 1); two
 // settled guests on Day 1 (r3), in the half-finished café's open seats (r1: the lounge's tub chairs and the north bistro, F2's).
 //
@@ -93,7 +94,11 @@ public static class PacingSteps
     public const float Day2DrinkOnly = .45f, Day2DrinkOnlyWas = .70f;   // more repairs, fewer plain coffees
     public const float Day3DrinkOnly = .35f, Day3DrinkOnlyWas = .45f;
     public const float Day3Patience = 1.6f;                              // unchanged
-    public const int Day3AtOnce = 2;                                     // his answer p3: two walk-ins at once
+    // 7 Nov 2026 (Round 5, Builder T): three at once, his D4 A of 1 Nov ("Day 3 at three customers at once", with the bench hearing
+    // the counter and the day ending when the work ends: Docs' design plan, Theme 4). It was 2, his answer p3 of 24 Oct ("two
+    // walk-ins at once"); this step, Days 1-3 E and the checks all read this one number, so running any of them keeps the other.
+    // Days > I - Day 3: three at once (data) (DayTempoSteps) sets it alone.
+    public const int Day3AtOnce = 3, Day3AtOnceWas = 2;
     public const float Day4Patience = 1.45f, Day4PatienceWas = 1f;
     public const int Day4AtOnce = 3, Day4AtOnceWas = 6;
     public const float Day5Patience = 1.3f, Day5PatienceWas = 1f;
@@ -310,10 +315,10 @@ public static class PacingSteps
         SetStrings(run, day2, "gossip", Day2Gossip, "9. Day 2 gossip (the chat lesson; feeds Night 2)");
         Text(run, day2, "previewLine", Day2Preview, "10. Day 2 previewLine (Day 1's recap: \"Tomorrow: ...\")");
 
-        // Day 3, Wednesday: the first real day, two walk-ins at once (his answer p3).
+        // Day 3, Wednesday: the first real day, three walk-ins at once (his D4 A, 1 Nov; two was his answer p3 of 24 Oct).
         SetPhases(run, day3, Day3PhasesWas, Day3Phases, "11");
         Float(run, day3, "drinkOnlyChance", Day3DrinkOnlyWas, Day3DrinkOnly, "12. Day 3 drinkOnlyChance");
-        Int(run, day3, "maxCustomers", Day3AtOnce, "13. Day 3 maxCustomers (his answer p3: two at once)");
+        Int(run, day3, "maxCustomers", Day3AtOnce, "13. Day 3 maxCustomers (his D4 A: three at once; p3 had two)");
         Float(run, day3, "patienceMultiplier", Day3Patience, Day3Patience, "13. Day 3 patienceMultiplier (unchanged)");
         SetWalkIns(run, day3, Day3WalkIns(callIsReal), "14");
         SetFind(run, day3, Day3Find, "15. Day 3 thriftFind (the circuit: Day 4's new job, with nobody waiting)");
@@ -366,7 +371,7 @@ public static class PacingSteps
         run.Section("  Day 3");
         CheckPhases(run, day3, Day3Phases);
         run.Check(Near(day3.drinkOnlyChance, Day3DrinkOnly), $"Day 3: {day3.drinkOnlyChance:0.##} come for a drink ({Day3DrinkOnly:0.##})");
-        run.Check(day3.maxCustomers == Day3AtOnce && Near(day3.patienceMultiplier, Day3Patience), $"Day 3: {day3.maxCustomers} at once, patience x{day3.patienceMultiplier:0.##} (2, x1.6)");
+        run.Check(day3.maxCustomers == Day3AtOnce && Near(day3.patienceMultiplier, Day3Patience), $"Day 3: {day3.maxCustomers} at once, patience x{day3.patienceMultiplier:0.##} ({Day3AtOnce}, x1.6)");
         CheckWalkIns(run, day3, Day3WalkIns(callIsReal));
         run.Check(callIsReal == day3.WalkInRepairsOn(3).Any(e => e != null && e.devicePrefab == call),
             callIsReal ? "Day 3: the support call is on the list (its phone is real)" : "Day 3: no support call yet (its phone is still the grey block)");

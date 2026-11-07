@@ -50,8 +50,13 @@ public static class OfficerStory
         public string title = "Say nothing", heldWord = "Said nothing.", crackedWord = "You flinched.";
         /// <summary>The notebook: what he asked (told), and that he noticed (after a flinch).</summary>
         public string notebookAsked = "", notebookCracked = "";
-        /// <summary>The meter (StraightFaceMeter): harder than a complaint.</summary>
-        public float sweepSeconds = .85f, green = .17f, near = .02f, patience = 5f;
+        /// <summary>
+        /// The meter (StraightFaceMeter): harder than a complaint. Round 4 (7 Nov 2026, with the complaints': NightThings): the
+        /// green 0.04 without Nerve, the yellow 0.015 either side; Ace has Nerve by Day 3, so it holds in 0.122 of the bar, 104 ms a
+        /// pass at 0.85 s (until 7 Nov green 0.17, near 0.02: 0.30 with Nerve, 258 ms). Narrower than the gnome's (0.05), as hard
+        /// as the cups' that same morning.
+        /// </summary>
+        public float sweepSeconds = .85f, green = .04f, near = .015f, patience = 5f;
 
         /// <summary>The same question under another id (the word's, one a favour).</summary>
         public Question WithId(string newId)
@@ -89,7 +94,8 @@ public static class OfficerStory
             cracked = "Hm. People talk, Ace.\nI listen.",
             notebookAsked = "Asked if I keep odd company. Someone's been talking.",
             notebookCracked = "I flinched. He listens to whoever talks about the café.",
-            sweepSeconds = .85f, green = .15f, near = .02f, patience = 5f,
+            // 7 Nov 2026: green 0.03, near 0.015 (with Nerve 0.099 of the bar, 84 ms a pass; until 7 Nov 0.15 and 0.02).
+            sweepSeconds = .85f, green = .03f, near = .015f, patience = 5f,
         },
     };
 

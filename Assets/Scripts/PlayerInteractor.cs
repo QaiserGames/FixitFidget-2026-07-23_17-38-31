@@ -77,6 +77,18 @@ using UnityEngine.InputSystem;
 //   * the three wastes are HOLDS, through the base Interactable's NeedsHold / FinishHold (TrackHold took only "Let me focus"):
 //     pouring with no cup under the nozzle (BeverageControl), pouring a drink away and putting a cup back (BeverageCupSupply,
 //     CupStack). The ring sits on the thing itself (HoldRing.ShowAt).
+//
+// FREEDOM WITH CONSEQUENCES (Round 3, his 6 Nov playtest; his pick N1 a). "I can't press another cup and get something else. I can
+// only grab whatever she ordered... I want players to make mistakes so that they reuse or they have to get more cups." So:
+//   * on a pad too the crosshair coming onto a cap's paddle or cup pad selects that nozzle (his "Another drink's nozzle" was one
+//     reading of a2; A's call 3 of 1 Nov said "drop the one !PadInput.UsingPad"): on arriving, not while it rests there, so a D-pad
+//     step isn't undone by the cap still under the crosshair, and never what the step's own glide passes over (WithNozzleSelection,
+//     StepAim). The D-pad still steps, and the nozzles stay out of the help's targets;
+//   * the cup stack is the crosshair's own with a cup in hand (BeverageCupSupply: a cup any time; with no hand free, a hold puts
+//     the spare back on it);
+//   * from above, an offer they'd refuse (a drink that isn't theirs: CustomerInteractable's "Offer the Coffee") loses to someone in
+//     reach who wants what Ace holds (FindFloorTargetAmong), as a soft word loses to a hand-over; in first person the crosshair says
+//     who, and a wrong drink handed to Nina is hers to refuse.
 // ---------------------------------------------------------------------------
 public class PlayerInteractor : MonoBehaviour
 {
@@ -137,6 +149,14 @@ public class PlayerInteractor : MonoBehaviour
     // machine within reach this frame (worked out by FindFirstPersonFloorTarget).
     private NozzleSelection nozzles;
     private bool machineUnderCrosshair;
+    // Round 3 (N1 a): the nozzle whose paddle or cup pad the crosshair was on last frame (null: none), so aiming selects on arriving
+    // and not every frame; and whether a D-pad step's glide is under way (what it passes over isn't chosen). The close-up's look,
+    // found once, for its glide.
+    private BeverageSlot aimedSlot;
+    private bool stepGliding;
+    private BeverageLook drinksLook;
+    private StationInteractable drinksLookOf;
+    private Unity.Cinemachine.CinemachineBrain cameraBrain;
 
     /// <summary>In the drinks close-up (the overhead view's one station; "docked" before playtest 3).</summary>
     public bool IsAtStation => currentStation != null;
@@ -168,6 +188,13 @@ public class PlayerInteractor : MonoBehaviour
     public NozzleSelection Nozzles => nozzles;
     /// <summary>The nozzle selection is in force this frame: an empty cup in hand at the machine (labs; see WithNozzleSelection).</summary>
     public bool SelectingNozzle => nozzles != null && nozzles.Active;
+    /// <summary>
+    /// The nozzle whose paddle or cup pad the crosshair is on this frame while the selection is in force, or null (labs). It is what
+    /// "aiming chooses on arriving" reads (WithNozzleSelection), so a lab can tell where a thumb's aim has got to: the selection alone
+    /// can't, when it already sat on that cap (7 Nov 2026, the Aim help lab's second run on his Mac: a push "onto Coffee" ended
+    /// before it began, the selection having started on Coffee, and the crosshair never left the stack).
+    /// </summary>
+    public BeverageSlot AimedNozzle => aimedSlot;
     public string DebugInfo { get; private set; }
     public StationInteractable CurrentStation => currentStation;
     /// <summary>The counter's station (its drop spot is the intake shelf) and the dispenser's.</summary>
@@ -681,10 +708,17 @@ public class PlayerInteractor : MonoBehaviour
     // AT THE MACHINE, STEP, DON'T AIM (Round 1, 1 Nov 2026; his D1). `pick` is what the crosshair is on; `atMachine`, whether the
     // crosshair is on the machine at all (the close-up always is; in first person its ray met the machine within reach). With an
     // empty cup in a hand there (or the selected nozzle pouring, or its drink ready under it) E belongs to the nozzle selection,
-    // unless the crosshair is on something that keeps its free aim: the cup stack (a second cup, when the orders need one), the
-    // cup return (a hold now) and a cup standing in a pad (its own "Take the Latte"). A mouse's crosshair on a nozzle's pad or
-    // paddle selects that nozzle (a mouse is exact); a pad's never does (it steps: StepAim). The selection is told whether it is
-    // on every frame, so its marks (the cap's glow, the pad's outline) follow.
+    // unless the crosshair is on something that keeps its free aim: the cup stack (Round 3: a cup any time, the spare back on a
+    // hold), the cup return (a hold) and a cup standing in a pad (its own "Take the Latte"). The selection is told whether it is on
+    // every frame, so its marks (the cap's glow, the pad's outline) follow.
+    //
+    // AIMING CHOOSES, ON A PAD TOO (Round 3, his N1 a "any nozzle"; until 6 Nov only a mouse's crosshair chose, and a pad's never
+    // did: aiming at Coffee with Latte chosen poured Latte). The crosshair COMING ONTO a nozzle's paddle or cup pad selects it, with
+    // any input. On arriving, not every frame it rests there: the D-pad's step moves the selection while the crosshair may still be
+    // on the old cap (always so with the aim help off, which doesn't glide), and a selection read off the crosshair every frame
+    // would take the step straight back. Nor while a D-pad step's own glide carries the crosshair across the caps to the one it
+    // chose (stepGliding, set in StepAim): the step chose, the caps it passes didn't. The nozzles stay out of the help's targets
+    // (NeverATarget), so nothing settles a thumb onto Tea (1 Nov, N099): the thumb chooses, never the help.
     private Interactable WithNozzleSelection(Interactable pick, bool atMachine)
     {
         if (nozzles == null) return pick;
@@ -692,14 +726,64 @@ public class PlayerInteractor : MonoBehaviour
         bool running = Time.timeScale > 0 && !(DayClock.Instance != null && DayClock.Instance.DayOver);
         bool wants = running && atMachine && carry != null && StockCrate.InHand(carry) == null
                      && (NozzleSelection.WantsHands(carry) || nozzles.Active && nozzles.SelectedBusy);
+        // Where he looks, for where a new cup's selection starts (Round 3: nearest the crosshair, never her drink). In the close-up
+        // that is its own look, not the screen's camera: walking up with an empty cup and pressing E, the screen's camera is still
+        // blending in from above on the close-up's first frames, and the start would be nearest whatever that half-way view saw.
         if (cam == null) cam = Camera.main;
-        Vector3 eye = cam != null ? cam.transform.position : transform.position;
-        Vector3 forward = cam != null ? cam.transform.forward : transform.forward;
+        BeverageLook closeUp = StationLook();
+        Transform looking = closeUp != null ? closeUp.transform : cam != null ? cam.transform : null;
+        Vector3 eye = looking != null ? looking.position : transform.position;
+        Vector3 forward = looking != null ? looking.forward : transform.forward;
         nozzles.SetActive(wants, eye, forward);
-        if (!wants) return pick;
+        if (!wants)
+        {
+            aimedSlot = null;
+            stepGliding = false;
+            return pick;
+        }
+        // Only while there is a cup to place (an empty one in hand): with the only cup already pouring, or its drink standing ready,
+        // the selection stays on that nozzle wherever the crosshair wanders, so ✕ still takes the drink with no aiming (Round 1's
+        // call 4); a cap looked at then isn't a choice of anything.
+        // Nor while the screen's camera blends into a view (the close-up from above, first person and back): the crosshair is the
+        // camera's travel then, not his aim (the close-up's look takes no input while it blends either: BeverageLook).
+        BeverageSlot under = pick is BeverageControl control && control.slot != null ? control.slot : null;
+        if (stepGliding && !AimGliding()) stepGliding = false;
+        if (under != null && under != aimedSlot && !stepGliding && !CameraBlending() && NozzleSelection.WantsHands(carry)) nozzles.Select(under);
+        aimedSlot = under;
         if (pick != null && !(pick is BeverageControl)) return pick;   // the stack, the return, a standing cup: the crosshair's own
-        if (pick is BeverageControl control && control.slot != null && !PadInput.UsingPad) nozzles.Select(control.slot);
         return nozzles;
+    }
+
+    // The view the crosshair belongs to is gliding (a D-pad step, or the help's settle): the close-up's look, or the walking first
+    // person's. With the aim help off (a mouse, or Off) the views reset their glide every frame, so this reads false at once.
+    private bool AimGliding()
+    {
+        if (currentStation != null)
+        {
+            BeverageLook look = StationLook();
+            return look != null && look.Aim.Gliding;
+        }
+        return viewMode != null && viewMode.Aim.Gliding;
+    }
+
+    // The screen's camera is blending from one view to another (Cinemachine's brain on it).
+    private bool CameraBlending()
+    {
+        if (cam == null) cam = Camera.main;
+        if (cameraBrain == null && cam != null) cameraBrain = cam.GetComponent<Unity.Cinemachine.CinemachineBrain>();
+        return cameraBrain != null && cameraBrain.IsBlending;
+    }
+
+    // The drinks close-up's own look (on its camera), found once per station; null outside a close-up.
+    private BeverageLook StationLook()
+    {
+        if (currentStation == null) return null;
+        if (drinksLookOf != currentStation)
+        {
+            drinksLookOf = currentStation;
+            drinksLook = currentStation.GetComponentInChildren<BeverageLook>();
+        }
+        return drinksLook;
     }
 
     // The crosshair in the drinks close-up: the first available thing under it, seeing past solids that aren't
@@ -875,6 +959,16 @@ public class PlayerInteractor : MonoBehaviour
         // to hand it to within reach; the word is still E's when nothing of the kind is here.
         if (best is CustomerInteractable soft && soft.SoftWord && putDown != null && carry != null && carry.Count > 0) best = putDown;
 
+        // Round 3 (his N1 a: a wrong drink is offered, and refused): from above nothing aims, so the nearest wins, and Nina waiting
+        // for her cocoa a step nearer than Beatriz waiting for the coffee in Ace's hand would have it offered to her, and refuse it.
+        // Someone in reach who wants what he holds comes first; with nobody of the kind there, the offer is his to make (and hers
+        // to refuse). Asked only in that case, so the frame's cost is as it was.
+        if (best is CustomerInteractable offer && offer.OffersWrongDrink)
+        {
+            CustomerInteractable taker = HandOverAmong(near, count);
+            if (taker != null) best = taker;
+        }
+
         // Override pickup only for a device that this reachable bench already
         // holds. Deliveries, intake, loose pickups and full benches are untouched.
         if (best is ItemInteractable)
@@ -898,6 +992,22 @@ public class PlayerInteractor : MonoBehaviour
     // waiting for what he holds (their drink, their finished device).
     private static bool SetDownOrHandOver(Interactable it) =>
         it is StationInteractable || it is DropInteractable || it is CustomerInteractable who && who.HandOverReady;
+
+    // Round 3: of the things in reach, the customer waiting for what Ace holds (their drink, their finished device) with the best
+    // claim on E (priority, then the nearest), or null.
+    private CustomerInteractable HandOverAmong(Collider[] near, int count)
+    {
+        CustomerInteractable best = null;
+        float bestScore = float.MinValue;
+        for (int n = 0; n < count; n++)
+        {
+            CustomerInteractable who = near[n] != null ? near[n].GetComponentInParent<CustomerInteractable>() : null;
+            if (who == null || who == best || !who.IsAvailable || !who.FloorAvailable || !who.HandOverReady) continue;
+            float score = who.Priority * 100f - Vector3.Distance(transform.position, who.transform.position);
+            if (score > bestScore) { bestScore = score; best = who; }
+        }
+        return best;
+    }
 
     // ---------- the words on the HUD ----------
 
@@ -1298,7 +1408,8 @@ public class PlayerInteractor : MonoBehaviour
 
     // NEVER THE RETURN TRAY (Round 1, 1 Nov 2026; N123: the help settled on the cup return beside the Latte nozzle and ✕ sent his
     // cup back): the tray is no target at all, so nothing slows, pulls or settles onto it; the crosshair reaches it only where the
-    // thumb puts it, and its verbs are holds. And no nozzle while the selection is on (D1: at the machine, step, don't aim).
+    // thumb puts it, and its verbs are holds. And no nozzle while the selection is on (D1: at the machine, step, don't aim; since
+    // Round 3 the thumb's aim chooses a cap too, WithNozzleSelection, but the help still never pulls or settles the crosshair onto one).
     private bool NeverATarget(Interactable it)
     {
         if (it is BeverageCupSupply supply && supply.discard) return true;
@@ -1417,7 +1528,8 @@ public class PlayerInteractor : MonoBehaviour
     // along so the chosen cap is in the frame (with the help on; Off, the stick alone turns the view, as everywhere); the mouse's
     // wheel steps it too. The selection steps whether the aim help is on or off: this is the machine's input, not help. The
     // D-pad: it already steps the aim everywhere else (the brief weighed L1 / R1, but those mean "which hand" at the cup stack,
-    // and a thumb on the right stick sits beside the D-pad on either pad).
+    // and a thumb on the right stick sits beside the D-pad on either pad). Round 3 (N1 a): aiming chooses too, so the step's glide
+    // is marked (stepGliding): the caps it crosses on its way aren't chosen by it (WithNozzleSelection).
     private void StepAim()
     {
         int direction = PadInput.Pressed(PadButton.DpadRight) ? 1 : PadInput.Pressed(PadButton.DpadLeft) ? -1 : 0;
@@ -1427,7 +1539,11 @@ public class PlayerInteractor : MonoBehaviour
             float wheel = mouse != null ? mouse.scroll.ReadValue().y : 0f;
             if (direction == 0 && Mathf.Abs(wheel) > .01f) direction = wheel < 0f ? 1 : -1;   // the wheel rolled down: the next to the right, as down a list
             if (direction == 0 || !nozzles.Step(direction)) return;
-            if (nozzles.Selected != null) GlideAimTo(nozzles.PointOf(nozzles.Selected));
+            if (nozzles.Selected != null)
+            {
+                GlideAimTo(nozzles.PointOf(nozzles.Selected));
+                stepGliding = true;
+            }
             return;
         }
         if (!AimAssist.Active || direction == 0) return;

@@ -11,31 +11,41 @@ using TMPro;
 //   * what they say is a subtitle under their face, the whole line at once (no letters typing out);
 //   * a speech of several lines (a "\n" between them) plays one line after another, at reading pace,
 //     one line on screen at a time (19 Oct 2026, below);
-//   * after a short listening beat Ace's replies appear beside them (ConversationController builds
-//     them; each is drawn on its own plate, with the keys' hint line in optionsText: the new layout below);
+//   * after a short listening beat Ace's replies appear (ConversationController builds them; each is drawn on a row of its
+//     own, with the keys' hint line in optionsText);
 //   * E (SkipReveal) brings the next line up at once, and on the last line ends the beat: the first press never
 //     answers, which keeps "dialogue gates the decision".
 //
 // ONE LINE AT A TIME (19 Oct 2026, playtest 7). His girlfriend is dyslexic: "sometimes when she speaks, it's like double
-// text." The earlier lines used to stay on screen dimmed above the new one; now only the line being said is on screen, on
-// a dark plate (like the night's speech boxes), 32 px, and E steps to the next line rather than showing them all at once,
-// so nothing is skipped unread. And the line waits for the camera: the reviewers saw a request and the replies up while the
-// conversation camera was still over the roof, so their line (and so the replies) holds until the brain's blend has landed,
-// 0.8 s at the most (HoldForCamera); an E cuts the wait.
-// The line and the replies are placed and given a shadow while playing (Look), so the scene is not rebuilt for it.
-// The UI skin (playtest 3, session 3): the skin's lettering and its one shadow, the band in the phone's warm ink.
+// text." The earlier lines used to stay on screen dimmed above the new one; now only the line being said is on screen, and E
+// steps to the next line rather than showing them all at once, so nothing is skipped unread. And the line waits for the
+// camera: the reviewers saw a request and the replies up while the conversation camera was still over the roof, so their line
+// (and so the replies) holds until the brain's blend has landed, 0.8 s at the most (HoldForCamera); an E cuts the wait.
 //
-// THE NEW LAYOUT (12 Oct 2026). Mansoor's playtest: "i also noticed the dialogue choice option placement to be too far to
-// the left, remember it should always be readable for the player." Measured in the labs, the replies sat bottom right in
-// small type (27 px) over the busy till, and a 320 x 400 placeholder box filled the bottom left to show one letter; he saw
-// the replies bottom left on his screen. Agreed (claude/playtest-4-findings-and-proposals.md §3), and placed from the middle
-// of the screen, so no shape of screen can push them into a corner:
-//   * their line: centred under their face (the conversation's camera holds the face a little above the middle), 32 px;
-//   * Ace's replies: a column just right of their face, from face height down, each on its own soft dark plate, 32 px; the
-//     highlighted one in the brand's light green, with ► and its key, and a green edge; the keys' hint line under them;
-//   * the placeholder box gives way to a small name card over their line: the name, and how they feel when it isn't plain
-//     (the box's letter and mood word, 28 Sept). A real portrait, once there is art for one, sits small beside the name;
-//   * everything inside safe margins: 5% of the screen from each edge.
+// ONE PANEL AT THE BOTTOM (7 Nov 2026, Round 5; his D8 A of 1 Nov). His words, 1 Nov (N011, F0126): "Genuinely not liking how
+// the dialogue looks, but it's fine"; and 6 Nov (M05), Grace's camera: "the dialogue feels weird." He didn't say what. Our
+// reading (the 1 Nov plan, Theme 14): the eye had three places to look, her face in the middle, her line in a caption bar at
+// the bottom, Ace's replies in a box at the top right (the 12 Oct column beside her face), and Ace's own head filled the left
+// third. Coffee Talk's visual-novel box (portrait, name, line, in one place) is the look that sells in our lane, and for a pad
+// and a dyslexic reader one place beats three. So everything said is in one panel along the bottom of the screen, on the
+// skin's dark band:
+//   * their PORTRAIT on the left: a disc in their own colour with their initial (a letter disc) until there is art; a portrait
+//     sprite, once a profile has one, sits inside the same disc;
+//   * their NAME (with how they feel when it isn't plain: "Grace · Concerned", the old box's mood word), 26 px bold, their
+//     colour lifted toward white; under it their LINE, 26 px bold, cream, left-aligned and ragged (the BDA guide's), wrapping
+//     inside the panel;
+//   * Ace's REPLIES stacked under the line, one row each, the highlighted one on a lit plate in the brand's light green with ►
+//     and its button's glyph (the turn-away row wears its own: ConversationController.Render); the keys' line at the panel's
+//     foot on the right ("✕ Choose   ○ Step away").
+// The panel's foot sits on the safe margin (5% of the screen) and it is as tall as what it holds. The replies' rows are kept
+// free from the line's first frame (ExpectReplies: the controller says how many it will offer), so when they come up nothing
+// the reader is reading moves. The face stays where the conversation's camera holds it, a little above the middle, clear over
+// the panel. "26 px" is to the em on a 1080p screen (the house's measure): on a screen whose canvas comes out smaller than
+// that (a 16:10 Mac at match 0.5: 0.95), the sizes grow by as much (PxScale), so the words never read under it.
+// With Settings' dyslexia-friendly text on, the name, the line and the replies take the reading set (UiSkin.Reading: Open Sans,
+// the BDA guide's letter, word and line spacing); the panel lays out again for it at once.
+// The 12 Oct column's numbers stay public: the straight-face meter (StraightFaceUI) still sits where the replies stood.
+// The UI skin (playtest 3, session 3): the skin's lettering and its one shadow, the band in the phone's warm ink.
 // ---------------------------------------------------------------------------
 public class ConversationUI : MonoBehaviour
 {
@@ -56,6 +66,7 @@ public class ConversationUI : MonoBehaviour
     private bool visible;
     private string speaker = "";
     private string mood = "";
+    private Color tint = Color.white;
     private bool realPortrait;
     private bool humanLayout;
     private Vector2 savedOptionsSize, savedOptionsPosition, savedDialoguePosition;
@@ -119,6 +130,8 @@ public class ConversationUI : MonoBehaviour
         visible = true;
         speaker = who ?? "";
         mood = "";
+        expectedRows = 0;
+        this.tint = tint;
 
         if (nameText != null)
             // Their colour, lifted toward white so it reads on the dark band (a theme colour can be deep).
@@ -126,13 +139,14 @@ public class ConversationUI : MonoBehaviour
 
         SetPortrait(face, PortraitExpression.Neutral);
         RefreshNameCard();
+        DressDisc();
 
         SetOptions("");
     }
 
     /// <summary>
-    /// How they look now: a real portrait (when there is art for them) sits small beside their name; otherwise the name card
-    /// says how they feel when it isn't plain ("Concerned"), as the old box's mood word did.
+    /// How they look now: a real portrait (when there is art for them) sits inside their disc; otherwise the disc shows their
+    /// initial, and the name says how they feel when it isn't plain ("Concerned"), as the old box's mood word did.
     /// </summary>
     public void SetPortrait(Sprite face, PortraitExpression expression)
     {
@@ -146,13 +160,15 @@ public class ConversationUI : MonoBehaviour
         };
         if (feeling != mood) { mood = feeling; RefreshNameCard(); }
         if (portrait == null) return;
-        Sprite chosen = face != null ? face : defaultPortrait;
+        // 7 Nov 2026 (one panel, D8 A: "a letter disc until the portraits come"): only a face drawn for them goes in the disc;
+        // the walk-ins' silhouette (Default Portrait) isn't one, so a walk-in shows their initial too.
+        Sprite chosen = face != null && face != defaultPortrait ? face : null;
         if (portrait.sprite != chosen) portrait.sprite = chosen;
         portrait.preserveAspect = true;
         portrait.color = Color.white;
         bool real = chosen != null;
         if (portrait.enabled != real) portrait.enabled = real;
-        if (real != realPortrait) { realPortrait = real; PlaceNameCard(); }
+        if (real != realPortrait) { realPortrait = real; DressDisc(); }
     }
 
     public void Hide()
@@ -162,6 +178,7 @@ public class ConversationUI : MonoBehaviour
         visible = false;
         nextAt = -1f;
         holding = false;
+        expectedRows = 0;
         LineFinished = true;
         if (DayClock.Instance != null && DayClock.Instance.DayOver && group != null)
             group.alpha = 0f;
@@ -181,6 +198,7 @@ public class ConversationUI : MonoBehaviour
     /// <summary>
     /// What they say now. A "\n" separates its lines: the first shows at once, the rest follow at
     /// reading pace (E: all at once), and then the listening beat runs before LineFinished.
+    /// A new speech offers no replies until the controller says it will (ExpectReplies).
     /// </summary>
     public void SetLine(string line)
     {
@@ -188,13 +206,14 @@ public class ConversationUI : MonoBehaviour
         Line = string.Join("\n", beats);
         shown = 0;
         nextAt = -1f;
+        expectedRows = 0;
         if (dialogueText == null) { LineFinished = true; return; }
         if (beats.Length == 0)
         {
             dialogueText.text = "";
             holding = false;
             LineFinished = true;
-            PlaceLinePlate();
+            LayOut();
             return;
         }
         LineFinished = false;
@@ -202,9 +221,19 @@ public class ConversationUI : MonoBehaviour
         holding = true;
         holdSince = Time.time;
         dialogueText.text = "";
-        PlaceLinePlate();
-        PlaceNameCard();
-        LayOutReplies();
+        LayOut();
+    }
+
+    /// <summary>
+    /// 7 Nov 2026 (one panel): how many replies the controller will offer once this speech is heard; their rows are kept free
+    /// from the line's first frame, so nothing the reader is reading moves when they come up (0 for a closing line).
+    /// </summary>
+    public void ExpectReplies(int count)
+    {
+        int rows = Mathf.Clamp(count, 0, MaxRows);
+        if (rows == expectedRows) return;
+        expectedRows = rows;
+        LayOut();
     }
 
     // The camera has landed: the brain isn't blending (a brain is looked for once, on the main camera).
@@ -230,13 +259,13 @@ public class ConversationUI : MonoBehaviour
     public void SetOptions(string text) => SetReplies(null, -1, text);
 
     /// <summary>
-    /// Ace's replies, each on its own plate in the column right of their face (<paramref name="rows"/> in rich text, as
-    /// ConversationController draws them; null or empty: none), <paramref name="highlighted"/> lit (-1: none), and
-    /// <paramref name="footer"/> (the keys' hint line) under them.
+    /// Ace's replies, a row each under their line (<paramref name="rows"/> in rich text, as ConversationController draws
+    /// them; null or empty: none), <paramref name="highlighted"/> lit (-1: none), and <paramref name="footer"/> (the keys'
+    /// hint line) at the panel's foot.
     /// </summary>
     public void SetReplies(IReadOnlyList<string> rows, int highlighted, string footer)
     {
-        int count = rows != null ? rows.Count : 0;
+        int count = rows != null ? Mathf.Min(rows.Count, MaxRows) : 0;
         footer ??= "";
         bool same = count == shownRows.Count && highlighted == shownLit && footer == shownFooter
             && (optionsText == null || optionsText.text == footer);
@@ -247,12 +276,13 @@ public class ConversationUI : MonoBehaviour
         shownLit = highlighted;
         shownFooter = footer;
         if (optionsText != null && optionsText.text != footer) optionsText.text = footer;
-        if (count > 0) EnsureColumn();
-        LayOutReplies();
+        LayOut();
     }
 
     // Reserve space for three short choices, then restore the authored intake
     // layout exactly. No scene/prefab UI changes or portrait assets required.
+    // (7 Nov 2026: the one panel lays its texts out itself every time they change, so this only matters on a panel that was
+    // never laid out, as the Human check's bare one; kept exactly so that check still holds.)
     public void SetHumanLayout(bool on)
     {
         if (on == humanLayout || optionsText == null || dialogueText == null) return;
@@ -336,15 +366,13 @@ public class ConversationUI : MonoBehaviour
         else if (Time.time >= listenUntil) LineFinished = true;
     }
 
-    // The line being said, alone (19 Oct 2026: one line at a time), on its plate.
+    // The line being said, alone (19 Oct 2026: one line at a time), in the panel.
     private void Render()
     {
         if (dialogueText == null) return;
         dialogueText.text = shown >= 0 && shown < beats.Length ? beats[shown] : "";
         dialogueText.maxVisibleCharacters = 99999;
-        PlaceLinePlate();
-        PlaceNameCard();
-        LayOutReplies();
+        LayOut();
     }
 
     private float ReadTime(string beat) =>
@@ -365,50 +393,83 @@ public class ConversationUI : MonoBehaviour
         return result;
     }
 
-    // ---------- the look (placed while playing; the scene keeps its own layout; 12 Oct, see the header) ----------
+    // ================================================================== the look: one panel at the bottom (7 Nov 2026; the header)
 
     // Reference pixels (the HUD canvas is 1920 x 1080 at 16:9; other shapes keep the height near 1080).
     private const float SafeShare = .05f;          // the margin kept clear at every edge, as a share of the screen
-    private const float LineBottom = 72f;          // their line's foot, over the bottom edge
-    private const float LineWidth = 1100f;
-    private const float LineSize = 32f;
-    private const float LinePadX = 22f, LinePadY = 10f;   // the plate round their line
-    private const float NameSize = 26f;   // 26 Oct 2026 (Readability; her ask: "your text needs to be bolder"): 24 to 26, semibold
-    private const float PortraitSize = 88f;
-    /// <summary>The replies' left edge, right of the screen's middle (their face), reference pixels. The straight-face meter
-    /// takes the same place (StraightFaceUI).</summary>
+    /// <summary>The widest the panel grows (reference pixels): the BDA guide's 60-70 characters a line at 26 px.</summary>
+    public const float PanelWidest = 1180f;
+    private const float PanelNarrowest = 760f;
+    private const float PadX = 28f, PadY = 20f;    // inside the panel
+    private const float Disc = 96f, DiscGap = 22f; // the portrait disc and the room right of it
+    /// <summary>The line's, the name's and the replies' size: 26 px to the em at 1080p (D8 A), bold for the name and the line.</summary>
+    public const float LineSize = 26f, NameSize = 26f, ReplySize = 26f;
+    /// <summary>The keys' line at the panel's foot (26 Oct 2026, Readability: 22 to 24).</summary>
+    public const float FooterSize = 24f;
+    private const float LetterSize = 48f;          // the initial in the disc
+    private const float NameGap = 2f, RuleGap = 12f, RowGap = 4f, RowPadX = 14f, RowPadY = 4f, FooterGap = 10f;
+    private const int MaxRows = 4;                 // take it, two things to ask, turn away (ConversationController)
+
+    /// <summary>The replies' left edge, right of the screen's middle (their face), reference pixels: where the 12 Oct column stood.
+    /// The straight-face meter takes this place (StraightFaceUI); the replies are in the panel now.</summary>
     public const float ColumnLeft = 160f;
-    /// <summary>The first reply's top, over their face's height, reference pixels.</summary>
+    /// <summary>The 12 Oct column's top, over their face's height, reference pixels (the straight-face meter's).</summary>
     public const float ColumnAboveFace = 34f;
-    private const float ReplySize = 32f;   // the spec of 19 Oct said 30: kept at 32 (bigger is the direction, and the view probe asserts 32)
-    private const float PlatePadX = 20f, PlatePadY = 10f, PlateGap = 8f, PlateMin = 320f, PlateMax = 640f;
-    private const float FooterSize = 24f;   // 26 Oct 2026 (Readability): the keys' hint 22 to 24
 
     /// <summary>Where the conversation's camera holds their face: above the screen's middle, as a share of its height.</summary>
     public float FaceAboveMiddle { get; set; } = .07f;
 
-    // The replies' column and its plates (made the first time there are replies), and the hint line's own plate (the lab's
-    // photos, 12 Oct: over a bright window the hint line was faint without one).
-    private RectTransform column, footerPlate, linePlate;
-    private readonly List<RectTransform> plates = new();
-    private readonly List<Image> plateImages = new();
-    private readonly List<Image> plateEdges = new();
-    private readonly List<TMP_Text> plateTexts = new();
+    // The panel and its parts (made while playing; the scene's own texts are moved into it).
+    private RectTransform panel, disc, rule;
+    private Image discImage;
+    private TextMeshProUGUI discLetter;
+    private readonly List<RectTransform> rowRects = new();
+    private readonly List<Image> rowPlates = new();
+    private readonly List<Image> rowEdges = new();
+    private readonly List<TMP_Text> rowTexts = new();
     private readonly List<string> shownRows = new();
     private int shownLit = -1;
     private string shownFooter = "";
+    private int expectedRows;
     private Vector2 laidOutFor;
+    private bool readingWas;
 
-    private static readonly Color PlateColour = new Color(UiSkin.Ink.r, UiSkin.Ink.g, UiSkin.Ink.b, .78f);
-    private static readonly Color PlateLit = new Color(UiSkin.Ink.r, UiSkin.Ink.g, UiSkin.Ink.b, .9f);
-    private static readonly Color HintPlateColour = new Color(UiSkin.Ink.r, UiSkin.Ink.g, UiSkin.Ink.b, .62f);
+    private static readonly Color PanelColour = new Color(UiSkin.Ink.r, UiSkin.Ink.g, UiSkin.Ink.b, .88f);
+    private static readonly Color RowLit = new Color(1f, 1f, 1f, .1f);
+    private static readonly Color RuleColour = new Color(UiSkin.BandLine.r, UiSkin.BandLine.g, UiSkin.BandLine.b, 1f);
 
-    /// <summary>The replies' plates on the screen, in pixels (labs: never over the face, inside the margins).</summary>
+    /// <summary>One layout of the panel for a screen of some size (canvas units, from that screen's bottom-left corner).</summary>
+    public struct Laid
+    {
+        public Rect panel, disc, name, line, footer;
+        public List<Rect> rows;
+        public float scale;
+    }
+
+    // ---------- what the labs read ----------
+
+    /// <summary>The panel on the screen, in pixels (labs: at the bottom, inside the margins, under the face).</summary>
+    public Rect PanelOnScreen => ScreenRect(panel);
+
+    /// <summary>The portrait disc on the screen, in pixels, and the initial drawn in it ("" when a portrait sprite is shown).</summary>
+    public Rect DiscOnScreen => ScreenRect(disc);
+    public string DiscLetter => discLetter != null && discLetter.gameObject.activeSelf ? discLetter.text : "";
+
+    /// <summary>The replies' rows on the screen, in pixels (labs: inside the panel, under the line).</summary>
     public List<Rect> ReplyPlatesOnScreen()
     {
         var rects = new List<Rect>();
-        for (int i = 0; i < plates.Count; i++)
-            if (plates[i] != null && plates[i].gameObject.activeSelf) rects.Add(ScreenRect(plates[i]));
+        for (int i = 0; i < rowRects.Count; i++)
+            if (rowRects[i] != null && rowRects[i].gameObject.activeSelf) rects.Add(ScreenRect(rowRects[i]));
+        return rects;
+    }
+
+    /// <summary>The replies' words as drawn, in pixels (labs).</summary>
+    public List<Rect> ReplyWordsOnScreen()
+    {
+        var rects = new List<Rect>();
+        for (int i = 0; i < rowTexts.Count; i++)
+            if (rowRects[i] != null && rowRects[i].gameObject.activeSelf) rects.Add(TextOnScreen(rowTexts[i]));
         return rects;
     }
 
@@ -424,107 +485,175 @@ public class ConversationUI : MonoBehaviour
     /// <summary>What the name card says (labs).</summary>
     public string NameCard => nameText != null ? nameText.text : "";
 
-    /// <summary>The replies' type size and the line's, reference pixels (labs).</summary>
-    public Vector2 TypeSizes => new Vector2(ReplySize, dialogueText != null ? dialogueText.fontSize : 0f);
+    /// <summary>The replies' type size and the line's, reference pixels, before PxScale (labs).</summary>
+    public Vector2 TypeSizes => new Vector2(ReplySize, LineSize);
+
+    /// <summary>The panel's words are in the reading set now (Settings' dyslexia-friendly text; labs).</summary>
+    public bool ReadingSet => readingWas;
+
+    /// <summary>Labs: the panel as it would stand on a screen of <paramref name="size"/> (canvas units), with what it holds now.</summary>
+    public Laid PanelIfTheScreenWere(Vector2 size) => Measure(size);
+
+    /// <summary>Labs (the 12 Oct name, kept): the replies' rows as they would stand on a screen of <paramref name="size"/>.</summary>
+    public List<Rect> PlatesIfTheScreenWere(Vector2 size) => Measure(size).rows;
+
+    // ---------- building ----------
 
     private void Look()
     {
-        UiSkin.UseFont(nameText);
-        if (dialogueText != null)
+        Transform root = group != null ? group.transform : transform;
+        if (panel == null)
         {
-            RectTransform line = dialogueText.rectTransform;
-            line.anchorMin = line.anchorMax = new Vector2(.5f, 0f);
-            line.pivot = new Vector2(.5f, 0f);
-            line.anchoredPosition = new Vector2(0f, LineBottom);
-            line.sizeDelta = new Vector2(LineWidth, 250f);
-            dialogueText.alignment = TextAlignmentOptions.Bottom;
-            UiSkin.UseFont(dialogueText);
-            dialogueText.fontSize = LineSize;
-            dialogueText.fontStyle = UiSkin.SemiBold;
-            dialogueText.color = UiSkin.BandText;
-            dialogueText.textWrappingMode = TextWrappingModes.Normal;
-            dialogueText.richText = true;
-            UiSkin.Shadowed(dialogueText);
-            // The dark plate under their line (19 Oct 2026): a sibling drawn just before the text, sized to it (PlaceLinePlate).
-            if (linePlate == null && line.parent != null)
-            {
-                linePlate = new GameObject("Line plate (while playing)", typeof(RectTransform)).GetComponent<RectTransform>();
-                linePlate.SetParent(line.parent, false);
-                linePlate.SetSiblingIndex(line.GetSiblingIndex());
-                linePlate.anchorMin = linePlate.anchorMax = new Vector2(.5f, 0f);
-                linePlate.pivot = new Vector2(.5f, 0f);
-                UiSkin.Paint(linePlate, PlateColour, UiSkin.Radius);
-                linePlate.gameObject.SetActive(false);
-            }
-        }
-        if (nameText != null)
-        {
-            RectTransform name = nameText.rectTransform;
-            name.anchorMin = name.anchorMax = new Vector2(.5f, 0f);
-            name.pivot = new Vector2(.5f, 0f);
-            name.sizeDelta = new Vector2(LineWidth, NameSize * 1.5f);
-            nameText.alignment = TextAlignmentOptions.Bottom;
-            nameText.fontSize = NameSize;
-            nameText.fontStyle = UiSkin.SemiBold;
-            nameText.textWrappingMode = TextWrappingModes.NoWrap;
-            nameText.richText = true;
-            nameText.raycastTarget = false;
-            UiSkin.Shadowed(nameText);
+            panel = new GameObject("Dialogue panel (while playing)", typeof(RectTransform)).GetComponent<RectTransform>();
+            panel.SetParent(root, false);
+            panel.SetAsFirstSibling();   // under every text of the scene's, which it holds
+            panel.anchorMin = panel.anchorMax = new Vector2(.5f, 0f);
+            panel.pivot = new Vector2(.5f, 0f);
+            UiSkin.Paint(panel, PanelColour, 18f);
+            UiSkin.DropShadow(panel, 10f, 5f, .38f);
+
+            disc = Part("Portrait disc", panel);
+            discImage = disc.gameObject.AddComponent<Image>();
+            discImage.sprite = UiSkin.Circle;
+            discImage.raycastTarget = false;
+            // A portrait sprite, once there is one, is drawn inside the disc (the disc masks it round).
+            disc.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            discLetter = UiSkin.Text("Initial", disc, LetterSize, UiSkin.Ink, TextAlignmentOptions.Center, FontStyles.Bold);
+            Fill(discLetter.rectTransform);
+
+            rule = Part("Rule", panel);
+            UiSkin.Paint(rule, RuleColour, 0f);
         }
         if (portrait != null)
         {
             RectTransform face = portrait.rectTransform;
-            face.anchorMin = face.anchorMax = new Vector2(.5f, 0f);
-            face.pivot = new Vector2(1f, 0f);
-            face.sizeDelta = new Vector2(PortraitSize, PortraitSize);
+            face.SetParent(disc, false);
+            Fill(face);
             portrait.raycastTarget = false;
+            portrait.preserveAspect = true;
             portrait.enabled = false;   // until there is art for someone (SetPortrait)
+            face.SetAsFirstSibling();
+        }
+        if (nameText != null)
+        {
+            Adopt(nameText.rectTransform);
+            nameText.alignment = TextAlignmentOptions.TopLeft;
+            nameText.textWrappingMode = TextWrappingModes.NoWrap;
+            nameText.overflowMode = TextOverflowModes.Overflow;
+            nameText.richText = true;
+            nameText.raycastTarget = false;
+        }
+        if (dialogueText != null)
+        {
+            Adopt(dialogueText.rectTransform);
+            dialogueText.alignment = TextAlignmentOptions.TopLeft;   // left and ragged (the BDA guide's), never centred or justified
+            dialogueText.color = UiSkin.BandText;
+            dialogueText.textWrappingMode = TextWrappingModes.Normal;
+            dialogueText.overflowMode = TextOverflowModes.Overflow;
+            dialogueText.richText = true;
+            dialogueText.raycastTarget = false;
         }
         if (optionsText != null)
         {
-            // The keys' hint line under the replies (the replies themselves are plates of their own, made when needed).
-            RectTransform hint = optionsText.rectTransform;
-            hint.anchorMin = hint.anchorMax = new Vector2(.5f, .5f);
-            hint.pivot = new Vector2(0f, 1f);
-            hint.sizeDelta = new Vector2(PlateMax, FooterSize * 1.6f);
-            optionsText.alignment = TextAlignmentOptions.TopLeft;
+            Adopt(optionsText.rectTransform);
+            optionsText.alignment = TextAlignmentOptions.TopRight;
             optionsText.text = "";   // the scene's text says "New Text" (the lab's photo, 12 Oct: it showed in the morning scene)
             UiSkin.UseFont(optionsText);
-            optionsText.fontSize = FooterSize;
             optionsText.fontStyle = UiSkin.SemiBold;
             optionsText.richText = true;   // the buttons are icons (ControlHints)
             optionsText.color = UiSkin.BandText;
             optionsText.lineSpacing = 0f;
             optionsText.textWrappingMode = TextWrappingModes.NoWrap;
             optionsText.raycastTarget = false;
-            UiSkin.Shadowed(optionsText);
-            if (footerPlate == null && hint.parent != null)
-            {
-                footerPlate = new GameObject("Hint plate (while playing)", typeof(RectTransform)).GetComponent<RectTransform>();
-                footerPlate.SetParent(hint.parent, false);
-                footerPlate.SetSiblingIndex(hint.GetSiblingIndex());   // drawn just before the hint, so under it
-                footerPlate.anchorMin = footerPlate.anchorMax = new Vector2(.5f, .5f);
-                footerPlate.pivot = new Vector2(0f, 1f);
-                UiSkin.Paint(footerPlate, HintPlateColour, 10f);
-                footerPlate.gameObject.SetActive(false);
-            }
         }
-        Band();
-        PlaceNameCard();
-        LayOutReplies();
+        Dress();
+        LayOut();
     }
 
-    private void LateUpdate()
+    // A scene text moved into the panel, anchored at its top-left corner (the layout places it from there).
+    private void Adopt(RectTransform rect)
     {
-        // A window resized (or the Game view changed shape): lay the column out again for the new screen.
-        Vector2 size = PanelSize();
-        if (size != laidOutFor) { PlaceNameCard(); LayOutReplies(); }
+        rect.SetParent(panel, false);
+        rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+        rect.pivot = new Vector2(0f, 1f);
+        rect.localScale = Vector3.one;
+        rect.localRotation = Quaternion.identity;
     }
 
-    private Vector2 PanelSize()
+    private static RectTransform Part(string name, Transform parent)
     {
-        RectTransform panel = (group != null ? group.transform : transform) as RectTransform;
-        return panel != null ? panel.rect.size : new Vector2(1920f, 1080f);
+        var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+        rect.SetParent(parent, false);
+        rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+        rect.pivot = new Vector2(0f, 1f);
+        return rect;
+    }
+
+    private static void Fill(RectTransform rect)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+    }
+
+    private void EnsureRows(int count)
+    {
+        while (rowRects.Count < count)
+        {
+            RectTransform row = Part("Reply " + (rowRects.Count + 1), panel);
+            Image plate = UiSkin.Paint(row, RowLit, 10f);
+            RectTransform edge = new GameObject("Lit edge", typeof(RectTransform)).GetComponent<RectTransform>();
+            edge.SetParent(row, false);
+            edge.anchorMin = new Vector2(0f, 0f);
+            edge.anchorMax = new Vector2(0f, 1f);
+            edge.pivot = new Vector2(0f, .5f);
+            edge.offsetMin = new Vector2(0f, 5f);
+            edge.offsetMax = new Vector2(4f, -5f);
+            Image edgeImage = UiSkin.Paint(edge, UiSkin.BrandBright, 2f);
+            TextMeshProUGUI text = UiSkin.Text("Words", row, ReplySize, UiSkin.BandText, TextAlignmentOptions.MidlineLeft, UiSkin.SemiBold, true);
+            RectTransform words = text.rectTransform;
+            words.anchorMin = Vector2.zero;
+            words.anchorMax = Vector2.one;
+            words.offsetMin = new Vector2(RowPadX, RowPadY);
+            words.offsetMax = new Vector2(-RowPadX, -RowPadY);
+            text.overflowMode = TextOverflowModes.Overflow;
+            rowRects.Add(row);
+            rowPlates.Add(plate);
+            rowEdges.Add(edgeImage);
+            rowTexts.Add(text);
+            text.fontSize = ReplySize * PxScale();
+            UiSkin.Reading(text, false);
+        }
+    }
+
+    // The fonts, sizes and the reading set on every text the panel draws (cheap when nothing changed).
+    private void Dress()
+    {
+        float k = PxScale();
+        bool reading = UiSkin.ReadingOn;
+        if (nameText != null) { nameText.fontSize = NameSize * k; UiSkin.Reading(nameText, true); }
+        if (dialogueText != null) { dialogueText.fontSize = LineSize * k; UiSkin.Reading(dialogueText, true); }
+        if (optionsText != null) optionsText.fontSize = FooterSize * k;
+        foreach (TMP_Text t in rowTexts) { t.fontSize = ReplySize * k; UiSkin.Reading(t, false); }
+        if (discLetter != null) discLetter.fontSize = LetterSize * k;
+        readingWas = reading;
+    }
+
+    // Their disc: their colour with their initial, or their portrait inside it once there is art.
+    private void DressDisc()
+    {
+        if (discImage == null) return;
+        discImage.color = new Color(tint.r, tint.g, tint.b, 1f);
+        string initial = string.IsNullOrWhiteSpace(speaker) ? "?" : speaker.Trim().Substring(0, 1).ToUpperInvariant();
+        if (discLetter != null)
+        {
+            discLetter.text = initial;
+            // Dark ink on a light colour, cream on a deep one (the contrast is the letter's, whichever the colour).
+            float light = .2126f * tint.linear.r + .7152f * tint.linear.g + .0722f * tint.linear.b;
+            discLetter.color = light > .18f ? UiSkin.Ink : UiSkin.BandText;
+            bool letter = !realPortrait;
+            if (discLetter.gameObject.activeSelf != letter) discLetter.gameObject.SetActive(letter);
+        }
     }
 
     private void RefreshNameCard()
@@ -532,181 +661,151 @@ public class ConversationUI : MonoBehaviour
         if (nameText == null) return;
         string card = string.IsNullOrEmpty(mood) ? speaker
             : $"{speaker}<color={UiSkin.HexOf(UiSkin.BandFaint)}>  ·  {mood}</color>";
-        if (nameText.text != card) nameText.text = card;
-        PlaceNameCard();
+        if (nameText.text != card) { nameText.text = card; LayOut(); }
     }
 
-    // The name card sits just over their line's top (the line grows upward as the lines come), with the portrait, if any,
-    // to its left.
-    private void PlaceNameCard()
+    private void LateUpdate()
     {
-        if (nameText == null) return;
-        float lineHeight = 0f;
-        if (dialogueText != null && !string.IsNullOrEmpty(dialogueText.text))
-            lineHeight = dialogueText.GetPreferredValues(dialogueText.text, LineWidth, 0f).y;
-        float y = LineBottom + lineHeight + LinePadY + 6f;
-        nameText.rectTransform.anchoredPosition = new Vector2(0f, y);
-        if (portrait != null && realPortrait)
-        {
-            float half = nameText.GetPreferredValues(nameText.text, LineWidth, 0f).x * .5f;
-            portrait.rectTransform.anchoredPosition = new Vector2(-half - 12f, y - 6f);
-        }
+        // A window resized (or the Game view changed shape), or Settings' dyslexia-friendly text turned: lay it out again.
+        if (PanelSize() != laidOutFor || UiSkin.ReadingOn != readingWas) { Dress(); LayOut(); }
     }
 
-    // The plate under their line: the line's drawn size plus padding, at the line's foot; none with no line.
-    private void PlaceLinePlate()
+    private Vector2 PanelSize()
     {
-        if (linePlate == null || dialogueText == null) return;
-        bool any = !string.IsNullOrEmpty(dialogueText.text);
-        if (linePlate.gameObject.activeSelf != any) linePlate.gameObject.SetActive(any);
-        if (!any) return;
-        Vector2 size = dialogueText.GetPreferredValues(dialogueText.text, LineWidth, 0f);
-        linePlate.sizeDelta = new Vector2(Mathf.Min(LineWidth, Mathf.Ceil(size.x)) + LinePadX * 2f, Mathf.Ceil(size.y) + LinePadY * 2f);
-        linePlate.anchoredPosition = new Vector2(0f, LineBottom - LinePadY);
+        RectTransform root = (group != null ? group.transform : transform) as RectTransform;
+        return root != null && root.rect.size.x > 1f ? root.rect.size : new Vector2(1920f, 1080f);
     }
 
-    private void EnsureColumn()
+    // How much bigger than its reference pixels a size must be drawn so it is that many pixels to the em on a 1080p screen of
+    // this shape: the canvas's own scale against a 1080p screen's, when it comes out smaller (a 16:10 screen at match 0.5).
+    private float PxScale()
     {
-        if (column != null) return;
-        Transform panel = group != null ? group.transform : transform;
-        column = new GameObject("Replies (while playing)", typeof(RectTransform)).GetComponent<RectTransform>();
-        column.SetParent(panel, false);
-        column.anchorMin = column.anchorMax = new Vector2(.5f, .5f);
-        column.pivot = new Vector2(0f, 1f);
-        column.sizeDelta = Vector2.zero;
-        if (optionsText != null) column.SetSiblingIndex(optionsText.transform.GetSiblingIndex());
+        Canvas canvas = GetComponentInParent<Canvas>();
+        if (canvas != null) canvas = canvas.rootCanvas;
+        if (canvas == null || Screen.height < 2) return 1f;
+        float perReference = canvas.scaleFactor * 1080f / Screen.height;
+        return perReference > .01f && perReference < 1f ? 1f / perReference : 1f;
     }
 
-    private void EnsurePlates(int count)
+    private void LayOut()
     {
-        while (plates.Count < count)
-        {
-            var plate = new GameObject("Reply " + (plates.Count + 1), typeof(RectTransform)).GetComponent<RectTransform>();
-            plate.SetParent(column, false);
-            plate.anchorMin = plate.anchorMax = new Vector2(0f, 1f);
-            plate.pivot = new Vector2(0f, 1f);
-            Image image = UiSkin.Paint(plate, PlateColour, UiSkin.Radius);
-            var edge = new GameObject("Lit edge", typeof(RectTransform)).GetComponent<RectTransform>();
-            edge.SetParent(plate, false);
-            edge.anchorMin = new Vector2(0f, 0f);
-            edge.anchorMax = new Vector2(0f, 1f);
-            edge.pivot = new Vector2(0f, .5f);
-            edge.offsetMin = new Vector2(0f, 6f);
-            edge.offsetMax = new Vector2(5f, -6f);
-            Image edgeImage = UiSkin.Paint(edge, UiSkin.BrandBright, 2.5f);
-            TextMeshProUGUI text = UiSkin.Text("Words", plate, ReplySize, UiSkin.BandText, TextAlignmentOptions.MidlineLeft, FontStyles.Normal, true);
-            RectTransform words = text.rectTransform;
-            words.anchorMin = Vector2.zero;
-            words.anchorMax = Vector2.one;
-            words.offsetMin = new Vector2(PlatePadX, PlatePadY);
-            words.offsetMax = new Vector2(-PlatePadX, -PlatePadY);
-            plates.Add(plate);
-            plateImages.Add(image);
-            plateEdges.Add(edgeImage);
-            plateTexts.Add(text);
-        }
-    }
-
-    /// <summary>
-    /// Labs: the replies' plates as they would stand on a screen of <paramref name="size"/> (canvas units: at 16:9 1920 x
-    /// 1080; a 4:3 screen is about 1663 x 1247), each box from that screen's bottom-left corner. They are laid out for that
-    /// screen, measured, and laid out again for the real one.
-    /// </summary>
-    public List<Rect> PlatesIfTheScreenWere(Vector2 size)
-    {
-        var boxes = new List<Rect>();
-        LayOutReplies(size);
-        if (column != null)
-            for (int i = 0; i < plates.Count && i < shownRows.Count; i++)
-            {
-                Vector2 topLeft = size * .5f + column.anchoredPosition + plates[i].anchoredPosition;
-                Vector2 box = plates[i].sizeDelta;
-                boxes.Add(new Rect(topLeft.x, topLeft.y - box.y, box.x, box.y));
-            }
-        LayOutReplies();
-        return boxes;
-    }
-
-    private void LayOutReplies() => LayOutReplies(PanelSize());
-
-    // The column: just right of the screen's middle (their face), its top a little over the face's height, the plates one
-    // width (the widest reply's), the hint line under them; kept inside the margins and clear of their line.
-    private void LayOutReplies(Vector2 size)
-    {
+        if (panel == null) return;
         laidOutFor = PanelSize();
+        EnsureRows(shownRows.Count);   // first, so a reply that wraps is measured as it will be drawn
+        Laid laid = Measure(laidOutFor);
+        // The panel, from the bottom middle of the screen; everything inside it from its top-left corner.
+        panel.anchoredPosition = new Vector2(laid.panel.center.x - laidOutFor.x * .5f, laid.panel.yMin);
+        panel.sizeDelta = laid.panel.size;
+        Place(disc, laid.disc, laid.panel);
+        if (nameText != null) Place(nameText.rectTransform, laid.name, laid.panel);
+        if (dialogueText != null) Place(dialogueText.rectTransform, laid.line, laid.panel);
+        if (optionsText != null)
+        {
+            Place(optionsText.rectTransform, laid.footer, laid.panel);
+            bool any = !string.IsNullOrEmpty(shownFooter);
+            if (optionsText.gameObject.activeSelf != any) optionsText.gameObject.SetActive(any);
+        }
         int count = shownRows.Count;
-        if (column == null)
+        bool rows = laid.rows.Count > 0;
+        if (rule != null)
         {
-            if (optionsText != null) PlaceFooter(size, ColumnTop(size), 0f, PlateMin);
-            return;
+            if (rule.gameObject.activeSelf != rows) rule.gameObject.SetActive(rows);
+            if (rows)
+            {
+                Rect first = laid.rows[0];
+                Place(rule, new Rect(laid.line.xMin, first.yMax + RuleGap * .5f, laid.line.width, 2f), laid.panel);
+            }
         }
-        EnsurePlates(count);
-        float safeX = size.x * SafeShare, safeY = size.y * SafeShare;
-        float widest = Mathf.Max(PlateMin, Mathf.Min(PlateMax, size.x * .5f - ColumnLeft - safeX));
-        float inner = widest - PlatePadX * 2f;
-        float want = 0f;
-        for (int i = 0; i < count; i++)
-            want = Mathf.Max(want, plateTexts[i].GetPreferredValues(shownRows[i], inner, 0f).x);
-        float width = Mathf.Clamp(Mathf.Ceil(want) + PlatePadX * 2f + 2f, PlateMin, widest);
-
-        var heights = new float[count];
-        float total = 0f;
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < rowRects.Count; i++)
         {
-            heights[i] = Mathf.Ceil(plateTexts[i].GetPreferredValues(shownRows[i], width - PlatePadX * 2f, 0f).y) + PlatePadY * 2f;
-            total += heights[i] + (i > 0 ? PlateGap : 0f);
-        }
-        float footer = optionsText != null && !string.IsNullOrEmpty(shownFooter) ? FooterSize * 1.6f + PlateGap : 0f;
-
-        // From a little over their face's height down; up again if it would reach their line, never above the top margin.
-        float top = ColumnTop(size);
-        float lineTop = -size.y * .5f + LineBottom + LineHeightNow() + LinePadY + NameSize * 1.5f + 18f;
-        float bottom = top - total - footer;
-        if (bottom < lineTop) top += lineTop - bottom;
-        top = Mathf.Min(top, size.y * .5f - safeY);
-        column.anchoredPosition = new Vector2(ColumnLeft, top);
-
-        float y = 0f;
-        for (int i = 0; i < plates.Count; i++)
-        {
-            bool on = i < count;
-            if (plates[i].gameObject.activeSelf != on) plates[i].gameObject.SetActive(on);
+            bool on = i < count && i < laid.rows.Count;
+            if (rowRects[i].gameObject.activeSelf != on) rowRects[i].gameObject.SetActive(on);
             if (!on) continue;
+            Place(rowRects[i], laid.rows[i], laid.panel);
             bool lit = i == shownLit;
-            plates[i].anchoredPosition = new Vector2(0f, -y);
-            plates[i].sizeDelta = new Vector2(width, heights[i]);
-            plateImages[i].color = lit ? PlateLit : PlateColour;
-            plateEdges[i].enabled = lit;
-            if (plateTexts[i].text != shownRows[i]) plateTexts[i].text = shownRows[i];
-            y += heights[i] + PlateGap;
+            rowPlates[i].color = lit ? RowLit : new Color(0f, 0f, 0f, 0f);
+            rowEdges[i].enabled = lit;
+            if (rowTexts[i].text != shownRows[i]) rowTexts[i].text = shownRows[i];
         }
-        if (optionsText != null) PlaceFooter(size, top, y, width);
     }
 
-    private float ColumnTop(Vector2 size) => size.y * FaceAboveMiddle + ColumnAboveFace;
-
-    // The keys' hint line under the replies, on its own lighter plate, lined up with the replies' plates.
-    private void PlaceFooter(Vector2 size, float top, float below, float width)
+    // A rect measured from the screen's bottom-left (canvas units), placed in the panel from its top-left corner.
+    private static void Place(RectTransform rect, Rect at, Rect inPanel)
     {
-        RectTransform hint = optionsText.rectTransform;
-        hint.anchoredPosition = new Vector2(ColumnLeft + 12f, top - below - 5f);
-        hint.sizeDelta = new Vector2(Mathf.Max(width, PlateMin), FooterSize * 1.6f);
-        if (footerPlate == null) return;
-        bool any = !string.IsNullOrEmpty(shownFooter);
-        if (footerPlate.gameObject.activeSelf != any) footerPlate.gameObject.SetActive(any);
-        if (!any) return;
-        float words = optionsText.GetPreferredValues(shownFooter, 4000f, 0f).x;
-        footerPlate.anchoredPosition = new Vector2(ColumnLeft, top - below);
-        footerPlate.sizeDelta = new Vector2(Mathf.Ceil(words) + 24f, FooterSize * 1.6f + 6f);
+        if (rect == null) return;
+        rect.anchoredPosition = new Vector2(at.xMin - inPanel.xMin, at.yMax - inPanel.yMax);
+        rect.sizeDelta = at.size;
     }
 
-    private float LineHeightNow() =>
-        dialogueText != null && !string.IsNullOrEmpty(dialogueText.text)
-            ? dialogueText.GetPreferredValues(dialogueText.text, LineWidth, 0f).y : 0f;
+    // The whole layout for a screen of this size (canvas units): pure, so the labs can ask it for other shapes of screen.
+    private Laid Measure(Vector2 size)
+    {
+        float k = PxScale();
+        float safeX = size.x * SafeShare, safeY = size.y * SafeShare;
+        // As wide as the guide's line length at 26 px (grown with the words on a screen that draws them bigger), never past the
+        // side margins; on a narrow screen it keeps PanelNarrowest if the margins allow it.
+        float available = size.x - 2f * safeX;
+        float width = Mathf.Min(PanelWidest * k, available);
+        if (width < PanelNarrowest) width = Mathf.Min(PanelNarrowest, available);
+        float textX = PadX + Disc * k + DiscGap;
+        float textWidth = Mathf.Max(120f, width - textX - PadX);
+
+        float nameHeight = Mathf.Ceil(Preferred(nameText, NameText(), textWidth).y);
+        nameHeight = Mathf.Max(nameHeight, NameSize * k * 1.3f);
+        string said = dialogueText != null ? dialogueText.text : "";
+        float lineHeight = string.IsNullOrEmpty(said) ? LineSize * k * 1.32f : Mathf.Ceil(Preferred(dialogueText, said, textWidth).y);
+
+        int count = shownRows.Count;
+        int reserved = Mathf.Max(count, expectedRows);
+        float oneRow = ReplySize * k * 1.32f + RowPadY * 2f;
+        var heights = new float[reserved];
+        for (int i = 0; i < reserved; i++)
+        {
+            // A row's words start where the line's do (its plate reaches RowPadX to their left), so they have the line's width less
+            // the plate's right pad.
+            float h = oneRow;
+            if (i < count && i < rowTexts.Count)
+                h = Mathf.Max(oneRow, Mathf.Ceil(Preferred(rowTexts[i], shownRows[i], textWidth - RowPadX).y) + RowPadY * 2f);
+            heights[i] = h;
+        }
+        float rowsHeight = 0f;
+        for (int i = 0; i < reserved; i++) rowsHeight += heights[i] + (i > 0 ? RowGap : 0f);
+        bool footer = !string.IsNullOrEmpty(shownFooter) || reserved > 0;
+        float footerHeight = footer ? FooterSize * k * 1.45f : 0f;
+
+        float content = nameHeight + NameGap + lineHeight + (reserved > 0 ? RuleGap + rowsHeight : 0f) + (footer ? FooterGap + footerHeight : 0f);
+        float height = Mathf.Ceil(Mathf.Max(Disc * k, content) + 2f * PadY);
+        float left = (size.x - width) * .5f, bottom = safeY;
+        var laid = new Laid { scale = k, rows = new List<Rect>() };
+        laid.panel = new Rect(left, bottom, width, height);
+        float top = bottom + height;
+        laid.disc = new Rect(left + PadX, top - PadY - Disc * k, Disc * k, Disc * k);
+        float x = left + textX, y = top - PadY;
+        laid.name = new Rect(x, y - nameHeight, textWidth, nameHeight);
+        y -= nameHeight + NameGap;
+        laid.line = new Rect(x, y - lineHeight, textWidth, lineHeight);
+        y -= lineHeight;
+        if (reserved > 0) y -= RuleGap;
+        for (int i = 0; i < count; i++)
+        {
+            laid.rows.Add(new Rect(x - RowPadX, y - heights[i], textWidth + RowPadX, heights[i]));
+            y -= heights[i] + RowGap;
+        }
+        laid.footer = new Rect(left + PadX, bottom + PadY, width - 2f * PadX, Mathf.Max(1f, footerHeight));
+        return laid;
+    }
+
+    private string NameText() => nameText != null ? nameText.text : speaker;
+
+    private static Vector2 Preferred(TMP_Text text, string words, float width)
+    {
+        if (text == null || string.IsNullOrEmpty(words)) return Vector2.zero;
+        return text.GetPreferredValues(words, width, 0f);
+    }
 
     private static Rect ScreenRect(RectTransform rect)
     {
-        if (rect == null) return default;
+        if (rect == null || !rect.gameObject.activeInHierarchy) return default;
         var corners = new Vector3[4];
         rect.GetWorldCorners(corners);   // a screen-space overlay canvas: world is screen pixels
         return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
@@ -720,34 +819,5 @@ public class ConversationUI : MonoBehaviour
         Bounds b = text.textBounds;
         Vector3 a = text.transform.TransformPoint(b.min), c = text.transform.TransformPoint(b.max);
         return Rect.MinMaxRect(Mathf.Min(a.x, c.x), Mathf.Min(a.y, c.y), Mathf.Max(a.x, c.x), Mathf.Max(a.y, c.y));
-    }
-
-    // A dark band along the bottom of the screen, behind their line (it fades with the panel).
-    private void Band()
-    {
-        Transform panel = group != null ? group.transform : transform;
-        if (panel.Find("Subtitle band") != null) return;
-        var rect = new GameObject("Subtitle band", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
-        rect.SetParent(panel, false);
-        rect.SetAsFirstSibling();
-        rect.anchorMin = new Vector2(0f, 0f);
-        rect.anchorMax = new Vector2(1f, 0f);
-        rect.pivot = new Vector2(.5f, 0f);
-        rect.anchoredPosition = Vector2.zero;
-        rect.sizeDelta = new Vector2(0f, 380f);
-        var image = rect.GetComponent<Image>();
-        image.raycastTarget = false;
-        const int height = 64;
-        var texture = new Texture2D(1, height, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
-        Color ink = UiSkin.Ink;
-        for (int y = 0; y < height; y++)
-        {
-            float up = y / (height - 1f);
-            texture.SetPixel(0, y, new Color(ink.r, ink.g, ink.b, .66f * Mathf.Pow(1f - up, 1.6f)));
-        }
-        texture.Apply();
-        image.sprite = Sprite.Create(texture, new Rect(0, 0, 1, height), new Vector2(.5f, 0f));
-        image.type = Image.Type.Simple;
-        image.color = Color.white;
     }
 }

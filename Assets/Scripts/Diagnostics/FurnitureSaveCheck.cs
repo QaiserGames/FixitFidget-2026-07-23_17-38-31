@@ -28,6 +28,12 @@ using UnityEngine;
 //   5. A save with an unknown kind: that piece is skipped with one warning, everything else loads.
 //   6. The layout back, then tomorrow opened (the night skipped): the morning's save holds the same layout.
 // The playtest save is never written. Report: Logs/Furniture/save-and-load-<time>/.
+//
+// 7 Nov 2026 (Round 4 F: his D2 A and l4 a): the layout in 2 holds décor too, one piece of it turned an eighth: a rug under the
+// moved south bistro (turned, flat: the rules walk over it) and a bookshelf at (0.00, 5.00) turned 45° (the rules' twin: both
+// green; the guards still 32 and 29; the seats still 22: décor brings none). 3 proves they come back as saved (the bookshelf at
+// 45° to 0.1°). In 4 the dust sheets are plain sheets (D2 A: "plain sheets or chalk outlines, no boxes"): none shows Grace's
+// boxes, and nothing on them is solid (the twin's 20 and 17 are the same either way).
 // ---------------------------------------------------------------------------
 public sealed class FurnitureSaveCheck : PlayLab
 {
@@ -131,13 +137,25 @@ public sealed class FurnitureSaveCheck : PlayLab
               $"2. the lounge by the counter and the communal table sold ({(soldBoth ? "yes" : "NO")}); bought a bistro at (3.00, 11.25) turned: {sb}; " +
               $"a square table at (-2.50, 10.25) turned: {ss}; a monstera at (4.00, 12.50): {sm}; the south bistro moved to (-2.00, 7.00) turned: {smv}");
         if (!soldBoth) yield break;
-        int expect = money + lounge.Kind.SellBack + communal.Kind.SellBack - bistro.price - square.price - plant.price;
-        Check(till.Money == expect && layout.Seats == 22, $"...the till ${money} -> ${till.Money} (${expect}), seats {layout.Seats} (22)");
+        // 7 Nov 2026 (Round 4 F): décor in the layout, one piece turned an eighth (the rules' twin: both green).
+        FurnitureDefinition rugKind = kinds.Find(FurnitureCheck.RugKind), shelfKind = kinds.Find("Bookshelf");
+        PlacedPiece rug = rugKind != null ? layout.Buy(rugKind, new Vector3(-2f, 0f, 7f), 90f) : null;
+        string sr = rugKind == null ? "no rug in the catalogue (Furniture 4)" : Said(rug, layout.LastResult);
+        PlacedPiece shelf = shelfKind != null ? layout.Buy(shelfKind, new Vector3(0f, 0f, 5f), 45f) : null;
+        string ssh = shelfKind == null ? "no bookshelf in the catalogue (Furniture 4)" : Said(shelf, layout.LastResult);
+        Check(rug != null && shelf != null,
+              $"...décor too: a rug under the moved bistro at (-2.00, 7.00) turned: {sr}; a bookshelf at (0.00, 5.00) turned 45° (an eighth): {ssh}");
+        int decorCost = (rug != null ? rugKind.price : 0) + (shelf != null ? shelfKind.price : 0);
+        int expect = money + lounge.Kind.SellBack + communal.Kind.SellBack - bistro.price - square.price - plant.price - decorCost;
+        Check(till.Money == expect && layout.Seats == 22, $"...the till ${money} -> ${till.Money} (${expect}), seats {layout.Seats} (22: décor brings none)");
         whole = FurnitureRules.CheckWholeLayout(layout.Map, On(layout));
         Check(whole.Fits && whole.reached == whole.places && whole.served == whole.servedOf,
               $"...both guards pass: {whole} ({whole.reached} of {whole.places} reached, {whole.served} of {whole.servedOf} served; the twin: 32 and 29)");
         Dictionary<string, Pose> mine = Poses(layout);
         int moneyThen = till.Money, seatsThen = layout.Seats, nextThen = layout.NextId;
+        // The décor's ids, read now: Apply rebuilds the pieces, and a rebuilt PlacedPiece's old object is Unity's fake null after
+        // it (run 2 on his Mac, 7 Nov 2026: "the bookshelf back turned -1.0°", found by a destroyed piece's id).
+        string shelfId = shelf != null ? shelf.Id : null, rugId = rug != null ? rug.Id : null;
 
         // ---------- 3. saved, then loaded ----------
         saved = saves.TrySaveRecap();
@@ -148,6 +166,11 @@ public sealed class FurnitureSaveCheck : PlayLab
         yield return Frames(2);
         string diff = Differences(mine, Poses(layout));
         Check(diff.Length == 0, "...loaded from it: every piece's id, kind, pivot (1 mm), turn (0.1°), tier and variant as before" + diff);
+        // 7 Nov 2026 (Round 4 F): the décor, by name: the bookshelf still turned an eighth, the rug under the bistro.
+        PlacedPiece shelfBack = shelfId != null ? layout.Find(shelfId) : null, rugBack = rugId != null ? layout.Find(rugId) : null;
+        Check(shelfBack != null && shelfBack.On && Mathf.Abs(Mathf.DeltaAngle(shelfBack.Yaw, 45f)) < .1f && rugBack != null && rugBack.On
+              && rugBack.Kind == rugKind && shelfBack.Kind == shelfKind,
+              $"...the bookshelf back turned {(shelfBack != null ? shelfBack.Yaw : -1f):0.0}° (45), the rug back under the bistro ({(rugBack != null && rugBack.On ? "on" : "MISSING")})");
         lounge = layout.Find("scene:Lounge corner, by the counter");
         communal = layout.Find("scene:Communal table, west of the aisle");
         int ids = layout.Pieces.Count(p => p != null), distinct = layout.Pieces.Where(p => p != null).Select(p => p.Id).Distinct().Count();
@@ -201,7 +224,10 @@ public sealed class FurnitureSaveCheck : PlayLab
         Note("the new game's pieces: " + string.Join("; ", open.Select(p => p.name)));
         FurnitureRules.Result half = FurnitureRules.CheckWholeLayout(layout.Map, open);
         Check(half.Fits && half.reached == half.places && half.served == half.servedOf,
-              $"...its guards pass with the sheets' boxes solid: {half} ({half.reached} of {half.places} reached, {half.served} of {half.servedOf} served; the twin: 20 and 17)");
+              $"...its guards pass, the sheets plain (nothing on them solid): {half} ({half.reached} of {half.places} reached, {half.served} of {half.servedOf} served; the twin: 20 and 17)");
+        // 7 Nov 2026 (Round 4 F; D2 A: "dust sheets as plain sheets or chalk outlines, no boxes").
+        int boxes = layout.Sheets.Count(s => s != null && s.Lying && s.BoxesShowing);
+        Check(lying == 5 && boxes == 0, $"...the {lying} dust sheets are plain sheets: {boxes} with boxes on them (0)");
         Note("Day 1's two settled guests (his answer r3) are P2's numbers: not judged here.");
         yield return Photo("01-new-game");
 

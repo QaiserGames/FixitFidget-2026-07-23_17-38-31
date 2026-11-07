@@ -53,13 +53,22 @@ public class RecapUI : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() => current = null;
 
-    // 24 Oct 2026 (Furniture): Arrange the café (ArrangeMode), from the phone's Shop at closing. The phone drops away while the
-    // player arranges (RecapPhone.PutAway) and comes back up on the Shop app; the recap stays "showing" all the while, and its
-    // camera and selection set-up (Show) isn't run a second time: it never closed.
+    // 24 Oct 2026 (Furniture): Arrange the café (ArrangeMode), from the phone at closing (the Shop's YOUR CAFÉ until 7 Nov 2026;
+    // the Café tile on the phone's bar since). The phone drops away while the player arranges (RecapPhone.PutAway) and comes back
+    // up on the page it was opened from (the Shop until 7 Nov 2026); the recap stays "showing" all the while, and its camera and
+    // selection set-up (Show) isn't run a second time: it never closed.
     private bool arranging;
 
     /// <summary>The phone is put away for Arrange the café (24 Oct 2026 (Furniture)).</summary>
     public static bool Arranging => current != null && current.arranging;
+
+    // 7 Nov 2026 (Round 3): the page the phone was on when Arrange opened. The Café tile is on every page of the phone now (its bar,
+    // his N3 a), so leaving Arrange brings the phone back where the player was (until now always on the Shop, where YOUR CAFÉ's
+    // button was; Round 2's open note: from the home's tile it came back on the Shop).
+    private RecapPhone.App arrangedFrom = RecapPhone.App.Shop;
+
+    /// <summary>The page the phone comes back on when Arrange the café is left (the page it was opened from).</summary>
+    public static RecapPhone.App ArrangedFrom => current != null ? current.arrangedFrom : RecapPhone.App.Shop;
 
     /// <summary>Puts the recap's phone away for Arrange the café (it drops away). False when no recap is up.</summary>
     public static bool HideForArrange()
@@ -67,12 +76,14 @@ public class RecapUI : MonoBehaviour
         RecapUI r = current;
         if (r == null || r.panel == null || !r.panel.activeInHierarchy) return false;
         r.arranging = true;
+        r.arrangedFrom = r.phone != null ? r.phone.Current : RecapPhone.App.Shop;
         if (r.phone != null) r.phone.PutAway();
         else r.panel.SetActive(false);
         return true;
     }
 
-    /// <summary>Brings the phone back up from Arrange the café, on the Shop app (it rises, the app built again).</summary>
+    /// <summary>Brings the phone back up from Arrange the café, on the page it was opened from (7 Nov 2026; it was always the Shop):
+    /// it rises, the app built again.</summary>
     public static void ReturnFromArrange()
     {
         RecapUI r = current;
@@ -87,7 +98,7 @@ public class RecapUI : MonoBehaviour
         r.panel.SetActive(true);
         if (r.phone != null)
         {
-            r.phone.Open(RecapPhone.App.Shop);
+            r.phone.Open(r.arrangedFrom);
             r.phone.Refresh();
         }
         else r.RefreshText();

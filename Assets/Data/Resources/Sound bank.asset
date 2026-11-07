@@ -474,17 +474,20 @@ MonoBehaviour:
     maxAtOnce: 4
     bus: 0
   - name: handover.drink
-    when: A drink handed over to a customer.
-    clips: []
-    volume: 0.35
+    when: 'Juice (R4, 7 Nov 2026): A drink handed over to a customer (CustomerBrain.ServeDrink):
+      a swoosh and a settle tick, the cup''s flight into their hand.'
+    clips:
+    - {fileID: 8300000, guid: de34f185822994c4e98ee74d7ef93c57, type: 3}
+    - {fileID: 8300000, guid: 6e00fe096297a4468b46764f0b7ade4c, type: 3}
+    volume: 0.1
     volumeWobble: 0.08
-    pitch: 1
-    pitchWobble: 0.04
+    pitch: 0.92
+    pitchWobble: 0.03
     threeD: 1
     near: 1
     far: 10
     minGap: 0.1
-    maxAtOnce: 4
+    maxAtOnce: 2
     bus: 0
   - name: handover.repair
     when: A repaired device handed back.
@@ -943,15 +946,17 @@ MonoBehaviour:
     maxAtOnce: 2
     bus: 0
   - name: lodger.lesson
-    when: 'Ace learns one of his lessons: a quiet, low note.'
-    clips: []
-    volume: 0.3
-    volumeWobble: 0.08
-    pitch: 1
-    pitchWobble: 0.04
+    when: 'Juice (R4, 7 Nov 2026): Ace learns one of the man''s lessons (LessonCard,
+      Lodger): a run of little bells, the card''s sting.'
+    clips:
+    - {fileID: 8300000, guid: 1e801b906c7fc416ea653c45077ba15f, type: 3}
+    volume: 0.45
+    volumeWobble: 0
+    pitch: 0.9
+    pitchWobble: 0
     threeD: 0
-    near: 1.5
-    far: 12
+    near: 1
+    far: 10
     minGap: 0.5
     maxAtOnce: 1
     bus: 2
@@ -2008,3 +2013,84 @@ MonoBehaviour:
     minGap: 1
     maxAtOnce: 1
     bus: 2
+  - name: juice.stamp
+    when: 'Juice (R4, 7 Nov 2026): The stamp slams onto the repair''s ticket (FixedStamp),
+      after the device''s wake: Audio''s cover pop at 0.80, one slap with a low body,
+      no ring.'
+    clips:
+    - {fileID: 8300000, guid: ae728ba74d6b74f51810832d8f7ce6aa, type: 3}
+    - {fileID: 8300000, guid: 0a7aa87e57096416a923d17f99b6c149, type: 3}
+    volume: 0.44
+    volumeWobble: 0.05
+    pitch: 0.8
+    pitchWobble: 0.02
+    threeD: 0
+    near: 1
+    far: 10
+    minGap: 0.3
+    maxAtOnce: 1
+    bus: 2
+  - name: table.gather
+    when: 'Juice (R4, 7 Nov 2026): A table''s used cups gathered into Ace''s hand,
+      a small stack (MessTable.Gather): two paper swooshes and two small taps.'
+    clips:
+    - {fileID: 8300000, guid: cf9379cb956b44d14a4d9a103c7f1846, type: 3}
+    volume: 0.38
+    volumeWobble: 0.08
+    pitch: 1.12
+    pitchWobble: 0.04
+    threeD: 1
+    near: 1
+    far: 10
+    minGap: 0.2
+    maxAtOnce: 2
+    bus: 0
+  - name: table.return
+    when: 'Juice (R4, 7 Nov 2026): The stack of used cups set down in the machine''s
+      return tray (CupReturn): a thud under a tin clink, lower than the bench''s
+      scrap tin.'
+    clips:
+    - {fileID: 8300000, guid: be5c1aeadb3a644bd9f0c09c16c7ff95, type: 3}
+    - {fileID: 8300000, guid: 46402e6ef552648428e178c62d57d62a, type: 3}
+    - {fileID: 8300000, guid: b07f137a1b42647cb8886a81c60df2ec, type: 3}
+    volume: 0.5
+    volumeWobble: 0.08
+    pitch: 0.88
+    pitchWobble: 0.03
+    threeD: 1
+    near: 1
+    far: 10
+    minGap: 0.15
+    maxAtOnce: 2
+    bus: 0
+  - name: table.wipe
+    when: 'Juice (R4, 7 Nov 2026): LOOP while Ace wipes a table (TableWipe): Audio''s
+      cloth hiss at 0.85, duller on wood than on glass.'
+    clips:
+    - {fileID: 8300000, guid: b5f85adfe17c34cc98f1ed771583e54b, type: 3}
+    volume: 0.095
+    volumeWobble: 0
+    pitch: 0.85
+    pitchWobble: 0
+    threeD: 1
+    near: 1
+    far: 8
+    minGap: 0
+    maxAtOnce: 1
+    bus: 0
+  - name: tray.land
+    when: "Juice (R4, 7 Nov 2026): A customer's device lands on the intake tray with
+      its small hop (Juice): one glockenspiel ding, raised from G to A, the caf\xE9's
+      key."
+    clips:
+    - {fileID: 8300000, guid: c5de8d407acf54e4d994741aac00c4af, type: 3}
+    volume: 0.28
+    volumeWobble: 0.05
+    pitch: 1.12
+    pitchWobble: 0.01
+    threeD: 1
+    near: 1.5
+    far: 12
+    minGap: 0.25
+    maxAtOnce: 2
+    bus: 0

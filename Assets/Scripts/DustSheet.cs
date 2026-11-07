@@ -14,6 +14,14 @@ using UnityEngine;
 //   * never blocks the ghost: the floor map ignores sheets and their boxes (FurnitureRules.BuildMap). The cloth has no
 //     collider; the boxes have one each and carve, like any piece (Ace shouldn't walk through boxes), and go with their sheet.
 // Laid by Fixit Fidget > Cafe redesign > Furniture 3 (switched off in the scene; the runtime lays them for a new game).
+//
+// PLAIN SHEETS (7 Nov 2026, Round 4 F; his D2 A of 1 Nov). His 1 Nov playtest, N028 (06:16): "I'm just not a fan of how there's
+// just these boxes. These boxes. I know the boxes are to show where we can add different furniture, but we're adding furniture
+// that's literally just tailored to this area." The boxes read as slots, and the code has no slots (any green cell takes any
+// piece: engineering-E2 N7). So a sheet lies plain: its box stack (and with it the stack's collider and carving box) is put
+// away when the sheet first wakes (PutTheBoxesAway). At run time, not in the scene: nothing to click, his scene unchanged, and
+// Furniture 3 may be run again as it is. The rules' floor map then finds nothing solid on a sheet (BuildMap skips a collider
+// whose object is off); a sheet still folds away when a piece is put on it, and still says where the café can grow.
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public sealed class DustSheet : MonoBehaviour
@@ -29,6 +37,15 @@ public sealed class DustSheet : MonoBehaviour
 
     public string Id => id;
     public Rect Area => area;
+    /// <summary>7 Nov 2026 (labs): anything solid still standing on the sheet (its box stack), or none (plain).</summary>
+    public bool BoxesShowing
+    {
+        get
+        {
+            foreach (Collider c in GetComponentsInChildren<Collider>(false)) if (c != null && c.enabled) return true;
+            return false;
+        }
+    }
     /// <summary>Lying on the floor.</summary>
     public bool Lying => gameObject.activeSelf && !folding;
 
@@ -67,7 +84,20 @@ public sealed class DustSheet : MonoBehaviour
         Sfx.Play2D("cloth.lift");   // the bench cloth's soft swish as it lifts off (no cue of its own yet)
     }
 
-    void Awake() => restScale = transform.localScale;
+    void Awake()
+    {
+        restScale = transform.localScale;
+        PutTheBoxesAway();
+    }
+
+    // 7 Nov 2026 (N028): every child with something solid in it (the box stack: its collider, its carving box) goes; the cloth,
+    // which has no collider, stays.
+    void PutTheBoxesAway()
+    {
+        foreach (Transform child in transform)
+            if (child != null && child.gameObject.activeSelf && child.GetComponentInChildren<Collider>(true) != null)
+                child.gameObject.SetActive(false);
+    }
 
     void Update()
     {

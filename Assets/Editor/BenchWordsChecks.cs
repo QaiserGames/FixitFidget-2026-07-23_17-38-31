@@ -21,6 +21,9 @@ using UnityEngine;
 //      and the card's own fallbacks); the flip line at most 4;
 //   3. the first repair's controls card: 11 words with a mouse and with a pad, sticks swapped or not (the Producer's
 //      call 6), each line at most 6;
+//   3b. (7 Nov 2026, fix 3.11) the zoom by its keys, "Hold to zoom" / "Scroll to zoom", on the box and the held card, never on
+//      the box that leads with the flip; the hint with the zoom's line two lines and at most 5 words; the first two
+//      close-ups' screen with it at most 25 (the first repair's teaching budget);
 //   4. the help hint at most 2; the finished line at most 6 with the longest name;
 //   5. the bench's impatience line at most 12, in the bench's own keys (its back key, then E or A);
 //   6. the intake tray: "Put it back" for a device lifted from it, "Put it on the intake tray" for any other, and on Day 1's
@@ -193,6 +196,14 @@ public static class BenchWordsChecks
             $"{input}: the held card has every control (no budget), its keys as icons: \"{held}\"");
         Check(held.Contains(BenchCards.HelpName + " (hold: controls)") && !held.Contains("What's left"),
             $"{input}: ...and names the help key \"{BenchCards.HelpName}\" there too (one name, 2 Nov 2026)");
+        // 7 Nov 2026 (fix 3.11; his M14: the zoom existed and nothing said so): the zoom by its keys, "Hold to zoom" with a pad,
+        // "Scroll to zoom" with a mouse, on the box before Help and on the held card; never on the box that leads with the flip.
+        string zoomRich = BenchCards.ZoomWords(), zoom = BenchCards.Plain(zoomRich).Trim();
+        string wantVerb = ControlHints.Pad ? "Hold to zoom" : "Scroll to zoom";
+        Check(zoom == wantVerb && zoomRich.Contains(ControlHints.BenchZoom) && !zoomRich.Contains("[") && WordBudget.Words(zoom) <= BenchCards.ZoomWordsMost,
+            $"{input}: the zoom's line \"{zoom}\", its keys an icon ({WordBudget.Report(zoom, BenchCards.ZoomWordsMost)})");
+        Check(card.Contains(zoomRich) && heldRich.Contains(zoomRich) && !BenchCards.FirstRepairControlsWords(true).Contains(zoomRich),
+            $"{input}: ...on the first repair's box and the held card, not on the box that leads with the flip (one thing at a time)");
         if (swapped) Note($"{input}: checked with the sticks swapped, put back after");
     }
 
@@ -203,6 +214,11 @@ public static class BenchWordsChecks
         string hintRich = BenchCards.HintWords(), hint = BenchCards.Plain(hintRich);
         Check(WordBudget.Words(hint) <= WordBudget.HelpHint && hintRich.Contains(ControlHints.BenchHelp) && !hintRich.Contains("["),
             $"{input}: the help hint \"{hint}\", its key an icon ({WordBudget.Report(hint, WordBudget.HelpHint)})");
+        // 7 Nov 2026 (3.11): on the first two close-ups (and after a Help press) the hint carries the zoom's line over "Help".
+        string zoomHintRich = BenchCards.ZoomHintWords(), zoomHint = BenchCards.Plain(zoomHintRich);
+        Check(WordBudget.Words(zoomHint) <= WordBudget.HelpHint + BenchCards.ZoomWordsMost && zoomHintRich.Split('\n').Length == 2
+              && zoomHintRich.Contains(ControlHints.BenchZoom) && zoomHintRich.Contains(ControlHints.BenchHelp) && !zoomHintRich.Contains("["),
+            $"{input}: the hint with the zoom's line \"{zoomHint}\", two lines, both keys icons ({WordBudget.Report(zoomHint, WordBudget.HelpHint + BenchCards.ZoomWordsMost)})");
         foreach (string who in new[] { longest, "the Officer" })
         {
             string doneRich = BenchCards.FinishedWords(who, false), done = BenchCards.Plain(doneRich);
@@ -272,6 +288,12 @@ public static class BenchWordsChecks
         Check(steady <= WordBudget.BenchSteady && worst <= WordBudget.BenchSteady,
             $"{input}: steady play adds up to {steady} (aim {WordBudget.BenchSteadyAim}), the worst case to {worst} (the rule is {WordBudget.BenchSteady})");
         if (steady > WordBudget.BenchSteadyAim) Note($"{input}: steady play is over the aim of {WordBudget.BenchSteadyAim} with the longest line ({longestLine} words)");
+        // 7 Nov 2026 (fix 3.11): the first two close-ups carry the zoom's line on the hint (never with a flip on the card): still
+        // teaching, so the first repair's budget, the worst case a blocked part's "why not" hovered at last orders.
+        int zoomHint = WordBudget.Words(BenchCards.Plain(BenchCards.ZoomHintWords()));
+        int teaching = longestLine + WordBudget.BenchVerb + zoomHint + BlockedHoverWords + LastOrdersCornerWords;
+        Check(teaching <= WordBudget.BenchFirstRepair,
+            $"{input}: the first two close-ups, the zoom's line on the hint, add up to {teaching} words at worst (a blocked part hovered at last orders; the first repair's rule {WordBudget.BenchFirstRepair})");
     }
 
     // ------------------------------------------------------------------ 2b. every bench job's steps

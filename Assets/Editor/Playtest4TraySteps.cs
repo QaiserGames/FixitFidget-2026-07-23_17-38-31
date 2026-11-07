@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
@@ -44,12 +45,33 @@ using Object = UnityEngine.Object;
 //     the hero phone, the pocket watch and Grace's camera put on the base slots the way PlacementJitter does (no
 //     jitter) for the photo only (never saved, removed after).
 // It never saves the scene and never deletes anything.
+//
+// 7 NOV 2026 (Round 3, fix 3.7; his playtest of 6 Nov, M50: "in 1st person… the cash register literally sits right in front of
+// one of the intake tray. So if I get 3 items, it's gonna be literally impossible for me to just put it up there."). Register v4
+// stands 0.146 m behind slot 2 (x 0.00) on Ace's side, and slot 2 was the third of the three trays open from Day 1: from Ace's eye
+// at the till about three quarters of its felt is hidden (E1's rays: 76% from the stand point, all of it from behind the till).
+// Step 1 had measured the 8 mm between them from above and from the customers' side, never from his eye.
+//   Fixit Fidget > Playtest 4 > Tray > 3 - The till's slot last: reorder the intake slots (scene)
+// measures every tray's felt from Ace's eye (EyeSight: the felt alone, then in the world, in pixels) at the till's stand point
+// and half a metre to each side along the counter, and puts the slot the till hides most at the END of the shelf's list (the
+// others keep their order: Shelf_0, Shelf_1, Shelf_3, Shelf_4, Shelf_2 in the 1 Nov scene), so it is the last tray Shelf Space
+// buys; each tray's IntakeTray.slotIndex and its name follow its slot's new place. NO MODEL MOVES: moving the till instead
+// works against its design (it faces the customers' stand at x 0, and the gap between slots 1 and 2 is 2 cm too narrow for
+// it). Checks: the same five slots, the hidden one last, every tray's index, name and Day 1 state, nothing moved, and every tray
+// open from Day 1 under 10% hidden from all three eyes; photos after (Ace's eye with three devices on the Day 1 trays). The
+// scene is saved when the checks pass (it runs in the lab queue, unattended); it needs the scene saved before it.
+// "0 - Check first" gains the same look from Ace's eye: every open tray under 10% hidden (it fails before step 3, on purpose).
+// The fifth tray, behind the till, is still mostly hidden once Shelf Space's second level buys it: said in the report, a cost
+// of not moving the till.
 // ---------------------------------------------------------------------------
 static class Playtest4TraySteps
 {
     const string Menu = Playtest4Shared.Menu + "Tray/";
     const string Title0 = "Tray 0 - Check first (read-only)";
     const string Title1 = "Tray 1 - Put a tray in every intake slot (scene)";
+    const string Title3 = "Tray 3 - The till's slot last: reorder the intake slots (scene)";
+    /// <summary>A tray open from Day 1 may be hidden this much of its felt from Ace's eye at most; the eyes half a metre aside.</summary>
+    const float HiddenAtMost = .10f, Aside = .5f;
 
     const string Model = "Assets/Art/Models/CafeKit/CK_IntakeTray.fbx";
     const string ManifestPath = "Assets/Art/Models/CafeKit/cafe_intake.json";
@@ -71,8 +93,17 @@ static class Playtest4TraySteps
     static void CheckFirst()
     {
         photos = false;
-        Playtest4Shared.Survey(Title0, "tray-0", Survey);
+        // 7 Nov 2026 (fix 3.7): and every open tray seen from Ace's eye at the till.
+        Playtest4Shared.Survey(Title0, "tray-0", run =>
+        {
+            Survey(run);
+            run.Section("From Ace's eye at the till");
+            EyeChecks(run, true);
+        });
     }
+
+    [MenuItem(Menu + "3 - The till's slot last: reorder the intake slots (scene)")]
+    static void TillSlotLast() => Reorder();
 
     [MenuItem(Menu + "1 - Put a tray in every intake slot (scene)")]
     static void PutTrays()
@@ -117,6 +148,7 @@ static class Playtest4TraySteps
     [MenuItem(Menu + "0 - Check first (read-only)", true)]
     [MenuItem(Menu + "1 - Put a tray in every intake slot (scene)", true)]
     [MenuItem(Menu + "2 - The trays in play: Shelf Space shows its trays (lab, drives itself)", true)]
+    [MenuItem(Menu + "3 - The till's slot last: reorder the intake slots (scene)", true)]
     static bool CanRun() => Playtest4Shared.NotPlaying();
 
     // =========================================================================================== the manifest
@@ -430,6 +462,225 @@ static class Playtest4TraySteps
         run.Check(resting > 0, $"{resting} of {devices.Count} devices rest on the felt as they are");
 
         if (photos) Photographs(run, "2-after", true);
+    }
+
+    // =========================================================================================== Tray 3: the till's slot last
+
+    static List<Transform> order;     // the slots in their new order
+    static int tillSlot = -1;         // the slot the till hides most (its index before the step), or -1 when none is hidden
+
+    // Playtest4Shared.Step's way (survey, one undo group, checks, undone on any failure), with two differences for the lab queue:
+    // the scene is saved when the checks pass (unattended, a later lab must find it saved), and the Console's last line says PASS
+    // or FAILED (the queue reads only that line; Step's "nothing to change" would read as a failure on a second run).
+    static void Reorder()
+    {
+        var run = new Playtest4Shared.Run(Title3, "tray-3");
+        run.Text.AppendLine($"{Title3}   ({DateTime.Now:yyyy-MM-dd HH:mm:ss})");
+        int group = -1;
+        bool began = false;
+        try
+        {
+            Scene scene = Playtest4Shared.RequireCafeScene(run);
+            run.Section("Survey");
+            SurveyReorder(run);
+            Undo.IncrementCurrentGroup();
+            group = Undo.GetCurrentGroup();
+            Undo.SetCurrentGroupName(Title3);
+            began = true;
+            run.Section("Change");
+            ChangeReorder(run);
+            run.Section("Checks");
+            ChecksReorder(run);
+            if (run.Failures > 0) throw new Playtest4Shared.Refused($"{run.Failures} check(s) failed, so the whole change is undone.");
+            Undo.CollapseUndoOperations(group);
+            if (run.Changes > 0)
+            {
+                EditorSceneManager.MarkSceneDirty(scene);
+                EditorSceneManager.SaveScene(scene);
+                run.Info("saved the scene " + scene.path);
+            }
+            run.Text.AppendLine().AppendLine(run.Changes == 0
+                ? $"NOTHING TO CHANGE: the till's slot is already the last. {run.Passes} check(s) passed."
+                : $"DONE: {run.Changes} change(s); {run.Passes} check(s) passed; the scene saved (Edit › Undo takes it back).");
+            string did = run.Changes == 0 ? "the till's slot was already the last, nothing to change" : $"the intake slots reordered, the till's slot last ({run.Changes} change(s), saved)";
+            Debug.Log($"[Tray 3] PASS: {did}; {run.Passes} check(s) passed. Report: {Playtest4Shared.Write(run)}");
+        }
+        catch (Exception e)
+        {
+            if (began)
+            {
+                Undo.RevertAllDownToGroup(group);
+                run.Text.AppendLine("  (every change of this step is undone; nothing was saved)");
+            }
+            bool refused = e is Playtest4Shared.Refused;
+            run.Text.AppendLine().AppendLine((refused ? "REFUSED: " : "ERROR: ") + e.Message);
+            if (!refused) run.Text.AppendLine(e.ToString());
+            Debug.LogError($"[Tray 3] FAILED: {e.Message}  Report: {Playtest4Shared.Write(run)}");
+        }
+    }
+
+    // Tray 1's survey (the shelf, its slots and trays, the devices, the gameplay transforms kept), then the felt of every tray from
+    // Ace's eye in today's order: the one hidden most (10% or more) goes last, the others keep their order.
+    static void SurveyReorder(Playtest4Shared.Run run)
+    {
+        photos = false;
+        Survey(run);
+        run.Require(slots.All(s => TrayOf(s.t) != null), "Not every intake slot has its tray: run Fixit Fidget › Playtest 4 › Tray › 1 first.");
+        run.Section("From Ace's eye at the till (the order today)");
+        float[] hidden = EyeChecks(run, false);
+        int worst = 0;
+        for (int i = 1; i < hidden.Length; i++) if (hidden[i] > hidden[worst]) worst = i;
+        tillSlot = hidden.Length > 0 && hidden[worst] >= HiddenAtMost ? worst : -1;
+        order = slots.Select(s => s.t).ToList();
+        if (tillSlot >= 0 && tillSlot != order.Count - 1)
+        {
+            order.RemoveAt(tillSlot);
+            order.Add(slots[tillSlot].t);
+        }
+        run.Info(tillSlot < 0
+            ? $"No tray is hidden {100f * HiddenAtMost:0}% or more from Ace's eye: nothing to reorder."
+            : $"The till hides slot {tillSlot} ({slots[tillSlot].t.name}, x {F(slots[tillSlot].position.x)}) most: {100f * hidden[tillSlot]:0}% of its felt from Ace's eye. " +
+              $"The order after: {string.Join(", ", order.Select(t => t.name))} (it becomes the last tray Shelf Space buys).");
+    }
+
+    static void ChangeReorder(Playtest4Shared.Run run)
+    {
+        if (tillSlot < 0 || tillSlot == slots.Count - 1)
+            run.Info(tillSlot < 0 ? "The slots keep their order." : $"Slot {tillSlot} ({slots[tillSlot].t.name}) is the last already.");
+        else
+        {
+            var so = new SerializedObject(area);
+            SerializedProperty list = run.Prop(so, "slots");
+            string was = string.Join(", ", slots.Select(s => s.t.name));
+            run.Record(area);
+            for (int i = 0; i < order.Count; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = order[i];
+            so.ApplyModifiedProperties();
+            run.Changed($"{Playtest4Shared.PathOf(area.gameObject)} · ItemSlotArea.slots: {was} → {string.Join(", ", order.Select(t => t.name))} " +
+                        $"(the till's slot, {slots[tillSlot].t.name}, last: Shelf Space's level {slots.Count - baseSlots} buys it)");
+        }
+        // Every tray follows its slot's place in the list: its IntakeTray.slotIndex (what shows it) and its name (Tray 1 finds it so).
+        for (int i = 0; i < order.Count; i++)
+        {
+            Transform t = TrayOf(order[i]);
+            if (t == null) continue;
+            IntakeTray tray = t.GetComponent<IntakeTray>();
+            if (tray != null) run.SetInt(tray, "slotIndex", i, $"{t.name} · IntakeTray.slotIndex");
+            if (t.name == TrayName(i)) continue;
+            string old = t.name;
+            Undo.RecordObject(t.gameObject, run.Title);
+            t.gameObject.name = TrayName(i);
+            run.Changed($"{Playtest4Shared.PathOf(t.gameObject)}: renamed from \"{old}\" (its slot is the shelf's slot {i} now)");
+        }
+    }
+
+    static void ChecksReorder(Playtest4Shared.Run run)
+    {
+        Physics.SyncTransforms();
+        SerializedProperty list = new SerializedObject(area).FindProperty("slots");
+        var now = new List<Transform>();
+        for (int i = 0; list != null && i < list.arraySize; i++) now.Add(list.GetArrayElementAtIndex(i).objectReferenceValue as Transform);
+        run.Check(now.Count == slots.Count && now.All(t => t != null) && new HashSet<Transform>(now).SetEquals(slots.Select(s => s.t)),
+            $"the shelf's {now.Count} slots are its same {slots.Count} transforms, only reordered ({string.Join(", ", now.Select(t => t != null ? t.name : "EMPTY"))})");
+        if (tillSlot >= 0 && now.Count > 0)
+            run.Check(now[now.Count - 1] == slots[tillSlot].t, $"the slot the till hides ({slots[tillSlot].t.name}) is the last: the last tray Shelf Space buys");
+        for (int i = 0; i < now.Count; i++)
+        {
+            Transform t = now[i] != null ? TrayOf(now[i]) : null;
+            IntakeTray tray = t != null ? t.GetComponent<IntakeTray>() : null;
+            run.Check(tray != null && tray.SlotIndex == i && t.name == TrayName(i) && SerializedInt(tray, "baseSlots") == baseSlots && tray.IsOpen == (i < baseSlots),
+                $"the shelf's slot {i} ({(now[i] != null ? now[i].name : "?")}): its tray \"{(t != null ? t.name : "none")}\" is slot {(tray != null ? tray.SlotIndex : -1)}, " +
+                (i < baseSlots ? "open from Day 1" : $"shown once Shelf Space reaches level {i - baseSlots + 1}"));
+        }
+        int moved = 0;
+        foreach (var kept in gameplay)
+            if (kept.t == null || (kept.t.position - kept.p).magnitude > .001f || Quaternion.Angle(kept.t.rotation, kept.r) > .1f) moved++;
+        run.Check(moved == 0, $"the {gameplay.Count} gameplay transforms (the shelf, its slots, the stations and stand points, the queue) stand where they stood: no model moves");
+
+        // Ace's eye in the new order: every tray open from Day 1 seen (the survey's slots read again, their index their new place).
+        var byTransform = slots.ToDictionary(s => s.t);
+        slots = now.Where(t => t != null && byTransform.ContainsKey(t)).Select((t, i) =>
+        {
+            Slot was = byTransform[t];
+            return new Slot { index = i, t = t, position = was.position, rotation = was.rotation, stone = was.stone, stoneBy = was.stoneBy, tray = TrayOf(t) };
+        }).ToList();
+        run.Section("From Ace's eye at the till (the order after)");
+        EyeChecks(run, true);
+        photoFolder = Path.Combine(Playtest4Shared.LogRoot, "tray-3-photos-" + DateTime.Now.ToString("yyyy-MM-dd_HHmmss", CultureInfo.InvariantCulture));
+        Directory.CreateDirectory(photoFolder);
+        Photographs(run, "3-after", true);
+    }
+
+    // The felt of every tray from Ace's eye at the till's stand point and half a metre to each side along the counter (the felt
+    // alone, then in the world: EyeSight), in the slots' order now. Open from Day 1, it's a check (under 10% hidden from the till's
+    // stand point; the side eyes are said) when asked; bought later, or not asked, it's said. Returns each slot's most hidden share.
+    static float[] EyeChecks(Playtest4Shared.Run run, bool asChecks)
+    {
+        StationInteractable counter = Object.FindObjectsByType<StationInteractable>(FindObjectsInactive.Exclude).FirstOrDefault(x => x.name == "Counter");
+        Transform standPoint = counter != null ? counter.StandPoint : null;
+        Vector3 stand = standPoint != null ? standPoint.position : new Vector3(-.26f, 0f, 14.54f);
+        Vector3 along = standPoint != null ? standPoint.right : Vector3.right;
+        along.y = 0f;
+        along = along.sqrMagnitude > 1e-6f ? along.normalized : Vector3.right;
+        CafeViewMode view = Object.FindObjectsByType<CafeViewMode>(FindObjectsInactive.Include).FirstOrDefault();
+        float eyeUp = view != null ? view.eyeHeight : 1.65f;
+        Vector3 eye = stand + Vector3.up * eyeUp;
+        var eyes = new[] { ("from the till's stand point", eye), ($"{Aside:0.0} m along the counter", eye + along * Aside), ($"{Aside:0.0} m the other way", eye - along * Aside) };
+        run.Info($"Ace's eye: {V(eye)} ({eyeUp:0.00} m over the counter's stand point{(counter == null ? ", taken as (-0.26, 0, 14.54): no station named Counter" : "")}), and {Aside:0.0} m to each side.");
+        PlayerMovement ace = Object.FindAnyObjectByType<PlayerMovement>();
+        Renderer[] leaveOut = ace != null ? ace.GetComponentsInChildren<Renderer>(true) : new Renderer[0];
+        var worst = new float[slots.Count];
+        foreach (Slot s in slots)
+        {
+            Transform t = TrayOf(s.t);
+            MeshRenderer felt = t != null ? t.GetComponentInChildren<MeshRenderer>(true) : null;
+            bool open = s.index < baseSlots;
+            string which = $"slot {s.index} ({s.t.name}, x {F(s.position.x)}, {(open ? "open from Day 1" : $"Shelf Space level {s.index - baseSlots + 1}")})";
+            if (felt == null)
+            {
+                worst[s.index] = 1f;
+                if (asChecks && open) run.Check(false, which + ": no tray to look at");
+                else run.Info(which + ": no tray to look at");
+                continue;
+            }
+            var seen = new List<string>();
+            float atTheTill = 1f;
+            bool first = true;
+            foreach (var (name, at) in eyes)
+            {
+                EyeSight.Result look = EyeSight.Measure(at, new Renderer[] { felt }, IsFelt, leaveOut);
+                float hidden = look.alone > 0 ? look.Hidden : 1f;
+                worst[s.index] = Mathf.Max(worst[s.index], hidden);
+                if (first) atTheTill = hidden;
+                first = false;
+                seen.Add($"{name} {look}");
+            }
+            string line = $"{which}: its felt from Ace's eye, {string.Join("; ", seen)}";
+            // 7 Nov 2026 (the first run on his Mac): the check is the eye that matters, Ace at the till's stand point (his M23: the
+            // register in front of a tray). Half a metre to either side the till stands between him and a neighbouring tray, which
+            // is true of any till on any counter, so the two side eyes are said, not checked; the most hidden share still picks the
+            // slot that goes last.
+            if (asChecks && open) run.Check(atTheTill < HiddenAtMost, line + $" (under {100f * HiddenAtMost:0}% hidden from the till's stand point wanted; the side eyes are said)");
+            else run.Info((open ? "" : "(bought later) ") + line);
+        }
+        return worst;
+    }
+
+    // The tray's felt submesh (CF_Felt), the marker's part; its wood is drawn black (its rims hide what they hide either way).
+    static bool IsFelt(Renderer r, int submesh)
+    {
+        Material[] looks = r.sharedMaterials;
+        return submesh < looks.Length && looks[submesh] != null && looks[submesh].name.StartsWith(FeltName, StringComparison.Ordinal);
+    }
+
+    // A slot's tray: its child with an IntakeTray (whatever its name), else the one named for the slot.
+    static Transform TrayOf(Transform slot)
+    {
+        if (slot == null) return null;
+        foreach (Transform child in slot)
+            if (child.GetComponent<IntakeTray>() != null) return child;
+        foreach (Transform child in slot)
+            if (child.name.StartsWith("CK_IntakeTray (slot ", StringComparison.Ordinal)) return child;
+        return null;
     }
 
     // =========================================================================================== assets

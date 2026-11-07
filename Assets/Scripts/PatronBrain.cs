@@ -250,6 +250,38 @@ public class PatronBrain : MonoBehaviour
         return true;
     }
 
+    /// <summary>A customer who stayed on at their table with their drink (Round 5, StayOnFrom): never dealt the day's gossip, which
+    /// is said by nobody in particular (GuestGossip); they make their own small talk.</summary>
+    public bool StayedForDrink { get; private set; }
+
+    /// <summary>
+    /// A customer staying for their drink (Round 5, 7 Nov 2026; CustomerBrain.StayForTheDrink: "Guests sit and drink 20–40 s before
+    /// leaving"). The body already sits in <paramref name="at"/> with their cup; their visit is paid and counted. From here they
+    /// are a guest like any patron for <paramref name="seconds"/>: the same seat (claimed for this brain), the cup on the table,
+    /// their own look and who they are, the life at the table (NpcSocial, the sip), then the cup and the door as a patron's. No
+    /// arrival notice, no payment at the door. False (nothing changed) when the seat can't be theirs.
+    /// </summary>
+    public bool StayOnFrom(Transform exit, TableSeat at, float seconds, bool fromACustomer)
+    {
+        if (exit == null || at == null || WaitingArea.Instance == null) return false;
+        if (!(at.Occupant == this || at.Claim(this))) return false;
+        exitPoint = exit;
+        bornAt = Time.time;
+        Day = DayClock.Instance != null ? DayClock.Instance.Day : -1;
+        StayedForDrink = fromACustomer;
+        if (social != null && social.Profile == null) social.AssignProfile(GetComponent<CustomerIdentity>());
+        if (stroll && locomotion != null && !IsHurriedSort()) locomotion.RequestWalk(NpcLocomotion.Gait.Relaxed, .94f);
+        seat = at;
+        state = State.Sitting;
+        minStay = maxStay = Mathf.Max(1f, seconds);
+        leaveAt = Time.time + minStay;
+        // Their own cup, not the house coffee (TendTheTable sees it): down on the table if it's still in the hand.
+        seatedAt = Time.time - cupAfterSeated;
+        NpcCup cup = NpcCup.Of(gameObject);
+        if (cup != null && cup.InHand && seating != null && seating.Current == NpcSeating.Phase.Seated) cup.PutOnTable(at);
+        return true;
+    }
+
     // A laptop guest: the laptop lying at their seat (and the bag beside it) are theirs, as ClaimLaptopSeat keeps them;
     // Sat switches them on.
     private void TakeTheLaptopAt(TableSeat at)

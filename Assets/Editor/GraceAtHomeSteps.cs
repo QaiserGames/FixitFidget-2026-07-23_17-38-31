@@ -18,6 +18,7 @@ using Object = UnityEngine.Object;
 //   Fixit Fidget > Night > Break-ins 7 - Grace at home: her night and her eyes and ears (lab, a check)
 //   Fixit Fidget > Night > Break-ins 7 - Grace at home: her Thursday (lab, a check)
 //   Fixit Fidget > Night > Break-ins 7 - Grace at home: her front window (lab, a check)   (playtest 4's ★1, 12 Oct)
+//   Fixit Fidget > Night > Break-ins 7 - Grace at home: the scare on the way out (lab, a check)   (Round 4, 7 Nov 2026)
 //   Fixit Fidget > Night > Break-ins 8 - Grace's cover (lab, a check)     (playtest 3 session 5, 9 Oct: GraceCoverSteps)
 //
 // Put (Edit Mode, with undo; save the scene afterwards; safe to run again, it refreshes what it found):
@@ -34,7 +35,10 @@ using Object = UnityEngine.Object;
 // never touched. The checks (GraceAtHomeCheck) report to Logs/Night/grace-at-home-<mode>-<time>/. The cover lab is the
 // part of her night's check about cover (crouched behind her breakfast bar and the boxes upstairs), on its own. The front
 // window lab (12 Oct 2026) is her sight out of the glass: what it shows her and what it doesn't, her pause at the window with
-// her tea, the nervous player stepping back against her door, and a catch through the window (the night ends on it).
+// her tea, the nervous player stepping back against her door, and a catch through the window (the night ends on it). The
+// scare lab (7 Nov 2026: his a7, n7 pick a, D13 A and D13b A) is Night 2 (Day 2, a Tuesday: her usual night, and Day 3 her
+// day): Ace by her at her kettle (beside her she notices, behind her she doesn't), the first scare held still, a later one
+// walked through (caught: the card says she heard him), and her cold visit the next morning.
 // ---------------------------------------------------------------------------
 internal static class GraceAtHomeSteps
 {
@@ -210,6 +214,7 @@ internal static class GraceAtHomeSteps
     [MenuItem(Menu + "Break-ins 7 - Grace at home: her night and her eyes and ears (lab, a check)", true)]
     [MenuItem(Menu + "Break-ins 7 - Grace at home: her Thursday (lab, a check)", true)]
     [MenuItem(Menu + "Break-ins 7 - Grace at home: her front window (lab, a check)", true)]
+    [MenuItem(Menu + "Break-ins 7 - Grace at home: the scare on the way out (lab, a check)", true)]
     [MenuItem(Menu + "Break-ins 8 - Grace's cover (lab, a check)", true)]
     static bool NotPlaying() => !EditorApplication.isPlayingOrWillChangePlaymode;
 
@@ -227,8 +232,12 @@ internal static class GraceAtHomeSteps
     [MenuItem(Menu + "Break-ins 8 - Grace's cover (lab, a check)")]
     static void CheckHerCover() => StartCheck(GraceAtHomeCheck.Mode.Cover, 5);
 
+    // Round 4 (7 Nov 2026): Night 2, so that the morning after is Day 3, her day (she comes in at opening and her visit is cold).
+    [MenuItem(Menu + "Break-ins 7 - Grace at home: the scare on the way out (lab, a check)")]
+    static void CheckTheScare() => StartCheck(GraceAtHomeCheck.Mode.Scare, 2);
+
     // As Break-ins 3's lab (Ace on the pavement at her door at 11 PM, the break-ins on), on a test save whose day picks her
-    // night: Day 5 is a Friday (her usual night), Day 4 a Thursday.
+    // night: Day 5 is a Friday (her usual night), Day 4 a Thursday, Day 2 a Tuesday (her usual night; the next day hers).
     static void StartCheck(GraceAtHomeCheck.Mode mode, int day)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;
@@ -258,7 +267,8 @@ internal static class GraceAtHomeSteps
         PlayerPrefs.SetInt(GraceAtHomeCheck.PendingKey, (int)mode);
         PlayerPrefs.Save();
         string what = mode == GraceAtHomeCheck.Mode.Thursday ? "her Thursday" : mode == GraceAtHomeCheck.Mode.Cover ? "her cover"
-            : mode == GraceAtHomeCheck.Mode.Window ? "her front window" : "her night and her eyes and ears";
+            : mode == GraceAtHomeCheck.Mode.Window ? "her front window" : mode == GraceAtHomeCheck.Mode.Scare ? "the scare on the way out"
+            : "her night and her eyes and ears";
         Debug.Log(Tag + $"Grace at home, a check ({what}): " +
                   $"a lab session on a test save (Day {day}, {Weekdays.Name(day)}; {path}); your playtest save is not used. Leave the mouse and " +
                   "keyboard alone for a few minutes; the photos and the report go to Logs/Night/grace-at-home-<mode>-<time>/.");

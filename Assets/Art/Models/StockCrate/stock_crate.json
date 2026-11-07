@@ -1,0 +1,80 @@
+{
+ "version": 1,
+ "materials": {
+  "SC_CupPaper": {
+   "hex": "E8D9B3",
+   "smoothness": 0.08,
+   "metallic": 0.0
+  },
+  "SC_CupInside": {
+   "hex": "B5A27D",
+   "smoothness": 0.05,
+   "metallic": 0.0
+  },
+  "SC_Label": {
+   "hex": "EDE4D3",
+   "smoothness": 0.2,
+   "metallic": 0.0
+  }
+ },
+ "pieces": [
+  {
+   "name": "StockCrate_Sleeve",
+   "what": "A sleeve of 20 of the cafe's paper cups (nested 12 mm apart, a kraft band), lying on its rims; origin under its middle",
+   "tris": 2164,
+   "meshes": 1,
+   "children": [],
+   "size": [
+    0.34,
+    0.086,
+    0.088
+   ],
+   "bottom": 0.0,
+   "materials": [
+    "SC_CupPaper",
+    "SC_CupInside",
+    "CF_Kraft"
+   ],
+   "islands": 3,
+   "origin": "the bottom centre",
+   "front": "Unity +z (Blender -y)"
+  },
+  {
+   "name": "StockCrate_Bag",
+   "what": "A 1 kg kraft bag of the cafe's beans (the retail bag's family: valve, tin tie, a cream label with a bean); standing",
+   "tris": 512,
+   "meshes": 1,
+   "children": [],
+   "size": [
+    0.147,
+    0.305,
+    0.097
+   ],
+   "bottom": 0.0,
+   "materials": [
+    "CF_Kraft",
+    "CF_Black",
+    "SC_Label",
+    "CF_Beans"
+   ],
+   "islands": 11,
+   "origin": "the bottom centre",
+   "front": "Unity +z (Blender -y)"
+  }
+ ],
+ "cafe_materials_used": {
+  "CF_Kraft": {
+   "hex": "B08A5E",
+   "why": "the cafe's kraft paper: its bean bags; here the 1 kg bag and the sleeve's band"
+  },
+  "CF_Black": {
+   "hex": "2B2724",
+   "why": "the bean bags' valve and tin tie"
+  },
+  "CF_Beans": {
+   "hex": "4A2C1C",
+   "why": "roasted beans: the bean on the label"
+  }
+ },
+ "note": "Built by Tools/Blender/export_stock_crate.py (stock_crate.py). Loaded at run time by name: Resources.Load<GameObject>(\"StockCrate_Sleeve\") and (\"StockCrate_Bag\"); Crate 1 also saves prefab variants of them in Assets/Art/Prefabs/StockCrate."
+}

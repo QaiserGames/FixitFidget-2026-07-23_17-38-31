@@ -13,12 +13,29 @@ using UnityEngine;
 //     "$" stay exactly as drawn;
 //   * the digits are drawn again in code whenever the amount changes, in the original's own seven-segment style (the same
 //     segments, slant, colours and decimal point as draw_till), right-aligned where the 4.50 was, smaller when there are more;
-//   * the amount, as a till rings it: the drink in Ace's hands (being made), else the oldest drink still owed (the order the
-//     machine serves first), else today's last sale (the pay of the last payment, Juice.Paid, without its tip), else 0.00.
+//   * the amount (1 Nov): the drink in Ace's hands (being made), else the oldest drink still owed (the order the machine serves
+//     first), else today's last sale (the pay of the last payment, Juice.Paid, without its tip), else 0.00. (7 Nov: see below.)
 // Prices are whole dollars in the data (a latte $6), so the till reads 6.00; a repair's pay reads 75.00.
 // If the material isn't found (another scene, a renamed material) nothing happens. Safe to run again (the title's reload runs
 // every scene hook again): a till that already has one is left alone.
 // Checks: the HUD lab (Fixit Fidget › HUD › …) reads Reading and photographs the till.
+//
+// 7 NOV 2026 (Round 3, fix 3.7; his playtest of 6 Nov, M51: "I see that on the register. It goes from 0 to 6, which really feels
+// weird."). Day 2, first person, Grace's camera just taken: the till read 0.00, then 6.00, her latte's $6, called from her seat
+// while he carried the camera. It jumped to a drink owed with nothing saying what was rung, and never showed the camera at all.
+// The amount above (a drink in hand, else the oldest drink owed) is gone. The till rings as a till does now:
+//   * AN ORDER TAKEN: when the talk takes a customer's job (CustomerBrain.WasAccepted), it counts up from 0.00 to that customer's
+//     whole order, a key's tick a step ("till.key"): the repair at its Perfect price (what the pay pop's "Perfect pays $75" says;
+//     the grade decides the pay later) plus the drink they've ordered; a drink order alone is its drink. A drink they call for
+//     later from their seat adds to their order: the till shows their order and counts on to the new total (75.00 → 81.00 for
+//     Grace's latte), so the drink is rung as hers, on her camera.
+//   * PAID: when the money comes (Juice.Paid: a repair handed back, a drink served), it rings that pay without the tip (the tip
+//     goes in the jar), a quick count and the till's ring ("till.ring").
+//   * BETWEEN CUSTOMERS: it holds the last thing rung, so after a payment the last sale, never a drink owed. An order shown whose
+//     customer leaves without paying (a storm-out) goes back to the last sale, as a till voids it. Each day opens on 0.00.
+// The first look after the till wakes rings nobody (anyone already taken on was rung before; a lab that starts mid-day).
+// Sounds: two placeholder cues made in code (PlaceholderSounds), silent until the sound bank has files for them.
+// Checks: the till lab (Fixit Fidget › Days › Lab - The till rings the order (Day 2): TillCheck) and the HUD lab.
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public sealed class TillDisplay : MonoBehaviour
@@ -70,14 +87,60 @@ public sealed class TillDisplay : MonoBehaviour
     Texture2D picture;
     Color32[] basePixels, pixels;
     int width, height;
-    int cents = int.MinValue;
-    int lastSale, lastSaleDay = -1;
     float nextLook;
+
+    // ---- 7 Nov 2026 (fix 3.7): ringing (see the header) ----
+    /// <summary>How long a ring counts, seconds: an order (in the talk's moment) and a payment (quicker); the most key ticks in one.</summary>
+    public const float OrderSeconds = .7f, PaidSeconds = .4f;
+    public const int MostSteps = 12;
+
+    // What the till has rung for one customer today: their order (cents) and the drink order last rung on it (its DrinkOrderedAt).
+    sealed class Tab { public int cents; public float drinkAt = float.NaN; }
+    readonly Dictionary<CustomerBrain, Tab> tabs = new Dictionary<CustomerBrain, Tab>();
+    readonly List<CustomerBrain> gone = new List<CustomerBrain>();
+    int shown = int.MinValue;            // what the face shows now, cents
+    int ringFrom, ringTo, ringSteps, ringStep = -1;
+    float ringStart, ringSeconds;
+    bool ringing, ringIsPay, showingOrder, primed;
+    CustomerBrain shownFor;              // whose order the face shows (null: a sale, or nothing rung yet today)
+    int lastSale, day = int.MinValue;    // today's last pay without its tip, cents
 
     /// <summary>What the display reads now ("6.00"), or "" before it has drawn.</summary>
     public string Reading { get; private set; } = "";
     /// <summary>The display's face as drawn now (the checks save it beside their photos).</summary>
     public Texture2D Picture => picture;
+    /// <summary>Where the face is going, cents: the ring's total while it counts, else what it shows.</summary>
+    public int Target => ringing ? ringTo : Mathf.Max(0, shown);
+    /// <summary>A ring is counting up now.</summary>
+    public bool IsCounting => ringing;
+    /// <summary>Whose order the face shows, or null (a sale, or nothing rung yet today).</summary>
+    public CustomerBrain ShownFor => showingOrder ? shownFor : null;
+    /// <summary>Today's last sale (the last pay, without its tip), cents; 0 before the day's first.</summary>
+    public int LastSaleCents => lastSale;
+    /// <summary>What the till has rung for this customer today (their whole order so far, cents), or -1 for nothing.</summary>
+    public int RungFor(CustomerBrain c)
+    {
+        if (c == null) return -1;
+        Tab tab;
+        return tabs.TryGetValue(c, out tab) ? tab.cents : -1;
+    }
+    /// <summary>Key ticks, orders rung and payments rung since the till woke (the labs count them).</summary>
+    public int Ticks { get; private set; }
+    public int OrdersRung { get; private set; }
+    public int PaymentsRung { get; private set; }
+
+    /// <summary>A job's Perfect price, whole dollars (what the pay pop's "Perfect pays $75" says); 0 for none.</summary>
+    public static int PerfectPrice(JobBase job) =>
+        job != null && job.Payout > 0 ? Mathf.RoundToInt(job.Payout * JobBase.PayMultiplier(JobGrade.Perfect)) : 0;
+
+    /// <summary>A customer's whole order as it stands now, cents: their job at its Perfect price, plus the drink they've ordered.</summary>
+    public static int OrderCents(CustomerBrain c)
+    {
+        if (c == null) return 0;
+        int dollars = PerfectPrice(c.ActiveJob);
+        if (c.HasDrinkOrder && c.WantedDrink != null) dollars += Mathf.Max(0, c.WantedDrink.price);
+        return dollars * 100;
+    }
 
     void Awake()
     {
@@ -116,34 +179,135 @@ public sealed class TillDisplay : MonoBehaviour
         if (Main == this) Main = null;
     }
 
+    // Paid (a repair handed back, a drink served): the pay without its tip is today's last sale, rung when its pop shows.
     void OnPaid(Transform who, int amount, int tip, float delay)
     {
-        lastSale = Mathf.Max(0, amount);
-        lastSaleDay = DayClock.Instance != null ? DayClock.Instance.Day : 0;
+        lastSale = Mathf.Max(0, amount) * 100;
+        Ring(null, 0, lastSale, true, delay);
     }
 
     void Update()
     {
-        if (picture == null || Time.unscaledTime < nextLook) return;
-        nextLook = Time.unscaledTime + .2f;
-        int now = CentsNow();
-        if (now == cents) return;
-        cents = now;
-        Draw(now);
+        if (picture == null) return;
+        int today = DayClock.Instance != null ? DayClock.Instance.Day : 0;
+        if (today != day) Morning(today);
+        if (Time.unscaledTime >= nextLook)
+        {
+            nextLook = Time.unscaledTime + .2f;
+            Look();
+        }
+        if (ringing) Step();
     }
 
-    // As a till rings it: the drink in Ace's hands, else the oldest drink owed, else today's last sale, else nothing.
-    int CentsNow()
+    // A new day: nothing rung yet, the face at 0.00 (a till's float, not yesterday's last sale).
+    void Morning(int today)
     {
-        PlayerCarry carry = PlayerCarry.Current;
-        DrinkJob held = carry != null ? carry.Carried as DrinkJob : null;
-        if (held != null && !held.IsEmpty) return held.Drink.price * 100;
-        CustomerBrain oldest = null;
-        foreach (CustomerBrain b in TicketRailUI.InService)
-            if (b != null && b.HasDrinkOrder && b.WantedDrink != null && (oldest == null || b.DrinkOrderedAt < oldest.DrinkOrderedAt)) oldest = b;
-        if (oldest != null) return oldest.WantedDrink.price * 100;
-        int day = DayClock.Instance != null ? DayClock.Instance.Day : 0;
-        return lastSaleDay == day ? lastSale * 100 : 0;
+        day = today;
+        tabs.Clear();
+        lastSale = 0;
+        shownFor = null;
+        showingOrder = false;
+        ringing = false;
+        primed = false;
+        Show(0);
+    }
+
+    // Who has been taken on since the last look (an order to ring), or has called for a drink since (their order grows); an order
+    // on the face whose customer has gone without paying goes back to the last sale. Five looks a second: a ring a fifth of a
+    // second after the press is the talk's own moment.
+    void Look()
+    {
+        foreach (CustomerBrain c in FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+        {
+            if (c == null || !c.WasAccepted) continue;
+            if (!tabs.TryGetValue(c, out Tab tab))
+            {
+                tab = new Tab { cents = OrderCents(c), drinkAt = c.HasDrinkOrder ? c.DrinkOrderedAt : float.NaN };
+                tabs[c] = tab;
+                if (primed && tab.cents > 0) Ring(c, 0, tab.cents, false);
+                continue;
+            }
+            if (c.HasDrinkOrder && c.WantedDrink != null && !SameOrder(c.DrinkOrderedAt, tab.drinkAt))
+            {
+                int before = tab.cents;
+                tab.cents += Mathf.Max(0, c.WantedDrink.price) * 100;
+                tab.drinkAt = c.DrinkOrderedAt;
+                if (primed && tab.cents > before) Ring(c, before, tab.cents, false);
+            }
+        }
+        primed = true;
+
+        if (showingOrder && (shownFor == null || shownFor.IsLeaving))
+        {
+            // Voided: nobody will pay for what's on the face. Quietly back to the last sale.
+            showingOrder = false;
+            shownFor = null;
+            ringing = false;
+            Show(lastSale);
+        }
+        gone.Clear();
+        foreach (KeyValuePair<CustomerBrain, Tab> kv in tabs) if (kv.Key == null) gone.Add(kv.Key);
+        foreach (CustomerBrain c in gone) tabs.Remove(c);
+    }
+
+    static bool SameOrder(float orderedAt, float rungAt) => !float.IsNaN(rungAt) && Mathf.Abs(orderedAt - rungAt) < 1e-4f;
+
+    // A ring: from where it starts (0.00; a customer's order before their drink) up to its total, after the delay (a payment rings
+    // when its pop shows).
+    void Ring(CustomerBrain who, int from, int to, bool pay, float delay = 0f)
+    {
+        shownFor = who;
+        showingOrder = !pay && who != null;
+        ringFrom = Mathf.Max(0, from);
+        ringTo = Mathf.Max(0, to);
+        ringIsPay = pay;
+        ringSeconds = pay ? PaidSeconds : OrderSeconds;
+        ringStart = Time.time + Mathf.Max(0f, delay);
+        ringSteps = Mathf.Clamp(Mathf.Abs(ringTo - ringFrom) / 100, 1, MostSteps);
+        ringStep = -1;
+        ringing = true;
+        if (!pay) Show(ringFrom);   // the order's own start at once: a drink added shows her order first, then counts on
+    }
+
+    // One frame of a ring: whole dollars on the way, a key's tick a step, eased (quick, then settling on the total), the till's
+    // ring at the end of a payment. Game time, so a pause holds it.
+    void Step()
+    {
+        float t = (Time.time - ringStart) / Mathf.Max(.01f, ringSeconds);
+        if (t < 0f) return;
+        float eased = 1f - Mathf.Pow(1f - Mathf.Clamp01(t), 3f);
+        int step = t >= 1f ? ringSteps : Mathf.Min(ringSteps - 1, Mathf.FloorToInt(eased * ringSteps));
+        if (step != ringStep)
+        {
+            ringStep = step;
+            int value = step >= ringSteps ? ringTo : (ringFrom + (ringTo - ringFrom) * step / ringSteps) / 100 * 100;
+            Show(value);
+            if (step > 0)
+            {
+                Sfx.Play("till.key", Where, .8f);
+                Ticks++;
+            }
+        }
+        if (t < 1f) return;
+        ringing = false;
+        Show(ringTo);
+        if (ringIsPay)
+        {
+            Sfx.Play("till.ring", Where);
+            PaymentsRung++;
+        }
+        else OrdersRung++;
+    }
+
+    Vector3 Where => target != null ? target.bounds.center : transform.position;
+
+    // The face redrawn only when the amount changes.
+    void Show(int cents)
+    {
+        cents = Mathf.Max(0, cents);
+        if (cents == shown) return;
+        shown = cents;
+        Draw(cents);
     }
 
     /// <summary>"6.00" for 600 cents (whole dollars and cents; never negative).</summary>

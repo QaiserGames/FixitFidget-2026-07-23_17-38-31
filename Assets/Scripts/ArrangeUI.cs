@@ -56,6 +56,19 @@ using UnityEngine.UI;
 //   * the plate keeps out of the till (the board, the seats and the receipt's whole drop) and the Now card: it moves sideways
 //     into the free middle of the top, or under them where there's no room beside (KeepClear);
 //   * ScreenPieces gives the labs every piece's rectangle on screen (FurnitureCheck: no two overlap).
+//
+// 7 Nov 2026 (Round 4 F; his l4 a of 6 Nov: "The catalog should look more like a planner or like a notebook so that you as the
+// player can just go through this planner… we just give the players 6 or 7 items to pick and choose. I would prefer more
+// options"; N160, "What's a banquette bay?"):
+//   * THE PLANNER STRIP: eleven cards (the seven, and four looks-only pieces) are wider than the screen, so the strip is a
+//     window the cards slide through as the choice moves (L1 R1 flip it like a planner's pages; the chosen card slides to the
+//     middle when it can), with a small arrow at a side while more cards wait beyond it;
+//   * PICTURE CARDS WITH PLAIN NAMES: the names are the kinds' own (FurnitureDefinition.displayName: "Wall booth", not
+//     "Banquette bay"); a kind the icon sheet doesn't draw yet shows its own picture (FurnitureDefinition.picture: the décor
+//     pieces, drawn in the sheet's style by Tools/Furniture/draw_furniture_cards.py) so every card has one;
+//   * a card's seats line ("Looks only") no longer runs under its price: when it doesn't fit beside the pill it goes up a row;
+//   * THE PLATE'S FIRST LINE is red when the piece can't go there, amber when it can with a warning (D2 A: "Tight for Ace");
+//   * MONEY IN THE WAY: when the till is the thing in the way ("You need $40 more"), the money's board flashes red.
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public sealed class ArrangeUI : MonoBehaviour
@@ -88,6 +101,10 @@ public sealed class ArrangeUI : MonoBehaviour
     static readonly Color PopGain = new Color32(0x8F, 0xE0, 0xB0, 255);
     static readonly Color PopLoss = new Color32(0xF4, 0xA4, 0x97, 255);
     const float PillW = 84f, FreePillW = 140f, PillH = 36f, CardPriceSize = 26f, DayPillSize = 24f, WasSize = 22f;
+    // 7 Nov 2026 (l4 a): the strip's window (at most this wide: the Now card and the till keep the top, the plate the middle),
+    // its room for the chosen card's ring, and the slide.
+    const float StripMost = 1560f, StripPadX = 10f, StripPadY = 8f, SlideSeconds = .28f, EdgeW = 34f, EdgeH = 64f;
+    const float FlashHz = 2.5f;
 
     Canvas canvas;
     RectTransform root;
@@ -105,6 +122,12 @@ public sealed class ArrangeUI : MonoBehaviour
     Vector2 lastPuff;                  // where the last puff was (screen pixels): where a bill leaves for, or comes from
     float lastPuffAt = -10f;
     RectTransform strip;
+    RectTransform row;                 // 7 Nov 2026: the cards' row, sliding inside the strip's window
+    RectTransform edgeLeft, edgeRight; // 7 Nov 2026: "more this way"
+    float rowTo = float.NaN;
+    Image moneyFlash;                  // 7 Nov 2026: red behind the money's board when it's the thing in the way
+    bool flashingMoney;
+    float flashFrom;
     RectTransform controls;
     TextMeshProUGUI controlsText;
     RectTransform plate;
@@ -178,7 +201,7 @@ public sealed class ArrangeUI : MonoBehaviour
             {
                 if (c.kind == null) continue;
                 if (b.Length > 0) b.Append("; ");
-                b.Append(c.kind.displayName).Append(' ').Append(c.icon.Length > 0 ? c.icon : "(none)");
+                b.Append(c.kind.displayName).Append(' ').Append(c.icon.Length > 0 ? c.icon : "(none)");   // "own:<sprite>" for a kind's own picture
             }
             return b.ToString();
         }
@@ -186,6 +209,42 @@ public sealed class ArrangeUI : MonoBehaviour
 
     /// <summary>26 Oct 2026 (Icons 2): the cards' height as built (CardTallH with their pictures, else CardH).</summary>
     public float CardHeight => cardH;
+
+    /// <summary>7 Nov 2026 (labs): the cards wholly inside the strip's window now, and how many there are.</summary>
+    public int CardsInView
+    {
+        get
+        {
+            int n = 0;
+            foreach (Card c in cards) if (c.rect != null && InView(c.rect)) n++;
+            return n;
+        }
+    }
+    public int CardCount => cards.Count;
+    /// <summary>7 Nov 2026 (labs): the chosen card is wholly inside the strip's window.</summary>
+    public bool ChosenInView
+    {
+        get
+        {
+            foreach (Card c in cards) if (c.chosen) return c.rect != null && InView(c.rect);
+            return false;
+        }
+    }
+    /// <summary>7 Nov 2026 (labs): the money's board is flashing (the till is what's in the way).</summary>
+    public bool MoneyFlashing => flashingMoney;
+    /// <summary>7 Nov 2026 (labs): the chevrons showing (more cards beyond the left, the right).</summary>
+    public bool MoreLeft => edgeLeft != null && edgeLeft.gameObject.activeSelf;
+    public bool MoreRight => edgeRight != null && edgeRight.gameObject.activeSelf;
+    /// <summary>7 Nov 2026 (labs): a card's seats line and price pill don't overlap, on every card.</summary>
+    public bool SeatsClearOfPrices
+    {
+        get
+        {
+            foreach (Card c in cards)
+                if (c.seats != null && c.pillRect != null && Overlaps(ScreenRect(c.seats.rectTransform, true), ScreenRect(c.pillRect))) return false;
+            return true;
+        }
+    }
 
     static string Plain(string rich) => System.Text.RegularExpressions.Regex.Replace(rich ?? "", "<.*?>", "");
 
@@ -229,6 +288,12 @@ public sealed class ArrangeUI : MonoBehaviour
         till = Box("Till", root, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-UiSkin.Margin, -UiSkin.Margin), new Vector2(TillWidthFor(SeatsLeast), TillHeight));
         flights = Box("Flights", root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         flights.offsetMin = flights.offsetMax = Vector2.zero;
+        // 7 Nov 2026: behind the board, a red rim that flashes when the money is what's in the way.
+        RectTransform flash = Box("Money in the way", till, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-BoardInset + 7f, -BoardTop + 7f),
+                                  new Vector2(HudMoney.BoardW + 14f, HudMoney.BoardH + 14f));
+        moneyFlash = UiSkin.Paint(flash, UiSkin.Red, UiSkin.Radius + 6f);
+        moneyFlash.raycastTarget = false;
+        moneyFlash.gameObject.SetActive(false);
         jar = new HudMoney();
         jar.Build("The jar and the figure", till, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-BoardInset, -BoardTop), flights);
         receiptRect = jar.Root != null ? jar.Root.Find("Receipt") as RectTransform : null;
@@ -248,9 +313,14 @@ public sealed class ArrangeUI : MonoBehaviour
         SizeTheSeats(SeatsLeast);
         flights.SetAsLastSibling();
 
-        // The strip and the controls.
-        strip = Box("Strip", root, new Vector2(.5f, 0f), new Vector2(.5f, 0f), new Vector2(0f, StripBottom), new Vector2(1600f, CardH + Lift));
+        // The strip and the controls. 7 Nov 2026 (l4 a): the strip is a window (masked) the cards' row slides through.
+        strip = Box("Strip", root, new Vector2(.5f, 0f), new Vector2(.5f, 0f), new Vector2(0f, StripBottom - StripPadY), new Vector2(1600f, CardH + Lift + 2f * StripPadY));
         strip.pivot = new Vector2(.5f, 0f);
+        strip.gameObject.AddComponent<RectMask2D>();
+        row = Box("Cards", strip, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(StripPadX, StripPadY), new Vector2(1600f, CardH + Lift));
+        row.pivot = new Vector2(0f, 0f);
+        edgeLeft = Edge("More this way (left)", true);
+        edgeRight = Edge("More this way (right)", false);
         controls = Box("Controls", root, new Vector2(.5f, 0f), new Vector2(.5f, 0f), new Vector2(0f, ControlsBottom), new Vector2(600f, ControlsH));
         controls.pivot = new Vector2(.5f, 0f);
         UiSkin.Paint(controls, UiSkin.Band, ControlsH * .5f);
@@ -348,6 +418,58 @@ public sealed class ArrangeUI : MonoBehaviour
                 motions.MoveY(c.rect, y, isChosen ? Lift : 0f, now, LiftSeconds, isChosen ? UiTween.Ease.OutBack : UiTween.Ease.OutCubic);
             }
         }
+        Slide(chosen, now);
+    }
+
+    // 7 Nov 2026 (l4 a): the row slides so the chosen card is in the window (to the middle when it can); with nothing chosen
+    // it stays. The chevrons say when cards wait beyond a side.
+    void Slide(FurnitureDefinition chosen, float now)
+    {
+        if (row == null || strip == null) return;
+        float window = strip.sizeDelta.x - 2f * StripPadX, total = row.sizeDelta.x;
+        float least = Mathf.Min(0f, window - total);   // the row's x runs from least (its end in view) to 0 (its start in view)
+        float to = float.IsNaN(rowTo) ? 0f : rowTo;
+        int at = -1;
+        for (int i = 0; i < cards.Count; i++) if (cards[i].kind == chosen && chosen != null) { at = i; break; }
+        if (at >= 0)
+        {
+            float middle = at * (CardW + CardGap) + CardW * .5f;
+            to = Mathf.Clamp(window * .5f - middle, least, 0f);
+        }
+        to = Mathf.Clamp(to, least, 0f);
+        if (float.IsNaN(rowTo) || Mathf.Abs(to - rowTo) > .5f)
+        {
+            float from = row.anchoredPosition.x - StripPadX;
+            if (float.IsNaN(rowTo)) from = to;
+            rowTo = to;
+            motions.MoveX(row, StripPadX + from, StripPadX + to, now, SlideSeconds, UiTween.Ease.OutCubic);
+        }
+        if (edgeLeft != null) edgeLeft.gameObject.SetActive(rowTo < -1f);
+        if (edgeRight != null) edgeRight.gameObject.SetActive(rowTo > least + 1f);
+    }
+
+    // A small dark tab with a chevron at one side of the strip's window: more cards wait that way.
+    RectTransform Edge(string name, bool left)
+    {
+        RectTransform e = Box(name, strip, new Vector2(left ? 0f : 1f, .5f), new Vector2(left ? 0f : 1f, .5f), Vector2.zero, new Vector2(EdgeW, EdgeH));
+        e.pivot = new Vector2(left ? 0f : 1f, .5f);
+        UiSkin.Paint(e, UiSkin.Band, 10f);
+        var chevron = new GameObject("Chevron", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+        chevron.rectTransform.SetParent(e, false);
+        chevron.rectTransform.anchorMin = chevron.rectTransform.anchorMax = new Vector2(.5f, .5f);
+        chevron.rectTransform.sizeDelta = new Vector2(16f, 24f);
+        chevron.sprite = Chevron;
+        chevron.color = UiSkin.BandText;
+        chevron.rectTransform.localScale = new Vector3(left ? -1f : 1f, 1f, 1f);
+        chevron.raycastTarget = false;
+        e.gameObject.SetActive(false);
+        return e;
+    }
+
+    bool InView(RectTransform r)
+    {
+        Rect w = ScreenRect(strip), c = ScreenRect(r);
+        return c.xMin >= w.xMin - .5f && c.xMax <= w.xMax + .5f;
     }
 
     void BuildCards(IReadOnlyList<FurnitureDefinition> kinds)
@@ -358,15 +480,21 @@ public sealed class ArrangeUI : MonoBehaviour
         // strip is one height); a kind the sheet doesn't know keeps its words in the room the picture would have.
         bool pictures = false;
         foreach (FurnitureDefinition k in kinds)
-            if (k != null && NoteIcons.SpriteOf(NoteIcons.Furniture(k.name)) != null) { pictures = true; break; }
+            if (PictureOf(k, out _) != null) { pictures = true; break; }
         cardH = pictures ? CardTallH : CardH;
         float total = kinds.Count * CardW + Mathf.Max(0, kinds.Count - 1) * CardGap;
-        strip.sizeDelta = new Vector2(total, cardH + Lift);
+        // 7 Nov 2026 (l4 a): the window as wide as the row, at most StripMost; the row slides inside it.
+        strip.sizeDelta = new Vector2(Mathf.Min(total + 2f * StripPadX, StripMost), cardH + Lift + 2f * StripPadY);
+        row.sizeDelta = new Vector2(total, cardH + Lift);
+        row.anchoredPosition = new Vector2(StripPadX, StripPadY);
+        rowTo = float.NaN;
+        foreach (RectTransform e in new[] { edgeLeft, edgeRight })
+            if (e != null) e.sizeDelta = new Vector2(EdgeW, Mathf.Min(EdgeH, cardH));
         for (int i = 0; i < kinds.Count; i++)
         {
             FurnitureDefinition k = kinds[i];
             var c = new Card { kind = k };
-            c.rect = Box("Card " + (k != null ? k.name : i.ToString()), strip, new Vector2(0f, 0f), new Vector2(0f, 0f),
+            c.rect = Box("Card " + (k != null ? k.name : i.ToString()), row, new Vector2(0f, 0f), new Vector2(0f, 0f),
                          new Vector2(i * (CardW + CardGap), 0f), new Vector2(CardW, cardH));
             c.rect.pivot = new Vector2(0f, 0f);
             c.group = c.rect.gameObject.AddComponent<CanvasGroup>();
@@ -381,8 +509,7 @@ public sealed class ArrangeUI : MonoBehaviour
             float nameTop = 10f;
             if (pictures)
             {
-                string icon = k != null ? NoteIcons.Furniture(k.name) : "";
-                Sprite sprite = NoteIcons.SpriteOf(icon);
+                Sprite sprite = PictureOf(k, out string icon);
                 if (sprite != null)
                 {
                     RectTransform box = Box("Picture - " + icon, c.rect, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(14f, -10f), new Vector2(IconSize, IconSize));
@@ -419,7 +546,32 @@ public sealed class ArrangeUI : MonoBehaviour
             c.was.text = k != null ? $"<s>${Mathf.Max(0, k.price)}</s>" : "";
             c.was.gameObject.SetActive(false);
             cards.Add(c);
+            SeatsRow(c);
         }
+    }
+
+    // 26 Oct 2026 (Icons 2) and 7 Nov 2026: the card's picture: the icon sheet's (NoteIcons, by the asset name) first, else the
+    // kind's own (the décor pieces until the sheet draws them); null for neither. icon: the sheet's name, or "own:<sprite>".
+    static Sprite PictureOf(FurnitureDefinition k, out string icon)
+    {
+        icon = "";
+        if (k == null) return null;
+        string sheet = NoteIcons.Furniture(k.name);
+        Sprite sprite = NoteIcons.SpriteOf(sheet);
+        if (sprite != null) { icon = sheet; return sprite; }
+        if (k.picture != null) { icon = "own:" + k.picture.name; return k.picture; }
+        return null;
+    }
+
+    // 7 Nov 2026: the seats line beside the price pill when it fits there, else up a row (as a free table's does): "Looks only"
+    // ran under the plant's "$35" (his 1 Nov frames: "Looks on$35").
+    void SeatsRow(Card c)
+    {
+        if (c.seats == null) return;
+        float room = CardW - 14f - (c.free ? FreePillW : PillW) - 10f - 8f;
+        float words = c.seats.GetPreferredValues(c.seats.text, 400f, 28f).x;
+        bool up = c.free || words > room;
+        Place(c.seats.rectTransform, new Vector2(14f, -(cardH - 40f - (up ? PillH + 6f : 0f))), new Vector2(up ? CardW - 28f : room, 28f));
     }
 
     // 26 Oct 2026 (Days and first table): a free table's card: the pill widens for "Free today", the struck price stands over
@@ -429,13 +581,13 @@ public sealed class ArrangeUI : MonoBehaviour
         c.free = free;
         if (c.pillRect != null) c.pillRect.sizeDelta = new Vector2(free ? FreePillW : PillW, PillH);
         if (c.was != null) c.was.gameObject.SetActive(free);
-        if (c.seats != null) Place(c.seats.rectTransform, new Vector2(14f, -(cardH - 40f - (free ? PillH + 6f : 0f))), new Vector2(110f, 28f));
+        SeatsRow(c);
     }
 
     /// <summary>The kind whose card is under a screen point (a click on the strip), or null.</summary>
     public FurnitureDefinition CardAt(Vector2 screen)
     {
-        if (!Showing) return null;
+        if (!Showing || !Inside(strip, screen)) return null;   // 7 Nov 2026: a card slid out of the window can't be clicked
         foreach (Card c in cards)
             if (c.rect != null && RectTransformUtility.RectangleContainsScreenPoint(c.rect, screen, null)) return c.kind;
         return null;
@@ -542,12 +694,13 @@ public sealed class ArrangeUI : MonoBehaviour
 
     // ------------------------------------------------------------------ the plate
 
-    /// <summary>The plate above a screen point: the reason first (red), the name line, and the sell line with its hold ring.</summary>
-    public void Plate(Vector2 screen, string reason, string line, string sell, float hold)
+    /// <summary>The plate above a screen point: the reason first (red; amber when it's a warning, 7 Nov 2026: D2 A's yellow), the
+    /// name line, and the sell line with its hold ring.</summary>
+    public void Plate(Vector2 screen, string reason, string line, string sell, float hold, bool warning = false)
     {
         if (plate == null) return;
         var b = new StringBuilder();
-        if (!string.IsNullOrEmpty(reason)) b.Append($"<color={UiSkin.HexOf(UiSkin.RedSoft)}>{reason}</color>\n");
+        if (!string.IsNullOrEmpty(reason)) b.Append($"<color={UiSkin.HexOf(warning ? UiSkin.Gold : UiSkin.RedSoft)}>{reason}</color>\n");
         b.Append(line ?? "");
         bool selling = !string.IsNullOrEmpty(sell);
         if (selling) b.Append($"\n<size={SellSize}>{sell}</size>");
@@ -662,7 +815,29 @@ public sealed class ArrangeUI : MonoBehaviour
                                Mathf.Max(corners[0].x, corners[2].x), Mathf.Max(corners[0].y, corners[2].y));
     }
 
+    // A text's own drawn width (its preferred width, from its left), or the box itself.
+    Rect ScreenRect(RectTransform r, bool textWidth)
+    {
+        Rect box = ScreenRect(r);
+        if (!textWidth) return box;
+        TextMeshProUGUI t = r != null ? r.GetComponent<TextMeshProUGUI>() : null;
+        if (t == null) return box;
+        float w = t.GetPreferredValues(t.text, 400f, 28f).x * (box.width / Mathf.Max(1f, r.rect.width));
+        return new Rect(box.xMin, box.yMin, Mathf.Min(box.width, w), box.height);
+    }
+
+    static bool Overlaps(Rect a, Rect b) => a.width > 0f && b.width > 0f && a.xMin < b.xMax - .5f && a.xMax > b.xMin + .5f
+                                             && a.yMin < b.yMax - .5f && a.yMax > b.yMin + .5f;
+
     static Rect Union(Rect a, Rect b) => Rect.MinMaxRect(Mathf.Min(a.xMin, b.xMin), Mathf.Min(a.yMin, b.yMin), Mathf.Max(a.xMax, b.xMax), Mathf.Max(a.yMax, b.yMax));
+
+    /// <summary>7 Nov 2026 (D2 A: "the blocking thing flashes"): the money's board flashes red while the till is what's in the way.</summary>
+    public void FlashMoney(bool on)
+    {
+        if (on && !flashingMoney) flashFrom = Time.unscaledTime;
+        flashingMoney = on;
+        if (moneyFlash != null && moneyFlash.gameObject.activeSelf != on) moneyFlash.gameObject.SetActive(on);
+    }
 
     public void HidePlate()
     {
@@ -731,6 +906,12 @@ public sealed class ArrangeUI : MonoBehaviour
         float now = Time.unscaledTime;
         jar.Tick(now, Time.unscaledDeltaTime);   // 26 Oct 2026 (HUD 3): the jar runs on real time here, as the screen does
         motions.Step(now);
+        if (flashingMoney && moneyFlash != null)
+        {
+            float wave = .5f + .5f * Mathf.Cos(2f * Mathf.PI * FlashHz * (now - flashFrom));
+            Color c = UiSkin.Red;
+            moneyFlash.color = new Color(c.r, c.g, c.b, .25f + .75f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.25f, .75f, wave)));
+        }
         for (int i = 0; i < puffs.Count; i++)
             if (puffs[i].gameObject.activeSelf && puffEnds[i] < now) puffs[i].gameObject.SetActive(false);
     }
@@ -765,6 +946,44 @@ public sealed class ArrangeUI : MonoBehaviour
         r.pivot = new Vector2(0f, 1f);
         r.anchoredPosition = topLeft;
         r.sizeDelta = size;
+    }
+
+    // 7 Nov 2026: a chevron pointing right (">"), smoothed (made once, never saved); flipped for the left.
+    static Sprite chevronSprite;
+    static Sprite Chevron
+    {
+        get
+        {
+            if (chevronSprite != null) return chevronSprite;
+            const int w = 32, h = 48;
+            var texture = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                name = "Arrange - chevron", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave,
+            };
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    // Two strokes 7 px thick from (6, 4) to (26, 24) and on to (6, 44).
+                    float d1 = Segment(new Vector2(x + .5f, y + .5f), new Vector2(6f, 4f), new Vector2(26f, 24f));
+                    float d2 = Segment(new Vector2(x + .5f, y + .5f), new Vector2(26f, 24f), new Vector2(6f, 44f));
+                    float a = Mathf.Clamp01(4f - Mathf.Min(d1, d2));
+                    px[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+                }
+            texture.SetPixels32(px);
+            texture.Apply(false, true);
+            chevronSprite = Sprite.Create(texture, new Rect(0f, 0f, w, h), new Vector2(.5f, .5f), 100f);
+            chevronSprite.name = texture.name;
+            chevronSprite.hideFlags = HideFlags.DontSave;
+            return chevronSprite;
+        }
+    }
+
+    static float Segment(Vector2 p, Vector2 a, Vector2 b)
+    {
+        Vector2 ab = b - a;
+        float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+        return Vector2.Distance(p, a + ab * t);
     }
 
     // The hold ring: a ring 6 px thick in 64, smoothed (made once, never saved).

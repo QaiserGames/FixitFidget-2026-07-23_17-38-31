@@ -19,6 +19,18 @@ using UnityEngine;
 //   * the TAKE surface offers a second cup only while the open orders need one (DrinkOrders.CupWanted): he took two cups for
 //     one latte and carried the spare for 3 min 17 s (observer B). With an empty cup already in hand and no order for another,
 //     it isn't available at all, and the crosshair on it falls through to the nozzle selection ("Pour Latte").
+// ROUND 3 (his 6 Nov playtest; his pick N1 a). The second bullet is undone. His words, Day 1 at Nina's hot chocolate: "I can't
+// press another cup and get something else... I would want there to be more freedom because I want players to make mistakes so
+// that they reuse or they have to get more cups"; Day 2 at Grace's latte he tried to grab a second cup (his a2) and ✕ poured her
+// Latte instead. So the stack is the crosshair's own whatever Ace holds, and the take surface does what a stack of cups does:
+//   * a hand free: a cup into it, a second with one drink ordered or none ("Take another cup"); the stack still glows only while a
+//     cup is the next step (CupWanted, BeverageStation);
+//   * no hand free: the stack takes a cup BACK (CupBackOnTheStack), on a HOLD, as the return does ("Hold to put the cup back"):
+//     the spare first, an empty cup, which goes back to the stock; with only drinks in hand, E's hand's drink is poured away, cup
+//     and beans lost, exactly as at the return today, and the words say so ("Hold to pour away the Latte"). A hold, because the
+//     stack is an aim target and ✕ meant for a nozzle beside it must not lose a cup (29:55 on 1 Nov was this accident at the
+//     return). With a hand free the tap takes and the stack takes nothing back: one press, one deed. A single spare cup with a
+//     hand free goes back at the return, as before ("Spare cups go back here"), or here once a second cup fills the other hand.
 public sealed class BeverageCupSupply : Interactable
 {
     public GameObject cupPrefab;
@@ -39,26 +51,43 @@ public sealed class BeverageCupSupply : Interactable
         return only;
     }
 
-    public override bool IsAvailable
+    /// <summary>
+    /// The cup the STACK takes back (Round 3, N1 a), or null: only with no hand free (a free hand takes a cup there). The spare
+    /// first, an empty cup that isn't locked in the machine (E's hand's, else the other's), which goes back to the stock; with only
+    /// drinks in hand, E's hand's drink (else the one hand's), which is poured away, as at the return. The machine's line and the
+    /// hold read this one rule (BeverageStation.AtStack, FinishHold).
+    /// </summary>
+    public static DrinkJob CupBackOnTheStack(PlayerCarry carry)
     {
-        get
+        if (carry == null || carry.HasSpace) return null;
+        DrinkJob usual = carry.Carried as DrinkJob;
+        if (usual != null && !usual.Locked && usual.IsEmpty) return usual;
+        DrinkJob drink = null;
+        for (int i = 0; i < carry.Count; i++)
         {
-            if (!isActiveAndEnabled) return false;
-            PlayerCarry carry = PlayerCarry.Current;
-            if (StockCrate.InHand(carry) != null || discard) return true;
-            // Round 1 (D16): a second cup only when the orders need one (the first cup always).
-            return DrinkOrders.CupWanted(carry);
+            if (!(carry.GetItem(i) is DrinkJob cup) || cup.Locked) continue;
+            if (cup.IsEmpty) return cup;
+            if (drink == null) drink = cup;
         }
+        return usual != null && !usual.Locked ? usual : drink;
     }
 
-    /// <summary>The return with a cup in hand takes a hold (Round 1, D16); the take surface never does.</summary>
+    // Round 3 (N1 a): the take surface is always there to use (a cup into a free hand; with no hand free one goes back, on a hold;
+    // its words say why when neither can be: no cups at the machine, both hands full of other things). Until 6 Nov (Round 1, D16)
+    // a second cup no order needed was refused here, and the crosshair fell through to the selection: ✕ "on the cups" poured.
+    public override bool IsAvailable => isActiveAndEnabled;
+
+    /// <summary>
+    /// A hold, never a tap: the return with a cup in hand (Round 1, D16), and the stack with no hand free, taking one back (Round 3,
+    /// N1 a). The stack with a hand free takes a cup on a tap.
+    /// </summary>
     public override bool NeedsHold
     {
         get
         {
-            if (!discard) return false;
             PlayerCarry carry = PlayerCarry.Current;
-            return StockCrate.InHand(carry) == null && CupToReturn(carry) != null;
+            if (StockCrate.InHand(carry) != null) return false;
+            return discard ? CupToReturn(carry) != null : CupBackOnTheStack(carry) != null;
         }
     }
 
@@ -75,7 +104,10 @@ public sealed class BeverageCupSupply : Interactable
                 if (cup == null) return $"Return or discard a cup · {ControlHints.LeftHand} / {ControlHints.RightHand} picks the hand";
                 return cup.IsEmpty ? BeverageStation.HoldPutBackWords : BeverageStation.HoldPourAwayWords(cup.Drink.drinkName);
             }
-            return carry == null || !carry.HasSpace ? "Both hands full · return a spare cup at the return / discard tray"
+            // Round 3 (N1 a): no hand free, a cup goes back here on a hold, and the words say which deed it is.
+            DrinkJob back = CupBackOnTheStack(carry);
+            if (back != null) return back.IsEmpty ? BeverageStation.HoldPutBackWords : BeverageStation.HoldPourAwayWords(back.Drink.drinkName);
+            return carry == null || !carry.HasSpace ? BeverageStation.HandsFullWords
                 : ShopInventory.Instance == null || ShopInventory.Instance.MachineCups <= 0 ? NoCupsWords(ShopInventory.Instance)
                 : DrinkOrders.EmptyCupsInHand(carry) > 0 ? "Take another cup" : "Take empty cup";
         }
@@ -140,28 +172,41 @@ public sealed class BeverageCupSupply : Interactable
         }
         // Round 1 (D16): the return takes a hold, never a tap (FinishHold does the returning).
         if (discard) return;
-        if (!DrinkOrders.CupWanted(carry)) return;   // Round 1 (D16): no second cup no order needs
+        // Round 3 (N1 a): a cup whatever the orders need (D16's "no second cup" undone). With no hand free the stack takes one back
+        // instead, on a hold (FinishHold): a tap does nothing then.
+        if (CupBackOnTheStack(carry) != null) return;
         if (!carry.HasSpace || cupPrefab == null || cupPrefab.GetComponent<DrinkJob>() == null || !stock.TakeCup()) return;
         var made = Instantiate(cupPrefab).GetComponent<DrinkJob>();
         made.EnsureDispenserVisual();
         if (!carry.TryPickUp(made)) { Destroy(made.gameObject); stock.ReturnCup(); }
     }
 
-    /// <summary>The hold at the return, held long enough (Round 1, D16): the cup goes back to the stock if empty; a drink is poured away.</summary>
+    /// <summary>
+    /// The hold, held long enough. At the return (Round 1, D16): E's hand's cup, or the only one, goes back to the stock if empty; a
+    /// drink is poured away. At the stack with no hand free (Round 3, N1 a): the spare goes back the same way (CupBackOnTheStack:
+    /// an empty cup first; with only drinks in hand, E's hand's drink is poured away, cup and beans lost, as at the return).
+    /// </summary>
     public override bool FinishHold(PlayerInteractor player)
     {
-        if (!discard || player == null || Time.timeScale <= 0 || DayClock.Instance != null && DayClock.Instance.DayOver) return false;
+        if (player == null || Time.timeScale <= 0 || DayClock.Instance != null && DayClock.Instance.DayOver) return false;
         var carry = player.GetComponent<PlayerCarry>();
         var stock = ShopInventory.Instance;
         if (carry == null || stock == null || StockCrate.InHand(carry) != null) return false;
-        DrinkJob cup = CupToReturn(carry);
-        if (cup == null) return false;
-        // The hand with that cup (E's own, or the only one holding a cup), then the cup goes.
+        return PutBack(carry, stock, discard ? CupToReturn(carry) : CupBackOnTheStack(carry), transform.position);
+    }
+
+    /// <summary>
+    /// <paramref name="cup"/> out of Ace's hands: back to the stock if empty, else poured away (the cup and the beans are gone), with
+    /// the cups' sound at <paramref name="at"/>. The hand that holds it is chosen first (E's own, or the one with it). False for none.
+    /// </summary>
+    public static bool PutBack(PlayerCarry carry, ShopInventory stock, DrinkJob cup, Vector3 at)
+    {
+        if (carry == null || cup == null || cup.Locked || !carry.Contains(cup)) return false;
         for (int side = 0; side < carry.Capacity; side++)
             if (carry.GetHandItem(side) == cup) { carry.SelectHand(side); break; }
-        if (cup.IsEmpty) stock.ReturnCup();
+        if (cup.IsEmpty && stock != null) stock.ReturnCup();
         carry.Consume();
-        Sfx.Play("cup.return", transform.position);
+        Sfx.Play("cup.return", at);
         return true;
     }
 }

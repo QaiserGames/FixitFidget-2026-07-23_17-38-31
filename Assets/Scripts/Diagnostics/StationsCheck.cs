@@ -18,12 +18,12 @@ using UnityEngine.InputSystem.LowLevel;
 //
 //   1. the drink: behind the counter, A talks to them (the prompt says their name; no station first); A, A takes the
 //      order; at the dispenser a cup (LB, the left hand), then (Round 1, 1 Nov 2026, his D1 "step between nozzles at the
-//      machine") the nozzle of THEIR drink is selected by itself and A puts the cup under it and pours in one press; the pour
+//      machine") the crosshair on their drink's paddle selects it (Round 3, 6 Nov 2026: his N1 a) and A puts the cup under it and pours in one press; the pour
 //      done, A takes the drink (no aiming at a pad or a paddle: NozzleSelection); from above the dispenser is a close-up
 //      first (A at it; walking out leaves it); then A serves them. The machine's own line (BeverageStation, 23 Oct 2026: the
 //      café prompt's look) is checked at four moments: "(A) Take a cup" with the two hands on the stack, "(A) Pour Latte" with
 //      "D-pad  Other drinks" under it, "Pouring ..." with its ring, and who the drink in hand is for; and with one drink
-//      ordered the stack offers no second cup (D16);
+//      ordered the stack still offers a second cup (Round 3, N1 a: D16's "no second cup" undone);
 //   2. the repair: the same at the counter; A picks the device up off the intake shelf, A sets it down on the bench;
 //      in first person RT works on it, from above A does; the lab's hand does the repair (the bench's own feel is
 //      session 4); X picks it up and steps back in one press (12 Oct: in the close-up A uses, as RT does; before, A took
@@ -57,6 +57,15 @@ using UnityEngine.InputSystem.LowLevel;
 // device there is no second verb "Work on it"; the hand label says Fixed, not the fault), and the device in hand with the
 // frustrated owner AND the bench both within arm's reach (E is "Set down", never the word: N015, "Reassure, Set down, like,
 // what I'm trying to do both, and I can't").
+//
+// THE BENCH HEARS THE COUNTER (7 Nov 2026, Round 5, Builder T; his D4 A of 1 Nov): observer B saw the Officer reach the counter
+// while he worked Deshawn's phone at the bench for 89 s, and walk out unseen. In the close-up on the repair's device the rail is
+// its chips, the owner's ticket among them in the stage's top band and drawn (found in the photo's pixels, the rail's canvas on
+// and off for a frame); then somebody new walks in and reaches the counter while Ace works on: the café's bell ("door.bell")
+// rings once, for them, and their chip (gold rim, their initial in their patience's ring, their name) comes onto the rail after
+// the tickets', drawn; the close-up stays open; sent home, the chip goes. Photos repair-5b-the-rail-at-the-bench and
+// repair-5c-someone-at-the-counter. (TicketRailUI: the chime only while Ace is away from the till; the counter chips only at the
+// bench, where the counter can't be seen.)
 //
 // Every press is written down with what it was for, and the station presses (ones that only step into or out of a
 // station or a close-up) are counted: none in first person, at most one per station from above (the plan's targets).
@@ -176,6 +185,9 @@ public sealed class StationsCheck : PlayLab
         CustomerBrain drinker = spawner.OpeningCustomer;
         Check(drinker != null && drinker.Record != null && drinker.Record.kind == JobKind.Drink,
             $"a drink customer comes in ({(drinker != null ? drinker.CustomerName : "nobody")}, {(drinker != null && drinker.Record != null ? drinker.Record.Subject : "")})");
+        if (drinker == null) yield break;
+        // 6 Nov 2026 (3.8, his M63 "I was able to just push a customer"): Ace walks into her at the queue's head before her order.
+        yield return QueueHeadWalk(drinker);
         if (drinker == null) yield break;
         yield return TakeOrder(drinker);
         if (!lastWait || drinker == null || !drinker.WasAccepted) yield break;
@@ -400,18 +412,20 @@ public sealed class StationsCheck : PlayLab
         yield return Until(() => carry.GetHandItem(0) is DrinkJob, 2f, "LB takes a cup in the left hand");
         DrinkJob cup = carry.GetHandItem(0) as DrinkJob;
 
-        // ROUND 1 (1 Nov 2026, his D1: "step between nozzles at the machine"): with the cup in hand E is the nozzle selection's,
-        // and it starts on the nozzle of the drink ordered (DrinkOrders: the Now line and the ticket name the same drink); the
-        // crosshair may rest anywhere on the machine (here on the paddle, where it would have wasted a pour, F0556). A puts the
-        // cup under that nozzle and pours in one press. The crosshair on the stack with one drink ordered offers no second cup (D16).
+        // ROUND 1 (1 Nov 2026, his D1): with the cup in hand E is the nozzle selection's anywhere on the machine but the stack, the
+        // return and a standing cup. ROUND 3 (6 Nov 2026, his N1 a: "I can't press another cup and get something else. I can only
+        // grab whatever she ordered"): with one drink ordered the stack still offers a second cup (it is the crosshair's own), the
+        // selection starts on the nozzle nearest the crosshair, not on theirs, and the crosshair coming onto their drink's paddle
+        // selects it, on a pad too. A then puts the cup under it and pours in one press.
         yield return AimAt(Point(stack));
         yield return Frames(3);
-        Check(interactor.SelectingNozzle && interactor.Nozzles != null && interactor.Nozzles.Selected == slot,
-            $"a cup in hand: the nozzle selection is on and starts on {drink.drinkName}'s nozzle (selected: {(interactor.Nozzles != null && interactor.Nozzles.Selected != null && interactor.Nozzles.Selected.drink != null ? interactor.Nozzles.Selected.drink.drinkName : "none")})");
-        Check(!stack.IsAvailable && interactor.Focused != stack,
-            $"one cup in hand, one drink ordered: the stack offers no second cup (E is {(interactor.Focused != null ? interactor.Focused.name : "nothing")}'s)");
+        Check(interactor.SelectingNozzle && interactor.Focused == stack && stack.IsAvailable
+              && (drinksLine == null || drinksLine.ActionText == ControlHints.Interact + "  Take another cup"),
+            $"one cup in hand, one drink ordered: the stack still offers a second cup (E is {(interactor.Focused != null ? interactor.Focused.name : "nothing")}'s" +
+            $"{(drinksLine != null ? ", \"" + RecapPhone.Plain(drinksLine.ActionText) + "\"" : "")}), the nozzle selection on");
         yield return AimAt(Point(paddle));
-        yield return Until(() => interactor.Focused == interactor.Nozzles, 2f, $"the crosshair on the {drink.drinkName} paddle: E is still the selection's (a pad never picks a nozzle by aim)");
+        yield return Until(() => interactor.Focused == interactor.Nozzles && interactor.Nozzles.Selected == slot, 2f,
+            $"the crosshair on the {drink.drinkName} paddle: E is the selection's, and aiming chose {drink.drinkName}");
         if (drinksLine != null)
             Check(drinksLine.ActionText == ControlHints.Interact + "  Pour " + drink.drinkName && drinksLine.HandsShowing
                   && drinksLine.ControlsText.Contains(BeverageStation.StepsWords),
@@ -502,6 +516,14 @@ public sealed class StationsCheck : PlayLab
         yield return Until(() => StationInteractable.BenchHolds(job) && !carry.Contains(job), 2f, "the words match ✕: \"Set down\" put it on the bench");
         if (!lastWait) yield break;
 
+        // 7 Nov 2026 (N4 a, B's Round 3): set down, the bench opens itself (no second press); ○ steps back at once, and the legs
+        // below run from the device lying on the mat, as before (a press still opens it).
+        yield return Until(() => inspector.IsHoldingItem && inspector.FocusedItem == job && ItemInspector.OpenedByItself, 1f,
+            "set down, the bench opens itself on it");
+        yield return Press(GamepadButton.East, "step back from the close-up that opened by itself (○)");
+        yield return Until(() => !inspector.IsHoldingItem && StationInteractable.BenchHolds(job), 1f, "○ steps back at once, the device left on the mat");
+        yield return AfterBlend();
+
         // (12 Oct, #8) Hands empty now: a word over the counter for the frustrated owner, then the mat is E's again.
         if (waiting != null && frustrated)
         {
@@ -537,6 +559,8 @@ public sealed class StationsCheck : PlayLab
         yield return Frames(3);
         Check(Flat(movement.transform.position - standing).magnitude < .02f, "Ace's legs stay still in the close-up");
         yield return Photo($"{customer}-5-working-on-it");
+        // 7 Nov 2026 (Round 5, Builder T; his D4 A): the bench hears the counter.
+        yield return TheBenchHearsTheCounter(job, waiting);
 
         yield return LabHand(job);
         Check(job.IsComplete, $"the repair is done (by the lab's hand: the bench's feel is session 4); grade {job.Grade}");
@@ -552,6 +576,123 @@ public sealed class StationsCheck : PlayLab
         // 1 Nov 2026: the fixed device back on the mat, its owner frustrated across the counter: the words match ✕ (E1 B4).
         yield return AfterBlend();
         yield return FixedOnTheMat(job, waiting);
+    }
+
+    // ---------- the bench hears the counter (7 Nov 2026, Round 5, Builder T; his D4 A) ----------
+
+    // Observer B, 1 Nov: the Officer reached the counter as he took Deshawn's phone to the bench; the repair took 89 s and she walked
+    // out unseen. The plan (D4 A): "The ticket rail (or its chips) stays visible in the close-up, with a door chime when someone
+    // reaches the counter." In the close-up on their device: (1) the rail's chips are there, in the top band, drawn (in the photo's
+    // pixels: the frame with the rail's canvas and the frame without it differ inside the chip); (2) somebody new walks in and reaches
+    // the counter while Ace works on: the café's bell rings once, their chip comes onto the rail after the tickets' with their
+    // patience in its ring, drawn; the close-up stays open (a customer's repair never closes by itself); sent home, their chip goes.
+    IEnumerator TheBenchHearsTheCounter(JobBase job, CustomerBrain owner)
+    {
+        TicketRailUI rail = FindAnyObjectByType<TicketRailUI>();
+        Check(rail != null, "the ticket rail is in the café");
+        if (rail == null) yield break;
+        if (owner == null && job != null) owner = job.Owner;
+        yield return Await(() => rail.Settled, 1f);
+        JobTicket mine = rail.Tickets.FirstOrDefault(t => t != null && owner != null && t.Target == owner);
+        Check(mine != null && rail.FormNow == JobTicket.Form.Chip && mine.Shape == JobTicket.Form.Chip,
+            $"in the close-up the rail is its chips: {(owner != null ? owner.CustomerName + "'s" : "the")} ticket as a chip ({rail.Count} ticket(s), the form {rail.FormNow})");
+        if (mine != null)
+        {
+            Rect chip = HudCorners.ScreenRectOf((RectTransform)mine.transform);
+            float scale = Screen.height / 1080f;
+            Check(chip.width > 0f && Screen.height - chip.yMax <= 80f * scale && chip.xMin < Screen.width * .5f,
+                $"...in the stage's top band, top left ({chip.xMin:0}-{chip.xMax:0} x {Screen.height - chip.yMax:0}-{Screen.height - chip.yMin:0} px down)");
+            Canvas railCanvas = mine.GetComponentInParent<Canvas>();
+            if (railCanvas != null) yield return DrawnInPixels((RectTransform)mine.transform, railCanvas.rootCanvas, "...and drawn, nothing over it", $"{customer}-5b-the-rail-at-the-bench");
+        }
+
+        // Somebody new reaches the counter while Ace works on (the lesson's repair visit is in progress, so the spawner's own call
+        // makes a plain walk-in: DayOneOpening.TryStartVisit is false).
+        int chimesBefore = rail.CounterChimes, bellsBefore = Sfx.Requested(TicketRailUI.ChimeCue);
+        var already = new HashSet<CustomerBrain>(FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude));
+        Spawn();
+        CustomerBrain newcomer = FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude).FirstOrDefault(c => c != null && !already.Contains(c));
+        Check(newcomer != null, $"somebody new walks in while Ace is at the bench ({(newcomer != null ? newcomer.CustomerName : "nobody")})");
+        if (newcomer == null) yield break;
+        yield return Until(() => newcomer == null || newcomer.CanHearIntake, 60f, $"{newcomer.CustomerName} reaches the counter while Ace works at the bench");
+        if (!lastWait || newcomer == null) yield break;
+        float reached = UiClock.Now;
+        Check(inspector.IsHoldingItem && inspector.FocusedItem == job, "the close-up stays open (a customer's repair never closes by itself)");
+        yield return Until(() => rail.CounterChimes > chimesBefore, 1f, "the café's bell rings as they reach the counter (Ace at the bench: the bench hears the counter)");
+        Check(rail.CounterChimes == chimesBefore + 1 && rail.LastChimeFor == newcomer && rail.LastChimeAt - reached < .5f
+              && Sfx.Requested(TicketRailUI.ChimeCue) > bellsBefore,
+            $"...once, for {newcomer.CustomerName}, within half a second ({rail.CounterChimes - chimesBefore} ring(s), \"{TicketRailUI.ChimeCue}\" asked for)");
+        string called = newcomer.CustomerName;
+        yield return Until(() => rail.CounterChipShowing(newcomer, out _), 1f, $"{called}'s chip comes onto the rail in the close-up");
+        if (lastWait)
+        {
+            float shown = rail.CounterChipPatience(newcomer);
+            Check(shown >= 0f && Mathf.Abs(shown - newcomer.PatienceFraction) < .05f,
+                $"...its ring is their patience ({shown:0.00}; theirs {newcomer.PatienceFraction:0.00})");
+            yield return Seconds(.5f);   // dropped in (the rail's drop is a third of a second)
+            rail.CounterChipShowing(newcomer, out Rect counterChip);
+            Rect ticketChip = mine != null ? HudCorners.ScreenRectOf((RectTransform)mine.transform) : Rect.zero;
+            float scale = Screen.height / 1080f;
+            Check(counterChip.width > 0f && Screen.height - counterChip.yMax <= 80f * scale && (ticketChip.width <= 0f || counterChip.xMin >= ticketChip.xMax - 1f),
+                $"...in the same top band, after the tickets' chips ({counterChip.xMin:0}-{counterChip.xMax:0} px across, {Screen.height - counterChip.yMax:0} px down; {owner?.CustomerName}'s ends at {ticketChip.xMax:0})");
+            RectTransform piece = ChipRect(rail, newcomer);
+            Canvas chipCanvas = piece != null ? piece.GetComponentInParent<Canvas>() : null;
+            yield return DrawnInPixels(piece, chipCanvas != null ? chipCanvas.rootCanvas : null, "...and drawn, nothing over it", $"{customer}-5c-someone-at-the-counter");
+        }
+        // (A destroyed customer reads as null, so the chip is counted, not looked up.)
+        int chipsBefore = rail.CounterChipsShowing;
+        newcomer.ForceRemove();
+        yield return Until(() => rail.CounterChipsShowing < chipsBefore || chipsBefore == 0, 1f, $"sent home, {called}'s chip goes from the rail");
+        Check(inspector.IsHoldingItem && inspector.FocusedItem == job, "...and the close-up is still on their device");
+    }
+
+    // The counter chip's RectTransform for a lab photo (TicketRailUI keeps them under its rail by the person's name).
+    static RectTransform ChipRect(TicketRailUI rail, CustomerBrain who)
+    {
+        foreach (RectTransform r in rail.GetComponentsInChildren<RectTransform>(false))
+            if (r.name == "Counter chip: " + who.CustomerName) return r;
+        foreach (RectTransform r in FindObjectsByType<RectTransform>(FindObjectsInactive.Exclude))
+            if (r.name == "Counter chip: " + who.CustomerName) return r;
+        return null;
+    }
+
+    // A piece of the HUD found in the photo's pixels: the frame with its canvas and the frame without it (off for one frame) differ
+    // inside its rect. Then the usual photo, the canvas back on.
+    IEnumerator DrawnInPixels(RectTransform piece, Canvas canvas, string what, string photo)
+    {
+        if (piece == null || canvas == null) { Check(false, what + ": nothing to measure"); yield break; }
+        yield return new WaitForEndOfFrame();
+        Rect r = HudCorners.ScreenRectOf(piece);
+        Texture2D withIt = ScreenCapture.CaptureScreenshotAsTexture();
+        canvas.enabled = false;
+        yield return null;
+        yield return new WaitForEndOfFrame();
+        Texture2D withoutIt = ScreenCapture.CaptureScreenshotAsTexture();
+        canvas.enabled = true;
+        float diff = 0f;
+        int n = 0;
+        try
+        {
+            float sx = withIt.width / (float)Mathf.Max(1, Screen.width), sy = withIt.height / (float)Mathf.Max(1, Screen.height);
+            for (int i = 0; i < 16; i++)
+                for (int j = 0; j < 5; j++)
+                {
+                    int x = Mathf.Clamp(Mathf.RoundToInt((r.xMin + r.width * (i + .5f) / 16f) * sx), 0, withIt.width - 1);
+                    int y = Mathf.Clamp(Mathf.RoundToInt((r.yMin + r.height * (j + .5f) / 5f) * sy), 0, withIt.height - 1);
+                    Color a = withIt.GetPixel(x, y), b = withoutIt.GetPixel(x, y);
+                    diff += (Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b)) / 3f;
+                    n++;
+                }
+        }
+        finally
+        {
+            Destroy(withIt);
+            Destroy(withoutIt);
+        }
+        diff = n > 0 ? diff / n : 0f;
+        Check(r.width > 0f && diff >= .06f,
+            $"{what} (in the photo's pixels: {diff:0.000} of a full change inside its {r.width:0} x {r.height:0} px, with its canvas and without; photo {photo})");
+        yield return Photo(photo);   // the usual photo (its words measured by the review screen), the canvas back on
     }
 
     // ---------- the words match ✕ (1 Nov 2026) ----------
@@ -1108,6 +1249,135 @@ public sealed class StationsCheck : PlayLab
     }
 
     static string P(Vector3 v) => $"({v.x:0.00}, {v.z:0.00})";
+
+    // ---------- 6 Nov 2026 (3.8): walking into the queue's head ----------
+
+    // His playtest (M63, Day 2 in first person): "I was able to just push a customer. They were waiting in line and I just pushed her."
+    // A customer standing still is a post Ace walks round now (PersonalSpace). Here the first customer, waiting at the counter to be
+    // heard, is walked into at full speed from the café's side: head on (he stops a body's width from her) and at about 45° (he
+    // glides round her). Each time she keeps her place (moved under 5 cm), his middle never comes nearer hers than 0.6 m, and at
+    // 45° he is past her within 2 s. The lane is chosen clear of the counter and the room's things (along the counter's front, the
+    // glide round her café side; else from behind her), so what's measured is her and him. Both views; photographed.
+    // 7 Nov 2026 (fix round 4): on his Mac she was moved 265-351 cm head on and Ace slid round her 0 frames: Ace's navigation obstacle
+    // (0.4 m) moved her out of its reach (0.75-0.79 m, wider than her room) before the slide could see him. Now each walk also checks
+    // the navigation never had the chance (his obstacle out of it on every frame he was within its reach of her), and afterwards that
+    // she stands on the spot she was parked on (the last check only counted PersonalSpace's own give-way, which was 0 throughout).
+    const float QueueStart = 2.6f;   // metres from her where each walk starts
+
+    IEnumerator QueueHeadWalk(CustomerBrain who)
+    {
+        string name = who.CustomerName;
+        yield return Until(() => who == null || who.CanHearIntake, 90f, $"{name} waits at the counter, the queue's head");
+        if (!lastWait || who == null) yield break;
+        yield return Seconds(.6f);   // settled on her spot
+        PersonalSpace space = who.GetComponent<PersonalSpace>();
+        NpcLocomotion legs = who.GetComponent<NpcLocomotion>();
+        Check(space != null && legs != null && legs.Parked, $"{name} stands parked on her spot (she has PersonalSpace and NpcLocomotion)");
+        if (space == null) yield break;
+        float room = space.RoomForAce;
+        UnityEngine.AI.NavMeshObstacle obstacle = movement.GetComponent<UnityEngine.AI.NavMeshObstacle>();
+        float his = PersonalSpace.ObstacleRadius(obstacle), reach = his + space.NavigationRadius;
+        Note($"the navigation's reach: Ace's obstacle {his:0.00} m and {name}'s agent {space.NavigationRadius:0.00} m, {reach:0.00} m from his middle " +
+             $"to hers (her room and his {room:0.00} m): inside it the navigation moves her out of his obstacle, unless it is out of the navigation");
+        Vector3 her = Flat(who.transform.position);
+        Vector3 spot = legs != null && legs.Parked ? Flat(legs.ParkedAt) : her;   // where she was parked (ParkedAt keeps an older spot otherwise)
+        Vector3 ahead = Flat(who.transform.forward).normalized, right = Flat(who.transform.right).normalized;
+        if (ahead.sqrMagnitude < .5f) { ahead = Vector3.forward; right = Vector3.right; }
+        // The lanes, best first: along the counter's front from either side (the glide then goes round her back, the café's side),
+        // then from behind her (the glide to whichever side is clear).
+        var lanes = new List<(Vector3 dir, Vector3 side, string what)>
+        {
+            (-right, -ahead, "along the counter from her right"), (right, -ahead, "along the counter from her left"),
+            (ahead, right, "from behind her, gliding to her right"), (ahead, -right, "from behind her, gliding to her left"),
+        };
+        float b = room * Mathf.Sin(45f * Mathf.Deg2Rad);   // his path that far to the side meets her room at 45°
+        (Vector3 dir, Vector3 side, string what) lane = lanes[0];
+        int best = int.MaxValue;
+        foreach (var l in lanes)
+        {
+            int blocked = LaneBlocked(her - l.dir * QueueStart, her - l.dir * (room + .15f), who)
+                          + LaneBlocked(her - l.dir * QueueStart + l.side * b, her + l.side * (room + .05f) + l.dir * .6f, who);
+            if (blocked < best) { best = blocked; lane = l; }
+            if (blocked == 0) break;
+        }
+        Check(best == 0, $"a clear lane to walk into {name}: {lane.what}" + (best == 0 ? "" : $" ({best} sample(s) blocked: the least blocked lane)"));
+        float gaveWay = space.GaveWayToPlayer;
+        int squeezes = PersonalSpace.Squeezes;
+        yield return WalkInto(who, space, -lane.dir * QueueStart, lane.dir, false, room, reach, "head on", "queue-1-head-on");
+        yield return WalkInto(who, space, -lane.dir * QueueStart + lane.side * b, lane.dir, true, room, reach, "at 45°", "queue-2-at-45-degrees");
+        float off = who != null ? Vector3.Distance(Flat(who.transform.position), spot) : 0f;
+        Check(who != null && who.CanHearIntake && off < .05f && Mathf.Abs(space.GaveWayToPlayer - gaveWay) < .05f && PersonalSpace.Squeezes == squeezes,
+            $"afterwards {name} is still waiting to be heard, on her spot ({off * 100f:0.0} cm off it; under 5): she gave way " +
+            $"{space.GaveWayToPlayer - gaveWay:0.000} m to Ace, {PersonalSpace.Squeezes - squeezes} squeeze(s)");
+    }
+
+    // One walk at full speed along `dir` for a little over 2 s, from `offset` off where she stands: her displacement, his nearest approach,
+    // when he's past her, and (7 Nov 2026) whether the navigation could have moved her (his obstacle in it while he was within its reach).
+    IEnumerator WalkInto(CustomerBrain who, PersonalSpace space, Vector3 offset, Vector3 dir, bool mustPass, float room, float reach, string how, string photo)
+    {
+        PutAce(Flat(who.transform.position) + offset, Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg);
+        yield return Frames(4);
+        if (who == null) yield break;
+        Vector3 from = Flat(who.transform.position);
+        int slid = PersonalSpace.AceSlidFrames, longSteps = PersonalSpace.LongStepsStopped, within = 0, withinIn = 0;
+        float nearest = float.MaxValue, moved = 0f, passedAt = -1f, began = Time.realtimeSinceStartup;
+        bool photographed = false;
+        while (who != null && Time.realtimeSinceStartup - began < 2.2f)
+        {
+            Vector3 local = Quaternion.Euler(0f, -view.MovementYaw, 0f) * dir;
+            movement.ScriptedInput = new Vector2(local.x, local.z);
+            yield return null;
+            if (who == null) break;
+            Vector3 her = Flat(who.transform.position), ace = Flat(movement.transform.position);
+            float apart = Vector3.Distance(ace, her);
+            nearest = Mathf.Min(nearest, apart);
+            moved = Mathf.Max(moved, Vector3.Distance(her, from));
+            // Within the navigation's reach of her: its next step moves her out of his obstacle if that is in the navigation.
+            if (apart < reach + .05f)
+            {
+                within++;
+                if (PersonalSpace.AceInNavigation) withinIn++;
+            }
+            if (passedAt < 0f && Vector3.Dot(ace - her, dir) > 0f) passedAt = Time.realtimeSinceStartup - began;
+            if (!photographed && Time.realtimeSinceStartup - began > (mustPass ? .45f : 1.2f))
+            {
+                photographed = true;
+                yield return Photo($"{customer}-{photo}");
+            }
+            if (mustPass && passedAt >= 0f && Vector3.Dot(ace - her, dir) > 1.2f) break;   // well past her: not on into the rest of the room
+        }
+        movement.ScriptedInput = Vector2.zero;
+        yield return Frames(3);
+        movement.ScriptedInput = null;
+        string name = who != null ? who.CustomerName : "she";
+        Check(nearest <= room + .15f && PersonalSpace.AceSlidFrames > slid,
+            $"{how}: Ace walked into {name} (his middle came to {nearest:0.00} m of hers; her room and his {room:0.00} m; slid round her {PersonalSpace.AceSlidFrames - slid} frame(s))");
+        Check(moved < .05f, $"{how}: {name} kept her place: moved {moved * 100f:0.0} cm (under 5)");
+        Check(nearest >= .6f, $"{how}: his middle never came nearer hers than 0.6 m ({nearest:0.00} m)");
+        if (mustPass)
+            Check(passedAt >= 0f && passedAt <= 2f, $"{how}: he glided round her and was past her {(passedAt >= 0f ? passedAt.ToString("0.00") + " s" : "NOT within 2.2 s")} in (within 2 s)");
+        Check(withinIn == 0, $"{how}: the navigation never pushed {name}: Ace's obstacle was out of it on {within - withinIn} of the {within} frame(s) " +
+                             $"he was within its reach of her ({reach:0.00} m)");
+        int stopped = PersonalSpace.LongStepsStopped - longSteps;
+        if (stopped > 0) Note($"  {how}: {stopped} long frame(s) (a photo's) would have carried him past her middle; he stopped at her room");
+    }
+
+    // How many of the points along a lane (every 0.3 m, and its end) Ace's capsule wouldn't fit at (the customer and Ace aside).
+    int LaneBlocked(Vector3 from, Vector3 to, CustomerBrain who)
+    {
+        float floor = movement.transform.position.y - 1f;
+        float length = Flat(to - from).magnitude;
+        int steps = Mathf.Max(1, Mathf.CeilToInt(length / .3f)), blocked = 0;
+        for (int i = 0; i <= steps; i++)
+        {
+            Vector3 p = Vector3.Lerp(from, to, i / (float)steps);
+            p.y = floor;
+            Vector3 low = p + Vector3.up * (PlayerMovement.CapsuleRadius + .1f), high = p + Vector3.up * (PlayerMovement.StandingHeight - PlayerMovement.CapsuleRadius);
+            foreach (Collider c in Physics.OverlapCapsule(low, high, PlayerMovement.BodyRadius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                if (!c.transform.IsChildOf(movement.transform) && (who == null || !c.transform.IsChildOf(who.transform))) { blocked++; break; }
+        }
+        return blocked;
+    }
 
     // ---------- moving and looking ----------
 

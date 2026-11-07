@@ -94,7 +94,40 @@ using Object = UnityEngine.Object;
 //       or turns 01:33's Lit one into it; Bind binds it; the strip's check asks for the shader, the colour, the object and
 //       no override, read back after the import.
 //       Photographs the close-up and the overhead, as Buttons 1. One Undo group; a second run changes nothing.
-//       Last line: "[Drink buttons] Buttons 2: DONE, <n> change(s). All <m> checks passed. <folder>" or "... FAILED: <why>".
+//       Last line: "[Drink buttons] Buttons 2: PASS: <n> change(s). All <m> checks passed. <folder>" or "... FAILED: <why>".
+//
+// 7 NOV 2026 (Round 3, his N2 b): THE NAME PLATES. His 6 Nov playtest: "the writing and logos of the beverage machine just
+// look lazy, it seems very ai slop ... can we improve on the way the labels look and are", and "us just putting down coffee,
+// tea, cocoa, espresso, americano, latte, and then having the logos. It just looks... it doesn't feel good." The label mock
+// (/root/pt27/mock-labels, four looks rendered on this machine) read the trouble as one flat strip of six evenly spaced words
+// in the HUD's font, with nothing tying a word to its cap. His pick, look B: six enamel plates, one under each cap, rimmed in
+// the cap's colour, a hairline rule, the names in Oswald SemiBold on today's unlit cream; in Title case, not the mock's
+// capitals (his 19 Oct standard reads every word at a glance, and capitals lose the word shape a slow reader uses). So:
+//   * The models (Tools/Blender/drink_buttons.py, re-exported): DB2_NameRail.fbx is the rail in the machine's own enamel
+//     (BF_Enamel), no strip, with six children DB2_NamePlate_<Name>: 132 x 38 mm, 2 mm proud, centred under each cap, 26 mm
+//     of enamel between two; a base in the cap's own BF_<Drink> whose bevelled edge shows as a 3 mm rim, the 126 x 32 mm
+//     cream field in DB2_NameStrip (the strip's unlit cream, fix round 3), a 1 mm rule in the cap's colour. The manifest
+//     gains the plates (each as built) and the words' font, style, spacing and baseline; BF_Enamel joins the machine's
+//     materials it maps.
+//   * The words: Oswald SemiBold (the asset OswaldFontSteps makes from Assets/Fonts/Oswald; made here if it isn't there
+//     yet; strict: no stand-in font), not bold, Title case, TextMesh Pro's character spacing 6 (+0.06 em), 22 mm to the em
+//     (the font's face scale is 1, so TMP's size is the em: about 25 px at the close-up, 24 in first person, the floor 22),
+//     each set on its baseline (TMP's Baseline alignment at the manifest's baseline: Oswald's line box reaches 1.193 em up,
+//     so a centred line would sit where the box says, not where the letters are), 0.4 mm in front of its plate's field.
+//   * The checks: the strip's check goes (there is no strip). The rail wears BF_Enamel alone, as imported, no override. Six
+//     plates under the rail, each: centred under its cap (3 mm), 132 mm across, its box where the model put it (against the
+//     manifest's, 1.5 mm: the import's axes and the turn), under the caps and on the rail, 26 mm of enamel to the next,
+//     rimmed in its cap's own material (the same object as the cap's), its field the step's unlit cream as read back from
+//     the disk, no override in the scene. Each word: in the manifest's font (Oswald SemiBold, as made), Title case and not
+//     bold, the manifest's spacing, its baseline where the manifest puts it (0.5 mm: TMP's Baseline alignment as this
+//     step assumes it, measured), its letters (the glyphs' own boxes, not TMP's line box) inside its plate's field and
+//     under the rule with 1 mm to spare, centred under its cap (3 mm), the manifest's em.
+//   * The last line: "[Drink buttons] Buttons 2: PASS: ..." (the lab queue counted "DONE" as a failure: it reads the first
+//     line of the first message its pattern matches, and the report, logged first and ending with the DONE line, begins
+//     "[Drink buttons] Buttons 2", which carries no pass words). The report is logged without its last line now, then the
+//     last line on its own; report.txt has both.
+// On his scene (Buttons 2 already run): reimport (the new rail FBX and manifest, the font), then Buttons 2 again, then save the
+// scene. The rail in the scene is the model's instance, so it takes the plates from the reimport; the step re-lays the words.
 //
 // If the installer (Fixit Fidget > Content > Install six-drink dispenser) is ever run again it rebuilds the machine with
 // the old tiles and words: run Buttons 2 again after it (Buttons 1 is no longer needed first).
@@ -277,7 +310,20 @@ public static class DrinkButtonsSteps
     [Serializable] public sealed class Button2 { public string paddle = "", kind = "", icon = "", drink = "", drinkName = "", word = "", colour = ""; public int index; public float x; public Piece2 cap, picture; }
     [Serializable] public sealed class Rail2 { public string name = "", fbx = "", material = ""; public float halfLength, bottomY, topY, backZ, frontBottomZ, frontTopZ; public Piece2 piece; }
     [Serializable] public sealed class Face2 { public float y, z, tiltX, length, lift; public string strip = ""; }
-    [Serializable] public sealed class Words2 { public float em, section; public string colour = "", font = ""; public bool bold; }
+    // 7 Nov 2026: font is the names' TMP asset (an asset path; a Resources path before), fontFile its .ttf; upperCase false is
+    // Title case; spacing is TMP's character spacing (em / 100); baseline the words' baseline up the face from its middle;
+    // capEm and descEm the font's capitals and deepest descender (the step's fit checks).
+    [Serializable] public sealed class Words2 { public float em, section, spacing, baseline, capEm, descEm; public string colour = "", font = "", fontFile = ""; public bool bold, upperCase; }
+    // The name plates (7 Nov 2026), the rail's children: each as built, in the root's frame (x its middle; bottom and top its y;
+    // front and back its z), and their shared measures (across and up the face, the rim, how proud of the rail's face the
+    // plate and its field stand, the field, the rule and its middle up the face, the field's material).
+    [Serializable] public sealed class Plate2 { public string name = "", paddle = ""; public int tris, islands; public float x, across, up, deep, front, back, bottom, top; public string[] materials = new string[0]; }
+    [Serializable] public sealed class Plates2
+    {
+        public string prefix = "", fieldMaterial = "";
+        public float across, up, rim, proud, fieldProud, field, fieldUp, rule, ruleU, ruleAcross;
+        public Plate2[] pieces = new Plate2[0];
+    }
     // emission (sRGB hex, "" for none) and emissionLinear: the light a material gives of its own, the colour's linear value
     // times emissionLinear (2 Nov 2026, fix round 3; none asks for it since its third pass). unlit: made as URP Unlit, its
     // colour exactly hex whatever the light (fix round 3, third pass: the names' strip, DB2_NameStrip).
@@ -290,6 +336,7 @@ public static class DrinkButtonsSteps
         public Rail2 rail;
         public Face2 face;
         public Words2 words;
+        public Plates2 plates;
         public Material2[] materials = new Material2[0];
         public Material2[] machineMaterials = new Material2[0];
     }
@@ -301,6 +348,9 @@ public static class DrinkButtonsSteps
         Manifest2 m = JsonUtility.FromJson<Manifest2>(File.ReadAllText(Manifest2Path));
         if (m == null || m.version != 2 || m.buttons == null || m.buttons.Length != 6 || m.rail == null || m.face == null || m.words == null)
             throw new InvalidOperationException(Manifest2Path + " isn't the version 2 manifest with six buttons, the rail, the face and the words.");
+        // 7 Nov 2026: the names are on six plates; a manifest from before them would lay the words on a rail with nothing under them.
+        if (m.plates == null || m.plates.pieces == null || m.plates.pieces.Length != 6 || string.IsNullOrEmpty(m.plates.prefix))
+            throw new InvalidOperationException(Manifest2Path + " has no name plates (7 Nov 2026): copy the re-exported Assets/Art/Models/DrinkButtons over first.");
         return m;
     }
 
@@ -352,12 +402,7 @@ public static class DrinkButtonsSteps
             report.AppendLine().AppendLine("The names under the caps");
             Transform holder = Holder(root, report, ref changes);
             GameObject rail = FitRail(holder, railPath, m.rail.name, report, ref changes);
-            TMP_FontAsset font = Resources.Load<TMP_FontAsset>(m.words.font);
-            if (font == null)
-            {
-                font = TMP_Settings.defaultFontAsset;
-                report.AppendLine($"  (no font asset at Resources/{m.words.font}: the words use TextMesh Pro's default, {(font != null ? font.name : "none")})");
-            }
+            TMP_FontAsset font = NamesFont(m, report, ref changes);
             var words = new List<(Button2 b, TextMeshPro text)>();
             foreach (Button2 b in m.buttons) words.Add((b, FitWord(holder, b, m, font, report, ref changes)));
 
@@ -415,9 +460,12 @@ public static class DrinkButtonsSteps
             Check(pictures.Count == 6 && pictures.Select(p => p.vertexCount + "/" + p.name).Distinct().Count() == 6, $"the six pictures are six different shapes ({pictures.Select(p => p.name).Distinct().Count()} distinct of {pictures.Count})");
             Check(capMaterials.Distinct().Count() == 6 && capMaterials.All(n => n.StartsWith("BF_")), "the six caps wear six different machine colours (" + string.Join(", ", capMaterials) + ")");
 
-            // The rail: cheek to cheek, under the caps, in front of every spout, over every nozzle, nothing to aim at.
-            Renderer railR = rail.GetComponentInChildren<MeshRenderer>();
+            // The rail: cheek to cheek, under the caps, in front of every spout, over every nozzle, nothing to aim at. Its own mesh
+            // (7 Nov 2026: the plates are its children, so the renderer named as the rail, not the first one found).
+            Renderer railR = rail.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name == m.rail.name);
             Check(railR != null, "the names' rail is under the holder, with its mesh");
+            var railModel = AssetDatabase.LoadAssetAtPath<GameObject>(railPath);
+            MeshRenderer[] modelRenderers = railModel != null ? railModel.GetComponentsInChildren<MeshRenderer>(true) : new MeshRenderer[0];
             if (railR != null)
             {
                 Bounds rb = InRoot(root, railR);
@@ -444,48 +492,132 @@ public static class DrinkButtonsSteps
                     (meets.Count > 0 ? $"; it meets {string.Join(", ", meets)}" : ""));
                 float collars = spouts.Where(r => r.name.EndsWith("nozzle collar")).Select(r => InRoot(root, r).max.y).DefaultIfEmpty(.32f).Max();
                 Check(rb.min.y > collars + .02f, $"the rail is over the nozzles, the cups' way clear: its bottom {rb.min.y * 1000:0} mm up, the collars' tops {collars * 1000:0}");
-                Check(rail.GetComponentsInChildren<Collider>(true).Length == 0, "the rail has no collider (the aim's targets stay the hit boxes)");
-                // 2 Nov 2026 (fix round 3): the names' strip is its own material (on his Mac the morning light alone photographed
-                // the plain paper #7E828B: the ink 4.3-4.5:1); since the third pass an unlit cream, its colour whatever the
-                // light (the lit one's glow didn't survive an import: _EMISSION came back off at 01:48). Read from the rail's
-                // model as imported: the scene's rail is its instance and overrides none of its materials, so it wears what
-                // the model wears (an instance already in the scene catches up with a reimport on its own). Strict: the step's
-                // own material, the object itself (not a stand-in of the same name), its shader and colour the manifest's, as
-                // read back from the disk after its import.
-                Material2 stripSpec = m.materials.FirstOrDefault(x => x.name == m.face.strip);
-                Material stripWant = materials.TryGetValue(m.face.strip, out Material stripAsset) ? stripAsset : null;
-                var railModel = AssetDatabase.LoadAssetAtPath<GameObject>(railPath);
-                Renderer modelR = railModel != null ? railModel.GetComponentInChildren<MeshRenderer>(true) : null;
-                Material stripMat = modelR != null ? modelR.sharedMaterials.FirstOrDefault(x => x != null && x.name == m.face.strip) : null;
-                PropertyModification[] mods = PrefabUtility.GetPropertyModifications(rail);
-                bool overridden = mods != null && mods.Any(p => p.propertyPath.StartsWith("m_Materials", StringComparison.Ordinal));
-                bool own = stripMat != null && stripMat == stripWant;
-                Shader stripShader = stripSpec != null ? Shader.Find(stripSpec.unlit ? Unlit : Lit) : null;
-                bool asMade = stripSpec != null && stripShader != null && Painted(stripMat, stripSpec, Hex(stripSpec.hex), stripShader);
-                Check(stripSpec != null && own && !overridden && asMade,
-                    $"the names' strip wears {m.face.strip}" +
-                    (stripMat == null ? " (NOT on the rail's model: reimport it)" : !own ? " (a stand-in of that name, NOT the step's material)" :
-                     overridden ? " (the scene's rail overrides its materials)" :
-                     asMade ? $": {Describe(stripMat)}, as read back" + (stripSpec.unlit ? " (unlit: the same in any light)" : "")
-                            : $" (NOT as the manifest says, {(stripSpec != null && stripSpec.unlit ? "unlit" : "lit")} #{stripSpec?.hex}: it reads {Describe(stripMat)})"));
+                Check(rail.GetComponentsInChildren<Collider>(true).Length == 0, "the rail and its plates have no collider (the aim's targets stay the hit boxes)");
+                // 7 Nov 2026 (Round 3, his N2 b): the rail is the machine's own enamel and carries no strip; the names' cream is
+                // each plate's field (below). Read from the rail's model as imported, strict as fix round 3's strip check was:
+                // the step's own material object, not a stand-in of the same name.
+                MeshRenderer modelRail = modelRenderers.FirstOrDefault(r => r.name == m.rail.name);
+                Material enamel = materials.TryGetValue(m.rail.material, out Material enamelAsset) ? enamelAsset : null;
+                Material[] railWears = modelRail != null ? modelRail.sharedMaterials : new Material[0];
+                Check(enamel != null && railWears.Length == 1 && railWears[0] == enamel,
+                    $"the rail wears the machine's own {m.rail.material} and nothing else, no strip (it wears " +
+                    (modelRail != null ? string.Join(", ", railWears.Select(x => x != null ? x.name : "none")) : "nothing: the rail's model didn't load") + ")");
             }
-            // The words: each its drink's, centred under its own cap, inside its section, the manifest's em.
+            // The scene's rail is the model's instance: it and its plates wear what the model wears (an instance already in the
+            // scene catches up with a reimport on its own), so long as nothing in the scene overrides a material.
+            PropertyModification[] mods = PrefabUtility.GetPropertyModifications(rail);
+            bool overridden = mods != null && mods.Any(p => p.propertyPath.StartsWith("m_Materials", StringComparison.Ordinal));
+            Check(!overridden, "the scene's rail and its plates override none of the model's materials");
+
+            // The name plates (7 Nov 2026): six on the rail, each centred under its own cap, where the model put it, 26 mm of
+            // enamel to the next, rimmed in its cap's own colour (the cap's material object itself) round the step's unlit cream.
+            Material2 fieldSpec = m.materials.FirstOrDefault(x => x.name == m.plates.fieldMaterial);
+            Material fieldWant = materials.TryGetValue(m.plates.fieldMaterial, out Material fieldAsset) ? fieldAsset : null;
+            Shader fieldShader = fieldSpec != null ? Shader.Find(fieldSpec.unlit ? Unlit : Lit) : null;
+            bool fieldAsMade = fieldSpec != null && fieldShader != null && Painted(fieldWant, fieldSpec, Hex(fieldSpec.hex), fieldShader);
+            Check(fieldAsMade, $"the plates' field is {m.plates.fieldMaterial}, as the manifest says ({(fieldSpec != null && fieldSpec.unlit ? "unlit" : "lit")} " +
+                               $"#{fieldSpec?.hex}): {Describe(fieldWant)}, as read back" + (fieldSpec != null && fieldSpec.unlit ? " (unlit: its cream the same in any light)" : ""));
+            // The lab's contrast floor (DrinkButtonsCheck.NameContrast), worked out from the colours: the field is unlit, so the
+            // café's light and the morning's give it the same cream (the lab photographs it, post-processing and all).
+            float inkContrast = fieldSpec != null ? Contrast(Hex(m.words.colour), Hex(fieldSpec.hex)) : 0f;
+            Check(fieldSpec != null && fieldSpec.unlit && inkContrast >= DrinkButtonsCheck.NameContrast,
+                $"the ink #{m.words.colour} on the plates' unlit cream #{fieldSpec?.hex} reads {inkContrast:0.0}:1 in any light ({DrinkButtonsCheck.NameContrast:0.0}:1 at least)");
+            var plateBoxes = new Dictionary<string, Bounds>();
+            foreach (var (b, _, cap) in caps)
+            {
+                string plateName = m.plates.prefix + b.paddle;
+                Plate2 built = m.plates.pieces.FirstOrDefault(p => p.paddle == b.paddle);
+                Transform plateT = Named(rail.transform, plateName);
+                MeshRenderer plateR = plateT != null ? plateT.GetComponent<MeshRenderer>() : null;
+                bool showing = plateR != null && plateR.enabled && plateR.gameObject.activeInHierarchy;
+                Check(showing && built != null, $"{b.paddle}: its name plate {plateName} is on the rail, showing" + (built == null ? " (NOT in the manifest)" : plateR == null ? " (NOT on the rail: reimport its model)" : ""));
+                if (plateR == null || built == null) continue;
+                Bounds pb = InRoot(root, plateR);
+                plateBoxes[b.paddle] = pb;
+                if (capBoxes.TryGetValue(b.paddle, out Bounds capBox))
+                    Check(Mathf.Abs(pb.center.x - capBox.center.x) < .003f && pb.max.y < capBox.min.y,
+                        $"{b.paddle}: its plate is centred under its own cap ({(pb.center.x - capBox.center.x) * 1000:+0.0;-0.0} mm), its top {pb.max.y * 1000:0} mm up, the cap's bottom {capBox.min.y * 1000:0}");
+                Check(Mathf.Abs(pb.size.x - m.plates.across) < .0015f, $"{b.paddle}: its plate is {pb.size.x * 1000:0} mm across ({m.plates.across * 1000:0} x {m.plates.up * 1000:0} built)");
+                // Where the model put it, in the dispenser's frame: the import's axes and the rail's turn, both proved at once.
+                Check(Mathf.Abs(pb.center.x - built.x) < .0015f && Mathf.Abs(pb.min.y - built.bottom) < .0015f && Mathf.Abs(pb.max.y - built.top) < .0015f
+                      && Mathf.Abs(pb.min.z - built.front) < .0015f && Mathf.Abs(pb.max.z - built.back) < .0015f,
+                    $"{b.paddle}: its plate is where the model put it: its middle {pb.center.x * 1000:+0;-0} mm across, {pb.min.y * 1000:0}-{pb.max.y * 1000:0} mm up, " +
+                    $"{-pb.max.z * 1000:0}-{-pb.min.z * 1000:0} mm in front of the middle (built {built.x * 1000:+0;-0}, {built.bottom * 1000:0}-{built.top * 1000:0}, {-built.back * 1000:0}-{-built.front * 1000:0})");
+                Check(pb.min.y >= m.rail.bottomY - .0005f && pb.max.y <= m.rail.topY + .0005f,
+                    $"{b.paddle}: its plate is on the rail's face ({pb.min.y * 1000:0}-{pb.max.y * 1000:0} mm up; the rail {m.rail.bottomY * 1000:0}-{m.rail.topY * 1000:0})");
+                // Rimmed in its cap's colour: the cap's own material (the machine's BF_<Drink>, the tray's chip), round the step's
+                // cream field. Read from the model as imported (the instance wears what the model wears: the override check above).
+                MeshRenderer capR = Renderer(cap, Cap2Name(b.paddle));
+                Material capMat = capR != null ? capR.sharedMaterial : null;
+                MeshRenderer modelPlate = modelRenderers.FirstOrDefault(r => r.name == plateName);
+                Material[] plateWears = modelPlate != null ? modelPlate.sharedMaterials : new Material[0];
+                Check(capMat != null && fieldWant != null && plateWears.Length == 2 && plateWears.Contains(capMat) && plateWears.Contains(fieldWant),
+                    $"{b.paddle}: its plate is rimmed in its cap's own colour ({(capMat != null ? capMat.name : "no cap material")}) round the cream field ({m.plates.fieldMaterial}): it wears " +
+                    (modelPlate != null ? string.Join(", ", plateWears.Select(x => x != null ? x.name : "none")) : "nothing (NOT on the rail's model: reimport it)"));
+            }
+            Check(plateBoxes.Count == 6, $"six name plates, one under each cap ({plateBoxes.Count})");
+            for (int i = 0; i + 1 < m.buttons.Length; i++)
+            {
+                if (!plateBoxes.TryGetValue(m.buttons[i].paddle, out Bounds leftPlate) || !plateBoxes.TryGetValue(m.buttons[i + 1].paddle, out Bounds rightPlate)) continue;
+                float fascia = rightPlate.min.x - leftPlate.max.x, wanted = (m.buttons[i + 1].x - m.buttons[i].x) - m.plates.across;
+                Check(Mathf.Abs(fascia - wanted) < .002f, $"{m.buttons[i].paddle} and {m.buttons[i + 1].paddle}: {fascia * 1000:0} mm of the rail's enamel between their plates ({wanted * 1000:0} built)");
+            }
+
+            // The words (7 Nov 2026: on the plates): each its drink's, in the manifest's font, style and spacing, on its baseline,
+            // its letters inside its plate's field and under the rule, centred under its own cap, the manifest's em. Measured on
+            // the letters as TextMesh Pro laid them (Letters: the glyphs' own boxes), carried into the dispenser's frame and onto
+            // the face (up the face from its middle, as the manifest gives the baseline, the field and the rule).
+            float faceTilt = m.face.tiltX * Mathf.Deg2Rad;
+            var faceUp = new Vector3(0f, Mathf.Cos(faceTilt), Mathf.Sin(faceTilt));
+            var faceMid = new Vector3(0f, m.face.y, m.face.z);
+            FontStyles wantStyle = WordStyle(m);
+            // The lab's size floor (DrinkButtonsCheck.NamePx) from the game's close-up: each word's em through the close-up
+            // camera's own pose at 1080p, measured as the labs measure it (TextMesh Pro's size, the review screen's px1080).
+            CinemachineCamera closeUp = CloseUpCamera(stations[0]);
+            Check(closeUp != null, "the close-up's camera is found (the dispenser's stationCamera): the names' size is worked out from its pose");
             foreach (var (b, text) in words)
             {
                 Check(text != null && text.text == b.word && text.gameObject.activeInHierarchy, $"{b.drinkName}: its name under the cap reads \"{(text != null ? text.text : "nothing")}\" ({b.word} wanted)");
-                if (text == null || !capBoxes.TryGetValue(b.paddle, out Bounds cap)) continue;
+                if (text == null) continue;
+                Check(text.font != null && text.font == font, $"{b.word}: in {(font != null ? font.name : "the manifest's font")} (it is in {(text.font != null ? text.font.name : "no font")})");
+                Check(text.fontStyle == wantStyle && (m.words.upperCase || text.text != text.text.ToUpperInvariant()),
+                    $"{b.word}: in {(m.words.upperCase ? "capitals" : "Title case")}, {(m.words.bold ? "bold" : "not bold")} (style {text.fontStyle}, {wantStyle} wanted): his 19 Oct standard, the word's shape kept");
+                Check(Mathf.Abs(text.characterSpacing - m.words.spacing) < .01f,
+                    $"{b.word}: its letters spaced {text.characterSpacing:0.#} ({m.words.spacing:0.#} built: +{m.words.spacing / 100f:0.00} em after each)");
+                if (!capBoxes.TryGetValue(b.paddle, out Bounds cap)) continue;
                 text.ForceMeshUpdate();
-                Bounds wb = InRoot(root, text.transform, text.textBounds);
-                Check(Mathf.Abs(wb.center.x - cap.center.x) < .003f, $"{b.word}: centred under its own cap ({(wb.center.x - cap.center.x) * 1000:+0.0;-0.0} mm)");
-                Check(wb.max.y < cap.min.y && wb.min.y > m.rail.bottomY, $"{b.word}: under the cap and on the rail ({wb.min.y * 1000:0}-{wb.max.y * 1000:0} mm up; the cap's bottom {cap.min.y * 1000:0}, the rail's {m.rail.bottomY * 1000:0})");
-                Check(wb.size.x <= m.words.section + .0005f, $"{b.word}: inside its section ({wb.size.x * 1000:0} of {m.words.section * 1000:0} mm)");
+                bool inked = Letters(text, out Bounds ink, out float baseline);
+                Check(inked, $"{b.word}: TextMesh Pro laid its letters out ({text.textInfo.characterCount} characters)");
+                if (!inked) continue;
+                Bounds letters = InRoot(root, text.transform, ink);
+                float Up(float localX, float localY) => Vector3.Dot(root.InverseTransformPoint(text.transform.TransformPoint(new Vector3(localX, localY, 0f))) - faceMid, faceUp);
+                float baseU = Up(0f, baseline), lowU = Up(ink.center.x, ink.min.y), highU = Up(ink.center.x, ink.max.y);
+                Check(Mathf.Abs(baseU - m.words.baseline) < .0005f,
+                    $"{b.word}: on its baseline, {baseU * 1000:+0.0;-0.0} mm up the face from its middle ({m.words.baseline * 1000:+0.0;-0.0} built: TextMesh Pro's Baseline alignment as FitWord lays it)");
+                float centreX = plateBoxes.TryGetValue(b.paddle, out Bounds plateBox) ? plateBox.center.x : b.x;
+                float half = m.plates.field / 2f, fieldBottom = -m.plates.fieldUp / 2f, ruleBottom = m.plates.ruleU - m.plates.rule / 2f;
+                float spareLeft = letters.min.x - (centreX - half), spareRight = centreX + half - letters.max.x;
+                float spareBelow = lowU - fieldBottom, spareAbove = ruleBottom - highU;
+                Check(spareLeft >= .001f && spareRight >= .001f && spareBelow >= .001f && spareAbove >= .001f,
+                    $"{b.word}: its letters inside its plate's {m.plates.field * 1000:0} x {m.plates.fieldUp * 1000:0} mm field, under the rule: {spareLeft * 1000:0.0} and " +
+                    $"{spareRight * 1000:0.0} mm to the field's ends, {spareBelow * 1000:0.0} mm over its bottom, {spareAbove * 1000:0.0} mm under the rule (1 mm at least)");
+                Check(Mathf.Abs(letters.center.x - cap.center.x) < .003f, $"{b.word}: centred under its own cap (its letters {(letters.center.x - cap.center.x) * 1000:+0.0;-0.0} mm)");
+                Check(letters.max.y < cap.min.y && letters.min.y > m.rail.bottomY,
+                    $"{b.word}: under the cap and on the rail ({letters.min.y * 1000:0}-{letters.max.y * 1000:0} mm up; the cap's bottom {cap.min.y * 1000:0}, the rail's {m.rail.bottomY * 1000:0})");
                 // The letters' em as drawn: TextMesh Pro's size (a world text's point is a tenth of a unit) times the font's face
-                // scale (FitWord). The labs' px to the em are TMP's size, without it: about 28 px at the close-up.
+                // scale (FitWord). The labs' px to the em are TMP's size: the same since 7 Nov (Oswald's face scale is 1).
                 float size = text.fontSize * .1f * text.transform.lossyScale.y / Mathf.Max(1e-6f, root.lossyScale.y);
                 float face = FaceScaleOf(text.font, (text.fontStyle & FontStyles.Bold) != 0);
                 float em = size * face;
                 Check(Mathf.Abs(em - m.words.em) < .0005f,
                     $"{b.word}: its letters {em * 1000:0.0} mm to the em as drawn ({m.words.em * 1000:0} built; TextMesh Pro size {size * 1000:0.0} mm at the font's {face:0.00} face scale)");
+                if (closeUp != null)
+                {
+                    float px = PxAt1080(text.transform.TransformPoint(Vector3.zero), text.transform.TransformPoint(new Vector3(0f, text.fontSize * .1f, 0f)),
+                        closeUp.transform.position, closeUp.transform.rotation, closeUp.Lens.FieldOfView);
+                    Check(px >= DrinkButtonsCheck.NamePx,
+                        $"{b.word}: {px:0.0} px to the em at 1080p from the close-up's own pose ({DrinkButtonsCheck.NamePx:0} at least; the lab photographs it there and in first person)");
+                }
             }
             if (failures > 0) throw new InvalidOperationException($"{failures} check(s) failed, so this run's change to the scene is undone and the scene isn't saved.");
 
@@ -496,14 +628,17 @@ public static class DrinkButtonsSteps
             report.AppendLine().AppendLine("Photos");
             Photos(stations[0], folder, report);
 
-            // "All N checks passed" is the lab queue's own pass words (LabQueue.PassPattern is case-sensitive: "DONE" alone
-            // would be read as a failure). "Save the scene" whenever it is unsaved, an earlier run's work included (2 Nov 2026,
-            // fix round 3: a run that changes nothing on a scene an earlier run left unsaved still says so).
+            // The last line carries PASS, the lab queue's own word (LabQueue.PassPattern, case-sensitive), and "All N checks
+            // passed". 7 Nov 2026: the queue reads the FIRST line of the first message its pattern matches, and the report used to
+            // be logged whole first, its last line this one: the queue read "[Drink buttons] Buttons 2" and counted a failure. So
+            // the report goes to the console without its last line, then the last line alone (report.txt has both). "Save the
+            // scene" whenever it is unsaved, an earlier run's work included (2 Nov 2026, fix round 3: a run that changes
+            // nothing on a scene an earlier run left unsaved still says so).
             string save = changes > 0 || scene.isDirty ? " Save the scene." : " (Already done.)";
-            string line = $"{Tag}{Title2}: DONE, {changes} change(s). All {passes} checks passed.{save} {folder}";
+            string line = $"{Tag}{Title2}: PASS: {changes} change(s). All {passes} checks passed.{save} {folder}";
+            Debug.Log(report.ToString().TrimEnd());
             report.AppendLine().AppendLine(line);
             File.WriteAllText(Path.Combine(folder, "report.txt"), report.ToString());
-            Debug.Log(report.ToString());
             Debug.Log(line);
         }
         catch (Exception e)
@@ -512,10 +647,10 @@ public static class DrinkButtonsSteps
             // and model imports are assets and stay as this run left them (2 Nov 2026, fix round 3: said, not just done).
             if (began) { Undo.RevertAllDownToGroup(group); report.AppendLine("  (this run's change to the scene is undone, an earlier run's stays; the scene isn't saved; materials and model imports, being assets, stay)"); }
             string line = $"{Tag}{Title2}: FAILED: {e.Message} {folder}";
-            report.AppendLine().AppendLine(line);
             if (!(e is InvalidOperationException)) report.AppendLine(e.ToString());
+            Debug.LogError(report.ToString().TrimEnd());
+            report.AppendLine().AppendLine(line);
             File.WriteAllText(Path.Combine(folder, "report.txt"), report.ToString());
-            Debug.LogError(report.ToString());
             Debug.LogError(line);
         }
     }
@@ -871,7 +1006,11 @@ public static class DrinkButtonsSteps
         return rail;
     }
 
-    // One word on the rail's strip: TextMesh Pro in the world, so every lab photo measures it like any word on the screen.
+    // One word on its name plate (the rail's strip until 7 Nov 2026): TextMesh Pro in the world, so every lab photo measures it
+    // like any word on the screen. Since 7 Nov: the manifest's font (Oswald SemiBold), style (Title case, not bold) and
+    // spacing, set on its baseline: TMP's Baseline alignment puts the line's baseline at the box's middle, and the box's
+    // middle goes where the manifest puts the baseline, up the plate's face (Center would centre Oswald's line box, 1.193 em
+    // over the baseline and 0.289 under it, so the letters would sit where the box says, not where the plate wants them).
     static TextMeshPro FitWord(Transform holder, Button2 b, Manifest2 m, TMP_FontAsset font, StringBuilder report, ref int changes)
     {
         string name = WordName(b.drinkName);
@@ -887,23 +1026,26 @@ public static class DrinkButtonsSteps
             changes++;
             report.AppendLine($"  {name}: made");
         }
-        FontStyles style = m.words.bold ? FontStyles.Bold : FontStyles.Normal;
-        // The manifest's em is the letters' em as drawn (Baloo 2's own, as the review renders draw it). TextMesh Pro draws a
-        // font asset's letters at its face scale (1.12 for the UI font), so the size is that much smaller. 2 Nov 2026 (fix
+        FontStyles style = WordStyle(m);
+        // The manifest's em is the letters' em as drawn. TextMesh Pro draws a font asset's letters at its face scale (1 for the
+        // names' Oswald since 7 Nov; 1.12 for the UI font, Baloo 2, before), so the size is that much smaller. 2 Nov 2026 (fix
         // round 2; his Mac, 1 Nov 20:16: "Americano: inside its section (152 of 150 mm)"): without it a 28 mm size drew 31.4 mm
-        // letters, and "Americano" (4.85 em) ran 152 mm, past its 150 mm section; now 136.
+        // letters, and "Americano" (4.85 em) ran 152 mm, past its 150 mm section.
         float scale = m.words.em / (WordPoints * .1f * FaceScaleOf(font, m.words.bold));
         Color ink = Hex(m.words.colour);
         float tilt = m.face.tiltX;
-        // On the strip's face: its middle, lifted toward the eye along the face's normal (up and toward the player, -z).
+        // On the plate's face: the face's middle, out along its normal (up and toward the player, -z) to just in front of the
+        // plate's field, then up the face (up and back, +z: the text's own up once tipped) to the baseline.
         var normal = new Vector3(0f, Mathf.Sin(tilt * Mathf.Deg2Rad), -Mathf.Cos(tilt * Mathf.Deg2Rad));
-        Vector3 at = new Vector3(b.x, m.face.y, m.face.z) + normal * m.face.lift;
+        var up = new Vector3(0f, Mathf.Cos(tilt * Mathf.Deg2Rad), Mathf.Sin(tilt * Mathf.Deg2Rad));
+        Vector3 at = new Vector3(b.x, m.face.y, m.face.z) + normal * m.face.lift + up * m.words.baseline;
         Quaternion turn = Quaternion.Euler(tilt, 0f, 0f);
         var box = new Vector2(m.words.section / scale, m.face.length / scale);
         RectTransform rt = text.rectTransform;
         MeshRenderer renderer = text.GetComponent<MeshRenderer>();
         bool same = text.text == b.word && text.font == font && Mathf.Approximately(text.fontSize, WordPoints) && !text.enableAutoSizing
-                    && text.fontStyle == style && Near(text.color, ink) && text.alignment == TextAlignmentOptions.Center
+                    && text.fontStyle == style && Mathf.Approximately(text.characterSpacing, m.words.spacing) && Near(text.color, ink)
+                    && text.alignment == TextAlignmentOptions.Baseline
                     && text.textWrappingMode == TextWrappingModes.NoWrap && text.overflowMode == TextOverflowModes.Overflow && !text.richText
                     && (rt.sizeDelta - box).sqrMagnitude < 1e-8f && (rt.localPosition - at).sqrMagnitude < 1e-12f
                     && Quaternion.Angle(rt.localRotation, turn) < .01f && (rt.localScale - Vector3.one * scale).sqrMagnitude < 1e-12f
@@ -917,8 +1059,9 @@ public static class DrinkButtonsSteps
             text.enableAutoSizing = false;
             text.fontSize = WordPoints;
             text.fontStyle = style;
+            text.characterSpacing = m.words.spacing;
             text.color = ink;
-            text.alignment = TextAlignmentOptions.Center;
+            text.alignment = TextAlignmentOptions.Baseline;
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.overflowMode = TextOverflowModes.Overflow;
             text.richText = false;
@@ -934,10 +1077,102 @@ public static class DrinkButtonsSteps
             }
             EditorUtility.SetDirty(text);
             changes++;
-            report.AppendLine($"  {name}: \"{b.word}\" under the {b.paddle} cap, its letters {m.words.em * 1000:0} mm to the em (TextMesh Pro size {scale * WordPoints * 100f:0.0} mm), at {V(at)} in the dispenser's frame, tipped {tilt:0.0} degrees");
+            report.AppendLine($"  {name}: \"{b.word}\" on the {b.paddle} plate in {(font != null ? font.name : "no font")}, its letters {m.words.em * 1000:0} mm to the em " +
+                              $"(TextMesh Pro size {scale * WordPoints * 100f:0.0} mm), spaced {m.words.spacing:0.#}, its baseline at {V(at)} in the dispenser's frame " +
+                              $"({m.words.baseline * 1000:+0.0;-0.0} mm up the face), tipped {tilt:0.0} degrees");
         }
         text.ForceMeshUpdate();
         return text;
+    }
+
+    // The words' style from the manifest: bold or not, capitals or as written (since 7 Nov 2026 neither: Title case, as his
+    // 19 Oct standard reads every word at a glance).
+    static FontStyles WordStyle(Manifest2 m) =>
+        (m.words.bold ? FontStyles.Bold : FontStyles.Normal) | (m.words.upperCase ? FontStyles.UpperCase : FontStyles.Normal);
+
+    // The names' font (7 Nov 2026): the manifest's asset by its path (Oswald SemiBold, which OswaldFontSteps makes; made here
+    // when it isn't there yet), or a Resources path as the manifest had before. Strict: until 7 Nov a missing font fell back to
+    // TextMesh Pro's default, and six words in LiberationSans would have passed every check here.
+    static TMP_FontAsset NamesFont(Manifest2 m, StringBuilder report, ref int changes)
+    {
+        string path = m.words.font ?? "";
+        TMP_FontAsset font;
+        if (path.StartsWith("Assets/", StringComparison.Ordinal))
+        {
+            font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
+            if (font == null && path == OswaldFontSteps.AssetPath)
+            {
+                var log = new StringBuilder();
+                font = OswaldFontSteps.LoadOrMake(log, out bool made);
+                if (made) changes++;
+                report.Append(log);
+            }
+        }
+        else font = Resources.Load<TMP_FontAsset>(path);
+        if (font == null)
+            throw new InvalidOperationException($"The names' font isn't there ({path}): run Fixit Fidget › Drinks › Font - Oswald for the names under the caps first.");
+        if (path == OswaldFontSteps.AssetPath)
+        {
+            List<string> problems = OswaldFontSteps.Problems(font, out int _);
+            if (problems.Count > 0) throw new InvalidOperationException($"The names' font {path} isn't right: {string.Join("; ", problems)}.");
+        }
+        report.AppendLine($"  the names' font: {font.name} ({path}), face scale {font.faceInfo.scale:0.##}");
+        return font;
+    }
+
+    // The dispenser's close-up camera (its StationInteractable's stationCamera, as Photos finds it), or null.
+    static CinemachineCamera CloseUpCamera(BeverageStation station)
+    {
+        StationInteractable interactable = station.GetComponent<StationInteractable>();
+        if (interactable == null) return null;
+        return new SerializedObject(interactable).FindProperty("stationCamera")?.objectReferenceValue as CinemachineCamera;
+    }
+
+    // A world segment's length in pixels on a 1080-pixel-tall screen, seen from a camera pose with that vertical field of view
+    // (a pinhole, as Unity's perspective camera): what the review screen's px1080 reads in a photo from that pose.
+    static float PxAt1080(Vector3 a, Vector3 b, Vector3 eye, Quaternion look, float fovDegrees)
+    {
+        float focal = 540f / Mathf.Tan(fovDegrees * .5f * Mathf.Deg2Rad);
+        Quaternion into = Quaternion.Inverse(look);
+        Vector3 pa = into * (a - eye), pb = into * (b - eye);
+        if (pa.z <= 1e-4f || pb.z <= 1e-4f) return 0f;
+        var sa = new Vector2(pa.x / pa.z, pa.y / pa.z) * focal;
+        var sb = new Vector2(pb.x / pb.z, pb.y / pb.z) * focal;
+        return (sa - sb).magnitude;
+    }
+
+    // WCAG 2 contrast of two sRGB colours (the review screen's own formula).
+    static float Contrast(Color a, Color b)
+    {
+        float Linear(float c) => c <= .03928f ? c / 12.92f : Mathf.Pow((c + .055f) / 1.055f, 2.4f);
+        float Luminance(Color c) => .2126f * Linear(c.r) + .7152f * Linear(c.g) + .0722f * Linear(c.b);
+        float la = Luminance(a), lb = Luminance(b);
+        return (Mathf.Max(la, lb) + .05f) / (Mathf.Min(la, lb) + .05f);
+    }
+
+    // A text's letters as drawn: the union of its visible glyphs' own boxes (their outlines' bounds, from each glyph's metrics,
+    // without the atlas padding TextMesh Pro's quads carry), in the text's local space, and the first visible letter's baseline
+    // there. TMP's textBounds is the line's box (Oswald's reaches 1.193 em over the baseline and 0.289 under it), not the
+    // letters: a word inside its plate's field is a question about the letters.
+    static bool Letters(TMP_Text text, out Bounds ink, out float baseline)
+    {
+        ink = default;
+        baseline = 0f;
+        bool any = false;
+        TMP_TextInfo info = text.textInfo;
+        if (info == null || info.characterInfo == null) return false;
+        for (int i = 0; i < info.characterCount && i < info.characterInfo.Length; i++)
+        {
+            TMP_CharacterInfo c = info.characterInfo[i];
+            if (!c.isVisible || c.textElement == null || c.textElement.glyph == null) continue;
+            UnityEngine.TextCore.GlyphMetrics g = c.textElement.glyph.metrics;
+            float x0 = c.origin + g.horizontalBearingX * c.scale, x1 = x0 + g.width * c.scale;
+            float y1 = c.baseLine + g.horizontalBearingY * c.scale, y0 = y1 - g.height * c.scale;
+            var box = new Bounds(new Vector3((x0 + x1) * .5f, (y0 + y1) * .5f, 0f), new Vector3(x1 - x0, y1 - y0, 0f));
+            if (any) ink.Encapsulate(box);
+            else { ink = box; baseline = c.baseLine; any = true; }
+        }
+        return any;
     }
 
     // A renderer's mesh box (or a collider's, or a text's), in the dispenser root's own frame: its eight corners carried from

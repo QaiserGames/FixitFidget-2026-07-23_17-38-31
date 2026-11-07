@@ -10,6 +10,7 @@ using UnityEngine.SceneManagement;
 // check drives it: hands off the mouse and keyboard until it reports.
 //   Lab - The find gives way (Day 1)      Lab - Clear the tables (Day 3)
 //   Lab - Chat with a seated guest (Day 2) Lab - Restock by hand (Day 2)
+//   Lab - The waiting jobs, marked (Day 3)  (7 Nov 2026, Round 5: each waiting job marked in the café, his D4 A)
 // ---------------------------------------------------------------------------
 static class WaitingJobsSteps
 {
@@ -28,10 +29,15 @@ static class WaitingJobsSteps
     [MenuItem(Menu + "Lab - Restock by hand (Day 2)")]
     static void Restock() => Start(WaitingJobsCheck.Mode.Refill, 2);
 
+    // 7 Nov 2026 (Round 5, Builder T): Day 3 has all three (its find, its gossip, and a cup the lab leaves on a table).
+    [MenuItem(Menu + "Lab - The waiting jobs, marked (Day 3)")]
+    static void Marks() => Start(WaitingJobsCheck.Mode.Marks, 3);
+
     [MenuItem(Menu + "Lab - The find gives way (Day 1)", true)]
     [MenuItem(Menu + "Lab - Clear the tables (Day 3)", true)]
     [MenuItem(Menu + "Lab - Chat with a seated guest (Day 2)", true)]
     [MenuItem(Menu + "Lab - Restock by hand (Day 2)", true)]
+    [MenuItem(Menu + "Lab - The waiting jobs, marked (Day 3)", true)]
     static bool CanStart() => !EditorApplication.isPlayingOrWillChangePlaymode;
 
     static void Start(WaitingJobsCheck.Mode mode, int day)

@@ -74,6 +74,15 @@ public sealed class ConversationReply
 //   * 1 Nov 2026 (his answer a2: straight after a talk a zoom "lags or freezes for a moment"): when it ends, the view hands
 //     back over CafeViewMode.HandBackBlend (straight out of the talk, easing into his view, 0.5 s), no longer the brain's
 //     ease-in-out 0.75 s, whose slow start hid the first fifth of a second of whatever he did next.
+//
+// ACE OUT OF THE FRAME'S LEFT THIRD, ONE PANEL (7 Nov 2026, Round 5; his D8 A). His 1 Nov note (N011, F0126): "Genuinely not
+// liking how the dialogue looks"; our reading: Ace's own head filled the left third of the shot (the 26 Oct offset, 0.6 m to
+// his right and 0.62 m back, kept his head at x 5-27% of the frame: a model of this shot reproduces F0126). The view stays
+// beside and behind his shoulder but goes further out to his side and less far back (Shoulder Offset 1.0 m right, 0.1 m up,
+// 0.3 m back): from there his head is out of the frame for anyone 1.3 m or more across the counter, and a sliver at its very
+// edge (6% of its width) for someone nearer than that; a wall that brings the view in only moves him further out. Their face
+// keeps its place, a little above the middle, and everything said is in one panel along the bottom (ConversationUI), the
+// replies under the line: the controller says how many it will offer as each line begins, so their rows are kept free.
 // ---------------------------------------------------------------------------
 public class ConversationController : MonoBehaviour
 {
@@ -101,8 +110,16 @@ public class ConversationController : MonoBehaviour
     // 26 Oct 2026 (Art fixes) a36: "Ace's head fills the talk camera" (the art audit, 23 Oct: "Ace's blocky hair and flat ear fill the
     // left fifth of the screen"). About 20 cm further from his eyes (0.68 m to 0.87 m), mostly back and a little out, so his head
     // keeps the left edge but at about three quarters of the size. Fixit Fidget > Art fixes > 3 sets the same on the scene's copy.
-    public static readonly Vector3 ShoulderOffsetDefault = new Vector3(.6f, .06f, -.62f);
+    // 7 Nov 2026 (Round 5, D8 A: "Ace's head drops out of the frame's left third"; the header): 1.0 m out to his right, 0.1 m up,
+    // 0.3 m back. The scene's copy still holds the 26 Oct offset (Art fixes 3 wrote it), so that value is read as this one
+    // (ShoulderOffsetNow): no step to run. Any other value set by hand in the Inspector stands as it is.
+    public static readonly Vector3 ShoulderOffsetDefault = new Vector3(1f, .1f, -.3f);
+    /// <summary>The 26 Oct offset (Art fixes 3's a36), read as ShoulderOffsetDefault when the scene still holds it.</summary>
+    public static readonly Vector3 ShoulderOffsetOct26 = new Vector3(.6f, .06f, -.62f);
     [SerializeField] private Vector3 shoulderOffset = ShoulderOffsetDefault;
+
+    /// <summary>The offset in use: the scene's own, unless it is still the 26 Oct one (then the 7 Nov default; see above).</summary>
+    public Vector3 ShoulderOffsetNow => (shoulderOffset - ShoulderOffsetOct26).sqrMagnitude < 1e-6f ? ShoulderOffsetDefault : shoulderOffset;
     [Tooltip("The least room behind Ace the shot over his shoulder needs, metres from his eyes. With less (a wall, a shelf), " +
              "the conversation is seen from his eyes instead.")]
     [SerializeField, Range(.1f, .8f)] private float shoulderRoom = .35f;
@@ -232,8 +249,19 @@ public class ConversationController : MonoBehaviour
         // what they have to say about it comes first (the Night 1 slice).
         morningFace = MorningFace.For(brain, ui);
         if (morningFace != null) morningFace.Begin();
-        else ui.SetLine(brain.HearIntake());
+        else { ui.SetLine(brain.HearIntake()); ExpectReplies(); }
         RefreshPortrait();
+    }
+
+    // 7 Nov 2026 (one panel): the replies this line will be answered with, counted as it begins (the same list BuildReplies
+    // makes when it has been heard), so the panel keeps their rows free and nothing being read moves when they come up.
+    private void ExpectReplies()
+    {
+        if (ui == null) return;
+        BuildReplies();
+        int count = replies.Count;
+        replies.Clear();
+        ui.ExpectReplies(count);
     }
 
     public void End()
@@ -324,6 +352,7 @@ public class ConversationController : MonoBehaviour
             morningFace = null;
             if (afterOrder) { End(); return; }
             ui.SetLine(partner.HearIntake());
+            ExpectReplies();
             RefreshPortrait();
             inputReadyAt = Time.time + inputDelay;
             pressedFrame = Time.frameCount;   // the press that ended the scene can't also skip what they came for
@@ -440,7 +469,8 @@ public class ConversationController : MonoBehaviour
         if (forward.sqrMagnitude < 1e-4f) forward = transform.forward;
         forward.Normalize();
         Vector3 right = Vector3.Cross(Vector3.up, forward);
-        Vector3 offset = right * shoulderOffset.x + Vector3.up * shoulderOffset.y + forward * shoulderOffset.z;
+        Vector3 shoulder = ShoulderOffsetNow;   // 7 Nov 2026: out to his side, his head out of the frame's left third
+        Vector3 offset = right * shoulder.x + Vector3.up * shoulder.y + forward * shoulder.z;
         wanted = offset.magnitude;
         if (wanted < 1e-3f) return 0f;
         toward = offset / wanted;
@@ -518,6 +548,7 @@ public class ConversationController : MonoBehaviour
             case ReplyKind.Topic:
                 ClearReplies();
                 ui.SetLine(partner.AskTopic(reply.Topic));
+                ExpectReplies();
                 RefreshPortrait();
                 highlighted = 0;
                 // The press that asked can't also skip the answer; the next one can (it only brings the replies back).

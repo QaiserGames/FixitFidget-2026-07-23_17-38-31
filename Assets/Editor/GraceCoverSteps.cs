@@ -35,6 +35,17 @@ using UnityEngine;
 // The report measures the cover with rays, in Edit Mode, from her eyes. Safe to run again (it refreshes what it finds).
 // Save the scene afterwards. Every piece keeps a collider of its own, so the night's list of what is solid (Night walk 2)
 // doesn't change.
+//
+// 7 NOV 2026 (Round 3, item 3.3, Builder H; his playtest of 6 Nov, M45): "inside of Grace's house, there's like this random
+// cabinet or dresser right behind her chair... It's weird", and crouched as he came in on Night 2: "there's just a cabinet or a
+// dresser like right. Right on the sofa, man." The bar was a cream cupboard with its doors and drawers toward him. It is now
+// made to read as her breakfast bar (Tools/Blender/grace_breakfast_bar.py, the same GH_KitchenIsland name, place, footprint and
+// 1.12 m worktop): a 0.30 m overhang on corbels over two stools on the side toward the street (the side he walks in on, and
+// the side the overhead camera looks from), her mugs and a bowl of fruit on top, the doors and drawers turned to her kitchen.
+// Grace's cover 1 imports it; this step puts its mesh, materials and collider in place of the old one's (the stools are solid
+// as they look, the knee space under the overhang open). The step now ends PASS only if a crouched Ace behind the bar (his
+// head 0.80 m and chest 0.55 m) is out of her sight from the kettle, the kitchen and the way across to her chair: the cover
+// the bar is there for, measured on the new mesh.
 // ---------------------------------------------------------------------------
 internal static class GraceCoverSteps
 {
@@ -88,6 +99,10 @@ internal static class GraceCoverSteps
             // Everything is found and checked before anything changes.
             var (barAsset, barMesh, barToRoot) = Model(Bar);
             var (boxesAsset, boxesMesh, boxesToRoot) = Model(Boxes);
+            // 7 Nov 2026 (3.3): the breakfast bar brings materials the 9 Oct island didn't have (her teal velvet, the Delft blue,
+            // the fruit's colours...); until Grace's cover 1 maps them to the project's, the FBX's own stand-ins would go on her bar.
+            MappedOrRefuse(barMesh, Bar);
+            MappedOrRefuse(boxesMesh, Boxes);
             GraceHouseMap.Footprint barWants = GraceHouseMap.Furniture[GraceHouseMap.BreakfastBar];
             GraceHouseMap.Footprint boxesWant = GraceHouseMap.Furniture[GraceHouseMap.Boxes];
             Rect barGoes = Footprint(barMesh.sharedMesh.bounds, barToRoot, BarX, BarY, BarTurn);
@@ -119,8 +134,9 @@ internal static class GraceCoverSteps
             Transform bar = Place(frontRoom, Bar, barAsset, barMesh, barToRoot, BarX, BarY, 0f, BarTurn);
             Transform boxes = Place(bedroom, Boxes, boxesAsset, boxesMesh, boxesToRoot, BoxesX, BoxesY, Up, BoxesTurn);
             record.added = new[] { bar.gameObject, boxes.gameObject };
-            report.AppendLine($"Her breakfast bar ({Bar}): behind her armchair, its doors toward the street, at plan X {barGoes.xMin:0.00}-{barGoes.xMax:0.00}, " +
-                              $"Y {barGoes.yMin:0.00}-{barGoes.yMax:0.00}, {MeshTop(barMesh.sharedMesh, barToRoot):0.00} m tall.");
+            report.AppendLine($"Her breakfast bar ({Bar}): behind her armchair, its overhang and stools toward the street, its doors toward her kitchen, " +
+                              $"at plan X {barGoes.xMin:0.00}-{barGoes.xMax:0.00}, Y {barGoes.yMin:0.00}-{barGoes.yMax:0.00}, " +
+                              $"{MeshTop(barMesh.sharedMesh, barToRoot):0.00} m to the top of her mugs (the worktop at 1.12 m).");
             report.AppendLine($"The boxes ({Boxes}): at the foot of her bed, against it, at plan X {boxesGo.xMin:0.000}-{boxesGo.xMax:0.000}, " +
                               $"Y {boxesGo.yMin:0.00}-{boxesGo.yMax:0.00}, {MeshTop(boxesMesh.sharedMesh, boxesToRoot):0.00} m tall.");
 
@@ -216,14 +232,22 @@ internal static class GraceCoverSteps
             Physics.SyncTransforms();
             report.AppendLine();
             report.AppendLine("The cover, measured from her eyes (a crouched Ace: his 1.0 m capsule's head 0.80 m and chest 0.55 m; standing: 1.80 and 1.10 m):");
-            report.AppendLine(Sight(runner, "from the kettle", KettleEye, BehindTheBar, 0f));
-            report.AppendLine(Sight(runner, "from the kitchen", KitchenEye, BehindTheBar, 0f));
-            report.AppendLine(Sight(runner, "from the way across to her chair", CrossingEye, BehindTheBar, 0f));
-            report.AppendLine(Sight(runner, "woken, from her pillow", PillowEye, BehindTheBoxes, Up));
+            report.AppendLine(Sight(runner, "from the kettle", KettleEye, BehindTheBar, 0f, out bool fromKettle));
+            report.AppendLine(Sight(runner, "from the kitchen", KitchenEye, BehindTheBar, 0f, out bool fromKitchen));
+            report.AppendLine(Sight(runner, "from the way across to her chair", CrossingEye, BehindTheBar, 0f, out bool fromCrossing));
+            report.AppendLine(Sight(runner, "woken, from her pillow", PillowEye, BehindTheBoxes, Up, out _));
             bool pillowInside = Inside(runner.World(PillowEye.x, PillowEye.y, PillowEye.z));
             report.AppendLine($"Her eye in bed: {(pillowInside ? "STILL inside a collider" : "in the open over her pillow")} " +
                               $"({(pillowWasInside ? "it was inside the bed's bounds box" : "it was already in the open")}).");
-            Debug.Log(Tag + $"Grace's cover {(again ? "refreshed" : "put in")}. Save the scene (Ctrl+S); then Break-ins 8's lab and Break-ins 7's checks.\n" + report);
+            // 7 Nov 2026 (3.3): the bar's new shape must still hide a crouched Ace from her kitchen side; the queue reads this line.
+            bool covered = fromKettle && fromKitchen && fromCrossing;
+            if (covered)
+                Debug.Log(Tag + $"PASS: Grace's cover {(again ? "refreshed" : "put in")}; a crouched Ace behind her breakfast bar is out of her sight from the " +
+                          "kettle, the kitchen and the way to her chair. Save the scene (Ctrl+S); then Break-ins 8's lab and Break-ins 7's checks.\n" + report);
+            else
+                Debug.LogError(Tag + $"FAILED: Grace's cover {(again ? "refreshed" : "put in")}, but a crouched Ace behind her breakfast bar is SEEN from " +
+                               string.Join(", ", new[] { fromKettle ? null : "the kettle", fromKitchen ? null : "the kitchen", fromCrossing ? null : "the way to her chair" }
+                                   .Where(s => s != null)) + " (the lines below). Ctrl+Z takes the step back.\n" + report);
         }
         catch (Exception e)
         {
@@ -289,6 +313,18 @@ internal static class GraceCoverSteps
         MeshFilter source = asset.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(f => f.sharedMesh != null)
             ?? throw new InvalidOperationException($"{path} has no mesh.");
         return (asset, source, asset.transform.worldToLocalMatrix * source.transform.localToWorldMatrix);
+    }
+
+    // Every material on a model is a project material (a .mat asset), as Grace's cover 1 maps them by name; else nothing changes.
+    static void MappedOrRefuse(MeshFilter source, string model)
+    {
+        Renderer r = source.GetComponent<Renderer>();
+        Material[] used = r != null ? r.sharedMaterials : Array.Empty<Material>();
+        string[] stand = used.Where(m => m == null || !AssetDatabase.GetAssetPath(m).EndsWith(".mat", StringComparison.Ordinal))
+                             .Select(m => m != null ? m.name : "(none)").ToArray();
+        if (used.Length == 0 || stand.Length > 0)
+            throw new InvalidOperationException($"{model}.fbx's materials aren't all the project's yet ({(stand.Length > 0 ? string.Join(", ", stand) : "none at all")}): " +
+                                                "run Fixit Fidget > Night > Grace's cover 1 - Import and check the pieces (the models only) first. Nothing was changed.");
     }
 
     // As Break-ins 1 places a piece (GraceHouseSteps.Piece): by plan (X, Y, z, turn; turn 0 faces the street, 90 north), in
@@ -395,16 +431,21 @@ internal static class GraceCoverSteps
     static bool Inside(Vector3 world) => Physics.OverlapSphereNonAlloc(world, .02f, Overlap, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) > 0;
 
     // From her eye to a crouched Ace's head and chest at a spot (and a standing one's): what's in the way, if anything.
-    static string Sight(GraceHouse runner, string what, Vector3 eyePlan, Vector3 acePlan, float floor)
+    // crouchedHidden: both of the crouched points have something in the way (7 Nov 2026: the step's verdict reads it).
+    static string Sight(GraceHouse runner, string what, Vector3 eyePlan, Vector3 acePlan, float floor, out bool crouchedHidden)
     {
         Vector3 eye = runner.World(eyePlan.x, eyePlan.y, eyePlan.z);
-        string Point(float up)
+        string Point(float up, out bool hidden)
         {
             Vector3 to = runner.World(acePlan.x, acePlan.y, floor + up);
             string hit = FirstHit(eye, to);
+            hidden = hit != null;
             return $"{up:0.00} m {(hit == null ? "SEEN" : "hidden by " + hit)}";
         }
-        return $"  {what} ({eyePlan.x:0.00}, {eyePlan.y:0.00}) to ({acePlan.x:0.00}, {acePlan.y:0.00}): crouched {Point(.80f)}, {Point(.55f)}; standing {Point(1.80f)}, {Point(1.10f)}";
+        string head = Point(.80f, out bool headHidden), chest = Point(.55f, out bool chestHidden);
+        crouchedHidden = headHidden && chestHidden;
+        return $"  {what} ({eyePlan.x:0.00}, {eyePlan.y:0.00}) to ({acePlan.x:0.00}, {acePlan.y:0.00}): crouched {head}, {chest}; " +
+               $"standing {Point(1.80f, out _)}, {Point(1.10f, out _)}";
     }
 
     static string FirstHit(Vector3 from, Vector3 to)

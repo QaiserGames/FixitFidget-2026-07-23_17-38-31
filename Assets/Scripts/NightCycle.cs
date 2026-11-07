@@ -42,6 +42,12 @@ using UnityEngine.UI;
 // else is lost yet, and the card says so. The captions name the day of the week (Day 1 is a Monday: Weekdays).
 // Since 1 Nov (his playtest: caught at 11:32 PM, two hours before her bedtime, and nothing said why) the card says she was
 // still up when she was (CaughtLine): "Grace was still up and saw Ace in her house."
+// Round 4 (7 Nov 2026; his n7 pick a, "if caught, the Caught card says why (she heard you; she saw you on the stairs)", and
+// D13 A, "Grace's cold next day after Caught"): the card says why and where (GraceAtHome passes them: "Grace heard Ace and found
+// him on her stairs.", "Grace saw Ace in her kitchen."), and that it costs the next day ("She'll remember it in the morning.",
+// in place of "For now, that's all."): the night's record keeps who caught Ace and where (NightLedger.CaughtBy), and her next
+// day's visit is cold. And the scare's first time (GraceAtHome, NightScare): the Now line says "Hold still." until the landing
+// light goes off.
 //
 // PLAYTEST 7 (19 Oct 2026; his girlfriend, dyslexic, on a PlayStation pad: "I couldn't read it fast enough... I'm dyslexic.
 // I can read it and then I'm gonna forget what I read", "you should have like an object[ive]"):
@@ -82,6 +88,7 @@ public sealed class NightCycle : MonoBehaviour
         nowErrand = nowHeld = "";
         nowName = null;
         nowNight = -1;
+        nowHoldStill = false;
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -139,13 +146,14 @@ public sealed class NightCycle : MonoBehaviour
 
     /// <summary>
     /// What the night is for, right now, in one line of at most WordBudget.NowLine words (the top-left line, DayOneGuideUI):
-    /// built from the night's existing state, in this order: the bag still to take out ("Take the rubbish out the back door");
-    /// outside with it ("Put the bag in the bins"); a scene playing (his lines, Ace's replies): "" (the line hides); his
-    /// errand's thing in Ace's hand ("Bring Barnaby to the man at the bins"); on Ace's shelf ("Barnaby is on your shelf, behind
-    /// the counter"); still to take (where it is: LodgerStory.Favour.now, "Barnaby: Grace's step, 12 West Street"; from Night 2,
-    /// his D10, the errand pointing at the notebook, its key as the icon: LodgerStory.Favour.seeNotes, "Grace's cups: see notes");
-    /// nothing left to do ("Call it a night at a café door"). "" when no night is on. Read every frame: made again only when its
-    /// state changes (no garbage a frame).
+    /// built from the night's existing state, in this order: the first scare on the way out ("Hold still.", Round 4); the bag
+    /// still to take out ("Take the rubbish out the back door"); outside with it ("Put the bag in the bins"); a scene playing
+    /// (his lines, Ace's replies): "" (the line hides); his errand's thing in Ace's hand ("Bring Barnaby to the man at the
+    /// bins"); on Ace's shelf ("Barnaby is on your shelf, behind the counter", "The reunion cups are...": ShelfNowLine); still
+    /// to take (where it is: LodgerStory.Favour.now, "Barnaby: Grace's step, 12 West Street"; from Night 2, his D10, the
+    /// errand pointing at the notebook, its key as the icon: LodgerStory.Favour.seeNotes, "Grace's cups: see notes"); nothing
+    /// left to do ("Call it a night at a café door"). "" when no night is on. Read every frame: made again only when its state
+    /// changes (no garbage a frame).
     /// </summary>
     public static string NowLine
     {
@@ -168,22 +176,29 @@ public sealed class NightCycle : MonoBehaviour
             bool pad = PadInput.UsingPad;   // the notebook's icon follows the device in hand
             // Playtest 1 Nov: the cups' line names Grace's bedtime that night (LodgerStory.Bedtime), so the night is part of the state.
             int night = DayClock.Instance != null ? DayClock.Instance.Day : 0;
+            // Round 4 (his a7, the first scare on the way out): "Hold still." while it plays, until the landing light goes off.
+            bool holdStill = GraceAtHome.Instance != null && GraceAtHome.Instance.HoldStillShowing;
             // The same state as last time: the same line (nothing is built).
             if (step == nowStep && scene == nowScene && errand == nowErrand && held == nowHeld && onShelf == nowOnShelf
-                && ReferenceEquals(name, nowName) && nudge == nowNudge && pad == nowPad && night == nowNight && nowLine != null) return nowLine;
+                && ReferenceEquals(name, nowName) && nudge == nowNudge && pad == nowPad && night == nowNight && holdStill == nowHoldStill
+                && nowLine != null) return nowLine;
             nowStep = step; nowScene = scene; nowErrand = errand; nowHeld = held; nowOnShelf = onShelf; nowName = name; nowNudge = nudge; nowPad = pad;
             nowNight = night;
+            nowHoldStill = holdStill;
             string line;
             // 26 Oct 2026 (Icons on notes): each state's chip (NoteIcons, the README's rule 4): the thing while it is still to
             // take or on the shelf, where it goes once in hand, the door for the bag and for calling it a night. DayOneGuideUI
             // draws it before the words; the words themselves (this line) stay chip-free for the labs and the notebook.
             string icon = "";
             bool pointsAtNotes = false;   // 2 Nov 2026 (his D10): the line wears the notebook's key and says "see notes"
-            if (step == NightZero.Step.AtTheDoor && held == NightZero.BagId) { line = "Take the rubbish out the back door"; icon = NoteIcons.Door; }
+            // The first scare first: "Hold still." whatever else is true (in play it comes only in her house, the bins long done;
+            // a lab may stand Ace there with the bins' step still open). No chip (it's no place to go), no nudge.
+            if (holdStill) line = NightScare.HoldStill;
+            else if (step == NightZero.Step.AtTheDoor && held == NightZero.BagId) { line = "Take the rubbish out the back door"; icon = NoteIcons.Door; }
             else if (step == NightZero.Step.Outside && held == NightZero.BagId) { line = "Put the bag in the bins"; icon = NoteIcons.Bins; }
             else if (step != NightZero.Step.Done || scene) line = "";   // the bag going in, the reveal, his lines: nothing to read but him
             else if (thing != null && held == errand) { line = $"Bring {name} to the man at the bins"; icon = NoteIcons.Bins; }
-            else if (thing != null && onShelf) { line = $"{Capital(name)} is on your shelf, behind the counter"; icon = NoteIcons.ForThing(errand); }
+            else if (thing != null && onShelf) { line = ShelfNowLine(thing, name); icon = NoteIcons.ForThing(errand); }
             else if (thing != null)
             {
                 LodgerStory.Favour favour = LodgerStory.FindFavour(errand);
@@ -204,7 +219,7 @@ public sealed class NightCycle : MonoBehaviour
             nowIcon = line.Length > 0 ? icon : "";   // 26 Oct 2026 (Icons on notes)
             // "you should give me a tip to do that" (the notebook): the notebook's icon on every night line until it has been opened.
             // 2 Nov 2026: never after a line that already wears the notebook's key and says "see notes" (the same thing twice).
-            if (line.Length > 0 && nudge && !pointsAtNotes) line += " · " + ControlHints.NotebookPage + " notes";
+            if (line.Length > 0 && nudge && !pointsAtNotes && !holdStill) line += " · " + ControlHints.NotebookPage + " notes";
             nowLine = line;
             return nowLine;
         }
@@ -234,11 +249,24 @@ public sealed class NightCycle : MonoBehaviour
         }
     }
     static NightZero.Step nowStep = NightZero.Step.Done;
-    static bool nowScene, nowOnShelf, nowNudge, nowPad;
+    static bool nowScene, nowOnShelf, nowNudge, nowPad, nowHoldStill;
     static int nowNight = -1;
     static string nowErrand = "", nowHeld = "", nowName, nowLine;
 
     static string Capital(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
+
+    /// <summary>
+    /// The Now line while the errand's thing waits on Ace's shelf, named as Ace knows it: "Barnaby is on your shelf, behind the
+    /// counter", "The reunion cups are on your shelf, behind the counter" (7 Nov 2026, Builder N: it read "The reunion cups is";
+    /// the notebook's task line copies these words). Within WordBudget.NowLine: a longer name drops "behind the counter" ("A
+    /// sleeve of cups is on your shelf"). "" with no thing.
+    /// </summary>
+    public static string ShelfNowLine(NightThing thing, string name)
+    {
+        if (thing == null || string.IsNullOrEmpty(name)) return "";
+        string line = $"{Capital(name)} {thing.Is(name)} on your shelf, behind the counter";
+        return WordBudget.Over(line, WordBudget.NowLine) ? $"{Capital(name)} {thing.Is(name)} on your shelf" : line;
+    }
 
     /// <summary>Ace has left the café since this night began (reports and checks).</summary>
     public bool BeenOut => beenOut;
@@ -529,11 +557,13 @@ public sealed class NightCycle : MonoBehaviour
     /// on to end. <paramref name="where"/>: where she saw Ace from when it wasn't in her house ("from her front window",
     /// "from her front door"; 12 Oct 2026, her sight out of her front window), for the card's words.
     /// </summary>
-    public bool Caught(string where = null)
+    public bool Caught(string where = null, bool heard = false, string room = "")
     {
         if (Now != Phase.Night || ending) return false;
         ending = true;
         LastCaughtWhere = string.IsNullOrEmpty(where) ? "in her house" : where;
+        LastCaughtHeard = heard;
+        LastCaughtRoom = room ?? "";
         // Playtest 1 Nov (observe-B #7, page-check #12): she heard him 2 s after he let himself in at 11:32 PM, and the card
         // never said why. Read now, as she catches him: still up is her night before she's asleep (her armchair, her tea, just
         // home on a Thursday, or on her way to bed: her door says "Her lights are still on." then too, GraceHouse), as against
@@ -555,10 +585,35 @@ public sealed class NightCycle : MonoBehaviour
     public bool LastCaughtStillUp { get; private set; }
     /// <summary>The "Caught." card's line as it was put up (for the checks).</summary>
     public string CaughtWords { get; private set; } = "";
+    /// <summary>Round 4: the last catch came from a sound she heard, and the room she saw Ace in (NightThings.Cold's rooms).</summary>
+    public bool LastCaughtHeard { get; private set; }
+    public string LastCaughtRoom { get; private set; } = "";
 
     /// <summary>The card's line: who saw Ace where, said as "still up" when she was, and that what he took goes back.</summary>
-    public static string CaughtLine(string where, bool stillUp) =>
-        (stillUp ? $"Grace was still up and saw Ace {where}." : $"Grace saw Ace {where}.") + " Whatever Ace took tonight goes back.";
+    public static string CaughtLine(string where, bool stillUp) => CaughtLine(where, stillUp, false);
+
+    /// <summary>
+    /// Round 4 (his n7 pick a: "the Caught card says why (she heard you; she saw you on the stairs)"): heard, "Grace heard Ace and
+    /// found him on her stairs."; else as before, "Grace was still up and saw Ace in her kitchen." or "Grace saw Ace in her
+    /// kitchen."; then that what he took goes back. PLACEHOLDER COPY.
+    /// </summary>
+    public static string CaughtLine(string where, bool stillUp, bool heard) =>
+        (heard ? $"Grace heard Ace and found him {where}." : stillUp ? $"Grace was still up and saw Ace {where}." : $"Grace saw Ace {where}.")
+        + " Whatever Ace took tonight goes back.";
+
+    /// <summary>Where she saw Ace, as the card says it (a room of NightThings.Cold): "in her kitchen", "on her stairs", "in her house".</summary>
+    public static string WhereSeen(string room) => room switch
+    {
+        NightThings.Cold.Kitchen => "in her kitchen",
+        NightThings.Cold.FrontRoom => "in her front room",
+        NightThings.Cold.Hall => "in her hall",
+        NightThings.Cold.Stairs => "on her stairs",
+        NightThings.Cold.Landing => "on her landing",
+        NightThings.Cold.Bedroom => "in her bedroom",
+        NightThings.Cold.Window => "from her front window",
+        NightThings.Cold.Door => "from her front door",
+        _ => "in her house",
+    };
 
     IEnumerator CaughtTonight()
     {
@@ -575,12 +630,18 @@ public sealed class NightCycle : MonoBehaviour
         // Playtest 7: the card holds until a press (or 8 s; it was 2.6 s, "about 5 words a second" for a reader who can't),
         // and says which button under its words.
         // Playtest 1 Nov: "Grace was still up and saw Ace in her house." when she was (CaughtLine): the why the card never said.
-        CaughtWords = CaughtLine(LastCaughtWhere, LastCaughtStillUp);
+        CaughtWords = CaughtLine(LastCaughtWhere, LastCaughtStillUp, LastCaughtHeard);
+        // Round 4 (D13 A): being caught costs the next day now (Grace's cold visit), so the card's last line says so; it said
+        // "For now, that's all." while nothing followed.
         Caption("Caught.", CaughtWords + "\n" +
-                           "<size=80%>For now, that's all.</size>\n" +
+                           $"<size=80%>{NightThings.Cold.CardLine}</size>\n" +
                            $"<size=80%>{ControlHints.Interact}  Go on</size>");
         int night = DayClock.Instance != null ? DayClock.Instance.Day : 0;
         Safely("putting back what Ace took", () => PutBack(night));
+        Safely("who caught Ace", () =>
+        {
+            if (SaveManager.Instance != null) SaveManager.Instance.Night.CaughtBy(GraceCameraEpisode.ProfileId, night, LastCaughtRoom);
+        });
         Safely("putting the night away", PutTheNightAway);
         Safely("the night's record", () =>
         {

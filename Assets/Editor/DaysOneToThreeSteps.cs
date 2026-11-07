@@ -605,7 +605,7 @@ public static class DaysOneToThreeSteps
             Bool(run, day3, "showFeaturedVisitHints", false, "18. showFeaturedVisitHints (stays off)");
             Bool(run, day3, "useFeaturedRepair", false, "18. useFeaturedRepair (stays off: she comes for her latte)");
             Float(run, day3, "patienceMultiplier", 1f, 1.6f, "19. patienceMultiplier");
-            Int(run, day3, "maxCustomers", 2, "20. maxCustomers (walk-ins at once; was 5)");
+            Int(run, day3, "maxCustomers", PacingSteps.Day3AtOnce, "20. maxCustomers (walk-ins at once: 3 since 7 Nov 2026, his D4 A; was 5, then 2)");
             SetPhases(run, day3, Day3Was, Day3Now, "21", false);
             Float(run, day3, "drinkOnlyChance", PacingSteps.Day3DrinkOnlyWas, PacingSteps.Day3DrinkOnly, "22. drinkOnlyChance (24 Oct: .35)");
             SetDevices(run, day3, new[] { watchPrefab }, "23. devices (read only by the fallback)");
@@ -617,7 +617,7 @@ public static class DaysOneToThreeSteps
             run.Check(day3.featuredRegular == grace && Near(day3.featuredRegularArrivesAt, 0f) && !day3.showFeaturedVisitHints && !day3.useFeaturedRepair,
                 "Day 3: Grace first, no repair, no hints (her latte, then the photo's news)");
             run.Check(!day3.SuppressesRepairDrinksOn(3), "Day 3: drink wishes on (DayOneOnboardingChecks requires it)");
-            run.Check(Near(day3.patienceMultiplier, 1.6f) && day3.maxCustomers == 2, $"Day 3: patience x{day3.patienceMultiplier:0.##} (1.6), {day3.maxCustomers} walk-ins at once (2)");
+            run.Check(Near(day3.patienceMultiplier, 1.6f) && day3.maxCustomers == PacingSteps.Day3AtOnce, $"Day 3: patience x{day3.patienceMultiplier:0.##} (1.6), {day3.maxCustomers} walk-ins at once ({PacingSteps.Day3AtOnce})");
             CheckPhases(run, day3, Day3Now);
             run.Check(Near(day3.drinkOnlyChance, PacingSteps.Day3DrinkOnly), $"Day 3: {day3.drinkOnlyChance:0.##} of walk-ins come for a drink ({PacingSteps.Day3DrinkOnly:0.##})");
             run.Check(day3.devices != null && day3.devices.Length == 1 && day3.devices[0] == watchPrefab, "Day 3: the fallback's devices are the watch alone");
@@ -1030,8 +1030,8 @@ public static class DaysOneToThreeSteps
                 break;
             case 3:
                 lint.Check(day.featuredRegular != null && day.featuredRegular.PersistentId == GraceCameraEpisode.ProfileId && Near(day.featuredRegularArrivesAt, 0f)
-                           && !day.useFeaturedRepair && !day.SuppressesRepairDrinksOn(3) && day.maxCustomers == 2 && Near(day.patienceMultiplier, 1.6f),
-                    "Day 3: Grace first for her latte and the photo, two walk-ins at once, patience x1.6");
+                           && !day.useFeaturedRepair && !day.SuppressesRepairDrinksOn(3) && day.maxCustomers == PacingSteps.Day3AtOnce && Near(day.patienceMultiplier, 1.6f),
+                    $"Day 3: Grace first for her latte and the photo, {PacingSteps.Day3AtOnce} walk-ins at once (his D4 A, 7 Nov 2026), patience x1.6");
                 break;
         }
     }

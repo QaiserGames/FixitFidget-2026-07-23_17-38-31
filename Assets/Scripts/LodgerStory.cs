@@ -45,8 +45,9 @@ using System.Collections.Generic;
 // the errand and points at the notebook, "Grace's cups: see notes" (seeNotes), with the notebook's key as its icon (NightCycle);
 // the note after his ask says Ace wrote down where (Hint with the night: NotedHint). Where it is, and when it's safest, live on the
 // notebook's page (NoteSubjects' errands: tonight's thing, then its house with its address and its map). His own lines still say
-// it ("Her kitchen. A box on the worktop.": the words Ace writes down). A player who never opens the notebook gets lost once, by
-// design. No new rule: the same facts, routed to the page.
+// it ("Her kitchen. She's out cold by quarter to two.": the words Ace writes down; until 7 Nov "Her kitchen. A box on the
+// worktop.", until Round 4 moved the cups into her cupboard and where in her kitchen to her neighbour). A player who never
+// opens the notebook gets lost once, by design. No new rule: the same facts, routed to the page.
 // ---------------------------------------------------------------------------
 public static class LodgerStory
 {
@@ -208,7 +209,9 @@ public static class LodgerStory
             // he went in at 11:32 PM, she heard him in 2 s, and nothing said why. Said as advice now, with her real bedtime that
             // night ({bed}: GraceNight's plan; 1:20 on a usual night, 1:50 on her Thursday). "Once she's asleep (bed about 1:20)"
             // was the plan's wording; it reads 12 words with the cups' name, over the Now line's 10 (WordBudget.NowLine).
-            hint = "{Thing}: Grace's kitchen worktop. Safest after her bedtime.",
+            // 7 Nov 2026 (Round 4): the cups are put away at night, in her kitchen cupboard, top shelf (GraceHouse); this hint is
+            // only shown where a night still teaches (D10: the cups are asked from Night 2, when the note says "see notes").
+            hint = "{Thing}: Grace's kitchen cupboard, top shelf. After her bedtime.",
             now = "{Thing}: Grace's kitchen. Safest after her bedtime ({bed}).",
             // 2 Nov 2026 (his D10; the plan's own words, "Grace's cups: see notes"): asked on Night 2 at the earliest, so this is
             // the line the player reads; the house, the kitchen and her bedtime are on the notebook's page.
@@ -362,8 +365,14 @@ public static class LodgerStory
     // ---------- lessons ----------
 
     public const string Nerve = "nerve", Feet = "feet", Doors = "doors";
-    /// <summary>With Nerve the straight face's green, and its "near enough", are this much wider.</summary>
-    public const float NerveWidens = 1.45f;
+    /// <summary>
+    /// With Nerve the straight face's green is this much wider (its yellow "near enough" either side stays as it is). Round 4
+    /// (7 Nov 2026; his n7 pick a, the 1 Nov plan's D13 A: "a small green that Nerve visibly widens"; his N115 on 1 Nov, "he
+    /// taught me the word Nerve... I know it's that thing, but it's hard to tell"): the gnome's green goes from 5% of the bar to
+    /// 11.5%, what holds from 9% to 15.5%, a change anyone sees (MorningFace grows it on the bar). Until 7 Nov 1.45, on the green
+    /// and the yellow both, from 22% + 3% to 40.6% of the bar: an easy meter made easier, and the lesson invisible.
+    /// </summary>
+    public const float NerveWidens = 2.3f;
     /// <summary>With Soft feet, Ace's steps are heard this fraction as far (walking 2 m, sneaking 0.5 m).</summary>
     public const float FeetQuieten = .5f;
 
@@ -373,8 +382,15 @@ public static class LodgerStory
         public string id = "";
         /// <summary>Its name on screen ("Nerve").</summary>
         public string name = "";
-        /// <summary>The note when he teaches it (the night's note at the bottom of the screen).</summary>
+        /// <summary>The note when he teaches it (the night's note at the bottom of the screen, as it was from 6 Oct): since 7 Nov
+        /// the moment only should the lesson card fail (LessonMoment).</summary>
         public string learned = "";
+        /// <summary>
+        /// 7 Nov 2026 (Round 4, his N072: "'Learned: Nerve.' Like, what? This needs to be juicier"): the lesson card's one line
+        /// under the skill's name (LessonMoment hands it to Builder J's LessonCard, whose picture is drawn for the lesson's id).
+        /// What it changes, in at most WordBudget.CardLineWords. PLACEHOLDER COPY.
+        /// </summary>
+        public string card = "";
     }
 
     // Each note says what it changes for the player at the moment it's learned (playtest 4: "Your straight face holds a little
@@ -383,8 +399,10 @@ public static class LodgerStory
     // meter the player hasn't met. Not "tomorrow": her question comes on her next visit, which isn't always the next day.
     static readonly Lesson[] lessons =
     {
-        new Lesson { id = Nerve, name = "Nerve", learned = "Learned: Nerve. When Grace asks, your face will give less away." },
-        new Lesson { id = Feet, name = "Soft feet", learned = "Learned: Soft feet. Your steps carry half as far." },
+        new Lesson { id = Nerve, name = "Nerve", learned = "Learned: Nerve. When Grace asks, your face will give less away.",
+                     card = "Your straight face's green is wider now." },
+        new Lesson { id = Feet, name = "Soft feet", learned = "Learned: Soft feet. Your steps carry half as far.",
+                     card = "Your steps carry half as far now." },
         // Nobody pays it yet: its edge (spare keys in the notebook, learned by day) comes with the keys (break-ins chunk D).
         // Kept so a save that learned it (before 6 Oct's rewrite) still finds it.
         new Lesson { id = Doors, name = "Doors", learned = "Learned: Doors. Every house has a key somewhere." },
@@ -404,8 +422,14 @@ public static class LodgerStory
     /// <summary>The straight face's green for a thing whose own is <paramref name="green"/>: wider with Nerve.</summary>
     public static float Green(float green, bool nerve) => nerve ? Math.Min(.6f, green * NerveWidens) : green;
 
-    /// <summary>The straight face's "near enough" either side of the green: wider with Nerve too.</summary>
-    public static float Near(float near, bool nerve) => nerve ? Math.Min(.2f, near * NerveWidens) : near;
+    /// <summary>
+    /// The straight face's "near enough" either side of the green (the yellow): the same with Nerve or without since 7 Nov 2026
+    /// (Nerve widens the green, the clean hold; the yellow stays the thin nervous edge it is). Until then it widened too.
+    /// </summary>
+    public static float Near(float near, bool nerve) => near;
+
+    /// <summary>What holds on a meter whose green and yellow are these, with or without Nerve: the green and the yellow both sides.</summary>
+    public static float Holds(float green, float near, bool nerve) => Green(green, nerve) + 2f * Near(near, nerve);
 
     /// <summary>How far one of Ace's steps is heard, given its own reach: half as far with Soft feet.</summary>
     public static float StepReach(float radius, bool feet) => feet ? radius * FeetQuieten : radius;

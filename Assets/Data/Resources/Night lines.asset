@@ -273,7 +273,7 @@ MonoBehaviour:
   - id: lodger.night2.04
     speaker: lodger
     situation: night2.ask
-    text: Her kitchen. A box on the worktop.
+    text: Her kitchen. She's out cold by quarter to two.
   - id: lodger.night2.w02
     speaker: lodger
     situation: night2.ask

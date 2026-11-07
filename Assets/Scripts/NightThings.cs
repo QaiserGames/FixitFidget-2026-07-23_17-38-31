@@ -13,8 +13,10 @@ using System.Collections.Generic;
 //
 // Night 1 has one thing: Grace's garden gnome, by her front step at 12 West Street (her HomeDoor). Night 2 (6 Oct 2026,
 // session 3): a sleeve of her reunion cups, on top of their box on her kitchen worktop (the man at the bins' second
-// favour: LodgerStory). Ace takes it from inside her house, never through a wall (NightTrophy.needsSight). Nobody
-// mentions the cups by day: Ace first hears of them from him (his ask puts them in the notebook).
+// favour: LodgerStory); since 7 Nov 2026 (Round 4, his n7 "The cups were right there") put away at night in her kitchen
+// cupboard, top shelf, out of sight (GraceHouse), where her neighbour says they are (NotebookEntries' gossip). Ace takes it
+// from inside her house, never through a wall (NightTrophy.needsSight). Grace doesn't mention the cups by day: Ace first hears
+// of them from him (his ask puts them in the notebook).
 //
 // EVERY WORD HERE IS A PLACEHOLDER. Grace's canon is Mansoor's: the gnome's name, what she says about
 // it on Day 1 (when Ace asks about her plans, at the counter over her camera), her complaint the morning
@@ -39,6 +41,14 @@ public sealed class NightThing
     public string name = "";
     /// <summary>What Ace calls it before hearing about it ("the garden gnome").</summary>
     public string unknownName = "";
+    /// <summary>
+    /// Whether <see cref="name"/> is plural ("the reunion cups"). 7 Nov 2026 (Builder N, Round 3: the shelf's Now line read "The
+    /// reunion cups is on your shelf", and the notebook's task line copies it). The unknown name is one thing ("a sleeve of cups").
+    /// </summary>
+    public bool plural;
+
+    /// <summary>"is" or "are" after the name Ace calls it by (<paramref name="said"/>: its name or its unknown name).</summary>
+    public string Is(string said) => plural && said == name ? "are" : "is";
 
     /// <summary>What Ace asks, in the reply list, that gets the owner talking about it by day. Under 30 characters.</summary>
     public string topic = "";
@@ -71,10 +81,11 @@ public sealed class NightThing
     /// <summary>After a crack: what the owner said (told).</summary>
     public string notebookCracked = "";
 
-    // The meter (StraightFaceMeter).
+    // The meter (StraightFaceMeter): the green without Nerve, and the yellow either side of it (Nerve widens the green only:
+    // LodgerStory.Green).
     public float sweepSeconds = 1.1f;
-    public float green = .22f;
-    public float near = .03f;
+    public float green = .05f;
+    public float near = .02f;
     public float patience = 6f;
 }
 
@@ -119,25 +130,34 @@ public static class NightThings
         notebookTaken = "Took Barnaby from her front step. He's on the shelf now.",
         notebookTakenFor = "Took Barnaby from her front step, for the man at the bins.",
         notebookCracked = "Asked if you were smiling about Barnaby. Watching her front step now.",
+        // Round 4 (7 Nov 2026; his Day 2 note: "it's too easy. The fact I could do a straight face without looking is the easiest
+        // thing ever... the green should be very, very small so that players can make mistakes"; the 1 Nov plan: "Set the base
+        // small (about 8%), let Nerve take it to about 15%"). What holds is the green and the yellow either side of it: 9% of the
+        // bar without Nerve (99 ms a pass at 1.1 s), 15.5% with it (the green 5% to 11.5%: NerveWidens; 170 ms a pass). Until 7
+        // Nov 22% + 3% each side, 40.6% with Nerve (447 ms a pass): a press made without looking held two times in five, and
+        // every press made the instant the needle reached the green held. Now a press without looking holds about one in six
+        // with Nerve, a press reacting to the needle's arrival (about 0.22 s late) mostly misses, and one timed after watching a
+        // sweep still holds about 19 in 20. Ace meets the gnome's morning with Nerve (its lesson is paid the night before).
         sweepSeconds = 1.1f,
-        green = .22f,
-        near = .03f,
+        green = .05f,
+        near = .02f,
         patience = 6f,
     };
 
     // PLACEHOLDER COPY (see the header): Mansoor rewrites it. Harder to keep a straight face about than the gnome (the
-    // break-ins spec, section 10: the deed is worse). Playtest 4 (10 Oct 2026; the veteran: "the nerve test is one lenient
-    // press"): by the cups' morning Ace always has Nerve (the gnome's lesson comes first), and with it the old meter (0.95 s,
-    // green 0.19, near 0.025) held 99.9% of presses made the instant the needle reached the green. Now (0.90 s, green 0.145,
-    // near 0.016; with Nerve a band of 0.26 of the bar, 231 ms a pass): a press at any old moment holds about 1 in 4, a hasty
-    // one (on the needle's first arrival, after a reaction) about 7 in 10, one timed after watching a sweep about 24 in 25.
-    // About as hard as the officer's word; the gnome's (Day 2, the first time) stays as it was.
+    // break-ins spec, section 10: the deed is worse). By the cups' morning Ace always has Nerve (the gnome's lesson comes
+    // first). Playtest 4 (10 Oct 2026; the veteran: "the nerve test is one lenient press") made it 0.90 s, green 0.145, near
+    // 0.016 (with Nerve 0.26 of the bar, 231 ms a pass). Round 4 (7 Nov 2026, with the gnome's: see its numbers): green 0.04,
+    // near 0.015; with Nerve it holds in 0.122 of the bar, 110 ms a pass, two thirds of the gnome's window: a press without
+    // looking holds about one in eight, a hasty one rarely, one timed after watching a sweep about 9 in 10. About as hard as
+    // the officer's question the same morning (OfficerStory).
     public static readonly NightThing CupsOfGrace = new NightThing
     {
         id = GraceCups,
         owner = GraceCameraEpisode.ProfileId,
         name = "the reunion cups",
         unknownName = "a sleeve of cups",
+        plural = true,
         topic = "",
         mention = "",
         waitingMention = "",
@@ -147,20 +167,85 @@ public static class NightThings
         cracked = "Ace. Are you laughing at me?\nI'll be counting my cups from now on.",
         takenNote = "A sleeve of Grace's cups is coming home with Ace.",
         takenNoteUnknown = "A sleeve of cups is coming home with Ace.",
-        notebookMention = "Reunion cups in her kitchen: a box on the worktop. His word.",
+        // Round 4 (7 Nov 2026; his n9 pick a, "Clues from Grace, her neighbour and the man"): his word is when she sleeps, not
+        // where the cups are ("Her kitchen. She's out cold by quarter to two.", lodger.night2.04, BarkSteps); where in her
+        // kitchen is her neighbour's to say (NotebookEntries' gossip), and the cups are no longer on the worktop (GraceHouse
+        // puts them away at night: the kitchen cupboard, top shelf). Until 7 Nov: "Reunion cups in her kitchen: a box on the
+        // worktop. His word." (a notebook that has it keeps it). 11 words (the notebook's budget is 12).
+        notebookMention = "Reunion cups in her kitchen. Out cold by 1:45, he says.",
         notebookComplaint = "Someone took a sleeve of her reunion cups.",
         notebookTaken = "Took a sleeve of her reunion cups. It's on the shelf.",
         notebookTakenFor = "Took a sleeve of her cups for the man at the bins.",
         notebookCracked = "Smiled when she told me about her cups. She's counting them now.",
         sweepSeconds = .9f,
-        green = .145f,
-        near = .016f,
+        green = .04f,
+        near = .015f,
         patience = 5.5f,
     };
 
     static readonly NightThing[] all = { GnomeOfGrace, CupsOfGrace };
 
     public static IReadOnlyList<NightThing> All => all;
+
+    // ---------- the day after she caught Ace (Round 4, 7 Nov 2026) ----------
+    //
+    // His D13 A (approved 1 Nov, built with his n7 pick a on 6 Nov): "Grace's cold next day after Caught... a cold greeting, no
+    // story, a smaller tip, one line that says why". His N122 on 1 Nov (29:36): "She knew that I got caught into her house. She
+    // needs to be mad at me. There needs to be effects and consequences." The night's record keeps that she caught Ace, which
+    // night and where (NightLedger.CaughtBy); her visit the next day is cold (NightLedger.ColdFor; CustomerIdentity reads it):
+    // her request opens with the one line that says why, then asks for what she came in for and nothing more; Ace's taking it
+    // gets a word, not her news or her stories (they wait for a warmer visit); her tip is this share of what it would have been.
+    // Nothing else: no star, no suspicion, no money, no ending (the scandal is not built: his lock). EVERY WORD HERE IS
+    // PLACEHOLDER COPY, for his sister.
+    public static class Cold
+    {
+        /// <summary>Where she saw Ace (NightLedger.ColdWhere), the room as the night's record keeps it.</summary>
+        public const string Kitchen = "kitchen", FrontRoom = "front room", Hall = "hall", Stairs = "stairs", Landing = "landing",
+                            Bedroom = "bedroom", Window = "window", Door = "door";
+
+        /// <summary>Her tip on a cold visit, a share of what it would have been.</summary>
+        public const float Tip = .5f;
+
+        /// <summary>Taking her order on a cold visit: a word, not her news.</summary>
+        public const string Accepted = "Fine.";
+        /// <summary>A drink visit, after the line that says why ({a drink}: CustomerIdentity fills it in).</summary>
+        public const string DrinkRequest = "Just {a drink}.";
+        /// <summary>Her camera's shutter visit (Day 2, after a catch on Night 1): the request without the story.</summary>
+        public const string ShutterRequest = "The shutter's jammed. Just fix it.";
+        /// <summary>Any other repair ({device}, {fault}: CustomerIdentity fills them in).</summary>
+        public const string RepairRequest = "My {device}: {fault}.";
+
+        /// <summary>The Caught card's last line now that being caught costs the next day (it said "For now, that's all.").</summary>
+        public const string CardLine = "She'll remember it in the morning.";
+
+        /// <summary>Where she saw Ace, in her words: "in my kitchen", "on my stairs" ("in my house" when the record has no room).</summary>
+        public static string Place(string where) => where switch
+        {
+            Kitchen => "in my kitchen",
+            FrontRoom => "in my front room",
+            Hall => "in my hall",
+            Stairs => "on my stairs",
+            Landing => "on my landing",
+            Bedroom => "in my bedroom",
+            Window => "outside my window",
+            Door => "at my door",
+            _ => "in my house",
+        };
+
+        /// <summary>The one line that says why: "You were in my kitchen, Ace." (the brief's own placeholder).</summary>
+        public static string Why(string where) => "You were " + Place(where) + ", Ace.";
+
+        /// <summary>Her cold request: the line that says why, then what she came in for (one line each on screen).</summary>
+        public static string Intake(string where, string request) =>
+            string.IsNullOrWhiteSpace(request) ? Why(where) : Why(where) + "\n" + request.Trim();
+
+        /// <summary>Every room's line, for the checks (90 characters a line at most).</summary>
+        public static IEnumerable<string> Rooms()
+        {
+            yield return Kitchen; yield return FrontRoom; yield return Hall; yield return Stairs; yield return Landing;
+            yield return Bedroom; yield return Window; yield return Door; yield return "";
+        }
+    }
 
     /// <summary>The thing with this id, or null.</summary>
     public static NightThing Find(string id)

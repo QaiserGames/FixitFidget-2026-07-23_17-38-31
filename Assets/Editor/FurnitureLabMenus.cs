@@ -22,6 +22,12 @@ using Object = UnityEngine.Object;
 //        west banquette's north sheet: 12 seats), Day 2's square table at (-2.25, 9.0) turned (folding the communal table's
 //        sheet: 14 seats). Days 2 and 3 start from the save Playtest4SystemsSteps' Days labs give them (Grace's memory, the
 //        median first-timer's $369 / $788), less what the furniture cost ($80; $170). At the closing, FurnitureCheck.AtClosing.
+//   Fixit Fidget > Days > Lab - Day 3 at the counter (crowded café)   (7 Nov 2026, Round 4 F: D2 A, "Day 3 with a crowded
+//        layout, 0 storm-outs") DayShapeCheck with Day 3's bars on today's café (its 17 own pieces) and the six bistros the
+//        rules' twin crams in under the trimmed rules (FurnitureCheck.CrowdedBistros: 40 seats, two of them turned), the
+//        autopilot at human speed, Day 3's save less the six bistros ($480). Its own bar: no storm-out at all (a crowded room
+//        must still be one every guest can walk through). Its runs file is its own (Logs/CafeLife/Crowded/). At the closing,
+//        FurnitureCheck.Crowded says the day ran on that café.
 // Open the café scene first. Nothing here changes the scene.
 // ---------------------------------------------------------------------------
 internal static class FurnitureLabMenus
@@ -34,6 +40,7 @@ internal static class FurnitureLabMenus
     const string MenuDay1 = DaysMenu + "Lab - Day 1 at the counter (half-finished café)";
     const string MenuDay2 = DaysMenu + "Lab - Day 2 at the counter (half-finished café)";
     const string MenuDay3 = DaysMenu + "Lab - Day 3 at the counter (half-finished café)";
+    const string MenuDay3Crowded = DaysMenu + "Lab - Day 3 at the counter (crowded café)";
 
     // The week's model (furniture-spec.md §3.3: a bistro at Day 1's closing, a square table at Day 2's), where the ghost first waits.
     // 26 Oct 2026 (Days and first table): Day 1's bistro was the free first table (FurnitureRules.PriceToday): $0, marked free.
@@ -59,11 +66,15 @@ internal static class FurnitureLabMenus
     [MenuItem(MenuDay3, false, 35)]
     static void DayThree() => StartDay(3);
 
+    [MenuItem(MenuDay3Crowded, false, 36)]
+    static void DayThreeCrowded() => StartCrowded();
+
     [MenuItem(MenuPlace, true)]
     [MenuItem(MenuSave, true)]
     [MenuItem(MenuDay1, true)]
     [MenuItem(MenuDay2, true)]
     [MenuItem(MenuDay3, true)]
+    [MenuItem(MenuDay3Crowded, true)]
     static bool CanStart() => !EditorApplication.isPlayingOrWillChangePlaymode;
 
     // Today's café at Day 2's closing (the recap up), the way a save from before the layout existed holds it (cafe format 0).
@@ -106,6 +117,42 @@ internal static class FurnitureLabMenus
             },
             $"Days 1-3 on the half-finished café: Day {day} at the counter ({10 + 2 * (day - 1)} seats), the autopilot at human speed, the scene's day");
     }
+
+    // 7 Nov 2026 (Round 4 F): Day 3 on the crowded café: today's 17 own pieces, all on, and the six crammed bistros (40 seats).
+    static void StartCrowded()
+    {
+        if (!InTheCafe()) return;
+        CafeLayout layout = Object.FindAnyObjectByType<CafeLayout>();
+        var pieces = new List<PlacedPieceData>();
+        if (layout != null)
+            foreach (PlacedPiece p in layout.OwnPieces)
+            {
+                if (p == null || p.Kind == null || string.IsNullOrEmpty(p.Id)) continue;
+                pieces.Add(new PlacedPieceData
+                {
+                    id = p.Id, kind = p.Kind.name, tier = p.Tier, variant = p.Variant,
+                    x = Mathf.Round(p.Pivot.x * 1000f) / 1000f, z = Mathf.Round(p.Pivot.z * 1000f) / 1000f, yaw = Mathf.Round(p.Yaw * 100f) / 100f,
+                });
+            }
+        if (pieces.Count != 17)
+        {
+            Debug.LogError(Tag + $"The café's own pieces aren't all there ({pieces.Count} of 17): run Fixit Fidget > Cafe redesign > Furniture 1 first.");
+            return;
+        }
+        PlacedPieceData[] bistros = FurnitureCheck.CrowdedBistros(1);
+        pieces.AddRange(bistros);
+        SaveData save = DaysSave(3, CrowdedSpent);
+        save.cafe = new CafeLayoutData { format = CafeLayoutData.CurrentFormat, pieces = pieces.ToArray(), sheetsLeft = new string[0], nextId = bistros.Length + 1 };
+        Start(save, true, true, DayShapeCheck.PendingKey, () =>
+            {
+                PlayerPrefs.SetInt(DayShapeCheck.ShipLengthKey, 0);
+                PlayerPrefs.SetInt(DayShapeCheck.DayKey, 3);
+                PlayerPrefs.SetInt(FurnitureCheck.CrowdedKey, 1);
+            },
+            "Day 3 on the crowded café: today's café and six bistros more (40 seats), the autopilot at human speed, no storm-out allowed");
+    }
+
+    const int CrowdedSpent = 6 * 80;   // six bistros at $80
 
     // Days 2 and 3 as Playtest4SystemsSteps.StartDaysLab starts them (keep the two alike: P2 owns these numbers), less the furniture.
     static SaveData DaysSave(int day, int spent)
@@ -166,7 +213,7 @@ internal static class FurnitureLabMenus
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;
         bool any = false;
-        foreach (string key in new[] { FurnitureCheck.PendingKey, FurnitureSaveCheck.PendingKey, FurnitureCheck.HalfFinishedKey })
+        foreach (string key in new[] { FurnitureCheck.PendingKey, FurnitureSaveCheck.PendingKey, FurnitureCheck.HalfFinishedKey, FurnitureCheck.CrowdedKey })
             if (PlayerPrefs.HasKey(key)) { PlayerPrefs.DeleteKey(key); any = true; }
         if (any) PlayerPrefs.Save();
     }

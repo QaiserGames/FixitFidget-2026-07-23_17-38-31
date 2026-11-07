@@ -160,7 +160,16 @@ public static class NoteSubjects
     public sealed class Errand
     {
         public string favour = "", take = "", where = "", whereKey = "";
+        /// <summary>
+        /// 7 Nov 2026 (Round 4): where it is once Ace knows <c>clue</c> (a fact's id): the spot itself. Until then <c>where</c>
+        /// (the room, no spot). "" for an errand whose where-line never changes.
+        /// </summary>
+        public string whereKnown = "", clue = "";
     }
+
+    /// <summary>The where-line for <paramref name="e"/> as <paramref name="notebook"/> stands: the spot once Ace has the clue.</summary>
+    public static string WhereLine(Errand e, Notebook notebook) =>
+        e == null ? "" : e.whereKnown.Length > 0 && e.clue.Length > 0 && notebook != null && notebook.Knows(e.clue) ? e.whereKnown : e.where;
 
     // His favours in order (LodgerStory.Favours). The where-line names the place the way the Now line does (LodgerStory's
     // "now": "Barnaby: Grace's step, 12 West Street"; "The reunion cups: Grace's kitchen. Safest after her bedtime (1:20)."); the
@@ -172,8 +181,12 @@ public static class NoteSubjects
     {
         new Errand { favour = NightThings.GraceGnome, take = "Grace's gnome. Bring it to him.",
                      whereKey = GraceHouse, where = "Her front step. Yellow house, porch light." },
+        // Round 4 (7 Nov 2026; his n7 pick a, "the thing is not in plain sight; the notebook's clue says where"): the cups are put
+        // away at night (GraceHouse: her kitchen cupboard, top shelf), and the page says the spot once Ace has her neighbour's
+        // word (NotebookEntries' gossip.grace.cups, Day 2); until then only the room. 6 and 7 words (LineWords: 8).
         new Errand { favour = NightThings.GraceCups, take = "Grace's cups. Bring him a sleeve.",
-                     whereKey = GraceHouse, where = "Her kitchen. Safest after her bedtime." },
+                     whereKey = GraceHouse, where = "Her kitchen, somewhere. After her bedtime.",
+                     whereKnown = "Kitchen cupboard, top shelf. After her bedtime.", clue = NotebookEntries.GossipGraceCups },
         new Errand { favour = LodgerStory.Cones, take = "From the road works on {street:west}.", whereKey = "", where = "" },
     };
 
@@ -275,7 +288,11 @@ public static class NoteSubjects
         ["Took Barnaby from her front step. He's on the shelf now."] = "Took him from her front step.",
         ["Took Barnaby from her front step, for the man at the bins."] = "Took him for the man at the bins.",
         ["Asked if you were smiling about Barnaby. Watching her front step now."] = "Grace is watching her step now.",
-        ["Reunion cups in her kitchen: a box on the worktop. His word."] = "In her kitchen, a box on the worktop.",
+        // Round 4 (7 Nov 2026): his word is when she sleeps now (NightThings), her neighbour's where, her own her evening. (His
+        // old word, "Reunion cups in her kitchen: a box on the worktop. His word.", is no longer written: a save that has it shows
+        // the cups' caption, as a rewritten fact does.)
+        ["Reunion cups in her kitchen. Out cold by 1:45, he says."] = "Her kitchen. Out cold by 1:45.",
+        ["Her late film after the reunion. Bed about 1:20."] = "Late film, then bed about 1:20.",
         ["Took a sleeve of her reunion cups. It's on the shelf."] = "Took a sleeve. On my shelf now.",
         ["Took a sleeve of her cups for the man at the bins."] = "Took a sleeve for the man.",
         ["Smiled when she told me about her cups. She's counting them now."] = "She's counting her cups now.",
@@ -334,7 +351,7 @@ public static class NoteSubjects
         else if (thingSubject != null && stage == NoteStage.ToTake)
         {
             tonight.Add(Tonight(byKey, thingSubject.key, words != null && words.take.Length > 0 ? words.take : thingSubject.caption));
-            if (words != null && words.whereKey.Length > 0) tonight.Add(Tonight(byKey, words.whereKey, words.where));
+            if (words != null && words.whereKey.Length > 0) tonight.Add(Tonight(byKey, words.whereKey, WhereLine(words, notebook)));
         }
         else if (thingSubject != null && stage == NoteStage.InHand)
         {
@@ -512,9 +529,12 @@ public static class NoteSubjects
             yield return ("OfficerStory.Asked (" + word.id + ")", OfficerStory.Asked(word, OfficerStory.DefaultName));
             yield return ("OfficerStory.Flinched (" + word.id + ")", OfficerStory.Flinched(word, OfficerStory.DefaultName));
         }
-        // 24 Oct 2026 (Days): a seated guest's gossip (GuestGossip), filed under who it's about.
+        // 24 Oct 2026 (Days): a seated guest's gossip (GuestGossip), filed under who it's about (the retired lines too: a
+        // notebook that learned one keeps it).
         foreach (NotebookEntries.Gossip g in NotebookEntries.GossipTable)
             yield return ("NotebookEntries.Overheard (" + g.id + ": a guest's gossip)", NotebookEntries.Overheard(g));
+        // 7 Nov 2026 (Round 4, his n9 pick a): her evening, in her own words, with her thanks on Day 2.
+        yield return ("NotebookEntries.GraceEvening (her Day 2 thanks)", NotebookEntries.GraceEvening(NotebookEntries.GraceName));
     }
 
     /// <summary>A short report of the entries: "now barnaby 'Barnaby': Grace's gnome. Bring it to him. (2 facts)"; checks and logs.</summary>

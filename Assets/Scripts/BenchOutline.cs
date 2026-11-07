@@ -37,6 +37,23 @@ using UnityEngine;
 // the part's colour: on the pale pad the ink carries the line (9.5:1), on the slate mat the amber does (2.8:1), and on the
 // yellow cloth the ink again (9.3:1). Amber, not red: red reads as "wrong" (his plan, 19 Oct). The pointer's layer (the
 // white hover, the gold hold) stays one line. Where a target is hidden, only the amber hull draws the dashed x-ray pass.
+//
+// ONE STRONG HIGHLIGHT ON EVERY TOOL (7 Nov 2026; his playtest of 6 Nov, M59: "The highlight on the tools, like on the
+// screwdriver specifically does not look good. Or on the pry... on the cleaning brush, it looks really good. And just a
+// highlight on the screws or the screwdriver itself does not look good."; fix 3.10; his 1 Nov N142 the same). Two causes:
+//   * THE LINE OPENED: the hull closes only on a mesh this can read (Smoothed); the kit's import made a model readable only
+//     when it had shape keys (BlenderKitSteps.Configure), so the brush (its Bend key) closed and the screwdriver, the pry, the
+//     tweezers, the cloth at rest and the devices' screws were outlined in slivers along their split normals. The import makes
+//     every model the outline can touch readable now (BlenderKitSteps.Configure, and Fixit Fidget › Bench › Bench outline 1
+//     for the models already in his project); Bench 3 fails on any mesh under a tool or a device that still can't be read.
+//   * THE BAND SWALLOWED THIN STEEL: the band is a fixed share of the distance (about 8-9 px a side at the bench), more than
+//     half of the driver's 3 mm blade or a 3.8 mm screw head. Each connected piece of a mesh (its island) now carries its own
+//     thickness in the hull's copy (UV channel 7: 1 + the island's middle extent, in the mesh's units), and the shader eases
+//     the band down to ThinBand (0.38 of it: the amber line out to about 0.65 of the hover's width instead of 1.7, about 3 px a side)
+//     on a piece thinner than about 16 px on screen (ThinBelow), full from about 26 px (ThickFrom). The ratio of band to piece
+//     doesn't change with the lens zoom (both grow with it), only with the distance, so it is measured per metre of it. The
+//     brush (24 mm), the handles (15-16 mm), covers and devices keep the band they had; the blade, the tip, the tweezers'
+//     points and the screws get the thin one. A mesh that still can't be read keeps today's full band.
 // ---------------------------------------------------------------------------
 public static class BenchOutline
 {
@@ -58,6 +75,14 @@ public static class BenchOutline
     /// <summary>The two-tone guide's widths, as multiples of the hover's: the ink line to 0.65 (about 3 px at the close-up's
     /// zoom 0), the amber line from there out to 1.7 (about 8 px in all, so the amber band is 5 px: at least 4 px at 1080p).</summary>
     public const float GuideInnerWidth = .65f, GuideOuterWidth = 1.7f;
+    /// <summary>
+    /// The band on a thin piece (7 Nov 2026, 3.10): a piece whose middle extent is under ThinBelow per metre of distance (16 px
+    /// at 1080p, FOV 40: about 5 mm at the bench's 0.47 m) gets ThinBand of the band; over ThickFrom (26 px, about 8 mm) the
+    /// whole band; eased between. The shader reads them (Bench outline.shader); BenchLab measures the result in the pixels.
+    /// </summary>
+    public const float ThinBelow = .0108f, ThickFrom = .0175f, ThinBand = .38f;   // 7 Nov 2026: .47 measured 5 px beside the blade against 6 beside the handle on his Mac (Bench 3 wants under 0.8): thinner
+    /// <summary>The UV channel the hull's copy carries each vertex's island thickness in (1 + the middle extent; 0: unmeasured).</summary>
+    public const int ThicknessChannel = 7;
 
     static readonly int ColourId = Shader.PropertyToID("_Color");
     static readonly int WidthId = Shader.PropertyToID("_Width");
@@ -272,15 +297,7 @@ public static class BenchOutline
         target.GetComponentsInChildren(true, found);
         foreach (Renderer source in found)
         {
-            if (source == null || source.GetComponent<BenchOutlineHull>() != null) continue;
-            // Not a job tag nor a text (DeviceBounds' rule): the whole device's glow outlines the device, not its tag.
-            if (source.GetComponentInParent<JobMarker>(true) != null || source.GetComponent<TMPro.TMP_Text>() != null) continue;
-            // The brush and the held cloth have keys since 14 Oct: Unity draws them with a SkinnedMeshRenderer and no
-            // MeshFilter (the imports builder's 5.1). Only mesh renderers get a hull, never a sprite, a line or particles.
-            Mesh mesh = null;
-            if (source is SkinnedMeshRenderer skinned) mesh = skinned.sharedMesh;
-            else if (source is MeshRenderer) { MeshFilter filter = source.GetComponent<MeshFilter>(); if (filter != null) mesh = filter.sharedMesh; }
-            if (mesh == null) continue;
+            if (!Hullable(source, out Mesh mesh)) continue;
             // Two hulls a renderer: the line, and the two-tone guide's wider line outside it (hidden until a two-tone glow asks).
             lines.hulls.Add(Hull("Outline (bench)", source, mesh));
             lines.outerHulls.Add(Hull("Outline (bench, outer)", source, mesh));
@@ -289,6 +306,40 @@ public static class BenchOutline
         found.Clear();
         return lines;
     }
+
+    /// <summary>
+    /// The renderers the outline draws a hull for, and their meshes: a mesh renderer (or the skinned one of a keyed model), not a
+    /// hull itself, not under a job tag, not a text. One rule for the outline, the labs (Bench 3: every one of them must be
+    /// readable, or its line opens at every edge) and the editor's Bench outline 1 (which makes their models readable).
+    /// </summary>
+    public static bool Hullable(Renderer source, out Mesh mesh)
+    {
+        mesh = null;
+        if (source == null || source.GetComponent<BenchOutlineHull>() != null) return false;
+        // Not a job tag nor a text (DeviceBounds' rule): the whole device's glow outlines the device, not its tag.
+        if (source.GetComponentInParent<JobMarker>(true) != null || source.GetComponent<TMPro.TMP_Text>() != null) return false;
+        // The brush and the held cloth have keys since 14 Oct: Unity draws them with a SkinnedMeshRenderer and no MeshFilter
+        // (the imports builder's 5.1). Only mesh renderers get a hull, never a sprite, a line or particles.
+        if (source is SkinnedMeshRenderer skinned) mesh = skinned.sharedMesh;
+        else if (source is MeshRenderer) { MeshFilter filter = source.GetComponent<MeshFilter>(); if (filter != null) mesh = filter.sharedMesh; }
+        return mesh != null;
+    }
+
+    /// <summary>Every mesh the outline would draw round under <paramref name="target"/> (inactive pieces too), into
+    /// <paramref name="into"/> (cleared first; each mesh once).</summary>
+    public static void OutlinedMeshes(GameObject target, List<Mesh> into)
+    {
+        into.Clear();
+        if (target == null) return;
+        var renderers = new List<Renderer>();
+        target.GetComponentsInChildren(true, renderers);
+        foreach (Renderer r in renderers)
+            if (Hullable(r, out Mesh mesh) && !into.Contains(mesh)) into.Add(mesh);
+    }
+
+    /// <summary>The hull's copy of <paramref name="source"/> carries its pieces' thickness (the source was readable), so the band
+    /// is sized to each piece (labs).</summary>
+    public static bool Measured(Mesh source) => source != null && smoothed.TryGetValue(source, out Mesh hull) && hull != null && hull != source;
 
     // One hull renderer beside a source renderer: its smoothed mesh in the outline's material, hidden until it is asked for.
     static MeshRenderer Hull(string name, Renderer source, Mesh mesh)
@@ -326,6 +377,10 @@ public static class BenchOutline
             if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");   // a wrong but visible fallback
             material = new Material(shader) { name = "Bench outline (runtime)", hideFlags = HideFlags.HideAndDontSave };
             material.SetColor(ColourId, Hover);
+            // 7 Nov 2026 (3.10): the thin band's rule, from here (the shader's defaults are the same numbers).
+            material.SetFloat("_ThinBelow", ThinBelow);
+            material.SetFloat("_ThickFrom", ThickFrom);
+            material.SetFloat("_ThinBand", ThinBand);
             return material;
         }
     }
@@ -360,12 +415,75 @@ public static class BenchOutline
                 normals[i] = n.sqrMagnitude > 1e-12f ? n.normalized : normals[i];
             }
             copy.normals = normals;
+            // 7 Nov 2026 (3.10): each piece's thickness, for the band the shader sizes to it (the header).
+            copy.SetUVs(ThicknessChannel, IslandThickness(copy, vertices));
         }
         smoothed[source] = copy;
         return copy;
     }
 
     static Vector3 Key(Vector3 v) => new Vector3(Mathf.Round(v.x * 1e5f), Mathf.Round(v.y * 1e5f), Mathf.Round(v.z * 1e5f));
+
+    // Each vertex's piece of the mesh (its island: the vertices welded by position, then joined through their triangles) and that
+    // piece's thickness: the middle of its box's three sides, in the mesh's own units, stored as 1 + it (0 reads as "unmeasured"
+    // in the shader). The middle side, not the thinnest: a flat leaf seen face on is as wide as its middle side, a round blade
+    // as its diameter. The tools and the devices are built along their own axes (Tools/Blender), so a box in the mesh's frame
+    // fits each piece. Once per mesh (the copy is cached), on the main thread.
+    static List<Vector2> IslandThickness(Mesh mesh, Vector3[] vertices)
+    {
+        int n = vertices.Length;
+        var parent = new int[n];
+        for (int i = 0; i < n; i++) parent[i] = i;
+        var first = new Dictionary<Vector3, int>(n);
+        for (int i = 0; i < n; i++)
+        {
+            Vector3 key = Key(vertices[i]);
+            if (first.TryGetValue(key, out int j)) Join(parent, i, j);
+            else first[key] = i;
+        }
+        for (int s = 0; s < mesh.subMeshCount; s++)
+        {
+            if (mesh.GetTopology(s) != MeshTopology.Triangles) continue;
+            int[] triangles = mesh.GetTriangles(s);
+            for (int t = 0; t + 2 < triangles.Length; t += 3)
+            {
+                Join(parent, triangles[t], triangles[t + 1]);
+                Join(parent, triangles[t], triangles[t + 2]);
+            }
+        }
+        var min = new Vector3[n];
+        var max = new Vector3[n];
+        var seen = new bool[n];
+        for (int i = 0; i < n; i++)
+        {
+            int root = Root(parent, i);
+            if (!seen[root]) { seen[root] = true; min[root] = max[root] = vertices[i]; }
+            else { min[root] = Vector3.Min(min[root], vertices[i]); max[root] = Vector3.Max(max[root], vertices[i]); }
+        }
+        var thickness = new List<Vector2>(n);
+        for (int i = 0; i < n; i++)
+        {
+            int root = Root(parent, i);
+            Vector3 size = max[root] - min[root];
+            float most = Mathf.Max(size.x, Mathf.Max(size.y, size.z)), least = Mathf.Min(size.x, Mathf.Min(size.y, size.z));
+            thickness.Add(new Vector2(1f + Mathf.Max(0f, size.x + size.y + size.z - most - least), 0f));
+        }
+        return thickness;
+    }
+
+    static int Root(int[] parent, int i)
+    {
+        while (parent[i] != i) { parent[i] = parent[parent[i]]; i = parent[i]; }
+        return i;
+    }
+
+    static void Join(int[] parent, int a, int b)
+    {
+        if (a < 0 || b < 0 || a >= parent.Length || b >= parent.Length) return;
+        a = Root(parent, a);
+        b = Root(parent, b);
+        if (a != b) parent[a] = b;
+    }
 
     static void Tidy()
     {

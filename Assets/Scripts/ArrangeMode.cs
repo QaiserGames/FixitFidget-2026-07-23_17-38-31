@@ -21,14 +21,15 @@ using UnityEngine.InputSystem;
 //     person is put away and comes back on leaving); orbit and zoom work as by day: CafeViewMode's OverlayOwnsInput gives way
 //     while Active, its V doesn't;
 //   * the world holds still as at closing (time scale 0): everything here runs on real time;
-//   * the strip rises with the first card on sale chosen (the bistro on Day 1), its ghost waiting at the nearest green spot to
-//     the counter, on a dust sheet while any lies, so the first table folds a sheet away.
+//   * the strip rises with the first card on sale chosen (the bistro on Day 1), its ghost waiting at the nearest GREEN spot
+//     to the counter, on a dust sheet while any lies, so the first table folds a sheet away.
 // IN HAND (what the controls strip shows, buttons as icons: ControlHints Place, Turn, SellHold, Browse, Back):
-//   * a new piece: ✕ / click places it (paid, put down, saved at once), △ / R turns it a quarter (a plant: the next kind of
+//   * a new piece: ✕ / click places it (paid, put down, saved at once), △ / R turns it an eighth (a plant: the next kind of
 //     plant; a wall piece faces the room and doesn't turn), ○ / Esc puts the card down, L1 R1 / Q E browse the strip;
 //   * nothing: the cursor points at a placed piece (an amber outline, its plate): ✕ picks it up, hold □ / F (0.6 s, a ring
 //     fills) sells it back for half; ○ leaves;
-//   * a placed piece picked up: ✕ puts it down anywhere green, free; ○ puts it back exactly where it was; hold □ sells it.
+//   * a placed piece picked up: ✕ puts it down anywhere green or yellow, free; ○ puts it back exactly where it was; hold □
+//     sells it.
 // The cursor is a point on the floor: the mouse's pointer on the floor; the left stick moves it relative to the camera, as
 // Ace walks (CafeViewMode.MovementYaw); the D-pad (or the arrows, W A S D) a cell at a time. The ghost's pivot jumps cell to
 // cell (FurnitureRules.Snap); a wall piece slides along the nearest side wall, and a bay snaps to join a bay.
@@ -42,7 +43,24 @@ using UnityEngine.InputSystem;
 // 0.75 s); at closing the world holds still (time scale 0, DayClock.EndDay), so the blend never got past its first frame and
 // the screen kept the first-person view while everything here moved on real time. Now the brain runs on real time while
 // Arrange is up, and on after Close until its blend back (to first person) is over; then it has its own setting back
-// (LendTheBrainRealTime, GiveTheBrainBack). From the overhead there's no change of camera and nothing differs.
+// (LendTheBrainRealTime, GiveTheBrainBack). From the overhead there's no change of camera and nothing differs. (6 Nov: fixed,
+// /root/pt27/eng-E2.md #6: it goes overhead, about 18 m up at 43 degrees.)
+//
+// THE CAFÉ GROWS (7 Nov 2026, Round 4 F; his D2 A of 1 Nov and l4 a of 6 Nov):
+//   * EIGHTH TURNS. His l4 words: "We can press triangle to just turn. It just goes left and right. It doesn't go full 360."
+//     His f2 of 24 Oct ("a 25 cm grid with quarter turns") is superseded by his own l4 pick ("D2 A + the planner look + eighth
+//     turns + 3-4 looks-only pieces"): △ turns 45 degrees. FurnitureRules judges a turned piece on its boxes' bounding boxes
+//     (conservative), its own seats in its own frame; its carving boxes turn with it (PlacedPiece.SetPose re-cuts the hole).
+//     Every piece shows its turn: the ghost wears a turn arrow on the floor that sweeps round with each press (ArrangeGhost).
+//   * THE GHOST IS NEVER SILENT (Theme 8, D2 A): red, the plate says the one reason in at most four words (FurnitureRules) and
+//     the thing in its way flashes (ArrangeGhost.Blocker: the piece's own outline when it is a piece, a ring round a person's
+//     place, a box round the rest; the till when it's the money). YELLOW ("Tight for Ace", D2 A: R6b a warning) places anyway.
+//   * THE PLANNER LOOK (l4: "The catalog should look more like a planner"): the floor reads as a plan (ArrangeGhost.Plan: a
+//     drawn grid with metre lines, the walls and the room's fixed things as outlines), the piece's footprint on the floor while
+//     it moves, the cards as pictures with plain names (ArrangeUI); the zoom comes in to 10 m (N060, "I can't zoom in even
+//     more": CafeViewMode's Arrange limit) and the view's middle follows the piece as it comes in (ViewFocus), so a close look
+//     is a look at the piece, not at the room's middle; and the room is lit by 6 PM's light while arranging (N159, "I can't
+//     see nothing": closing is 8 PM, the room near dark; CafeDaylight holds the hour, and gives it back on leaving).
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public sealed class ArrangeMode : MonoBehaviour
@@ -50,10 +68,18 @@ public sealed class ArrangeMode : MonoBehaviour
     public static ArrangeMode Instance { get; private set; }
     /// <summary>Arrange is up (CafeViewMode's input exception).</summary>
     public static bool Active => Instance != null && Instance.open;
+    /// <summary>7 Nov 2026: the overhead's middle is Arrange's (ViewFocus), while it's up and as it eases back after.</summary>
+    public static bool FocusLent => Instance != null && Instance.focusLent;
 
-    /// <summary>The overhead's distance while arranging: a 25 cm cell is about 15 px wide at 1080p (inside the view's 24-48 m).</summary>
+    /// <summary>The overhead's distance as Arrange opens: the whole room (a 25 cm cell about 15 px wide at 1080p).</summary>
     public const float ViewDistance = 26f;
+    /// <summary>7 Nov 2026 (N060, D2 A "zoom to 10-12 m while arranging"): how close the view may come while arranging.</summary>
+    public const float ZoomMin = 10f;
+    /// <summary>7 Nov 2026 (N159): the hour whose light the room keeps while arranging (6 PM; closing is 8 PM, near dark).</summary>
+    public const float WorkHour = 18f;
     public const float EaseSeconds = .5f, SellHoldSeconds = .6f, CursorSpeed = 3.6f;
+    // How quickly the view's middle follows the piece as the zoom comes in (seconds to most of the way).
+    const float FocusLag = .18f;
 
     public enum Hand { Nothing, New, Moving }
 
@@ -73,7 +99,7 @@ public sealed class ArrangeMode : MonoBehaviour
 
     /// <summary>The kind whose card is chosen with a new piece in hand (labs); null otherwise.</summary>
     public FurnitureDefinition Chosen => hand == Hand.New ? chosen : null;
-    /// <summary>The ghost's verdict where it stands now: green or red, and the words (labs).</summary>
+    /// <summary>The ghost's verdict where it stands now: green, yellow or red, and the words (labs).</summary>
     public FurnitureRules.Result GhostResult { get; private set; }
 
     // ------------------------------------------------------------------ more, for the labs
@@ -93,6 +119,12 @@ public sealed class ArrangeMode : MonoBehaviour
     public float SellProgress => Mathf.Clamp01(sellHeld / SellHoldSeconds);
     /// <summary>1 Nov 2026: the brain is on real time for Arrange (open, or still blending back after Close).</summary>
     public bool BrainOnRealTime => brainLent;
+    /// <summary>7 Nov 2026: where the overhead looks while Arrange lends it its middle (FocusLent).</summary>
+    public Vector3 ViewFocus => focus;
+    /// <summary>7 Nov 2026: 6 PM's light is held over the room (N159).</summary>
+    public bool LightHeld => lightHeld;
+    /// <summary>7 Nov 2026 (labs): the piece the ghost's verdict names, if it's a piece (its outline flashes).</summary>
+    public PlacedPiece Blocker => (hand == Hand.New || hand == Hand.Moving) && !GhostResult.Fits ? GhostResult.blocker : null;
 
     bool open;
     int openedFrame = -1;   // 26 Oct 2026 (review fix): the frame Arrange came up (see Update)
@@ -120,6 +152,13 @@ public sealed class ArrangeMode : MonoBehaviour
     CinemachineBrain brain;
     bool brainLent, brainRealTimeBefore;
     int closedFrame = -1;
+    // 7 Nov 2026: the view's middle (ViewFocus) and the light held (N159), and what to give back.
+    bool focusLent;
+    Vector3 focus, focusVelocity, roomMiddle;
+    bool lightHeld;
+    float? hourBefore;
+    float moonBefore, lampsBefore = 1f;
+    CafeDaylight daylight;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() => Instance = null;
@@ -130,12 +169,18 @@ public sealed class ArrangeMode : MonoBehaviour
     {
         if (Instance == this) Instance = null;
         GiveTheBrainBack(true);
+        HoldTheLight(false);
         if (ui != null) Destroy(ui.gameObject);
         if (ghost != null) Destroy(ghost.gameObject);
     }
 
-    // Switched off (or the scene going): the brain has its own setting back at once.
-    void OnDisable() => GiveTheBrainBack(true);
+    // Switched off (or the scene going): the brain and the light have their own settings back at once.
+    void OnDisable()
+    {
+        GiveTheBrainBack(true);
+        HoldTheLight(false);
+        focusLent = false;
+    }
 
     // ------------------------------------------------------------------ in and out
 
@@ -158,7 +203,12 @@ public sealed class ArrangeMode : MonoBehaviour
             angleBefore = view.OverheadAngle;
             Vector3 home = view.OverheadHome;
             EaseTo(angleBefore, new Vector3(home.x, home.y, ViewDistance));
+            // 7 Nov 2026: the view's middle is Arrange's from now (the room's middle until the zoom comes in).
+            roomMiddle = view.isometricFocus;
+            if (!focusLent) { focus = roomMiddle; focusVelocity = Vector3.zero; }
+            focusLent = true;
         }
+        HoldTheLight(true);   // 7 Nov 2026 (N159): 6 PM's light over the room
         if (DayClock.Instance != null) DayClock.Instance.ClearTheShop();
         RecapUI.HideForArrange();
         if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
@@ -167,7 +217,8 @@ public sealed class ArrangeMode : MonoBehaviour
         ui.Open();
         ghost.Show(true);
         layout.Changed += OnLayoutChanged;
-        _ = layout.Map;   // built now, once for this closing (physics asked once: FurnitureRules.BuildMap)
+        FurnitureRules.FloorMap map = layout.Map;   // built now, once for this closing (physics asked once: FurnitureRules.BuildMap)
+        ghost.Plan(map);   // 7 Nov 2026: the floor as a plan (the walls and the room's fixed things drawn as outlines)
 
         hand = Hand.Nothing;
         moving = hover = lastTemplate = null;
@@ -214,10 +265,13 @@ public sealed class ArrangeMode : MonoBehaviour
             if (wasFirstPerson)
             {
                 easeStart = -1f;
+                focusLent = false;   // first person has its own eyes: the overhead's middle is the room's again at once
                 view.SetFirstPerson(true);   // while still Active: the view takes it
             }
-            else EaseTo(view.OverheadAngle, angleBefore);
+            else EaseTo(view.OverheadAngle, angleBefore);   // the middle eases back to the room's with it (StepFocus)
         }
+        else focusLent = false;
+        HoldTheLight(false);   // 7 Nov 2026: the clock's own light back (the recap's 8 PM)
         // 1 Nov 2026 (N107): the brain keeps real time until its blend back to first person is over (GiveTheBrainBack): the
         // recap comes back up with the world still held, and a blend on game time would stop on its first frame again.
         closedFrame = Time.frameCount;
@@ -234,6 +288,7 @@ public sealed class ArrangeMode : MonoBehaviour
     void Update()
     {
         StepEase();
+        StepFocus();
         GiveTheBrainBack(false);
         if (!open) return;
         CafeLayout layout = CafeLayout.Instance;
@@ -325,12 +380,15 @@ public sealed class ArrangeMode : MonoBehaviour
             case Hand.New:
             {
                 if (!GhostResult.Fits) { Refused(); return false; }
+                bool tight = GhostResult.warning;
                 PlacedPiece made = layout.Buy(chosen, pivot, ghostYaw, variant);
                 if (made == null) { GhostResult = layout.LastResult; Refused(); return false; }
                 Placed++;
                 Sfx.Play2D("money.paid");
                 Landed(made);
-                nowAfter = made.SeatCount > 0 ? "Customers can sit there tomorrow." : "A plant is for looks. Seats bring the guests.";
+                // 7 Nov 2026 (D2 A): a yellow piece goes down, and the Now card says what "tight" costs (at most six words).
+                nowAfter = made.SeatCount > 0 ? tight ? "Tight for Ace when it's busy." : "Customers can sit there tomorrow."
+                         : "Looks only. Seats bring the guests.";
                 hand = Hand.Nothing;
                 hover = made;
                 return true;
@@ -366,7 +424,7 @@ public sealed class ArrangeMode : MonoBehaviour
         }
     }
 
-    /// <summary>△: a quarter turn of what's in hand (a new plant: the next kind of plant). False for a wall piece (it faces the room).</summary>
+    /// <summary>△: an eighth turn of what's in hand (a new plant: the next kind of plant). False for a wall piece (it faces the room).</summary>
     public bool TurnNow()
     {
         if (!open) return false;
@@ -378,7 +436,13 @@ public sealed class ArrangeMode : MonoBehaviour
             if (hand != Hand.New) return false;   // a placed plant keeps its kind; round, it has no turn
             variant = kind.NextVariant(variant);
         }
-        else yaw = FurnitureRules.Quarter(yaw + 90f);
+        else
+        {
+            // 7 Nov 2026 (his l4 a): an eighth, 45 degrees; the ghost's arrow sweeps round with it (ArrangeGhost.Turned).
+            float from = yaw;
+            yaw = FurnitureRules.Eighth(yaw + FurnitureRules.TurnStep);
+            if (ghost != null) ghost.Turned(from, yaw);
+        }
         poseKnown = false;
         Sfx.Play2D("phone.tap");
         return true;
@@ -486,7 +550,7 @@ public sealed class ArrangeMode : MonoBehaviour
         PlacedPiece template = hand == Hand.Moving ? moving : FurnitureRules.TemplateOf(kind, variant);
         if (template == null)
         {
-            GhostResult = new FurnitureRules.Result { verdict = FurnitureRules.Verdict.OffTheFloor, words = "Only on the café floor" };
+            GhostResult = new FurnitureRules.Result { verdict = FurnitureRules.Verdict.OffTheFloor, words = FurnitureRules.OffFloorWords };
             return;
         }
         Vector3 p;
@@ -525,19 +589,27 @@ public sealed class ArrangeMode : MonoBehaviour
         int money = ShopEconomy.Instance != null ? ShopEconomy.Instance.Money : 0;
         Camera cam = Camera.main;
 
-        // The room.
-        if (kind != null && (hand == Hand.New || hand == Hand.Moving))
+        // The room: the pieces standing, in chalk on the plan (so the gaps between them read), then what's in hand.
+        ghost.Pieces(layout.Pieces, hand == Hand.Moving ? moving : null);
+        bool holding = kind != null && (hand == Hand.New || hand == Hand.Moving);
+        if (holding)
         {
             PlacedPiece template = hand == Hand.Moving ? moving : FurnitureRules.TemplateOf(kind, variant);
             GameObject source = hand == Hand.Moving ? (moving != null ? moving.gameObject : null) : kind.PrefabFor(variant);
             if (template != null && source != null)
             {
                 FurnitureRules.Shape shape = template.ShapeAt(pivot, ghostYaw);
-                ghost.Ghost(source, hand == Hand.Moving ? moving.Id : kind.name + "/" + variant, pivot, ghostYaw, shape, GhostResult.Fits, GhostResult.inTheWay);
+                // 7 Nov 2026: the turn arrow on any piece that turns (not a wall piece, not a plant: △ swaps a plant).
+                bool turns = !kind.againstAWall && !kind.IsPlant;
+                ghost.Ghost(source, hand == Hand.Moving ? moving.Id : kind.name + "/" + variant, pivot, ghostYaw, shape, GhostResult,
+                            template.Local, turns);
             }
             else ghost.NoGhost();
         }
         else ghost.NoGhost();
+        // 7 Nov 2026 (D2 A): the thing in the way flashes: a piece's own outline (the rules name it); the till for the money.
+        PlacedPiece blocker = Blocker;
+        ghost.Blocker(blocker != null && blocker.On, blocker != null ? blocker.Shape : default);
         bool pointing = hand == Hand.Nothing && hover != null;
         ghost.Hover(pointing, pointing ? hover.Shape : default);
         ghost.Home(hand == Hand.Moving, homeShape);
@@ -545,6 +617,7 @@ public sealed class ArrangeMode : MonoBehaviour
         // The screen.
         ui.Cards(layout.Catalogue.kinds, Chosen, money, layout);
         ui.Till(money, layout.Seats);
+        ui.FlashMoney(holding && GhostResult.verdict == FurnitureRules.Verdict.NotEnoughMoney);
         int day = DayClock.Instance != null ? DayClock.Instance.Day : 1;
         ui.Now($"DAY {day} · YOUR CAFÉ", NowLine(layout, day));
         ui.Controls(ControlsLine(kind));
@@ -607,15 +680,16 @@ public sealed class ArrangeMode : MonoBehaviour
     void Plate(Vector2 screen, FurnitureDefinition kind)
     {
         string reason = "", line, sell = "";
+        bool warn = false;
         if (hand == Hand.New && kind != null)
         {
-            if (!GhostResult.Fits) reason = GhostResult.words;
+            Reason(out reason, out warn);
             string what = kind.IsPlant && variant.Length > 0 ? variant : kind.displayName;
             line = $"{what} · {SeatsWords(kind.seats)} · {FurnitureRules.PriceWords(kind)}";   // 26 Oct 2026 (Days and first table): "<s>$80</s> Free today" on Day 1's first table
         }
         else if (hand == Hand.Moving && moving != null)
         {
-            if (!GhostResult.Fits) reason = GhostResult.words;
+            Reason(out reason, out warn);
             line = $"{Name(moving)} · {SeatsWords(moving.SeatCount)} · moving is free";
             sell = $"{ControlHints.SellHold} Hold to sell it back: +${(CafeLayout.Instance != null ? CafeLayout.Instance.SellBackOf(moving) : 0)}";
         }
@@ -625,13 +699,21 @@ public sealed class ArrangeMode : MonoBehaviour
             sell = $"{ControlHints.SellHold} Hold to sell it back: +${(CafeLayout.Instance != null ? CafeLayout.Instance.SellBackOf(hover) : 0)}";
         }
         else { ui.HidePlate(); return; }
-        ui.Plate(screen, reason, line, sell, SellProgress);
+        ui.Plate(screen, reason, line, sell, SellProgress, warn);
+    }
+
+    // The plate's first line: red, the one reason it can't go there; yellow, the one thing to know though it can (D2 A).
+    void Reason(out string reason, out bool warn)
+    {
+        warn = GhostResult.Fits && GhostResult.warning;
+        reason = !GhostResult.Fits || warn ? GhostResult.words : "";
     }
 
     static string Name(PlacedPiece p) => p.Kind != null && p.Kind.IsPlant && p.Variant.Length > 0 ? p.Variant : p.DisplayName;
     static string SeatsWords(int n) => n <= 0 ? "looks only" : n == 1 ? "1 seat" : n + " seats";
 
-    // The piece whose footprint the cursor is on (the smallest, if two: a plant beside a table), from 12 cm off its edge.
+    // The piece whose footprint the cursor is on (the smallest, if two: a plant beside a table, a table on a rug), from 12 cm off
+    // its edge.
     static PlacedPiece PieceAt(CafeLayout layout, Vector3 at)
     {
         PlacedPiece best = null;
@@ -658,7 +740,8 @@ public sealed class ArrangeMode : MonoBehaviour
 
     // The nearest green spot to the counter (the model's order: the highest z first, a little for being off the middle), on a
     // dust sheet while any lies (so the first table folds one away: the spec's §1.2). Every cell is tried with the quick rules
-    // first; only the few that pass are asked the whole check (both guards).
+    // first; only the few that pass are asked the whole check (both guards). 7 Nov 2026: green, never yellow: a teach never
+    // opens on a warning (with R6b yellow, the nearest spot that merely fits was "Tight for Ace" on Day 1: the twin).
     Vector3 StartingSpot(CafeLayout layout, FurnitureDefinition kind, string plant, out float startYaw)
     {
         startYaw = 0f;
@@ -670,7 +753,7 @@ public sealed class ArrangeMode : MonoBehaviour
         var sheets = new List<DustSheet>();
         foreach (DustSheet s in layout.Sheets) if (s != null && s.Lying) sheets.Add(s);
         // The score in thousandths (it's whole there on the 25 cm grid), then x, z and the turn: one order every time, the one
-        // the rules' Python twin used for the labs' expectations (Day 1: (-4.75, 10.25) turned, on sheet 2).
+        // the rules' Python twin uses for the labs' expectations (Day 1: (-4.75, 10.00) turned, on sheets 2 and 3).
         var tries = new List<(Vector3 p, float y, int score)>();
         if (kind.againstAWall)
             for (float z = FurnitureRules.Grid; z < FurnitureRules.CounterFront; z += FurnitureRules.Grid)
@@ -697,7 +780,7 @@ public sealed class ArrangeMode : MonoBehaviour
             shape.againstAWall = kind.againstAWall;
             if (!FurnitureRules.CheckLocal(map, scratch, shape).Fits) continue;
             if (++full > 60) break;
-            if (!FurnitureRules.Check(map, scratch, shape).Fits) continue;
+            if (!FurnitureRules.Check(map, scratch, shape).Green) continue;
             startYaw = t.y;
             return t.p;
         }
@@ -716,7 +799,7 @@ public sealed class ArrangeMode : MonoBehaviour
         return Mathf.RoundToInt(s * 1000f);
     }
 
-    // ------------------------------------------------------------------ the camera
+    // ------------------------------------------------------------------ the camera and the light
 
     // 1 Nov 2026 (N107, "So now it's stuck."): the brain on real time while Arrange is up (see the header). Its own setting is
     // kept to give back; opened again before it was given back, the one first kept still stands.
@@ -749,6 +832,50 @@ public sealed class ArrangeMode : MonoBehaviour
         }
         if (brain != null) brain.IgnoreTimeScale = brainRealTimeBefore;
         brainLent = false;
+    }
+
+    /// <summary>
+    /// 7 Nov 2026 (N159, "I can't see nothing"; D2 A "a work light, or 6 PM's light held"): while arranging the room keeps 6 PM's
+    /// light (CafeDaylight holds the hour; the moon and the café's own lamps as they were), so the floor reads as a plan and
+    /// not as a closed café at 8 PM; leaving gives the hour back to the clock. Public for the lab's A/B frame.
+    /// </summary>
+    public void HoldTheLight(bool on)
+    {
+        if (on == lightHeld) return;
+        if (daylight == null) daylight = FindAnyObjectByType<CafeDaylight>();
+        if (daylight == null) { lightHeld = false; return; }
+        if (on)
+        {
+            hourBefore = daylight.HourOverride;
+            moonBefore = daylight.MoonStrength;
+            lampsBefore = daylight.InteriorLampScale;
+            daylight.SetNight(WorkHour, moonBefore, lampsBefore);
+        }
+        else daylight.SetNight(hourBefore, moonBefore, lampsBefore);
+        lightHeld = on;
+    }
+
+    // 7 Nov 2026: the view's middle. Arrange opens on the room's middle; as the zoom comes in from 26 m to 10 m the middle moves
+    // to the piece in hand (or the cursor), so a close look is a look at what's being placed (N060). After Close it eases back to
+    // the room's middle with the angle's ease, then hands the middle back (FocusLent false).
+    void StepFocus()
+    {
+        if (!focusLent) return;
+        float dt = Mathf.Min(Time.unscaledDeltaTime, .1f);
+        Vector3 target = roomMiddle;
+        if (open && view != null)
+        {
+            float distance = view.OverheadAngle.z;
+            float near = Mathf.InverseLerp(ViewDistance, ZoomMin, distance);
+            Vector3 at = (hand == Hand.New || hand == Hand.Moving) ? pivot : cursor;
+            target = Vector3.Lerp(roomMiddle, new Vector3(at.x, roomMiddle.y, at.z), near * near * (3f - 2f * near));
+        }
+        focus = Vector3.SmoothDamp(focus, target, ref focusVelocity, FocusLag, Mathf.Infinity, dt);
+        if (!open && easeStart < 0f && (focus - roomMiddle).sqrMagnitude < 1e-4f)
+        {
+            focus = roomMiddle;
+            focusLent = false;
+        }
     }
 
     void EaseTo(Vector3 from, Vector3 to)
@@ -815,6 +942,7 @@ public sealed class ArrangeMode : MonoBehaviour
     void Refused()
     {
         if (ui != null) ui.Refuse();
+        if (ghost != null) ghost.Refused();   // 7 Nov 2026: a refused press flashes the thing in the way again, at once
         Sfx.Play2D("circuit.fizzle");
     }
 }

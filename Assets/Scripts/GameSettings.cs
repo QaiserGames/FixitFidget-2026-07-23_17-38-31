@@ -15,6 +15,8 @@ using UnityEngine;
 //              Off, Light or Strong, AimLevel), movement help (the walk's assist on a pad, PlayerMovement's own saved
 //              switch), and swapping the sticks at the bench (below).
 //   Mornings   The day intro: Full, Short or Off (below).
+//   Reading    Dyslexia-friendly text (7 Nov 2026, Round 5, his D8 A): the dialogue in the reading set (UiSkin's header: Open
+//              Sans with the British Dyslexia Association guide's letter, word and line spacing). Off by default.
 //   Picture    The quality preset (QualityPreset: Low, Medium, High).
 //
 // Defaults are the game as it played before there were settings: every multiplier 1, the volumes full but music at
@@ -58,12 +60,14 @@ public static class GameSettings
     public const string SwapBenchSticksKey = Prefix + "SwapBenchSticks", DayIntroKey = Prefix + "DayIntro";
     /// <summary>Where Vibration is kept (0 or 1).</summary>
     public const string VibrationKey = Prefix + "Vibration";
+    /// <summary>Where DyslexiaText is kept (0 or 1).</summary>
+    public const string DyslexiaTextKey = Prefix + "DyslexiaText";
 
     /// <summary>The ranges the sliders cover.</summary>
     public const float LookMin = .25f, LookMax = 3f, PadLookMin = .5f, PadLookMax = 2f;
 
     static float? master, music, effects, look, padLook;
-    static bool? invert, swapSticks, vibration;
+    static bool? invert, swapSticks, vibration, dyslexiaText;
     static DayIntroMode? dayIntro;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -77,7 +81,7 @@ public static class GameSettings
     public static void Reload()
     {
         master = music = effects = look = padLook = null;
-        invert = swapSticks = vibration = null;
+        invert = swapSticks = vibration = dyslexiaText = null;
         dayIntro = null;
         AimAssist.Reload();
     }
@@ -267,6 +271,19 @@ public static class GameSettings
     static DayIntroMode Known(int kept) =>
         kept >= (int)DayIntroMode.Full && kept <= (int)DayIntroMode.Off ? (DayIntroMode)kept : DayIntroMode.Full;
 
+    // ------------------------------------------------------------------ reading
+
+    /// <summary>
+    /// Dyslexia-friendly text (7 Nov 2026, Round 5; his D8 A, and Overcooked! All You Can Eat's "dyslexia-friendly text for all
+    /// dialogue boxes"): every line of dialogue in the reading set (UiSkin.Reading: Open Sans, the BDA guide's letter, word and
+    /// line spacing). Off unless the player turns it on (Settings › Reading); a line already up changes with it.
+    /// </summary>
+    public static bool DyslexiaText
+    {
+        get => GetSwitch(ref dyslexiaText, DyslexiaTextKey, false);
+        set => SetSwitch(ref dyslexiaText, DyslexiaTextKey, value);
+    }
+
     // ------------------------------------------------------------------ picture
 
     /// <summary>The quality preset's name (Low, Medium, High).</summary>
@@ -286,5 +303,6 @@ public static class GameSettings
     public static string Describe() =>
         $"Settings: master {Master:0.00}, music {Music:0.00}, effects {Effects:0.00}; look x{LookScale:0.00}, pad look x{PadLookScale:0.00}, " +
         $"invert Y {(InvertY ? "on" : "off")}, aim help {AimLevel}, movement help {(MovementHelp ? "on" : "off")}, " +
-        $"swap the sticks at the bench {(SwapBenchSticks ? "on" : "off")}, vibration {(Vibration ? "on" : "off")}; the morning {DayIntro}; quality {Quality}.";
+        $"swap the sticks at the bench {(SwapBenchSticks ? "on" : "off")}, vibration {(Vibration ? "on" : "off")}; the morning {DayIntro}; " +
+        $"dyslexia-friendly text {(DyslexiaText ? "on" : "off")}; quality {Quality}.";
 }

@@ -75,6 +75,13 @@ using UnityEngine.AI;
 /// customer strolling out, patrons strolling). Batch 2's walks (hurry, jog,
 /// run, angry) are indexed 3-6 in the gait data and fall back to Brisk at a
 /// higher pace until they are baked; the feet stay planted either way.
+///
+/// ITS SPOT (his playtest of 6 Nov 2026, M63: "I was able to just push a
+/// customer. They were waiting in line and I just pushed her."). A body that
+/// is parked remembers where (<see cref="Parked"/>, <see cref="ParkedAt"/>):
+/// Ace now slides round people standing still (PersonalSpace), and the one
+/// case where she still steps aside for him (a squeeze with no way round)
+/// ends with her walking back onto her spot once he's clear.
 /// </summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(NavMeshAgent))]
@@ -272,6 +279,16 @@ public sealed class NpcLocomotion : MonoBehaviour
     // Animation.
     private bool walkingAnimation;
     private float walkChangeTimer;
+
+    /// <summary>
+    /// 6 Nov 2026 (3.8, his M63: "They were waiting in line and I just pushed her"): standing on a spot the brain parked it on (a
+    /// queue slot, a waiting spot), with no leg since; and where that spot is (the body's position when it was parked). PersonalSpace
+    /// walks a parked body back onto its spot when something moved it off (a squeeze it had to step aside for), once Ace is clear.
+    /// </summary>
+    public bool Parked => parked && !hasGoal;
+    public Vector3 ParkedAt => parkedAt;
+    private bool parked;
+    private Vector3 parkedAt;
 
     /// <summary>The leg is done: close enough to the goal and no longer moving.</summary>
     public bool HasArrived { get; private set; }
@@ -511,6 +528,7 @@ public sealed class NpcLocomotion : MonoBehaviour
         goal = destination;
         move = options;
         hasGoal = true;
+        parked = false;   // 6 Nov 2026 (3.8): off its spot on purpose now
         paused = false;
         HasArrived = false;
         GaveUp = false;
@@ -626,7 +644,9 @@ public sealed class NpcLocomotion : MonoBehaviour
     /// <summary>
     /// Stand here. The path is dropped, the agent stops steering and stops
     /// yielding (priority 0: a body on a spot the café placed it on is not
-    /// pushed off it). <paramref name="faceRotation"/> is turned to smoothly
+    /// pushed off it by other agents; 7 Nov 2026: an obstacle has no priority
+    /// and moves any agent out of its reach, so PersonalSpace takes Ace's out
+    /// of the navigation near a body standing still). <paramref name="faceRotation"/> is turned to smoothly
     /// (a slot's or a seat's facing); null keeps the current heading.
     /// </summary>
     public void Park(Quaternion? faceRotation)
@@ -650,6 +670,9 @@ public sealed class NpcLocomotion : MonoBehaviour
             agent.velocity = Vector3.zero;
             agent.avoidancePriority = 0;
         }
+        // 6 Nov 2026 (3.8): this is its spot now (PersonalSpace walks it back here if it's moved off, once Ace is clear).
+        parked = true;
+        parkedAt = transform.position;
     }
 
     /// <summary>Turn towards this rotation while standing (arrival or interaction beat). Ignored mid-walk.</summary>

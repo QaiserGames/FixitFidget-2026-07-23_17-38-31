@@ -230,6 +230,94 @@ public sealed class PolygonNpcVisual : MonoBehaviour
 
     /// <summary>This body's hand bone (Hand_L / Hand_R), or null without a city look. NpcBeats puts the phone in it.</summary>
     public Transform CityHand(bool left) => instance != null && target != null ? target[left ? WristL : WristR] : null;
+    /// <summary>This body's head bone, or null without a city look (NpcCup: where the mouth is for a sip).</summary>
+    public Transform CityHead => instance != null && target != null ? target[Head] : null;
+
+    // ---------- the hand's reach for a sip, and the table kept clear (Round 5, 7 Nov 2026) ----------
+    //
+    // THE SIP (the 1 Nov plan, Theme 12: "Guests sit and drink"; the Café life lab's "the sip"). There is no drinking clip, so
+    // NpcCup moves the hand: to the cup on the table, up to the mouth, back down. It asks here every frame of the sip (as NpcBeats
+    // asks for the phone at the ear), a two-bone arm reach on this body's own arm, the hand keeping its turn; it lapses when not
+    // asked.
+    //
+    // THE HANDS OFF THE TABLE (his N125 of 1 Nov, 30:16: "Why is their hands going through the table?"; Grace rising from a bistro
+    // table, her hand into the top, F1789). NpcSeating tells this body where the table top in front of its seat is (TableTopAt) for
+    // as long as it is in or getting out of the chair. A hand that would be inside the top's slab (within its outline and between
+    // its surface and a hand's depth under it) rests on the top instead: a hand pushing on the table to stand up, never through it.
+    // A hand under the table (in the lap) is left alone. With NpcSeating's way out of the chair (the body clear of the table as it
+    // rises), this is the guard, not the whole fix.
+    private readonly float[] reachWeight = new float[2];
+    private readonly Vector3[] reachGoal = new Vector3[2];
+    private bool tableKnown;
+    private Bounds tableTop;
+    private float tableTopY;
+
+    /// <summary>
+    /// For this frame: the <paramref name="left"/> (or right) hand reaches its wrist to <paramref name="wristGoal"/> (world), by
+    /// <paramref name="weight"/> (0-1). NpcCup calls it every frame of a sip; it lapses when not called. Nothing without a city look.
+    /// </summary>
+    public void ReachHand(bool left, Vector3 wristGoal, float weight)
+    {
+        int side = left ? 0 : 1;
+        reachWeight[side] = Mathf.Clamp01(weight);
+        reachGoal[side] = wristGoal;
+    }
+
+    /// <summary>The table top in front of the seat (NpcSeating, while in or getting out of a chair): its outline and its surface.</summary>
+    public void TableTopAt(Bounds outline, float surfaceY)
+    {
+        tableKnown = true;
+        tableTop = outline;
+        tableTopY = surfaceY;
+    }
+
+    /// <summary>No table in front any more (NpcSeating, back on their feet).</summary>
+    public void NoTableTop() => tableKnown = false;
+
+    /// <summary>For the checks: hands kept out of the table top since the session began (frames x hands).</summary>
+    public static int HandsKeptOffTables { get; private set; }
+    /// <summary>For the checks: frames a sip reach was applied on this body.</summary>
+    public int ReachFrames { get; private set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetKept() => HandsKeptOffTables = 0;
+
+    private void ReachHands()
+    {
+        for (int side = 0; side < 2; side++)
+        {
+            float w = reachWeight[side];
+            reachWeight[side] = 0f;   // asked for again next frame while the sip lasts
+            if (w <= 0f) continue;
+            Transform shoulder = target[side == 0 ? UpperArmL : UpperArmR], elbow = target[side == 0 ? LowerArmL : LowerArmR];
+            Transform hand = target[side == 0 ? WristL : WristR];
+            if (shoulder == null || elbow == null || hand == null) continue;
+            Quaternion handTurn = hand.rotation;
+            SolveTwoBone(shoulder, elbow, hand, Vector3.Lerp(hand.position, reachGoal[side], w), -transform.forward);
+            hand.rotation = handTurn;
+            ReachFrames++;
+        }
+    }
+
+    private void KeepHandsOffTheTable()
+    {
+        if (!tableKnown || !Seated) return;
+        float unit = Mathf.Max(1e-4f, transform.lossyScale.y);
+        float margin = .045f * unit, depth = .08f * unit;
+        for (int side = 0; side < 2; side++)
+        {
+            Transform shoulder = target[side == 0 ? UpperArmL : UpperArmR], elbow = target[side == 0 ? LowerArmL : LowerArmR];
+            Transform hand = target[side == 0 ? WristL : WristR];
+            if (shoulder == null || elbow == null || hand == null) continue;
+            Vector3 at = hand.position;
+            if (at.x < tableTop.min.x - margin || at.x > tableTop.max.x + margin || at.z < tableTop.min.z - margin || at.z > tableTop.max.z + margin) continue;
+            if (at.y >= tableTopY + margin || at.y < tableTopY - depth) continue;   // over the top already, or under it (a lap)
+            Quaternion handTurn = hand.rotation;
+            SolveTwoBone(shoulder, elbow, hand, new Vector3(at.x, tableTopY + margin, at.z), -transform.forward);
+            hand.rotation = handTurn;
+            HandsKeptOffTables++;
+        }
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
@@ -374,12 +462,115 @@ public sealed class PolygonNpcVisual : MonoBehaviour
     // The look worn by the fewest people in the café right now (customers and patrons, by look name), among the looks
     // this person may wear: never a regular's stand-in, and their name's sex when it has one (Any when no look has it).
     // Ties at random. -1 when there is no look to wear.
+    //
+    // BY COLOUR FIRST (Round 5, 7 Nov 2026; his N140 of 1 Nov: "Everyone just wears red. It's like a redded-up place."). With the
+    // colours measured (NpcLookColours: Fixit Fidget › NPC › Looks 1 reads every look in every palette from rendered pixels), the
+    // look and its palette are dealt together: the colour fewest people in the café wear right now, then the look fewest wear,
+    // then the palette fewest wear in that look; ties at random. The bar (the NPC looks lab): no more than 3 of 10 in one colour.
+    // Without the table, as before.
     private int DealLook(NameSex sex)
     {
         Dictionary<string, int> worn = WornLooks();
+        chosenPalette = null;
+        NpcLookColours colours = NpcLookColours.Current;
+        if (colours != null)
+        {
+            Dictionary<string, int> hues = WornColours(colours);
+            int byColour = PickByColour(sex, worn, hues, colours);
+            if (byColour < 0 && sex != NameSex.Any) byColour = PickByColour(NameSex.Any, worn, hues, colours);
+            if (byColour >= 0) return byColour;
+            chosenPalette = null;
+        }
         int pick = PickLeastWorn(sex, worn);
         if (pick < 0 && sex != NameSex.Any) pick = PickLeastWorn(NameSex.Any, worn);
         return pick;
+    }
+
+    // Round 5: the palette dealt together with the look (its material's name; "" the look's own colouring), or null: DealPalette
+    // picks as before.
+    private string chosenPalette;
+
+    private int PickByColour(NameSex sex, Dictionary<string, int> worn, Dictionary<string, int> hues, NpcLookColours colours)
+    {
+        int pick = -1, ties = 0;
+        string pickPalette = null;
+        long best = long.MaxValue;
+        for (int i = 0; i < appearancePrefabs.Length; i++)
+        {
+            GameObject look = appearancePrefabs[i];
+            if (look == null) continue;
+            string lookName = look.name;
+            if (CustomerProfile.IsStandInLook(lookName)) continue;
+            if (sex != NameSex.Any && IsWomansLook(lookName) != (sex == NameSex.Woman)) continue;
+            worn.TryGetValue(lookName, out int lookWorn);
+            // 7 Nov 2026 (run 3 on his Mac, Life 4: "20 patrons in 15 looks, no look on more than 2 (most: CC0 Worker x4)"): the colour
+            // ruled outright, so a family with one look dealt that look to everyone of that colour. A look two already wear costs
+            // more than any colour imbalance: it comes round a third time only when every look this person may wear does.
+            long repeat = lookWorn >= 2 ? 1000000000L : 0L;
+            bool measured = false;
+            foreach (NpcLookColours.Entry e in colours.PalettesOf(lookName))
+            {
+                string palette = e.palette ?? "";
+                if (palette.Length > 0 && AlternateIndex(palette) < 0) continue;   // a palette these prefabs don't carry
+                measured = true;
+                hues.TryGetValue(e.family ?? "", out int hueWorn);
+                Consider(repeat + (long)hueWorn * 1000000L + lookWorn * 1000L + PaletteWorn(lookName, palette), i, palette);
+            }
+            // Not measured (a look added since Looks 1 ran): its own colouring, counted with the other unknowns.
+            if (!measured)
+            {
+                hues.TryGetValue("", out int unknown);
+                Consider(repeat + (long)unknown * 1000000L + lookWorn * 1000L + PaletteWorn(lookName, ""), i, "");
+            }
+        }
+        chosenPalette = pick >= 0 ? pickPalette : null;
+        return pick;
+
+        void Consider(long score, int index, string palette)
+        {
+            if (score < best) { best = score; pick = index; pickPalette = palette; ties = 1; }
+            else if (score == best && UnityEngine.Random.Range(0, ++ties) == 0) { pick = index; pickPalette = palette; }
+        }
+    }
+
+    // Round 5: the colours worn right now by people in the café, by family (as measured; "" for a look the table doesn't know).
+    private Dictionary<string, int> WornColours(NpcLookColours colours)
+    {
+        var hues = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (PolygonNpcVisual other in everyone)
+        {
+            if (other == null || other == this || !other.InTheCafe) continue;
+            string family = FamilyNow(other, colours);
+            hues.TryGetValue(family, out int n);
+            hues[family] = n + 1;
+        }
+        return hues;
+    }
+
+    /// <summary>Round 5: the colour family this body wears now, as measured (NpcLookColours), or "" when unknown.</summary>
+    public static string FamilyNow(PolygonNpcVisual who, NpcLookColours colours)
+    {
+        if (who == null || colours == null) return "";
+        return who.instance != null ? colours.FamilyOf(who.activeLookName, who.ActivePaletteName) : colours.FamilyOf(OwnOutfitKey(who), "");
+    }
+
+    // How many people in the café wear this look in this palette now.
+    private int PaletteWorn(string lookName, string palette)
+    {
+        int n = 0;
+        foreach (PolygonNpcVisual other in everyone)
+            if (other != null && other != this && other.instance != null && other.InTheCafe && other.activeLookName == lookName
+                && other.ActivePaletteName == (palette ?? "")) n++;
+        return n;
+    }
+
+    // The palette alternate with this material name on these prefabs, or -1.
+    private int AlternateIndex(string materialName)
+    {
+        if (string.IsNullOrEmpty(materialName) || paletteAlternates == null) return -1;
+        for (int i = 0; i < paletteAlternates.Length; i++)
+            if (paletteAlternates[i] != null && paletteAlternates[i].name == materialName) return i;
+        return -1;
     }
 
     private int PickLeastWorn(NameSex sex, Dictionary<string, int> worn)
@@ -432,30 +623,47 @@ public sealed class PolygonNpcVisual : MonoBehaviour
         NpcVisualVariants outfits = GetComponent<NpcVisualVariants>();
         if (outfits == null || !outfits.enabled || outfits.AppearanceCount == 0) return;
         Dictionary<string, int> worn = WornLooks();
-        int pick = -1, fewest = int.MaxValue, ties = 0;
+        // Round 5: by colour first when the colours are measured (as DealLook), then the outfit fewest wear.
+        NpcLookColours colours = NpcLookColours.Current;
+        Dictionary<string, int> hues = colours != null ? WornColours(colours) : null;
+        int pick = -1, ties = 0;
+        long fewest = long.MaxValue;
         for (int i = 0; i < outfits.AppearanceCount; i++)
         {
             // Playtest 1 Nov 2026 (Deshawn in "the guy that's in the bin"'s suit): never an outfit that looks like a kept look
             // (CustomerProfile.IsKeptOutfit: the CC0 "Suit" while the man at the bins' look is his alone). Skipped here, not
             // only refused by NpcVisualVariants, so the even spread is over the outfits that can be worn.
             if (outfits.IsKept(i)) continue;
-            worn.TryGetValue("CC0/" + outfits.LabelOf(i), out int n);
-            if (n < fewest) { fewest = n; pick = i; ties = 1; }
-            else if (n == fewest && UnityEngine.Random.Range(0, ++ties) == 0) pick = i;
+            string key = "CC0/" + outfits.LabelOf(i);
+            worn.TryGetValue(key, out int n);
+            int hue = 0;
+            if (hues != null) hues.TryGetValue(colours.FamilyOf(key, ""), out hue);
+            long score = (long)hue * 1000L + n;
+            if (score < fewest) { fewest = score; pick = i; ties = 1; }
+            else if (score == fewest && UnityEngine.Random.Range(0, ++ties) == 0) pick = i;
         }
         if (pick >= 0) outfits.ApplyAppearance(pick);
     }
 
     // Palette swaps (step 6): when this look's body is drawn with the palette's base atlas, the colouring fewest people
     // in the same look wear (the look's own counts as one choice). Nothing when no alternates are allowed.
+    //
+    // Round 5: the palette dealt with the look by colour (chosenPalette) when the colours are measured; and an alternate may
+    // name its own base atlas before "__" (Looks 2 names its recolours "PolygonCity_01_A__Navy", and could recolour another
+    // pack's atlas the same way): it replaces that material, on a body drawn with it. The pack's own alternates (14 Oct) have no
+    // "__": they replace Palette Base, as before.
     private void DealPalette()
     {
         activePalette = -1;
-        if (instance == null || string.IsNullOrEmpty(paletteBase) || paletteAlternates == null || paletteAlternates.Length == 0) return;
-        bool drawnWithBase = false;
-        foreach (SkinnedMeshRenderer part in visibleParts)
-            if (part != null && Array.Exists(part.sharedMaterials, m => m != null && m.name == paletteBase)) { drawnWithBase = true; break; }
-        if (!drawnWithBase) return;
+        string chosen = chosenPalette;
+        chosenPalette = null;
+        if (instance == null || paletteAlternates == null || paletteAlternates.Length == 0) return;
+        if (chosen != null)
+        {
+            int at = AlternateIndex(chosen);
+            if (at >= 0 && Wears(BaseOf(paletteAlternates[at]))) Recolour(at);
+            return;   // "" (its own colouring), or one it can't wear: as it is
+        }
         var worn = new int[paletteAlternates.Length + 1];   // [0] the look's own colouring, [i + 1] alternate i
         foreach (PolygonNpcVisual other in everyone)
             if (other != null && other != this && other.instance != null && other.InTheCafe && other.activeLookName == activeLookName)
@@ -463,23 +671,53 @@ public sealed class PolygonNpcVisual : MonoBehaviour
         int pick = -1, fewest = int.MaxValue, ties = 0;
         for (int i = 0; i < worn.Length; i++)
         {
-            if (i > 0 && paletteAlternates[i - 1] == null) continue;
+            if (i > 0 && (paletteAlternates[i - 1] == null || !Wears(BaseOf(paletteAlternates[i - 1])))) continue;
             if (worn[i] < fewest) { fewest = worn[i]; pick = i; ties = 1; }
             else if (worn[i] == fewest && UnityEngine.Random.Range(0, ++ties) == 0) pick = i;
         }
         if (pick <= 0) return;
-        Material alternate = paletteAlternates[pick - 1];
+        Recolour(pick - 1);
+    }
+
+    // Alternate <paramref name="index"/> in place of its base atlas on this body.
+    private void Recolour(int index)
+    {
+        Material alternate = paletteAlternates[index];
+        string baseName = BaseOf(alternate);
         foreach (SkinnedMeshRenderer part in visibleParts)
         {
             if (part == null) continue;
             Material[] materials = part.sharedMaterials;
             bool changed = false;
             for (int m = 0; m < materials.Length; m++)
-                if (materials[m] != null && materials[m].name == paletteBase) { materials[m] = alternate; changed = true; }
+                if (materials[m] != null && materials[m].name == baseName) { materials[m] = alternate; changed = true; }
             if (changed) part.sharedMaterials = materials;
         }
-        activePalette = pick - 1;
+        activePalette = index;
     }
+
+    /// <summary>Round 5: the atlas an alternate replaces: its name before "__" (Looks 2's recolours), else Palette Base.</summary>
+    public string BaseOf(Material alternate)
+    {
+        if (alternate == null) return paletteBase;
+        string n = alternate.name;
+        int cut = n.IndexOf("__", StringComparison.Ordinal);
+        return cut > 0 ? n.Substring(0, cut) : paletteBase;
+    }
+
+    // This body is drawn with a material of this name.
+    private bool Wears(string materialName)
+    {
+        if (string.IsNullOrEmpty(materialName)) return false;
+        foreach (SkinnedMeshRenderer part in visibleParts)
+            if (part != null && Array.Exists(part.sharedMaterials, m => m != null && m.name == materialName)) return true;
+        return false;
+    }
+
+    /// <summary>Round 5: the palette alternates these prefabs carry (the colour step and the labs).</summary>
+    public IReadOnlyList<Material> PaletteAlternates => paletteAlternates;
+    /// <summary>Round 5: the atlas the pack's own alternates replace (the colour step).</summary>
+    public string PaletteBase => paletteBase;
 
     // A regular's own stand-in look in this list (CustomerProfile.StandInLook), or -1.
     private int OwnLook(CustomerIdentity identity) =>
@@ -636,6 +874,8 @@ public sealed class PolygonNpcVisual : MonoBehaviour
         if (seated > 0f) FitToChair(seated);
         HandsAtFace = handsToFace ? new Vector2(PhoneToEar(0), PhoneToEar(1)) : Vector2.zero;
         earWeight[0] = earWeight[1] = 0f;   // asked for again next frame while the call lasts
+        ReachHands();             // Round 5: a sip's reach (NpcCup), after the seated fit, so it starts from the hand at rest
+        KeepHandsOffTheTable();   // Round 5: last, so nothing above leaves a hand in the table top
         // Fingers last: world turns, so whatever moved the hands above they end up right.
         for (int i = 0; i < fingerTarget.Length; i++)
         {
@@ -784,7 +1024,7 @@ public sealed class PolygonNpcVisual : MonoBehaviour
 
     // Two-bone IK: bend at the middle joint so the end reaches the goal, keeping
     // the middle joint on the side it already bends towards.
-    private static void SolveTwoBone(Transform upper, Transform middle, Transform end, Vector3 goal, Vector3 fallbackBend)
+    internal static void SolveTwoBone(Transform upper, Transform middle, Transform end, Vector3 goal, Vector3 fallbackBend)
     {
         Vector3 a = upper.position, b = middle.position, c = end.position;
         float l1 = Vector3.Distance(a, b), l2 = Vector3.Distance(b, c);

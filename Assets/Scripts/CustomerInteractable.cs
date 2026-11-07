@@ -16,13 +16,27 @@ using UnityEngine;
 //     "You need quiet" (verify q1). Its words say so: "Hold to ask Grace for quiet";
 //   * Reassure and Let me focus are SOFT words (SoftWord): with anything in Ace's hands, Set down and Hand back within reach
 //     come first (PlayerInteractor.FindFloorTargetAmong; N015).
+//
+// A WRONG DRINK IS REFUSED (Round 3, his 6 Nov playtest; his pick N1 a: "a wrong drink refused ('That's not my latte.': the cup, the
+// beans, the walk and her wait are the cost)"). His words: "I want players to make mistakes so that they reuse or they have to get
+// more cups". Now that any cup and any nozzle can be had at the machine, a drink that isn't theirs can reach them. Before, E had no
+// verb for it at all (CanReceiveDrink takes their own drink only), so the mistake was invisible: nothing happened, or "Reassure".
+//   * Offer (Decide, after the hand-backs, before the soft words): waiting for a drink, Ace holding another fit to serve and none
+//     of theirs (CustomerBrain.WrongDrinkOffered). The words match the press: "Offer the Coffee", not "Serve": ✕ offers, and
+//     whether it is theirs is theirs to say;
+//   * the press: they say "That's not my latte." over their head (Barks, the order's own plate, with the picture of the drink they
+//     DID ask for beside it, as their order wore it), shake their head when standing, and the cup stays in Ace's hand. No tip, no
+//     patience, no review changes: the cost is the cup, the beans, the walk and their wait (a new consequence would be a new rule,
+//     his option c, not picked). Handbacks stay quick transactions and a refusal is a world bubble, never the panel (Bible §2);
+//   * from above an offer loses to someone in reach who wants what Ace holds (PlayerInteractor.FindFloorTargetAmong); in first
+//     person the crosshair says who.
 // ---------------------------------------------------------------------------
 public class CustomerInteractable : Interactable
 {
     private CustomerBrain brain;
 
     /// <summary>What ✕ would do for them right now (Decide): the words, the press and the availability all read this.</summary>
-    public enum Verb { None, Serve, Apologise, Talk, CounterFix, HandBack, Focus, Reassure }
+    public enum Verb { None, Serve, Apologise, Talk, CounterFix, HandBack, Focus, Reassure, Offer }
 
     private void Awake()
     {
@@ -32,9 +46,10 @@ public class CustomerInteractable : Interactable
     /// <summary>
     /// Worked out once, in one order: their drink in hand; sorry, we're out (ranked above reassurance on purpose: if their
     /// drink can't be made, calming them down only postpones the same dead end); hearing them or their decision at the
-    /// counter; the counter phone; their finished device in hand; a hold for quiet; a word of reassurance. None: ✕ has nothing
-    /// for them (a cold drink in hand for them: the Now line says where it goes; their fixed device waiting on the mat: E is
-    /// the device's).
+    /// counter; the counter phone; their finished device in hand; a drink that isn't theirs, offered (Round 3: they refuse it;
+    /// after the hand-backs, so their device or their own drink always wins); a hold for quiet; a word of reassurance. None: ✕
+    /// has nothing for them (a cold drink in hand for them: the Now line says where it goes; their fixed device waiting on the
+    /// mat: E is the device's).
     /// </summary>
     public Verb Decide()
     {
@@ -45,6 +60,7 @@ public class CustomerInteractable : Interactable
         if (brain.CanHearIntake || brain.CanDecide) return Verb.Talk;
         if (brain.CanFixAtCounter) return Verb.CounterFix;
         if (brain.JobReady) return Verb.HandBack;
+        if (brain.WrongDrinkOffered != null) return Verb.Offer;
         if (brain.CanRequestFocus) return Verb.Focus;
         if (brain.CanReassure && !brain.JobNeedsAttention) return Verb.Reassure;
         return Verb.None;
@@ -70,6 +86,7 @@ public class CustomerInteractable : Interactable
                 case Verb.Serve:
                 case Verb.Apologise:
                 case Verb.HandBack:
+                case Verb.Offer:
                 case Verb.Focus:
                 case Verb.Reassure:
                     return true;
@@ -92,6 +109,20 @@ public class CustomerInteractable : Interactable
 
     /// <summary>The prompt takes a hold, not a tap (1 Nov 2026): "Let me focus". (Interactable's since Round 1: the drinks machine's wastes hold too.)</summary>
     public override bool NeedsHold => Decide() == Verb.Focus;
+
+    /// <summary>✕ would offer them a drink that isn't theirs, and they'd refuse it (Round 3, N1 a; PlayerInteractor: from above this loses to a hand-over in reach).</summary>
+    public bool OffersWrongDrink => Decide() == Verb.Offer;
+
+    /// <summary>How many times they have refused a drink offered to them (labs).</summary>
+    public int Refusals { get; private set; }
+
+    /// <summary>
+    /// What they say to a drink that isn't theirs (Round 3, his pick's own words: "That's not my latte."), their drink as a
+    /// sentence says it ("hot chocolate", as their order does: CustomerIdentity). The same words from everyone for now: a line of
+    /// each character's own is his sister's to write (it would be a new beat in CustomerIdentity's pools).
+    /// </summary>
+    public static string WrongDrinkWords(DrinkDefinition wanted) =>
+        $"That's not my {(wanted != null && !string.IsNullOrWhiteSpace(wanted.drinkName) ? wanted.drinkName.Trim().ToLowerInvariant() : "drink")}.";
 
     /// <summary>Whose E this is.</summary>
     public CustomerBrain Brain => brain;
@@ -150,10 +181,19 @@ public class CustomerInteractable : Interactable
                 }
                 case Verb.Focus: return FocusWords(DayOneGuideUI.Called(brain));
                 case Verb.Reassure: return "Reassure";
+                // Round 3 (N1 a): the drink in hand, by its own name ("Offer the Coffee"); "Serve the Hot Chocolate" names theirs.
+                case Verb.Offer:
+                {
+                    DrinkJob cup = brain.WrongDrinkOffered;
+                    return OfferWords(cup != null ? cup.Drink : null);
+                }
                 default: return "";
             }
         }
     }
+
+    /// <summary>The prompt that offers a drink that isn't theirs (Round 3): "Offer the Coffee". ✕ offers; they say whether it's theirs.</summary>
+    public static string OfferWords(DrinkDefinition drink) => $"Offer the {(drink != null ? drink.drinkName : "drink")}";
 
     public override void Interact(PlayerInteractor player)
     {
@@ -186,9 +226,31 @@ public class CustomerInteractable : Interactable
             case Verb.Reassure:
                 brain.Reassure();
                 return;
+            case Verb.Offer:
+                RefuseTheDrink();
+                return;
             default:
                 return;
         }
+    }
+
+    // ROUND 3 (N1 a): a drink that isn't theirs, offered: they say so over their head and the cup stays in Ace's hand. Through Barks,
+    // the plate their order was called on (CustomerBrain.CallOrder), with their own drink's picture beside the words, so the line
+    // says both what's wrong and what they want (his girlfriend reads the picture first). A head shake standing (seated, the
+    // upper body's standing clips don't apply: NpcBeats), and the cup's own pick-up sound at Ace's hand: it came back to him.
+    // Nothing else: no tip, no patience, no review (a cost of its own would be a new rule, his option c).
+    private void RefuseTheDrink()
+    {
+        DrinkJob cup = brain.WrongDrinkOffered;
+        if (cup == null) return;
+        DrinkDefinition wanted = brain.WantedDrink;
+        string speaker = brain.Identity != null ? brain.Identity.DisplayName : brain.name;
+        Barks.Say(brain.transform, speaker, WrongDrinkWords(wanted), 0f, CustomerBrain.OrderIcon(wanted));
+        NpcBeats beats = brain.GetComponent<NpcBeats>();
+        NpcSeating seating = brain.GetComponent<NpcSeating>();
+        if (beats != null && (seating == null || !seating.IsSeated)) beats.PlayUpper(NpcBeats.Clip.HeadShake);
+        Sfx.Play("cup.pickup", cup.transform.position);
+        Refusals++;
     }
 
     /// <summary>The hold for quiet, held long enough (PlayerInteractor.TrackHold): the request goes through. True when it took.</summary>

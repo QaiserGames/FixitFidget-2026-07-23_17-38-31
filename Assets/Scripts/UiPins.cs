@@ -57,6 +57,10 @@ using UnityEngine.UI;
 // vomit"). The pins are labels now: an icon and one word ("Bench", "Tray", the machine's chip and "Drinks", a camera's picture
 // and "Grace"), never a sentence, and none of them bobs: the one thing that moves in the café is the mark (GuideMark), the
 // ring on the thing the Now line names. A pin over the marked thing sits above the ring, never on it.
+//
+// 6 Nov 2026 (his playtest; Round 3's N4 a, "rings on things, discs on the floor at places"): a pin over a place sits above the
+// floor disc there (GuideMark's disc: "Counter" over the till's stand), its point on the disc's top edge. And the job's dot is
+// read by colour too (TryGetDotColour): the Day 2 tags lab holds it to the ticket's tape and the device's tag (3.5).
 // ---------------------------------------------------------------------------
 public sealed class UiPins : MonoBehaviour
 {
@@ -155,6 +159,7 @@ public sealed class UiPins : MonoBehaviour
         public string text = "";
         public string icon = "";       // 26 Oct 2026 (Icons on notes): a note chip before the words (NoteIcons), or ""
         public bool relabel;           // the label still shows the words before text (they change where it's drawn next)
+        public string drawn = "";      // 7 Nov 2026: the word the label shows now (text, once Relabel has put it up)
         public Rect onScreen;          // where it was last drawn (screen pixels from the bottom left)
     }
 
@@ -235,6 +240,11 @@ public sealed class UiPins : MonoBehaviour
     public string FocusText => focus != null ? focus.text : "";
     public string GuideText => guide != null ? guide.text : "";
     public string SelfText => self != null ? self.text : "";
+    /// <summary>7 Nov 2026 (Days 1-3 at human speed, "Grace" doubled for one look): the word each pin DRAWS now. Text is the word
+    /// wanted (set the moment the name changes, in Update); the label takes it where the pin is placed next (Relabel), after a lab's
+    /// coroutine has looked. A lab judging "one name per person" by the drawn words sees what the player sees.</summary>
+    public string FocusDrawnText => focus != null ? focus.drawn : "";
+    public string GuideDrawnText => guide != null ? guide.drawn : "";
     /// <summary>The size the name's words are drawn at (NameSize), and Day 1's pins' (PinTextSize).</summary>
     public float FocusTextSize => focus != null ? focus.label.fontSize : 0f;
     public float GuideTextSize => guide != null ? guide.label.fontSize : 0f;
@@ -273,6 +283,19 @@ public sealed class UiPins : MonoBehaviour
         BarView v = ViewOf(who);
         if (v == null || !v.rim.gameObject.activeSelf) return false;
         onScreen = v.dotOnScreen;
+        return true;
+    }
+
+    /// <summary>
+    /// 6 Nov 2026 (Round 3's 3.5): the colour the job's dot beside the bar over <paramref name="who"/> is drawn in, when it shows:
+    /// the Day 2 tags lab holds it to the ticket's tape and the device's tag (one colour, three places).
+    /// </summary>
+    public bool TryGetDotColour(Transform who, out Color colour)
+    {
+        colour = default;
+        BarView v = ViewOf(who);
+        if (v == null || !v.rim.gameObject.activeSelf) return false;
+        colour = v.dotImage.color;
         return true;
     }
 
@@ -427,6 +450,7 @@ public sealed class UiPins : MonoBehaviour
     static void Relabel(Pin pin)
     {
         pin.relabel = false;
+        pin.drawn = pin.text;
         // 26 Oct 2026 (Icons on notes): the note chip before the word, the plate as tall as the chip needs.
         string tag = NoteIcons.Tag(pin.icon), shown = tag.Length > 0 ? tag + " " + pin.text : pin.text;
         pin.label.text = shown;
@@ -631,6 +655,11 @@ public sealed class UiPins : MonoBehaviour
         if (mark != null && mark.Showing && Mathf.Abs(s.x - mark.ScreenCentre.x) < mark.ScreenRadiusSteady + pin.root.sizeDelta.x * scale * .5f
             && bottom < mark.ScreenTopSteady + PinGap * scale && s.y > mark.ScreenCentre.y - mark.ScreenRadiusSteady - PinGap * scale)
             bottom = mark.ScreenTopSteady + PinGap * scale;
+        // 6 Nov 2026 (Round 3's N4 a): a pin over a place ("Counter" over the till's stand) sits above the floor disc there, its
+        // point on the disc's top edge, never across it; its STEADY top, so the pin stands still while the disc breathes.
+        if (mark != null && mark.DiscShowing && Mathf.Abs(s.x - mark.DiscScreenCentre.x) < mark.DiscHalfWidthSteady + pin.root.sizeDelta.x * scale * .5f
+            && bottom < mark.DiscTopSteady + PinGap * scale && s.y > mark.DiscScreenCentre.y - mark.DiscHalfHeightSteady - PinGap * scale)
+            bottom = mark.DiscTopSteady + PinGap * scale;
         Vector2 at = new Vector2(s.x / scale, bottom / scale);
         if (pin.bob) at.y += 3f * (.5f + .5f * Mathf.Sin(UiClock.Now * Mathf.PI * 2f / 1.6f));
         // Kept on the screen (a pinned thing orbited out of view still has its pin at the edge), clear of the top corners.

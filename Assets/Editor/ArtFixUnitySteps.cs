@@ -956,7 +956,7 @@ internal static class ArtFixUnitySteps
             // a36
             foreach (ConversationController c in talks)
                 SetProp(r, c, "shoulderOffset", p => p.vector3Value = ConversationController.ShoulderOffsetDefault,
-                        "a36: the talk camera about 20 cm further from Ace's shoulder (\"Ace's head fills the talk camera\")");
+                        "a36: the talk camera out to Ace's side (his head out of the frame's left third; 7 Nov 2026, D8 A)");
 
             // a38
             foreach (Transform rail in rails)

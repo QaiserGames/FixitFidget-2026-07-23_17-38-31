@@ -49,8 +49,13 @@ public static class NotebookHooks
     {
         Notebook notebook = SaveManager.Instance != null ? SaveManager.Instance.Notebook : null;
         if (notebook == null || identity == null || !identity.IsRegular || !identity.IsGraceCameraRequest) return 0;
-        // Days 1-3 (R2): her thanks on Day 1's clean visit tells the reunion; Day 2's ("my nephew takes the pictures
-        // tonight") adds nothing the notebook keeps.
+        // Days 1-3 (R2): her thanks on Day 1's clean visit tells the reunion. Day 2's ("my nephew takes the pictures tonight")
+        // added nothing until Round 4 (7 Nov 2026, his n9 pick a: the clues come from Grace, her neighbour and the man): now it
+        // ends on her evening ("Then home for my late film. Bed by twenty past one."), which the notebook keeps, told and sure.
+        // The day after she caught Ace her thanks is "Fine." (NightThings.Cold), so there's nothing to write down.
+        if (identity.ColdToday) return 0;
+        if (identity.GraceVisit == GraceCameraVisit.Shutter)
+            return notebook.Learn(NotebookEntries.GraceEvening(identity.DisplayName), Today) ? 1 : 0;
         if (identity.GraceVisit != GraceCameraVisit.Clean) return 0;
         int learned = 0;
         foreach (NotebookFactData fact in NotebookEntries.GraceThanksSaid(identity.DisplayName))

@@ -53,6 +53,29 @@ public static class NotebookEntries
             if (Array.IndexOf(SaidInHerRequest, fact.id) < 0) yield return fact;
     }
 
+    /// <summary>
+    /// Round 4 (7 Nov 2026; his n9 pick a: "Clues from Grace, her neighbour and the man; the rest talk about themselves"): her
+    /// evening, from her own mouth, as she thanks Ace for taking the shutter on Day 2 (GraceCameraEpisode.ShutterAcceptedLine:
+    /// "Then home for my late film. Bed by twenty past one."). Until 7 Nov a stranger at a table said it ("Grace never misses
+    /// her late film. Bed by half one.": gossip.grace.film, retired below), the "thieves' guild" he heard. Told, sure. 9 words.
+    /// </summary>
+    public static NotebookFactData GraceEvening(string name) =>
+        Told(GraceEveningId, GraceId, string.IsNullOrWhiteSpace(name) ? GraceName : name, Notebook.Kinds.Schedule,
+            "Her late film after the reunion. Bed about 1:20.");
+
+    public const string GraceEveningId = "grace.evening";
+
+    /// <summary>
+    /// Grace's neighbour (Round 4, his n9 pick a: "her neighbour"; the brief: "one named regular who lives on West Street; pick
+    /// one from the roster"): Walter, from the café's walk-in names (CustomerSpawner's First Names, on his Mac's scene and in the
+    /// code's own list), who lives next door to her at 14 West Street. His is the one name the walk-ins never take
+    /// (CustomerSpawner.ResetRoster keeps it), so Walter is only ever him. He says where she keeps her good cups (the gossip
+    /// below); he has no look or visits of his own yet (a regular's profile is his sister's to write: Later, L3). PLACEHOLDER.
+    /// </summary>
+    public const string GraceNeighbourId = "walter", GraceNeighbourName = "Walter";
+    /// <summary>His house, the street as its token: next door to hers (12).</summary>
+    public static string GraceNeighbourHome => "14 " + StreetNames.Token("west");
+
     /// <summary>What Grace's return visit adds, by how the reunion photo turned out (GraceCameraEpisode.ReturnLine).</summary>
     public static NotebookFactData GraceReturn(string name, GracePhotoOutcome outcome)
     {
@@ -141,6 +164,14 @@ public static class NotebookEntries
     // nothing that asks whether the notebook knows a thing of the night (NightThings, by the thing's own id) mistakes a
     // guest's word for the owner's or his. Each day's data names its ids (DayDefinition.gossip; Day 1 none).
     //
+    // WHO KNOWS ABOUT GRACE (Round 4, 7 Nov 2026; his Day 2 words: "I don't get why this guy just told me something about grace.
+    // Like, are we in the thieves guild?... They should not know anything about grace. Every customer should be different";
+    // his n9 pick a). A clue now comes from someone who'd know: her neighbour (by: Walter, next door), Grace herself (her
+    // evening: GraceEvening) or the man (his word on the cups: NightThings). A line a stranger said about the night's people is
+    // retired: kept in the table (a notebook that learned it keeps it; the days' data still names its id), never dealt again;
+    // in its place the guest makes small talk about themselves (SmallTalk below: no notebook fact). So Day 2 deals Walter's line
+    // and one guest's small talk, Day 3 two guests' small talk. Walk-ins stay random (persistent walk-ins are Later, L3).
+    //
     // The guest's line is at most GossipLineWords (10; the bark's budget); the fact at most WordBudget.Page (12) and, so it
     // reads whole as its subject's line on the night's page with "(likely)" after it, at most GossipFactWords (7). The checks:
     // Fixit Fidget > Checks > Night notebook rules, and Downtime rules. EVERY WORD IS PLACEHOLDER COPY, for his sister.
@@ -161,6 +192,11 @@ public static class NotebookEntries
         /// <summary>2 Nov 2026: the id of the fact this gossip says again in other words (the owner's, or his page's), or "":
         /// the phone's Notes shows the two once (Twin).</summary>
         public string sameAs = "";
+        /// <summary>7 Nov 2026: who says it, when it isn't any guest (GraceNeighbourId: the guest dealt it says it as Walter).</summary>
+        public string by = "";
+        /// <summary>7 Nov 2026: a stranger's word about the night's people (the thieves' guild): never dealt again; small talk in
+        /// its slot (GuestGossip). Kept so its id still reads.</summary>
+        public bool retired;
     }
 
     public const string GossipGraceCups = "gossip.grace.cups", GossipGraceFilm = "gossip.grace.film",
@@ -179,28 +215,74 @@ public static class NotebookEntries
 
     static readonly Gossip[] gossip =
     {
-        // Day 2: Night 2's ask (the reunion cups, on her worktop) and when it's safest to go in (after her bedtime: GraceAtHome's
-        // night, the TV from 11 PM, up to bed at 1:20). Advice, not a rule: her door opens all night (playtest 1 Nov, observe-B #7).
-        new Gossip { id = GossipGraceCups, who = GraceId, name = GraceName, kind = Notebook.Kinds.Possession,
-                     line = "Grace bought fancy cups for the reunion.",   // 26 Oct 2026 (review): "tonight's" contradicted her Day 1 line (the reunion is tomorrow)
-                     fact = "Reunion cups: a box on her worktop.",
-                     // 2 Nov 2026 (his playtest, N155: Grace's page held this and "Reunion cups in her kitchen: a box on the
-                     // worktop. His word."): the same cups as the night's thing (NightThings.GraceCups' mention, written out so this
-                     // file still compiles on its own; RecapPhoneCheck's Notes page holds the two together).
-                     sameAs = GraceCupsThing },
-        new Gossip { id = GossipGraceFilm, who = GraceId, name = GraceName, kind = Notebook.Kinds.Schedule,
+        // Day 2: where her good cups are, from her neighbour (Round 4: they're in her kitchen cupboard, top shelf, at night:
+        // GraceHouse; the night's page names the spot once Ace knows this, NoteSubjects). The man's own word on the cups is when
+        // she's asleep, not where (NightThings). Until 7 Nov a stranger said "Grace bought fancy cups for the reunion." and the
+        // fact was "Reunion cups: a box on her worktop." (a notebook that learned it keeps it). 10 words; the fact 7.
+        new Gossip { id = GossipGraceCups, who = GraceId, name = GraceName, kind = Notebook.Kinds.Possession, by = GraceNeighbourId,
+                     line = "Walter, Grace's neighbour. Her good cups? Kitchen cupboard, top shelf.",
+                     fact = "Walter: good cups, kitchen cupboard, top shelf." },
+                     // (2 Nov 2026 twinned this with the night's thing, NightThings.GraceCups, so the cups said twice showed once;
+                     // 7 Nov 2026, Round 4 E: the two say different things now, where and when, so both show: no twin.)
+        // Retired 7 Nov 2026: a stranger knowing her bedtime. She says her evening herself now (GraceEvening, on Day 2).
+        new Gossip { id = GossipGraceFilm, who = GraceId, name = GraceName, kind = Notebook.Kinds.Schedule, retired = true,
                      line = "Grace never misses her late film. Bed by half one.",
-                     fact = "TV from 11, in bed about 1:20." },
-        // Day 3: the Officer's question the same day, and the man's story (Night 3 has no errand to feed).
-        new Gossip { id = GossipOfficerAsking, who = GossipOfficerWho, name = "Officer", kind = Notebook.Kinds.Claim,
+                     fact = "TV from 11, in bed about 1:20.", sameAs = GraceEveningId },
+        // Day 3 (retired 7 Nov 2026: strangers knowing the night's people): the Officer asking round, the man's story.
+        new Gossip { id = GossipOfficerAsking, who = GossipOfficerWho, name = "Officer", kind = Notebook.Kinds.Claim, retired = true,
                      line = "The Officer's been asking about a man. Everyone.",
                      fact = "Asking the whole street about a man." },
-        new Gossip { id = GossipLodgerBefore, who = GossipLodgerWho, name = "The man at the bins", kind = Notebook.Kinds.Claim,
+        new Gossip { id = GossipLodgerBefore, who = GossipLodgerWho, name = "The man at the bins", kind = Notebook.Kinds.Claim, retired = true,
                      line = "That man by your bins? Here before the last owner.",
                      fact = "Was here before the last owner." },
     };
 
-    /// <summary>Every line of gossip, in the days' order (the checks, the rules).</summary>
+    // ---------- small talk: what everyone else at a table says, about themselves (Round 4, 7 Nov 2026) ----------
+    //
+    // His n9 words: "every NPC should have like their own backstory. So it feels authentic." The seated guest who would have
+    // said a retired line says one of these instead (GuestGossip): about themselves, never about Grace, the Officer or the man,
+    // and the notebook learns nothing. Ids start "talk." (never a fact's). At most GossipLineWords. PLACEHOLDER COPY: his
+    // sister writes them (and, later, who says which: L3's persistent walk-ins).
+
+    /// <summary>One line of small talk: its id and what the guest says. No fact.</summary>
+    public sealed class Talk
+    {
+        public string id = "", line = "";
+    }
+
+    static readonly Talk[] smallTalk =
+    {
+        new Talk { id = "talk.window", line = "Best seat in the house, this. My knees agree." },
+        new Talk { id = "talk.third", line = "Third coffee today. Don't tell my doctor." },
+        new Talk { id = "talk.quiet", line = "I come in for the quiet. Mostly." },
+        new Talk { id = "talk.dog", line = "My dog would love it here. He's not allowed." },
+        new Talk { id = "talk.dayoff", line = "First day off in a month. Bliss." },
+        new Talk { id = "talk.novel", line = "I'm meant to be writing a novel. Chapter one." },
+        new Talk { id = "talk.rain", line = "Rain later, they say. I brought nothing." },
+        new Talk { id = "talk.crossword", line = "Seven down: eight letters. It's been an hour." },
+    };
+
+    /// <summary>Every line of small talk (the checks).</summary>
+    public static IReadOnlyList<Talk> SmallTalk => smallTalk;
+
+    /// <summary>The small talk with this id, or null.</summary>
+    public static Talk SmallTalkFor(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return null;
+        foreach (Talk t in smallTalk) if (t.id == id) return t;
+        return null;
+    }
+
+    /// <summary>The small talk for the <paramref name="slot"/>th retired line of day <paramref name="day"/>: the same each time
+    /// that day is played, different from one day and slot to the next.</summary>
+    public static Talk SmallTalkOn(int day, int slot)
+    {
+        int n = smallTalk.Length;
+        int i = (Math.Max(0, day) * 2 + Math.Max(0, slot)) % n;
+        return smallTalk[i];
+    }
+
+    /// <summary>Every line of gossip, in the days' order (the checks, the rules); the retired ones too.</summary>
     public static IReadOnlyList<Gossip> GossipTable => gossip;
 
     /// <summary>The gossip with this id, or null.</summary>

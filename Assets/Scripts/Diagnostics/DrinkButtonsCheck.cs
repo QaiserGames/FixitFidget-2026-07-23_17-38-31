@@ -267,6 +267,9 @@ public sealed class DrinkButtonsCheck : PlayLab
 
         // ---------- 4: bigger ticket icons ----------
         if (buttons.Count == 6) yield return Tickets(buttons);
+
+        // ---------- 5: freedom at the machine, first person (Round 3, his N1 a; the behaviour, not the labels) ----------
+        if (buttons.Count == 6) yield return Freedom(drinks, buttons, line);
     }
 
     protected override void Restore()
@@ -281,6 +284,166 @@ public sealed class DrinkButtonsCheck : PlayLab
         if (aimTaken) AimAssist.Enabled = aimWas;
         if (spawner != null) spawner.enabled = spawnerWas;
     }
+
+    // ---------- 5: freedom at the machine, first person (Round 3, 6 Nov 2026; his pick N1 a) ----------
+    //
+    // His Day 2 in first person, at Grace's latte: "For some reason, it only highlighted [Latte], so I wanted to test something. And I
+    // wanted to grab..." (a second cup: his a2), and ✕ poured her Latte instead; on Day 1: "I can't press another cup and get something
+    // else... I want players to make mistakes so that they reuse or they have to get more cups". The aim help lab plays the rules
+    // from above (with a customer, the wrong drink refused); this is his first-person view on a pad, at the stand point, nobody in:
+    //   * ✕ on the stack takes a cup, and the crosshair still on it, "Take another cup": ✕ again takes a SECOND, nothing ordered;
+    //   * both hands full: "Hold to put the cup back" on the stack, and a hold puts THE SPARE BACK (the machine's cups back by one);
+    //   * the selection STARTS on the nozzle nearest the crosshair; the crosshair on each cap in turn SELECTS IT ("Pour Coffee"...,
+    //     the cap lit: until 6 Nov a pad's aim never did); the D-pad still steps from there;
+    //   * ✕ pours what the crosshair chose; the drink nobody ordered says so ("Nobody's waiting for it: pour it away"), and the
+    //     return pours it away on a hold (the holds stay);
+    //   * empty hands, a paddle with no cup under it: the line asks for a hold, a TAP POURS NOTHING, and a hold pours onto the tray
+    //     (his D16 A, "a hold to pour with no cup"; the lock: the machine dispenses with no cup). Fix round 4 (7 Nov 2026): the Aim
+    //     help lab's second run on his Mac read a tap pour from above, with two empty cups in hand from a slip of its own; this is the
+    //     same lock in his other view, from hands that are empty and said to be.
+    IEnumerator Freedom(StationInteractable drinks, List<Button> buttons, BeverageStation line)
+    {
+        PlayerCarry carry = movement != null ? movement.GetComponent<PlayerCarry>() : null;
+        NozzleSelection nozzles = interactor.Nozzles;
+        DispenserFrameCheck.Face face = DispenserFrameCheck.Face.Of(drinks);
+        ShopInventory stock = ShopInventory.Instance;
+        bool whole = carry != null && nozzles != null && nozzles.Slots.Count == 6 && face.stack != null && face.basin != null && stock != null && line != null;
+        Check(whole, "freedom, first person: Ace's hands, the nozzle selection over six nozzles, the cup stack, the return and the machine's line are there");
+        if (!whole) yield break;
+        if (!view.FirstPersonSelected) { view.SetFirstPerson(true); yield return AfterBlend(); }
+        if (interactor.IsAtStation) { interactor.ExitStation(); yield return AfterBlend(); }
+        Transform stand = drinks.StandPoint;
+        PutAce(stand.position, stand.eulerAngles.y);
+        yield return Frames(4);
+        Check(carry.Count == 0, $"first person at the stand point, nothing in hand ({(carry.Count == 0 ? "empty" : carry.Summary)})");
+        if (carry.Count != 0) yield break;
+        int cupsBefore = stock.MachineCups;
+
+        // A cup, then a second with nothing ordered (his a2).
+        yield return LookAt(Point(face.stack));
+        yield return Until(() => interactor.Focused == face.stack, 2f, "first person: the crosshair on the cup stack");
+        yield return PadPress(GamepadButton.South);
+        yield return Until(() => carry.Count == 1, 2f, "✕ on the stack takes a cup");
+        yield return Frames(3);
+        BeverageSlot nearest = NearestNozzle(nozzles);
+        Check(interactor.Focused == face.stack && interactor.SelectingNozzle && nozzles.Selected == nearest
+              && line.ActionText == ControlHints.Interact + "  Take another cup",
+            $"a cup in hand, the crosshair still on the stack: \"{RecapPhone.Plain(line.ActionText)}\"; the selection is on, on the nozzle nearest " +
+            $"the crosshair ({Drink(nozzles.Selected)}; nearest {Drink(nearest)})");
+        yield return PadPress(GamepadButton.South);
+        yield return Until(() => carry.Count == 2, 2f, "✕ again takes a second cup, nothing ordered (until 6 Nov the stack refused it and ✕ poured)");
+        yield return Frames(3);
+        yield return Photo("10-first-person-a-second-cup");
+
+        // Both hands full: the spare goes back on the stack, on a hold.
+        Check(interactor.Focused == face.stack && face.stack.NeedsHold && line.ActionText == ControlHints.Interact + "  " + BeverageStation.HoldPutBackWords,
+            $"both hands full, the crosshair on the stack: \"{RecapPhone.Plain(line.ActionText)}\"");
+        PadHold(new GamepadState().WithButton(GamepadButton.South));
+        yield return Seconds(PlayerInteractor.HoldSeconds + .4f);
+        PadRelease();
+        yield return Frames(3);
+        Check(carry.Count == 1 && stock.MachineCups == cupsBefore - 1,
+            $"a hold on the stack puts the spare back (in hand: {(carry.Count == 0 ? "nothing" : carry.Summary)}; the machine has {stock.MachineCups} cups, {cupsBefore - 1} wanted)");
+        if (carry.Count != 1) yield break;
+
+        // The crosshair on each cap in turn selects it, the line naming it and the cap lit.
+        foreach (Button b in buttons)
+        {
+            yield return LookAt(Point(b.control));
+            yield return Await(() => nozzles.Selected == b.slot && interactor.Focused == nozzles, 2f);
+            Check(lastWait && line.ActionText == ControlHints.Interact + "  Pour " + b.Drink && nozzles.Glowing,
+                $"first person, a cup in hand, the crosshair on {b.Drink}'s cap selects it: selected {Drink(nozzles.Selected)}, \"{RecapPhone.Plain(line.ActionText)}\", " +
+                $"the cap {(nozzles.Glowing ? "lit" : "NOT lit")}");
+        }
+        yield return Photo("11-first-person-the-crosshair-chose-a-cap");
+
+        // The D-pad still steps, from the cap the crosshair chose: one toward the middle (the view glides along, the help on).
+        int at = nozzles.Index, toward = at >= 3 ? -1 : 1;
+        yield return PadPress(toward > 0 ? GamepadButton.DpadRight : GamepadButton.DpadLeft);
+        yield return Await(() => !view.Aim.Gliding, 1.5f);
+        yield return Frames(3);
+        Check(nozzles.Index == at + toward && line.ActionText == ControlHints.Interact + "  Pour " + Drink(nozzles.Selected),
+            $"the D-pad still steps: {(toward > 0 ? "right" : "left")} from {Drink(nozzles.Slots[at])} to {Drink(nozzles.Selected)}, \"{RecapPhone.Plain(line.ActionText)}\"");
+
+        // ✕ pours what the crosshair chose (Coffee, the quickest); nobody ordered it, and the machine says so.
+        Button coffee = buttons.FirstOrDefault(b => b.Drink == "Coffee") ?? buttons[0];
+        DrinkJob cup = carry.GetItem(0) as DrinkJob;
+        yield return LookAt(Point(coffee.control));
+        yield return Await(() => nozzles.Selected == coffee.slot, 2f);
+        int beansBefore = stock.MachineBeans;
+        yield return PadPress(GamepadButton.South);
+        yield return Until(() => coffee.slot.IsPouring && coffee.slot.Cup == cup, 2f, $"✕ puts the cup under {coffee.Drink}, the nozzle the crosshair chose, and pours");
+        if (coffee.slot.IsPouring) pouring.Add(coffee.slot);
+        yield return Until(() => !coffee.slot.IsPouring && cup != null && !cup.IsEmpty, coffee.slot.drink.brewSeconds * 1.6f + 6f, $"the {coffee.Drink} is poured");
+        pouring.Remove(coffee.slot);
+        yield return Frames(3);
+        yield return PadPress(GamepadButton.South);
+        yield return Until(() => cup != null && carry.Contains(cup) && !cup.IsEmpty, 2f, $"✕ takes the {coffee.Drink}");
+        yield return Frames(3);
+        Check(RecapPhone.Plain(line.ActionText).Contains("Nobody's waiting for it"),
+            $"the {coffee.Drink} in hand, nobody ordered one: \"{RecapPhone.Plain(line.ActionText)}\"");
+        yield return Photo("12-first-person-a-drink-for-nobody");
+
+        // The return pours it away, on a hold (the holds stay); the beans stay spent.
+        yield return LookAt(Point(face.basin));
+        yield return Until(() => interactor.Focused == face.basin, 2f, "the crosshair on the cup return");
+        Check(face.basin.NeedsHold && line.ActionText == ControlHints.Interact + "  " + BeverageStation.HoldPourAwayWords(coffee.Drink),
+            $"on the return with the {coffee.Drink}: \"{RecapPhone.Plain(line.ActionText)}\"");
+        PadHold(new GamepadState().WithButton(GamepadButton.South));
+        yield return Seconds(PlayerInteractor.HoldSeconds + .4f);
+        PadRelease();
+        yield return Frames(3);
+        Check(carry.Count == 0 && stock.MachineBeans == beansBefore - coffee.slot.drink.beansCost,
+            $"a hold pours it away (in hand: {(carry.Count == 0 ? "nothing" : carry.Summary)}; beans {stock.MachineBeans}, {beansBefore - coffee.slot.drink.beansCost} wanted)");
+        if (carry.Count != 0) yield break;
+
+        // Empty hands on the paddle (his D16 A): a tap pours nothing, a hold pours with no cup, onto the tray. With an empty cup in
+        // hand this paddle would be the selection's ("Pour Coffee": the cup goes under, no waste), so the hands and the selection are
+        // said first.
+        yield return LookAt(Point(coffee.control));
+        yield return Until(() => interactor.Focused == coffee.control, 2f, $"empty hands: the crosshair on {coffee.Drink}'s paddle is the paddle's own");
+        if (!lastWait) yield break;
+        yield return Frames(2);
+        string noBeans = stock.CanBrew(coffee.slot.drink) ? "" : " (the machine has " + stock.MachineBeans + " beans: none to pour)";
+        Check(!interactor.SelectingNozzle && coffee.control.NeedsHold && coffee.slot.Cup == null
+              && line.ActionText == ControlHints.Interact + "  " + BeverageStation.HoldPourNoCupWords(coffee.Drink),
+            $"first person, empty hands (the selection {(interactor.SelectingNozzle ? "ON" : "off")}), nothing under {coffee.Drink}'s nozzle: a hold, " +
+            $"\"{RecapPhone.Plain(line.ActionText)}\"{noBeans}");
+        int beansBeforeWaste = stock.MachineBeans;
+        yield return PadPress(GamepadButton.South);
+        yield return Frames(3);
+        Check(!coffee.slot.IsPouring && coffee.slot.Cup == null && stock.MachineBeans == beansBeforeWaste,
+            $"first person: a tap on it pours nothing (beans {stock.MachineBeans}, {beansBeforeWaste} before)");
+        PadHold(new GamepadState().WithButton(GamepadButton.South));
+        yield return Seconds(PlayerInteractor.HoldSeconds + .4f);
+        PadRelease();
+        yield return Frames(3);
+        if (coffee.slot.IsPouring) pouring.Add(coffee.slot);
+        Check(coffee.slot.IsPouring && coffee.slot.Cup == null && stock.MachineBeans == beansBeforeWaste - coffee.slot.drink.beansCost,
+            $"first person: a hold pours it with no cup, onto the tray (the lock stands; beans {stock.MachineBeans}, {beansBeforeWaste} before; " +
+            $"{(coffee.slot.Cup == null ? "no cup under it" : "INTO A CUP")})");
+        yield return Photo("13-first-person-a-hold-pours-with-no-cup");
+        coffee.slot.CancelForDayClose();   // the lab's hand stops the waste (nothing to strand)
+        pouring.Remove(coffee.slot);
+        yield return Frames(3);
+    }
+
+    // The nozzle nearest the crosshair, as the selection reckons it (the angle from the camera to each cup pad's middle).
+    static BeverageSlot NearestNozzle(NozzleSelection nozzles)
+    {
+        Camera cam = Camera.main;
+        if (cam == null) return null;
+        BeverageSlot best = null;
+        float bestAngle = float.PositiveInfinity;
+        foreach (BeverageSlot s in nozzles.Slots)
+        {
+            float a = Vector3.Angle(cam.transform.forward, nozzles.PointOf(s) - cam.transform.position);
+            if (a < bestAngle) { bestAngle = a; best = s; }
+        }
+        return best;
+    }
+
+    static string Drink(BeverageSlot slot) => slot == null ? "none" : slot.drink != null ? slot.drink.drinkName : slot.name;
 
     // ---------- 1 and 2: the pictures, in pixels ----------
 
@@ -544,6 +707,19 @@ public sealed class DrinkButtonsCheck : PlayLab
 
     // ---------- 3: the names under the caps, in a photo ----------
 
+    // 7 Nov 2026 (Round 3, his N2 b; the labels' checks, Builder L: the lab's behaviour checks are Builder D's). His 6 Nov
+    // playtest: "the writing and logos of the beverage machine just look lazy, it seems very ai slop ... can we improve on the
+    // way the labels look and are". The names now sit on six enamel plates, one under each cap, rimmed in the cap's colour,
+    // in Oswald SemiBold, Title case (Buttons 2). Besides each name's size, contrast and place (NamesInPhoto, as on 2 Nov),
+    // each photo now finds each name's plate on the screen (PlatesInPhoto): under its own cap (its middle inside the cap's
+    // width, its top under the cap's bottom, the nearest cap its own), the name inside it, the six apart with the rail
+    // between them; and once, the plates and words as made: rimmed in the cap's own material, the field unlit, the name in
+    // Oswald, Title case, not bold. A name read against the rail's dark enamel (the plate missing, or the word off it)
+    // fails the contrast check here already (the ink on the enamel is about 1.3:1).
+    const string PlatePrefix = "DB2_NamePlate_";
+    const string NamesFont = "Oswald";
+    bool labelsMade;            // the plates' and words' make-up is checked once, in the first photo that finds them
+
     // The review screen measured every word as the photo was taken (<name>.text.json): each name once, its em and its
     // contrast as photographed, and where it is against the caps (their boxes through the camera, which hasn't moved).
     IEnumerator NamesInPhoto(string photoName, string where, List<Button> buttons)
@@ -575,6 +751,64 @@ public sealed class DrinkButtonsCheck : PlayLab
             Check(mid >= cap.xMin && mid <= cap.xMax && top <= cap.yMin + 1f && nearest == k,
                 $"{where}: \"{b.Word}\" is under its own cap: its middle {mid:0} px across (the cap {cap.xMin:0}-{cap.xMax:0}), its top {top:0} px up (the cap's bottom {cap.yMin:0}), the nearest cap {buttons[nearest].Drink}'s");
         }
+        PlatesInPhoto(where, buttons, photo, capRects);
+    }
+
+    // The name plates in a photo (7 Nov 2026): each found by its own renderer and carried through the camera that took the
+    // photo, as the caps are; the name's box is the review screen's, measured on that photo.
+    void PlatesInPhoto(string where, List<Button> buttons, ReviewScreen.PhotoCheck photo, List<Rect> capRects)
+    {
+        var plates = buttons.Select(PlateOf).ToList();
+        Check(plates.All(p => p != null), $"{where}: the six names' plates are on the machine ({plates.Count(p => p != null)} of {buttons.Count}, {PlatePrefix}<Name>: Fixit Fidget › Drinks › Buttons 2)");
+        var plateRects = plates.Select(p => p != null ? ScreenRect(p) : Rect.zero).ToList();
+        for (int k = 0; k < buttons.Count; k++)
+        {
+            Button b = buttons[k];
+            if (plates[k] == null) continue;
+            Rect plate = plateRects[k], cap = capRects[k];
+            int nearest = Enumerable.Range(0, capRects.Count).OrderBy(i => Mathf.Abs(capRects[i].center.x - plate.center.x)).First();
+            Check(plate.width > 0f && plate.center.x >= cap.xMin && plate.center.x <= cap.xMax && plate.yMax <= cap.yMin + 1f && nearest == k,
+                $"{where}: {b.Drink}'s plate is under its own cap: its middle {plate.center.x:0} px across (the cap {cap.xMin:0}-{cap.xMax:0}), its top {plate.yMax:0} px up (the cap's bottom {cap.yMin:0}), the nearest cap {buttons[nearest].Drink}'s");
+            ReviewScreen.TextMeasure word = photo.items.FirstOrDefault(it => it.kind == "world" && it.path.Contains(NamesHolder) && it.text == b.Word);
+            if (word != null)
+            {
+                float midUp = word.y + word.h * .5f;
+                Check(word.x >= plate.xMin - 1f && word.x + word.w <= plate.xMax + 1f && midUp >= plate.yMin && midUp <= plate.yMax,
+                    $"{where}: \"{b.Word}\" is on its plate: {word.x:0}-{word.x + word.w:0} px across, its middle {midUp:0} px up (the plate {plate.xMin:0}-{plate.xMax:0} across, {plate.yMin:0}-{plate.yMax:0} up)");
+            }
+            if (k + 1 < buttons.Count && plates[k + 1] != null)
+                Check(plate.xMax < plateRects[k + 1].xMin,
+                    $"{where}: {b.Drink}'s plate and {buttons[k + 1].Drink}'s stand apart, {plateRects[k + 1].xMin - plate.xMax:0} px of the rail between them");
+        }
+        if (labelsMade || plates.Any(p => p == null)) return;
+        labelsMade = true;
+        for (int k = 0; k < buttons.Count; k++)
+        {
+            Button b = buttons[k];
+            // Rimmed in its cap's colour: the cap's own material (the machine's BF_<Drink>, the tray's chip under its nozzle).
+            Material capMaterial = b.cap.sharedMaterial;
+            Material[] worn = plates[k].sharedMaterials;
+            Material field = worn.FirstOrDefault(x => x != null && x != capMaterial);
+            Check(capMaterial != null && worn.Contains(capMaterial),
+                $"{b.Drink}: its plate is rimmed in its cap's own colour ({(capMaterial != null ? capMaterial.name : "the cap has no material")}; the plate wears {string.Join(", ", worn.Select(x => x != null ? x.name : "none"))})");
+            Check(field != null && field.shader != null && field.shader.name.Contains("Unlit"),
+                $"{b.Drink}: its plate's cream field is unlit, the same in any light ({(field != null ? field.name + ", " + (field.shader != null ? field.shader.name : "no shader") : "no field material")})");
+            TextMeshPro text = b.name;
+            if (text == null) continue;
+            Check(text.font != null && text.font.name.StartsWith(NamesFont, StringComparison.Ordinal),
+                $"{b.Drink}: \"{text.text}\" is in {NamesFont} SemiBold, the plates' face ({(text.font != null ? text.font.name : "no font")})");
+            FontStyles shapes = FontStyles.UpperCase | FontStyles.LowerCase | FontStyles.SmallCaps | FontStyles.Bold;
+            Check((text.fontStyle & shapes) == 0 && text.text != text.text.ToUpperInvariant(),
+                $"{b.Drink}: \"{text.text}\" is in Title case and not bold (style {text.fontStyle}): capitals lose the word shape a slow reader uses");
+        }
+    }
+
+    // A drink's name plate (Buttons 2 since 7 Nov 2026): under the names' rail, named for its paddle (the cap's own name, DB2_Cap_<Name>).
+    Renderer PlateOf(Button b)
+    {
+        if (b.cap == null || b.name == null || b.name.transform.parent == null) return null;
+        string paddle = b.cap.name.StartsWith("DB2_Cap_", StringComparison.Ordinal) ? b.cap.name.Substring("DB2_Cap_".Length) : b.cap.name;
+        return b.name.transform.parent.GetComponentsInChildren<Renderer>(false).FirstOrDefault(r => r.name == PlatePrefix + paddle && r.enabled);
     }
 
     // The prompt's own word for the drink, as photographed: 26 px at 1080p or more (the HUD's line; 26 Oct's check).

@@ -79,6 +79,20 @@ using UnityEngine.InputSystem;
 // got him caught. Hiding (HidingPlace, Hide, ComeOut) stays for a real closet with a door, if one ever comes; nothing
 // makes a place to hide tonight.
 //
+// ROUND 4 (7 Nov 2026; his n7 pick a, a7, D13b A):
+//   * At arm's length she notices Ace (D13b A, the integrator's question after clip r3943 of 1 Nov: she passed a metre from Ace,
+//     side-on, and nothing happened), inside her cone or not, unless Ace is behind her and sneaking: an awake Grace with Ace
+//     within ArmsLength of her, on her floor, nothing solid between, is looked at as if close up (her mark fills about 1 s lit,
+//     3 s dark, half as fast sneaking or while the TV has her). Behind her (more than BehindFrom off her front) and sneaking,
+//     she doesn't. Asleep she sees nothing, as before.
+//   * The scare on the way out (NightScare has the rules): once a night Ace goes into her house, between taking the thing and
+//     her door, a creak, the landing light, footsteps on the stairs: she comes down to the half landing, looks down the
+//     stairwell, "Hello?", listens, and goes back up; the light goes off about 10 s after the creak. A step of her routine
+//     (TheScare), like her glass of water, so whatever she hears meanwhile pauses it and her ears and eyes decide the rest.
+//     The take is the rustle (Heard). Her footsteps on the stairs are heard (the soft creak, ScareSteps) the whole way.
+//   * When she catches Ace, why (the Caught card says it, NightCycle.Caught): she heard Ace (a sound brought her) or saw Ace,
+//     and where (RoomOf: in her kitchen, on her stairs...); the night's record keeps it for her cold day (NightLedger.CaughtBy).
+//
 // While Ace is elsewhere nothing here costs more than her timeline and her walk. Nothing new allocates a frame.
 // Built by Fixit Fidget > Night > Break-ins 6 - Put Grace at home (GraceAtHomeSteps), on her rooms' root beside GraceHouse.
 // ---------------------------------------------------------------------------
@@ -156,6 +170,16 @@ public sealed class GraceAtHome : MonoBehaviour
     // standing eye (1.6 m) over whatever stands between.
     const float LookFromReach = 3.5f, StandingEye = 1.6f, CrouchedHead = .8f;
     const float InBedBeforeLampOff = 4f;   // seconds in bed before her lamp goes off, at the earliest
+    /// <summary>
+    /// Round 4 (D13b A): within this (metres, flat, on her floor) an awake Grace notices Ace whatever her cone, unless Ace is
+    /// behind her (more than BehindFrom degrees off her front) and sneaking. A long arm's reach: her capsule and Ace's touch at
+    /// about 0.6 m, so this is a step away.
+    /// </summary>
+    public const float ArmsLength = .9f, BehindFrom = 120f;
+    // The scare: where she stops on her stairs (the half landing at the foot of the upper flight), and what she looks at from
+    // there (the foot of the stairs, toward her front door); the gap between her footsteps on the stairs (seconds).
+    static readonly Vector3 FootOfTheStairs = new Vector3(.72f, 3.05f, 0f);
+    const float ScareStepEvery = .42f;
     static readonly GraceNight.Step[] OutAll = { new GraceNight.Step(23f, GraceNight.Act.Out) };
 
     // ---- her front window, in plan metres, read from the scene and the house's meshes (12 Oct 2026) ----
@@ -259,6 +283,26 @@ public sealed class GraceAtHome : MonoBehaviour
     public int QuietOpens { get; private set; }
     public int SoundsHeard { get; private set; }
     public int Catches { get; private set; }
+    /// <summary>Round 4 (D13b A): looks that saw Ace at arm's length outside her cone, this night.</summary>
+    public int ArmsLengthNotices { get; private set; }
+    /// <summary>Round 4: the scare on the way out is playing now (from the creak until she's back in bed).</summary>
+    public bool ScareOn => scareOn;
+    /// <summary>Scares played this night, and whether the one playing (or the last) was the teaching one ("Hold still.").</summary>
+    public int ScaresTonight { get; private set; }
+    public bool ScareTeaching => scareTeaching;
+    /// <summary>When the scare's creak came, when the landing light went on, and when off (Time.time; -1 not yet).</summary>
+    public float ScareStartedAt { get; private set; } = -1f;
+    public float LandingLitAt { get; private set; } = -1f;
+    public float LandingDarkAt { get; private set; } = -1f;
+    /// <summary>The first scare's Now line is up: from the creak until the landing light goes off (NightCycle.NowLine).</summary>
+    public bool HoldStillShowing => scareOn && scareTeaching && LandingDarkAt < ScareStartedAt;
+    /// <summary>When Ace took a thing in her house tonight (the rustle; Time.time), or -1.</summary>
+    public float TookAt => tookAt;
+    /// <summary>When the scare is due tonight (Time.time), or -1: none due (nothing taken yet, or it has played).</summary>
+    public float ScareDueAt => scareAt;
+    /// <summary>The last catch: whether a sound brought her (the card says she heard Ace), and the room she saw Ace in.</summary>
+    public bool CaughtHeard { get; private set; }
+    public string CaughtRoom { get; private set; } = "";
     public NoiseKind LastHeard { get; private set; }
     /// <summary>What woke her last (asleep, a loud sound near her).</summary>
     public NoiseKind WokeTo { get; private set; }
@@ -336,6 +380,12 @@ public sealed class GraceAtHome : MonoBehaviour
     bool aceOnUpper, aceOnLower;
     readonly object doorsHold = new object();
 
+    // ---- the scare on the way out (Round 4) ----
+    // Its own random numbers (when a later night's scare comes), never UnityEngine.Random: the day's customers come from that.
+    static readonly System.Random ScareRng = new System.Random();
+    bool scareOn, scareDone, scareClosed, scareTeaching;
+    float scareAt = -1f, tookAt = -1f, nextScareStep;
+
     // ---- the house ----
     float doors = 1f, doorsTo = 1f, doorsRate = 1f;
     bool aceAtDoors;
@@ -392,9 +442,11 @@ public sealed class GraceAtHome : MonoBehaviour
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
         Sense(dt);
+        WatchForTheScare();
         RunRoutine();
         if (catching) Advance(beat);   // caught outside: she comes to the glass and says it
         Move(dt);
+        ScareSteps();
         SwingDoors(dt);
         Flicker(dt);
         Creak();
@@ -445,6 +497,7 @@ public sealed class GraceAtHome : MonoBehaviour
         OutsideSightings = OutsideCatches = WindowLooks = 0;
         AtTheWindow = false;
         beat.Clear();
+        ResetTheScare();
         Settle(hour);
         Debug.Log($"[Grace at home] {Weekdays.Label(day)}, the night: " + (plan == OutAll ? "she's out all night" + (Why.Length > 0 ? $" ({Why})" : "")
             : plan == GraceNight.Thursday ? "her Thursday (" + GraceNight.Describe(plan) + ")"
@@ -484,6 +537,7 @@ public sealed class GraceAtHome : MonoBehaviour
         if (holdingAce) { PlayerMovement.Release(caughtHold); holdingAce = false; }
         catching = false;
         AtTheWindow = false;
+        ResetTheScare();
         mood = Mood.Calm;
         mark = 0f;
         away = true;
@@ -1039,6 +1093,7 @@ public sealed class GraceAtHome : MonoBehaviour
         routine.Clear();
         search.Clear();
         AtTheWindow = false;
+        if (scareOn) { scareOn = false; LandingDarkAt = Time.time; }   // a jump in the clock ends the scare where it was
         // Caught outside and still on her way to the glass: she says it from where she is, and the night ends.
         if (catching) SayItAndEnd();
         if (plan == null) return;
@@ -1730,6 +1785,143 @@ public sealed class GraceAtHome : MonoBehaviour
         if (pressed) ComeOut(true);
     }
 
+    // ================================================================== the scare on the way out (Round 4, 7 Nov 2026)
+
+    void ResetTheScare()
+    {
+        scareOn = scareDone = scareClosed = scareTeaching = false;
+        scareAt = tookAt = -1f;
+        ScaresTonight = 0;
+        ScareStartedAt = LandingLitAt = LandingDarkAt = -1f;
+    }
+
+    // Once a night, between the take (the rustle: Heard) and her door: due a moment after the take (NightScare.DelayFor: soon the
+    // first time, at a random moment on later nights), it plays when it can (NightScare.CanPlay: she's in bed and calm, Ace
+    // still inside). Ace out of her house first: not tonight.
+    void WatchForTheScare()
+    {
+        if (scareDone || scareClosed || tookAt < 0f || house == null) return;
+        NightLedger ledger = SaveManager.Instance != null ? SaveManager.Instance.Night : null;
+        int before = ledger != null ? ledger.Scares : 0;
+        if (scareAt < 0f) scareAt = tookAt + NightScare.DelayFor(before, ScareRng);
+        if (!house.Viewing)
+        {
+            // Out of her house with it before the moment came: no scare tonight.
+            if (Time.time > tookAt + .5f) scareClosed = true;
+            return;
+        }
+        if (Time.time < scareAt) return;
+        if (!NightScare.CanPlay(Home, pose == Pose.InBed, mood == Mood.Calm && !catching, house.Viewing)) return;
+        StartTheScare(NightScare.Teaching(before));
+    }
+
+    void StartTheScare(bool teaching)
+    {
+        scareDone = true;
+        scareOn = true;
+        scareTeaching = teaching;
+        ScaresTonight++;
+        ScareStartedAt = Time.time;
+        LandingLitAt = LandingDarkAt = -1f;
+        NightLedger ledger = SaveManager.Instance != null ? SaveManager.Instance.Night : null;
+        if (ledger != null) ledger.Scared();
+        // A step of her routine, on top of whatever her night is waiting on (her lamp going off, sleep): it pauses as anything
+        // she does pauses when she hears something, and her night goes on under it once it's done.
+        if (routine.Count == 0) routine.Push(Night());
+        routine.Push(TheScare());
+        Debug.Log($"[Grace at home] The scare on the way out at {GraceNight.Clock(hour)}{(teaching ? " (the first: the Now line says \"" + NightScare.HoldStill + "\")" : "")}: " +
+                  $"{Doing}; Ace {(house != null && view != null ? RoomOf(view.AceFeet) : "?")}.");
+    }
+
+    /// <summary>
+    /// A lab plays the scare now, as on another night (once a night otherwise): true if she could (in bed and calm, Ace inside
+    /// her house). Never in the game.
+    /// </summary>
+    public bool ScareNowForLab(bool teaching)
+    {
+        if (scareOn || house == null || !NightScare.CanPlay(Home, pose == Pose.InBed, mood == Mood.Calm && !catching, house.Viewing)) return false;
+        StartTheScare(teaching);
+        return true;
+    }
+
+    // A creak (she sits up in bed, her lamp on), her doors, the landing light, footsteps down the upper flight to the half
+    // landing; there she faces down the stairwell toward her front door, "Hello?", and listens; then back up, the landing light
+    // off at the top (about LightOffAfter after the creak), her doors shut behind her, back to bed. Her lamp goes off a moment
+    // after if she was asleep before it.
+    IEnumerator TheScare()
+    {
+        bool wasAsleep = station == Station.Asleep;
+        if (pose == Pose.InBed)
+        {
+            Lamp(bedsideLamp, true);
+            Sfx.Play("grace.bed", W(BedMiddle), .9f);
+            float sitUp = Time.time + NightScare.SitUpSeconds;
+            while (Time.time < sitUp) yield return null;
+            GetOutOfBed();
+        }
+        yield return GoTo(GraceHouseMap.InsideBedroomDoor);
+        if (!DoorsOpen)
+        {
+            yield return Face(W(DoorsMiddle));
+            SwingTheDoors(true, .6f, true);
+            while (!DoorsOpen) yield return null;
+        }
+        Lamp(landingLight, true);
+        LandingLitAt = Time.time;
+        yield return GoTo(GraceHouseMap.UpperFlightFoot);
+        yield return Face(W(FootOfTheStairs));
+        NightLines lines = NightLines.Current;
+        Say(lines != null ? lines.FindLine("grace.notice.03")?.text : null, "Hello?");
+        // Long enough that the light goes off on time once she has walked back up (the upper flight and the top of the stairs).
+        float walkBack = GraceHouseMap.Length(GraceHouseMap.UpperFlightFoot, GraceHouseMap.UpperFlightTop) / Mathf.Max(.1f, stairsSpeed)
+                         + GraceHouseMap.Length(GraceHouseMap.UpperFlightTop, GraceHouseMap.TopOfStairs) / Mathf.Max(.1f, walkSpeed);
+        float listenUntil = Time.time + NightScare.ListenFor(Time.time - ScareStartedAt, walkBack);
+        while (Time.time < listenUntil) yield return null;
+        yield return GoTo(GraceHouseMap.TopOfStairs);
+        Lamp(landingLight, false);
+        LandingDarkAt = Time.time;
+        yield return GoTo(GraceHouseMap.InsideBedroomDoor);
+        yield return Face(W(DoorsMiddle));
+        SwingTheDoors(false, 1.1f, true);
+        while (!DoorsShut) yield return null;
+        yield return GoTo(GraceHouseMap.Bedside);
+        yield return Face(W(BedMiddle));
+        GetInBed();
+        scareOn = false;
+        if (wasAsleep)
+        {
+            while (Time.time - inBedSince < InBedBeforeLampOff) yield return null;
+            Lamp(bedsideLamp, false);
+        }
+    }
+
+    // Her footsteps while the scare plays and she walks (the stairs and her landing: an old house's boards), the soft creak
+    // every ScareStepEvery seconds: the player hears her coming down and going back up. Only the sound: she makes no noise
+    // anyone listens for.
+    void ScareSteps()
+    {
+        if (!scareOn || !walkingNow || pose != Pose.Standing || feet.z < .1f || Time.time < nextScareStep) return;
+        nextScareStep = Time.time + ScareStepEvery;
+        Sfx.Play("night.stair.creak.soft", W(feet), .45f);
+    }
+
+    /// <summary>
+    /// The room a point of her house is in, as the night's record keeps it (NightThings.Cold: kitchen, front room, hall,
+    /// stairs, landing, bedroom; in front of her house, her door or her window): where she saw Ace (plan metres from the world).
+    /// </summary>
+    public string RoomOf(Vector3 world)
+    {
+        if (house == null) return "";
+        Vector3 p = house.Plan(world);
+        if (p.y > StreetWallInside) return p.x >= DoorSouth - .3f && p.x <= DoorNorth + .3f ? NightThings.Cold.Door : NightThings.Cold.Window;
+        if (p.z > .15f && p.z < 2.2f) return NightThings.Cold.Stairs;
+        if (p.z >= 2.2f) return p.y < 1.46f ? NightThings.Cold.Landing : NightThings.Cold.Bedroom;
+        if (p.x < 1.46f) return NightThings.Cold.Hall;                       // the entry, the foot of the stairs
+        if (p.y < 2.06f && p.x > 2.6f) return NightThings.Cold.Kitchen;
+        if (p.y < 2.6f && p.x <= 2.6f) return NightThings.Cold.Hall;         // the pocket by the cupboard under the stairs
+        return NightThings.Cold.FrontRoom;
+    }
+
     // ================================================================== the creaky treads
 
     void Creak()
@@ -1919,6 +2111,8 @@ public sealed class GraceAtHome : MonoBehaviour
 
     void Heard(NightNoiseEvent noise)
     {
+        // Round 4: taking something indoors rustles (NightTrophy): that is the take, heard or not, and the scare's clock starts.
+        if (nightOn && house != null && noise.kind == NoiseKind.Rustle && Inside(noise.position) && tookAt < 0f) tookAt = Time.time;
         if (!nightOn || body == null || away || street || mood == Mood.Caught || house == null) return;
         if (!Inside(noise.position)) return;
         if (!noise.HeardAt(Ear())) return;
@@ -1989,12 +2183,48 @@ public sealed class GraceAtHome : MonoBehaviour
             seeing = true;
             seeRate = Mathf.Max(seeRate, rate);
         }
+        // Round 4 (D13b A: "an awake Grace notices Ace at arm's length unless he's behind her and sneaking"): out of her cone,
+        // or past what her eyes reach for the light, Ace within arm's length on her floor is still noticed, close up.
+        if (!seeing && inside) AtArmsLength(eye, aceFeet, tall, sneaking, tvHasHer);
         if (seeing)
         {
             lastSeen = aceFeet;
             seeingOutside = !inside;
             if (!inside) OutsideSightings++;
         }
+    }
+
+    // D13b A: Ace within ArmsLength of her (flat, on her floor), nothing solid between her eyes and Ace's head or chest, and not
+    // behind her while sneaking: she notices, at the close-up rate (lit, or the dark's slower one), half as fast sneaking or
+    // while the TV has her, as any look does (GraceNight.SeeRate's factors). Her body's front decides behind; in bed, the way she
+    // looks from her pillow.
+    void AtArmsLength(Vector3 eye, Vector3 aceFeet, float tall, bool sneaking, bool tvHasHer)
+    {
+        if (house == null) return;
+        Vector3 her = pose == Pose.InBed ? W(Pillow) : body != null ? body.transform.position : W(feet);
+        Vector3 d = aceFeet - her;
+        float rise = Mathf.Abs(d.y);
+        d.y = 0f;
+        if (rise > 1.2f || d.magnitude > ArmsLength) return;
+        Vector3 front = pose == Pose.InBed ? W(RoomFromBed) - W(Pillow) : body != null ? body.transform.forward : Vector3.forward;
+        front.y = 0f;
+        float off = front.sqrMagnitude > 1e-6f && d.sqrMagnitude > 1e-6f ? Vector3.Angle(front, d) : 0f;
+        if (off > BehindFrom && sneaking) return;
+        Vector3 point = aceFeet + Vector3.up * tall * ChestUp, head = aceFeet + Vector3.up * (tall - HeadUnderTop);
+        bool clear = Clear(eye, head);
+        if (!clear) { clear = Clear(eye, point); }
+        else point = head;
+        if (!clear) return;
+        bool lit = Lit(point);
+        float rate = 1f / (lit ? GraceNight.CloseSeconds : GraceNight.EdgeSeconds);
+        if (sneaking) rate *= GraceNight.SneakFactor;
+        if (tvHasHer) rate *= GraceNight.TvFactor;
+        SawFromEye = eye;
+        SawPoint = point;
+        sawThrough = Through.Inside;
+        seeing = true;
+        seeRate = Mathf.Max(seeRate, rate);
+        ArmsLengthNotices++;
     }
 
     // Downstairs and up (in her chair or on her feet), she can look out; in bed, or upstairs, she can't (the bays are over her bed
@@ -2232,6 +2462,10 @@ public sealed class GraceAtHome : MonoBehaviour
     void Catch()
     {
         bool outside = seeingOutside;
+        // Round 4: why, for the Caught card and her cold day. She heard Ace when a sound brought her (she was looking round at
+        // it, or had come to look) and it was recent; where is the room she saw Ace in (RoomOf).
+        CaughtHeard = !outside && SoundsHeard > 0 && Time.time - lastSoundAt < 8f && (mood == Mood.Searching || mood == Mood.Looking);
+        CaughtRoom = outside ? (sawThrough == Through.Door ? NightThings.Cold.Door : NightThings.Cold.Window) : RoomOf(lastSeen);
         mood = Mood.Caught;
         mark = 1f;
         held = true;
@@ -2248,7 +2482,7 @@ public sealed class GraceAtHome : MonoBehaviour
         }
         Say(Barks.PoolLine("grace", "grace.caught"), "Ace?! What on earth—", 3f, force: true);
         Sfx.Play2D("grace.caught");
-        bool ended = NightCycle.Instance != null && NightCycle.Instance.Caught();
+        bool ended = NightCycle.Instance != null && NightCycle.Instance.Caught(NightCycle.WhereSeen(CaughtRoom), CaughtHeard, CaughtRoom);
         Debug.Log($"[Grace at home] She caught Ace at {GraceNight.Clock(hour)} ({Doing}); " +
                   (ended ? "the night ends on \"Caught.\"" : "no night cycle to end the night (a lab without one)") + ".");
     }
@@ -2294,7 +2528,7 @@ public sealed class GraceAtHome : MonoBehaviour
         turning = false;
         Say(Barks.PoolLine("grace", "grace.caught"), "Ace?! What on earth—", 3f, force: true);
         string where = sawThrough == Through.Door ? "from her front door" : "from her front window";
-        bool ended = NightCycle.Instance != null && NightCycle.Instance.Caught(where);
+        bool ended = NightCycle.Instance != null && NightCycle.Instance.Caught(where, false, CaughtRoom);
         // No night cycle to end the night (a lab without one): Ace isn't left standing held.
         if (!ended && holdingAce) { PlayerMovement.Release(caughtHold); holdingAce = false; }
         Debug.Log($"[Grace at home] She caught Ace {where} at {GraceNight.Clock(hour)} ({Doing}); " +

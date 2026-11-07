@@ -237,8 +237,9 @@ public sealed class CafeViewMode : MonoBehaviour
     public bool Following => following;
     /// <summary>True while Ace is inside a house and the camera looks in from the street (EnterHouseView).</summary>
     public bool InHouseView => inHouse;
-    /// <summary>The point the overhead camera looks at: the café's centre by day, Ace (trailing) when following.</summary>
-    public Vector3 OverheadFocus => following ? followFocus : isometricFocus;
+    /// <summary>The point the overhead camera looks at: the café's centre by day, Ace (trailing) when following; while the café is
+    /// arranged (7 Nov 2026), Arrange's (the room's middle, moving to the piece as the zoom comes in: ArrangeMode.ViewFocus).</summary>
+    public Vector3 OverheadFocus => following ? followFocus : ArrangeMode.FocusLent ? ArrangeMode.Instance.ViewFocus : isometricFocus;
     /// <summary>The overhead camera's limits right now: tilt min and max in degrees, distance min and max in metres
     /// (the café's own, and the night's own only while following with Follow With Day Framing off).</summary>
     public Vector4 OverheadLimits => new Vector4(PitchMin, PitchMax, DistanceMin, DistanceMax);
@@ -286,7 +287,11 @@ public sealed class CafeViewMode : MonoBehaviour
     bool NightFraming => following && !followWithDayFraming;
     float PitchMin => NightFraming ? followPitchMin : 38f;
     float PitchMax => NightFraming ? followPitchMax : 68f;
-    float DistanceMin => inHouse ? houseDistanceMin : NightFraming ? followDistanceMin : following ? nightZoomMin : minimumDistance;
+    // 7 Nov 2026 (his N060 of 1 Nov, "how do I zoom in? There's no zooming in"; D2 A: "zoom to 10-12 m while arranging"): while the
+    // café is arranged the overhead comes in to ArrangeMode.ZoomMin (10 m: a 25 cm cell about 40 px wide), its middle following
+    // the piece (OverheadFocus); by day the 24 m stands. Leaving, the distance eases back into the day's limits (KeepInLimits).
+    float DistanceMin => inHouse ? houseDistanceMin : NightFraming ? followDistanceMin : following ? nightZoomMin
+                       : ArrangeMode.Active ? Mathf.Min(minimumDistance, ArrangeMode.ZoomMin) : minimumDistance;
     float DistanceMax => inHouse ? houseDistanceMax : NightFraming ? followDistanceMax : maximumDistance;
     Vector3 AceFocus => AceFeet + Vector3.up * followHeight;
     bool AtStation => interactor != null && interactor.IsAtStation;
@@ -967,7 +972,9 @@ public sealed class CafeViewMode : MonoBehaviour
         return BlocksSightline(wall, origin, isometricFocus)
             || BlocksSightline(wall, origin, target)
             || BlocksSightline(wall, origin, target - along)
-            || BlocksSightline(wall, origin, target + along);
+            || BlocksSightline(wall, origin, target + along)
+            // 7 Nov 2026: arranging close up, the wall between the camera and the piece gives way too (the view's middle moved).
+            || ArrangeMode.FocusLent && BlocksSightline(wall, origin, ArrangeMode.Instance.ViewFocus);
     }
 
     static bool BlocksSightline(Bounds wall, Vector3 origin, Vector3 target)

@@ -100,7 +100,19 @@ public sealed class PlacedPiece : MonoBehaviour
     /// <summary>Moves everything on it as one: its pivot to <paramref name="pivot"/> (on the floor), turned <paramref name="yaw"/> degrees.</summary>
     public void SetPose(Vector3 pivot, float yaw)
     {
+        Quaternion before = transform.rotation;
         transform.SetPositionAndRotation(new Vector3(pivot.x, pivot.y, pivot.z), Quaternion.Euler(0f, Mathf.Repeat(yaw, 360f), 0f));
+        // 7 Nov 2026 (eighth turns, his l4 a): the carving boxes are children, so they turn with the piece; but a turn in place
+        // moves no carving box's centre, and a moving obstacle's hole is only re-cut once it has moved past its threshold. So a
+        // turn re-cuts it at once: off and on again puts the hole where the box now stands, turned (a carving box is an oriented
+        // box; FurnitureRules judges its turned bounding box, never less than the hole).
+        if (Quaternion.Angle(before, transform.rotation) > .5f && gameObject.activeInHierarchy)
+            foreach (NavMeshObstacle o in Obstacles)
+                if (o != null && o.enabled && o.carving)
+                {
+                    o.enabled = false;
+                    o.enabled = true;
+                }
     }
 
     /// <summary>
@@ -163,6 +175,9 @@ public sealed class PlacedPiece : MonoBehaviour
             stands = new List<Vector3>(l.stands.Count),
             parts = new List<string>(l.parts),
             againstAWall = kind != null && kind.againstAWall,
+            // 7 Nov 2026 (eighth turns): its own frame, so its own seats are judged against its own boxes exactly at any turn.
+            ownBoxes = l.boxes,
+            ownStands = l.stands,
         };
         foreach (Bounds b in l.boxes) shape.solids.Add(ToWorld(b, pivot, yaw));
         foreach (Vector3 p in l.stands) shape.stands.Add(ToWorld(p, pivot, yaw));

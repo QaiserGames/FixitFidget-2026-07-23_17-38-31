@@ -393,10 +393,35 @@ public class CustomerSpawner : MonoBehaviour
     public int QuietNudges => quietNudges;
 
     // Awake (24 Oct 2026): the downtime meter rides on the spawner (no scene change), and so does the gossip at the tables.
+    // 7 Nov 2026 (Round 5, his D4 A and D14 A): and the waiting jobs' marks (WaitingMarks: each one marked in the world while Ace
+    // is free) and the refill's one lesson (RefillGuide), the same way.
     private void Awake()
     {
         if (GetComponent<DowntimeMeter>() == null) gameObject.AddComponent<DowntimeMeter>();
         if (GetComponent<GuestGossip>() == null) gameObject.AddComponent<GuestGossip>();
+        if (GetComponent<WaitingMarks>() == null) gameObject.AddComponent<WaitingMarks>();
+        if (GetComponent<RefillGuide>() == null) gameObject.AddComponent<RefillGuide>();
+    }
+
+    /// <summary>
+    /// 7 Nov 2026 (Round 5, D4 A: the day ends when the work ends): somebody the day was written around is still to come in today,
+    /// by their own rules (named visits keep them, after walk-ins' last orders too): the featured regular, the morning's visitor
+    /// with news of last night, the Officer for the man's word, a story visit, or the guided Day 1 lesson's visits. While one is,
+    /// the day's work isn't done (Downtime.WorkDone), so the clock never runs to closing in front of them.
+    /// </summary>
+    public bool NamedVisitsToCome
+    {
+        get
+        {
+            if (opening.IsActive) return true;
+            if (today != null && today.featuredRegular != null && !featuredRegularSpawned
+                && roster.CanVisit(today.featuredRegular.PersistentId)) return true;
+            if (morningVisitor != null && !morningVisitorSpawned && roster.CanVisit(morningVisitor.PersistentId)) return true;
+            if (wordVisitor != null && !wordVisitorSpawned && roster.CanVisit(wordVisitor.PersistentId)) return true;
+            foreach (CustomerProfile who in StoryVisitorsToCome)
+                if (who != null && roster.CanVisit(who.PersistentId)) return true;
+            return false;
+        }
     }
 
     // 24 Oct 2026 (Days): at closing the café is tidied: the cups guests left on the tables go (the man's mess keeps its own
@@ -808,6 +833,21 @@ public class CustomerSpawner : MonoBehaviour
                       $"before closing (a repair takes about {repairLastOrdersExtraSeconds:0} s after the walk); walk-ins come for drinks from here.");
         }
         if (job == null) job = RollJob(profile, forcedKind);
+        // 7 Nov 2026 (Round 5, K: every regular has a story): a walk-in who carries a regular's name orders that regular's own drink
+        // (Regulars: Malcolm "always gets coffee"); a profile's preferredDrink already does the same for the named visits.
+        if (job != null && job.kind == JobKind.Drink && profile == null && id != null && drinks != null)
+        {
+            Regulars.Regular regular = Regulars.ByName(id.DisplayName);
+            if (regular != null && !string.IsNullOrEmpty(regular.drink))
+                foreach (DrinkDefinition fav in drinks)
+                    if (fav != null && string.Equals(fav.drinkName, regular.drink, System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        job.drink = fav;
+                        job.deviceName = fav.drinkName;
+                        job.payout = fav.price;
+                        break;
+                    }
+        }
         rollDrinksOnly = false;
 
         // And would they like something while they wait? Rolled here, kept
@@ -995,6 +1035,9 @@ public class CustomerSpawner : MonoBehaviour
                     foreach (StoryVisit visit in day.storyVisits)
                         if (visit != null && visit.who != null) reserved.Add(visit.who.characterName);
             }
+        // Round 4 (7 Nov 2026; his n9 pick a): Grace's neighbour is Walter (NotebookEntries.GraceNeighbourName), a name from
+        // this roster; kept off the walk-ins, as a regular's is, so the Walter who knows where her good cups are is only him.
+        reserved.Add(NotebookEntries.GraceNeighbourName);
         roster.Reset(firstNames, reserved);
         // Which body each name walks in wearing (NPC wave 2): PolygonNpcVisual deals named walk-ins their name's looks.
         PolygonNpcVisual.RegisterNameSexes(firstNames, firstNameSexes);

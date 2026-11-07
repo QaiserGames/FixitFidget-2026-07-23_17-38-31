@@ -34,6 +34,14 @@ using UnityEngine.Rendering;
 //     own words: LodgerStory.Door). Said as a night note, once a visit, when Ace has been at the door a moment (on her stoop,
 //     not walking away) or presses E there.
 //
+//   * her good cups are put away at night (Round 4, 7 Nov 2026; his n7 on Night 2: "I was able to do it, but it just felt very
+//     easy... The cups were right there"; his n7 pick a: "the thing is not in plain sight; the notebook's clue says where"):
+//     from nightfall the sleeve Ace takes (the cups' NightTrophy, Night 2 1's) is in her kitchen cupboard, top shelf, behind
+//     the third door from the stairs, out of sight from every view, and the box it lay on is put away with it (PutTheGoodCupsAway;
+//     back on the worktop at dawn). Her neighbour knows where (NotebookEntries' gossip: "Kitchen cupboard, top shelf."). The
+//     take is unchanged: E within reach of the cupboard's door, the glint on it (NightTrophy: only within about 2 m), never
+//     through a wall; there is no verb to open a cupboard, and none is needed: the prompt is at its door.
+//
 // First person (V) shows the house as it is. By day nothing here runs but the rooms
 // themselves, seen through her window and her open door.
 //
@@ -315,8 +323,8 @@ public sealed class GraceHouse : MonoBehaviour
         bool breakIns = nightNow && night.breakIns;
         FindAce();
         // The way in stands on her stoop for the whole night (with the break-ins off it says the door is locked).
-        if (nightNow && !wasNight) { MakeTheWayIn(); saidTonight = false; }
-        else if (!nightNow && wasNight) RemoveTheWayIn();
+        if (nightNow && !wasNight) { MakeTheWayIn(); saidTonight = false; PutTheGoodCupsAway(); }
+        else if (!nightNow && wasNight) { RemoveTheWayIn(); BringTheBoxBack(); }
         wasNight = nightNow;
         if (nightNow && !saidTonight && aceT != null)
         {
@@ -345,6 +353,100 @@ public sealed class GraceHouse : MonoBehaviour
         else if (!insideNow && viewing) Leave();
         if (viewing) Present();
         DoorWords();
+    }
+
+    // ------------------------------------------------------------------ her good cups, put away at night (Round 4, 7 Nov 2026)
+
+    /// <summary>
+    /// Where her good cups are at night (plan metres): her kitchen cupboard (GH_WallCupboards, hung at 1.45 m, 0.32 m deep,
+    /// X 2.64-4.64), its top shelf behind the third door from the stairs, the sleeve lying along the cupboard (it is 0.38 m long:
+    /// across the cupboard's depth it would come out through the door). Its bottom, on the shelf.
+    /// </summary>
+    public static readonly Vector3 GoodCupsShelf = new Vector3(4.10f, .16f, 1.90f);
+    /// <summary>The reunion cups' box on her worktop (Break-ins 1: GH_CupBox), put away with them at night.</summary>
+    public const string CupBoxName = "GH_CupBox";
+
+    /// <summary>The cups are on her cupboard's top shelf tonight (checks), and the box is put away.</summary>
+    public bool GoodCupsPutAway { get; private set; }
+    public bool BoxPutAway => boxParts.Count > 0;
+
+    readonly List<Renderer> boxParts = new();
+    readonly List<Collider> boxSolids = new();
+
+    // Nightfall: the sleeve Ace takes goes on the cupboard's top shelf (its trigger, its solid and the thing seen go with it), its
+    // front to the room (the glint stands in front of the door: NightTrophy), lying along the cupboard; the box on the worktop
+    // is put away (its parts not drawn, not solid). Once taken, the sleeve is gone for good wherever it was (NightTrophy).
+    void PutTheGoodCupsAway()
+    {
+        GoodCupsPutAway = false;
+        NightTrophy cups = null;
+        foreach (NightTrophy t in FindObjectsByType<NightTrophy>(FindObjectsInactive.Include))
+            if (t != null && t.thingId == NightThings.GraceCups) { cups = t; break; }
+        if (cups != null)
+        {
+            Vector3 along = (World(1f, 0f) - World(0f, 0f)).normalized, toRoom = (World(0f, 1f) - World(0f, 0f)).normalized;
+            Transform t = cups.transform;
+            t.SetPositionAndRotation(World(GoodCupsShelf.x, GoodCupsShelf.y, GoodCupsShelf.z), Quaternion.LookRotation(toRoom, Vector3.up));
+            if (cups.visual != null) LieAlong(cups.visual.transform, along, toRoom);
+            GoodCupsPutAway = true;
+        }
+        boxParts.Clear();
+        boxSolids.Clear();
+        Transform box = Find(house != null ? house : transform, CupBoxName);
+        if (box == null) box = Find(transform, CupBoxName);
+        if (box != null)
+        {
+            foreach (Renderer r in box.GetComponentsInChildren<Renderer>(true))
+                if (r != null && r.enabled) { r.enabled = false; boxParts.Add(r); }
+            foreach (Collider c in box.GetComponentsInChildren<Collider>(true))
+                if (c != null && c.enabled) { c.enabled = false; boxSolids.Add(c); }
+        }
+        Debug.Log("[Break-ins] Her good cups are put away for the night: " + (cups != null
+            ? $"the sleeve on her kitchen cupboard's top shelf (plan {GoodCupsShelf.x:0.00}, {GoodCupsShelf.y:0.00}, {GoodCupsShelf.z:0.00} m up)"
+            : "no cups in the scene (Night 2 1)") + (box != null ? ", the box off her worktop." : ", no box on her worktop."));
+    }
+
+    // Dawn: the box back on her worktop as the scene has it (the sleeve stays on its shelf: by day nobody sees in).
+    void BringTheBoxBack()
+    {
+        foreach (Renderer r in boxParts) if (r != null) r.enabled = true;
+        foreach (Collider c in boxSolids) if (c != null) c.enabled = true;
+        boxParts.Clear();
+        boxSolids.Clear();
+    }
+
+    // The sleeve's longer side along the cupboard: of the two ways round, the one whose bounds reach least into the room.
+    static void LieAlong(Transform sleeve, Vector3 along, Vector3 toRoom)
+    {
+        Quaternion a = Quaternion.LookRotation(toRoom, Vector3.up), b = a * Quaternion.Euler(0f, 90f, 0f);
+        sleeve.rotation = a;
+        float depthA = Depth(sleeve, toRoom);
+        sleeve.rotation = b;
+        float depthB = Depth(sleeve, toRoom);
+        sleeve.rotation = depthA <= depthB ? a : b;
+    }
+
+    // A child by its name, anywhere under root (the house's pieces are nested under their rooms).
+    static Transform Find(Transform root, string name)
+    {
+        if (root == null) return null;
+        if (root.name == name) return root;
+        for (int i = 0; i < root.childCount; i++)
+        {
+            Transform hit = Find(root.GetChild(i), name);
+            if (hit != null) return hit;
+        }
+        return null;
+    }
+
+    // How far a thing's bounds reach along a flat direction (the box's support along it).
+    static float Depth(Transform thing, Vector3 dir)
+    {
+        Renderer[] parts = thing.GetComponentsInChildren<Renderer>(true);
+        if (parts.Length == 0) return 0f;
+        Bounds b = parts[0].bounds;
+        foreach (Renderer r in parts) b.Encapsulate(r.bounds);
+        return Mathf.Abs(dir.x) * b.extents.x + Mathf.Abs(dir.y) * b.extents.y + Mathf.Abs(dir.z) * b.extents.z;
     }
 
     // ------------------------------------------------------------------ her door says why (playtest 1 Nov 2026)

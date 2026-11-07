@@ -576,7 +576,10 @@ public sealed class Lodger : MonoBehaviour
             if (lesson != null && ledger.Learn(lesson.id))
             {
                 Sfx.Play2D("lodger.lesson");
-                NightCycle.Note(lesson.learned, 6f);
+                // Round 4 (7 Nov 2026; his N072, "'Learned: Nerve.' Like, what? This needs to be juicier"): the lesson's card
+                // (Builder J's LessonCard, through LessonMoment; Nerve's with the meter's green growing on it), and the
+                // six-second note it always was should the card fail.
+                LessonMoment.Learned(lesson);
             }
         }
         else if (id == returned.page)

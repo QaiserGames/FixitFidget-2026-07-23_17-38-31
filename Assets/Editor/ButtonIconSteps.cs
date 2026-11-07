@@ -42,6 +42,19 @@ using UnityEngine.TextCore;
 //     SmallestText px words (the HUD's smallest), and the asset the same as the sheet (no stale rect). It writes
 //     Logs/ButtonIcons/labels-<time>/labels.png (every labelled icon at its size beside 22, 24 and 30 px words, a 12 px gold
 //     bar beside each for scale) and report.txt. Last line: "[Button icons] Labels: All N checks passed." or "... FAILED.".
+//
+// THE CHIPS' SIZE (7 Nov 2026, Round 3; his 6 Nov playtest, Day 1's first screen: "the icons were brighter and bigger than the
+// notes were on the top left. Like Grace's icons were enormous"). The note chips (note_*: the Now line's, the pins', the goal's
+// second café on Day 1's card and the star toasts, the notebook's Tonight entry) are 208 px on the sheet, 1.625 x a disc, and
+// this step drew every icon at its sheet size: a chip came out about 46 px beside the card's 26 px words (2.6 x the capitals),
+// while the line's box is set for the 128 px discs, so it poked about 9 px into the lines above and below (it covered "Gr" of
+// "Grace is on her way."). Now each note chip's glyph has a scale (ChipScale: KindChip / its height, 144 / 208), so it draws at
+// the notebook's kind chips' size, the ones he praised that night ("now it's just more icons, less words"): about 32 px beside
+// 26 px words, centred on the cap band like every icon (its bearing is worked out for the scale), clear of the lines above and
+// below. Every chip drawn as text shrinks together; a chip drawn as an Image (NoteIcons.SpriteOf: the phone's pictures) is cut
+// from the sheet's pixels and keeps its own size. Fixit Fidget › Checks › Note icons measures it in a line (its height rule).
+// And the sheet is 2048 x 2560 since 7 Nov (its new rows under the old: the press glyphs, the Shop's and Details' pictures, the
+// pause phone's tiles), so the importer takes up to 4096 (it took 2048, which would have shrunk the taller sheet).
 // ---------------------------------------------------------------------------
 public static class ButtonIconSteps
 {
@@ -57,6 +70,19 @@ public static class ButtonIconSteps
     public const float IconToCapHeight = 1.6f;
     /// <summary>The tallest icon on the sheet (the discs and keycaps), sheet pixels: it is the one drawn at IconToCapHeight.</summary>
     public const float TallestIcon = 128f;
+    /// <summary>7 Nov 2026 (3.6): the notebook's kind chips' height on the sheet (kind_*, 144 px): every note chip draws at it.</summary>
+    public const float KindChip = 144f;
+    /// <summary>The note chips (note_*), drawn as text at the kind chips' size (THE CHIPS' SIZE, in the header).</summary>
+    public const string NoteChipPrefix = "note_";
+    /// <summary>The sheet's largest side the importer keeps (7 Nov 2026: 2048 x 2560).</summary>
+    public const int MaxSheetSide = 4096;
+
+    /// <summary>
+    /// 7 Nov 2026 (3.6): the glyph scale an icon of this name and height draws at in a line: a note chip taller than the kind
+    /// chips at KindChip / its height (144 / 208 = 0.69), so it draws at a kind chip's size; every other icon at 1.
+    /// </summary>
+    public static float ChipScale(string name, float height) =>
+        !string.IsNullOrEmpty(name) && name.StartsWith(NoteChipPrefix, StringComparison.Ordinal) && height > KindChip ? KindChip / height : 1f;
 
     const string MakeMenu = "Fixit Fidget/UI/Button icons - Make the icon sprite asset and TextMesh Pro's default (with Undo)";
     const string UndoMenu = "Fixit Fidget/UI/Button icons - Undo (put TMP's old default back, remove the asset)";
@@ -78,24 +104,26 @@ public static class ButtonIconSteps
     {
         try
         {
-            if (Application.isPlaying) { Debug.LogError("[Button icons] Not during Play mode."); return; }
+            // 7 Nov 2026 (the queue's lesson 4): every way out ends on one line, "[Button icons] PASS: ..." or "[Button icons] FAILED: ...".
+            if (Application.isPlaying) { Debug.LogError("[Button icons] FAILED: not during Play mode."); return; }
             var log = new StringBuilder();
             if (!File.Exists(JsonPath) || !File.Exists(PngPath))
             {
-                Debug.LogError($"[Button icons] {PngPath} and {JsonPath} are made by Tools/UI/draw_button_icons.py (python3, Pillow). Run it, then this step.");
+                Debug.LogError($"[Button icons] FAILED: {PngPath} and {JsonPath} are made by Tools/UI/draw_button_icons.py (python3, Pillow). Run it, then this step.");
                 return;
             }
             Sheet sheet = JsonUtility.FromJson<Sheet>(File.ReadAllText(JsonPath));
             if (sheet == null || sheet.icons == null || sheet.icons.Length == 0 || sheet.width <= 0 || sheet.height <= 0)
             {
-                Debug.LogError("[Button icons] The JSON has no icons (or no size).");
+                Debug.LogError("[Button icons] FAILED: the JSON has no icons (or no size).");
                 return;
             }
+            var failed = new List<string>();
 
             // 1. The sheet's importer.
             ImportSheet(log);
             var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(PngPath);
-            if (texture == null) { Debug.LogError("[Button icons] The sheet did not import as a texture: " + PngPath); return; }
+            if (texture == null) { Debug.LogError("[Button icons] FAILED: the sheet did not import as a texture: " + PngPath); return; }
             if (texture.width != sheet.width || texture.height != sheet.height)
                 Debug.LogWarning($"[Button icons] The texture is {texture.width} x {texture.height} but the JSON says {sheet.width} x {sheet.height}: the rects are flipped by the JSON's height.");
 
@@ -119,7 +147,7 @@ public static class ButtonIconSteps
             spriteAsset.spriteSheet = texture;
             Material material = spriteAsset.material;
             Shader shader = Shader.Find("TextMeshPro/Sprite");
-            if (shader == null) { Debug.LogError("[Button icons] The TextMeshPro/Sprite shader is missing (TMP Essentials not imported?)."); return; }
+            if (shader == null) { Debug.LogError("[Button icons] FAILED: the TextMeshPro/Sprite shader is missing (TMP Essentials not imported?)."); return; }
             if (material == null)
             {
                 material = new Material(shader) { name = "Button icons (sprite material)", hideFlags = HideFlags.HideInHierarchy };
@@ -154,15 +182,21 @@ public static class ButtonIconSteps
             characters.Clear();
             var seen = new HashSet<string>();
             uint index = 0;
+            int chips = 0;
             foreach (Entry e in sheet.icons)
             {
                 if (e == null || string.IsNullOrEmpty(e.name) || e.w <= 0 || e.h <= 0) continue;
                 if (!seen.Add(e.name)) { Debug.LogWarning("[Button icons] Duplicate icon name skipped: " + e.name); continue; }
                 var glyph = new TMP_SpriteGlyph();
                 glyph.index = index;
-                glyph.metrics = new GlyphMetrics(e.w, e.h, 0f, e.h / 2f + capPx / 2f, e.w);
+                // 7 Nov 2026 (3.6, THE CHIPS' SIZE): a note chip draws at the kind chips' size. TextMesh Pro scales a sprite's
+                // metrics by its glyph's scale, its bearing too, so the bearing is set for the scale: the chip's middle stays on
+                // the middle of the cap band (its top at h/2 x scale + capPx/2 above the baseline, as a kind chip's is).
+                float scale = ChipScale(e.name, e.h);
+                if (scale < 1f) chips++;
+                glyph.metrics = new GlyphMetrics(e.w, e.h, 0f, e.h / 2f + capPx / (2f * scale), e.w);
                 glyph.glyphRect = new GlyphRect(e.x, sheet.height - (e.y + e.h), e.w, e.h);
-                glyph.scale = 1f;
+                glyph.scale = scale;
                 glyph.atlasIndex = 0;
                 glyphs.Add(glyph);
                 var character = new TMP_SpriteCharacter(0xFFFE, glyph);
@@ -178,18 +212,19 @@ public static class ButtonIconSteps
             EditorUtility.SetDirty(material);
             AssetDatabase.SaveAssets();
             log.AppendLine($"  {characters.Count} icons on {texture.width} x {texture.height}; point size {pointSize:0.0} (cap height {capEm:0.000} em from {capFrom}): a disc draws at {IconToCapHeight:0.00} x the cap height");
-            if (probe < 0) Debug.LogError("[Button icons] The lookup can't find \"ps_cross\" after the build: the names won't resolve. Say so.");
+            log.AppendLine($"  {chips} note chip(s) drawn at the kind chips' size ({KindChip:0} of their 208 px: about {KindChip / pointSize * 26f:0} px beside 26 px words)");
+            if (probe < 0) failed.Add("the lookup can't find \"ps_cross\" after the build: the names won't resolve (say so)");
 
             // 4. TextMesh Pro's default sprite asset, with the old one remembered for the undo.
             TMP_Settings settings = TMP_Settings.instance;
             if (settings == null)
-                Debug.LogError("[Button icons] TMP Settings (Assets/TextMesh Pro/Resources/TMP Settings.asset) is missing: the tags won't resolve until the asset is TMP's default sprite asset.");
+                failed.Add("TMP Settings (Assets/TextMesh Pro/Resources/TMP Settings.asset) is missing: the tags won't resolve until the asset is TMP's default sprite asset");
             else
             {
                 var settingsObject = new SerializedObject(settings);
                 SerializedProperty defaultSprite = settingsObject.FindProperty("m_defaultSpriteAsset");
                 if (defaultSprite == null)
-                    Debug.LogError("[Button icons] TMP Settings has no m_defaultSpriteAsset field in this TextMesh Pro: set Default Sprite Asset to Button icons by hand (Edit › Project Settings › TextMesh Pro › Settings).");
+                    failed.Add("TMP Settings has no m_defaultSpriteAsset field in this TextMesh Pro: set Default Sprite Asset to Button icons by hand (Edit › Project Settings › TextMesh Pro › Settings)");
                 else
                 {
                     if (!EditorPrefs.GetBool(PreviousDefaultKnownKey, false))
@@ -208,12 +243,15 @@ public static class ButtonIconSteps
                     log.AppendLine("  TMP Settings › Default Sprite Asset = Button icons");
                 }
             }
-            Debug.Log($"[Button icons] {(made ? "Made" : "Rebuilt")} {AssetPath}:\n{log}" +
-                      "Check: Fixit Fidget › Checks › Controller (Play Mode) and any HUD photo: button names are icons, never words or raw <sprite> tags.");
+            if (failed.Count > 0)
+                Debug.LogError($"[Button icons] FAILED: {string.Join("; ", failed)}. {(made ? "Made" : "Rebuilt")} {AssetPath} all the same:\n{log}");
+            else
+                Debug.Log($"[Button icons] PASS: {(made ? "made" : "rebuilt")} {AssetPath} from the sheet ({characters.Count} icons):\n{log}" +
+                          "Check: Fixit Fidget › Checks › Controller (Play Mode) and any HUD photo: button names are icons, never words or raw <sprite> tags.");
         }
         catch (Exception e)
         {
-            Debug.LogError("[Button icons] " + e.Message);
+            Debug.LogError("[Button icons] FAILED: " + e.Message);
             Debug.LogException(e);
         }
     }
@@ -412,9 +450,10 @@ public static class ButtonIconSteps
         var importer = AssetImporter.GetAtPath(PngPath) as TextureImporter;
         if (importer == null) { AssetDatabase.ImportAsset(PngPath); importer = AssetImporter.GetAtPath(PngPath) as TextureImporter; }
         if (importer == null) throw new InvalidOperationException("No texture importer for " + PngPath);
+        // 7 Nov 2026: the sheet is 2560 tall now, so the largest side kept is 4096 (2048 would have shrunk it, and every rect with it).
         bool changed = importer.textureType != TextureImporterType.Default || importer.textureCompression != TextureImporterCompression.Uncompressed
             || importer.mipmapEnabled || !importer.alphaIsTransparency || importer.isReadable || importer.npotScale != TextureImporterNPOTScale.None
-            || importer.wrapMode != TextureWrapMode.Clamp || importer.filterMode != FilterMode.Bilinear || importer.maxTextureSize < 2048 || !importer.sRGBTexture;
+            || importer.wrapMode != TextureWrapMode.Clamp || importer.filterMode != FilterMode.Bilinear || importer.maxTextureSize < MaxSheetSide || !importer.sRGBTexture;
         importer.textureType = TextureImporterType.Default;
         importer.textureCompression = TextureImporterCompression.Uncompressed;
         importer.mipmapEnabled = false;
@@ -424,7 +463,7 @@ public static class ButtonIconSteps
         importer.npotScale = TextureImporterNPOTScale.None;
         importer.wrapMode = TextureWrapMode.Clamp;
         importer.filterMode = FilterMode.Bilinear;
-        importer.maxTextureSize = 2048;
+        importer.maxTextureSize = MaxSheetSide;
         importer.sRGBTexture = true;
         if (changed) { importer.SaveAndReimport(); log.AppendLine("  the sheet's importer: uncompressed, no mipmaps, alpha is transparency, not readable"); }
         else log.AppendLine("  the sheet's importer was already right");

@@ -33,6 +33,22 @@ using UnityEngine;
 // changes), with no collider: physics never finds it, PlayerInteractor returns it by rule, and the words and the press come
 // from one decision (its Prompt is the HUD's fallback; BeverageStation.Decide reads Selected for the machine's own line). With
 // the refill crate in hand it is one more spot that takes the crate (1 Nov 2026, C1's rule: every spot on the machine does).
+//
+// ROUND 3 (his 6 Nov playtest; his pick N1 a, "freedom with consequences"). His words, Day 1 at Nina's hot chocolate: "we've added
+// a really big restriction when it comes to the beverage machine... I can't press another cup and get something else. I can only
+// grab whatever she ordered. I would want there to be more freedom because I want players to make mistakes so that they reuse or
+// they have to get more cups"; Day 2: "For some reason, it only highlighted [Latte]... I wanted to grab" (a second cup, his a2);
+// "We've made the beverage station very easy now... a little too easy". Three Round 1 rules made every press her drink, and two of
+// them were here. So, against the bullets above:
+//   * the selection STARTS ON THE NOZZLE NEAREST THE CROSSHAIR, never on the drink ordered (Begin). Her drink is named by the Now
+//     line, her ticket and her order's picture: he reads it and chooses; a press that pours the wrong one is his mistake to make;
+//   * AIMING CHOOSES ON A PAD TOO: the crosshair coming onto a cap's paddle or its cup pad selects that nozzle, with a mouse or a
+//     pad alike (PlayerInteractor.WithNozzleSelection: on arriving, not every frame it rests there, so a D-pad step isn't undone by
+//     the crosshair still on the old cap, and never what a D-pad step's own glide passes over). The D-pad still steps ("the
+//     hopping of the aiming feels a lot better"), and the nozzles stay out of the aim help (no settling on Tea, 1 Nov);
+//   * the stack gives a cup any time (BeverageCupSupply: D16's "no second cup" is undone) and takes the spare back on a hold when
+//     no hand is free; a wrong drink handed over is refused at the hand-over (CustomerInteractable: "That's not my latte."). The
+//     holds stay: they stop accidents, not choices.
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public sealed class NozzleSelection : Interactable
@@ -125,22 +141,23 @@ public sealed class NozzleSelection : Interactable
     // ---------- on and off (PlayerInteractor, each frame it decides what the crosshair picks) ----------
 
     // The cup the mode last ran with, and when it last went off: a glance away from the machine and back with the same cup keeps
-    // the nozzle he stepped to; a new cup (or a while away) starts on the drink the orders want.
+    // the nozzle he stepped to; a new cup (or a while away) starts afresh, on the nozzle nearest the crosshair (Round 3: never on
+    // the drink the orders want).
     private DrinkJob lastCup;
     private float offSince = -10f;
     private const float KeepSeconds = 4f;
 
     /// <summary>
     /// The mode as PlayerInteractor works it out this frame. Coming on with a new cup in hand (or after a while away) the selection
-    /// starts on the drink the orders want next, else on the nozzle the crosshair is nearest (<paramref name="eye"/>,
-    /// <paramref name="forward"/>), else where it was.
+    /// starts on the nozzle the crosshair is nearest (<paramref name="eye"/>, <paramref name="forward"/>), else where it was (Round 3:
+    /// never on the drink ordered).
     /// </summary>
     internal void SetActive(bool on, Vector3 eye, Vector3 forward)
     {
         if (on)
         {
-            // A new cup in hand starts on the drink wanted next (a second cup while the first pours: the pouring one is covered,
-            // so the next order's nozzle is chosen); the same cup back after a glance away keeps the nozzle he stepped to.
+            // A new cup in hand starts where he is looking (a second cup while the first pours: the nozzle nearest the crosshair, the
+            // pouring one if he is still looking at it); the same cup back after a glance away keeps the nozzle he stepped to.
             DrinkJob cup = EmptyCupInHand(PlayerCarry.Current);
             if (cup != null && (cup != lastCup || !active && Time.unscaledTime - offSince > KeepSeconds)) Begin(eye, forward);
             if (cup != null) lastCup = cup;
@@ -155,11 +172,13 @@ public sealed class NozzleSelection : Interactable
         return hand >= 0 ? carry.GetHandItem(hand) as DrinkJob : null;
     }
 
+    // ROUND 3 (N1 a; M58, Day 2 at Grace's latte: "it only highlighted [Latte]"): where he is looking, not the drink ordered. Until
+    // 6 Nov this asked DrinkOrders.NextWanted first, so the cap that lit was always hers and ✕ always poured it: no choice, so no
+    // mistake. The nearest nozzle is the honest start: it says "you are choosing, from here".
     private void Begin(Vector3 eye, Vector3 forward)
     {
         if (slots.Length == 0) return;
-        BeverageSlot want = SlotFor(DrinkOrders.NextWanted());
-        if (want == null) want = Nearest(eye, forward);
+        BeverageSlot want = Nearest(eye, forward);
         int at = want != null ? System.Array.IndexOf(slots, want) : -1;
         if (at >= 0) index = at;
         else if (index < 0) index = Mathf.Clamp(slots.Length / 2 - 1, 0, slots.Length - 1);
@@ -188,7 +207,10 @@ public sealed class NozzleSelection : Interactable
         return true;
     }
 
-    /// <summary>The mouse's crosshair on a nozzle's pad or paddle selects it (a mouse is exact; a pad steps). True when it took.</summary>
+    /// <summary>
+    /// The crosshair coming onto a nozzle's pad or paddle selects it (PlayerInteractor; a mouse since Round 1, a pad too since Round 3:
+    /// N1 a). True when it took.
+    /// </summary>
     public bool Select(BeverageSlot slot)
     {
         int at = System.Array.IndexOf(slots, slot);
@@ -336,6 +358,9 @@ public sealed class NozzleSelection : Interactable
 /// latte and carried the spare for 3 min 17 s, observer B); his D1: the selection starts on the drink being made. An open order
 /// is a customer who has asked for a drink and isn't leaving (CustomerBrain.HasDrinkOrder), oldest first (DrinkOrderedAt); a cup
 /// covers an order when it holds that drink (in Ace's hands or standing in the machine) or is pouring it.
+/// ROUND 3 (6 Nov, his N1 a: "I want players to make mistakes"): nothing here refuses or chooses any more. The stack gives a cup
+/// whatever the orders need and the selection starts where he looks; what's left is guidance: CupWanted lights the stack's glow
+/// (the step is "take a cup"), and the labs read the rest.
 /// </summary>
 public static class DrinkOrders
 {
@@ -408,7 +433,7 @@ public static class DrinkOrders
     /// <summary>Forgets what was gathered, so the next ask looks again (labs, after placing an order).</summary>
     public static void Refresh() => gatheredAt = slotsAt = -10f;
 
-    /// <summary>The drink the oldest open order wants and no cup is yet covering: where the nozzle selection starts. Null for none.</summary>
+    /// <summary>The drink the oldest open order wants and no cup is yet covering (labs; the nozzle selection started here until Round 3). Null for none.</summary>
     public static DrinkDefinition NextWanted()
     {
         Uncovered();
@@ -423,8 +448,9 @@ public static class DrinkOrders
     }
 
     /// <summary>
-    /// Whether the stack should offer a cup to <paramref name="carry"/> (his D16): the first cup always; another, with an empty cup
-    /// already in a hand, only when the open orders need more cups than the empty ones in hand.
+    /// Whether a cup from the stack is the next step for <paramref name="carry"/>: the first cup always; another, with an empty cup
+    /// already in a hand, only when the open orders need more cups than the empty ones in hand. Round 1 (D16) refused a cup by
+    /// this; since Round 3 (N1 a) it only lights the stack's glow (BeverageStation): the stack itself gives a cup any time.
     /// </summary>
     public static bool CupWanted(PlayerCarry carry)
     {

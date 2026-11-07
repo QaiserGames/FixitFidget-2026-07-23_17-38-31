@@ -36,6 +36,10 @@ using UnityEngine.UI;
 // check's folder. Nothing is saved in the scene; the lab save is the only file written (by the game).
 // The night here is Night 1's slice on its own: Night 0 (the bins, the man at the bins) is skipped for
 // this Play session (NightZero.SkipForLab); NightZeroCheck drives that, and the errand.
+// 7 Nov 2026 (Round 4, his n7 pick a and D13 A: the meter rebalanced around Nerve, four colours as colours only): without
+// Nerve the gnome's green is 5% of the bar (9% with its yellow); the four colours are found in the meter's photo, in order
+// (red, orange, yellow, green and out again); still two outcomes, the result's word in the colour of where the needle stopped.
+// The needle is stopped in the green's middle four fifths (its middle half is a frame or two wide now).
 // ---------------------------------------------------------------------------
 public sealed class NightOneCheck : MonoBehaviour
 {
@@ -340,6 +344,17 @@ public sealed class NightOneCheck : MonoBehaviour
         yield return Photo("08-the-meter");
 
         StraightFaceMeter meter = face.Meter;
+        // Round 4 (7 Nov 2026; his Day 2: "the smallest part should be green. The surrounding of it should be yellow and then
+        // orange and then red. And the green should be very, very small"): without Nerve (Night 0 skipped: no man, no lesson)
+        // the gnome's green is 5% of the bar, a yellow either side, then orange, then red; found in the photo's pixels, in order.
+        int[] inks = null;
+        string order = "";
+        yield return Inks(StraightFaceUI.BarOnScreen, (c, o) => { inks = c; order = o; });
+        Check(!face.Nerve && !face.Grew && Mathf.Abs(meter.Green - barnaby.green) < .001f && Mathf.Abs(StraightFaceUI.DrawnGreen - barnaby.green) < .002f
+              && meter.HoldsIn >= .08f && meter.HoldsIn <= .10f,
+            $"without Nerve the green is small: {meter.Green:0.000} of the bar, {meter.HoldsIn:0.000} with its yellow (what holds)");
+        Check(inks != null && inks.All(n => n > 0) && order == "ROYGYOR",
+            $"four colours drawn: green {inks?[0]} px, yellow {inks?[1]}, orange {inks?[2]}, red {inks?[3]} across the bar, in the order \"{order}\" (red, orange, yellow, green and out again)");
         if (mode == Mode.StraightFace)
         {
             // Wait for the needle to come into the middle of the green, then press Space as a player would.
@@ -347,7 +362,9 @@ public sealed class NightOneCheck : MonoBehaviour
             float giveUp = Time.realtimeSinceStartup + meter.Patience + 2f;
             while (!meter.Stopped && Time.realtimeSinceStartup < giveUp)
             {
-                bool middle = Mathf.Abs(meter.Needle - meter.GreenCentre) < meter.Green * .25f;
+                // Round 4: the green is small now (55 ms a pass), so "the middle" is the green's middle four fifths: a slow
+                // frame would step over its middle half.
+                bool middle = Mathf.Abs(meter.Needle - meter.GreenCentre) < meter.Green * .4f;
                 if (middle && !keyTried && Application.isFocused && Keyboard.current != null)
                 {
                     keyTried = true;
@@ -371,6 +388,12 @@ public sealed class NightOneCheck : MonoBehaviour
         bool held = meter.Held;
         bool wantHeld = mode == Mode.StraightFace;
         Check(held == wantHeld, held ? "Ace kept a straight face" : meter.TimedOut ? "Ace cracked (the needle was never stopped)" : "Ace cracked");
+        // Round 4: still two outcomes; the word in the colour of the band the needle stopped in ("Straight face... just." in the
+        // yellow, a key's late landing; "You cracked." in red when it ran out).
+        string word = StraightFaceUI.OutcomeWord(meter, null, null);
+        Check((held ? meter.StoppedIn == StraightFaceMeter.Band.Green || meter.StoppedIn == StraightFaceMeter.Band.Near : meter.StoppedIn == StraightFaceMeter.Band.Far)
+              && TitleColour() == StraightFaceUI.WordColourOf(meter.StoppedIn) && TitleText().StartsWith(word, StringComparison.Ordinal),
+            $"the result: \"{word}\", in the colour of where the needle stopped ({meter.StoppedIn})");
         Check(Line() == (held ? barnaby.held : barnaby.cracked), $"her reaction: \"{Short(Line())}\"");
         Check(deed != null && deed.faced && deed.cracked == !held && deed.facedDay == morning, $"the deed is faced (on Day {morning}), " + (held ? "held" : "cracked"));
         Check(ledger.Suspicion(Grace) == (held ? 0 : 1), $"Grace's suspicion is {ledger.Suspicion(Grace)} (a crack adds one; stars are never touched)");
@@ -556,6 +579,28 @@ public sealed class NightOneCheck : MonoBehaviour
         }
         return null;
     }
+
+    // ---------- the meter as drawn (Round 4, 7 Nov 2026: four colours, the result's word in its band's colour) ----------
+
+    // The four inks along the bar's middle row in this frame, once it's drawn (NightTwoCheck.InksAlong reads the photo).
+    IEnumerator Inks(Rect rect, Action<int[], string> result)
+    {
+        yield return new WaitForEndOfFrame();
+        Texture2D shot = ScreenCapture.CaptureScreenshotAsTexture();
+        int[] counts = NightTwoCheck.InksAlong(shot, rect, out string order);
+        Destroy(shot);
+        Note($"the bar photographed at {rect.xMin:0}-{rect.xMax:0} px across, {rect.center.y:0} up: green {counts[0]}, yellow {counts[1]}, orange {counts[2]}, red {counts[3]} px; \"{order}\"");
+        result?.Invoke(counts, order);
+    }
+
+    static TMP_Text MeterTitle()
+    {
+        object ui = typeof(StraightFaceUI).GetField("instance", BindingFlags.Static | BindingFlags.NonPublic)?.GetValue(null);
+        return Field<TMP_Text>(ui, "title");
+    }
+
+    static string TitleText() => MeterTitle() != null ? MeterTitle().text ?? "" : "";
+    static Color TitleColour() => MeterTitle() != null ? MeterTitle().color : Color.clear;
 
     // ---------- waiting, photos and the report ----------
 

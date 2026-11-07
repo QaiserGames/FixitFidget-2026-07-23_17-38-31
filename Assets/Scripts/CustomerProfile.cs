@@ -103,7 +103,7 @@ public class CustomerProfile : ScriptableObject
             if (look == lookName) return true;
         foreach (string look in otherStandIns.Values)
             if (look == lookName) return true;
-        return false;
+        return IsKeptLookAlike(lookName);   // Round 5: a city look that looks like one kept (the man's dark suit)
     }
 
     /// <summary>Keep <paramref name="lookName"/> for <paramref name="owner"/> (Ace's stand-in body): walk-ins, patrons
@@ -127,15 +127,36 @@ public class CustomerProfile : ScriptableObject
     // of its five outfits (NpcVisualVariants), and one of those, "Suit" (Quaternius' suit: dark jacket, red tie, sunglasses), is
     // his look in all but its grey. So a kept look keeps its look-alikes among those outfits with it: while the look is kept for
     // someone, nobody else wears them either. One row per look; the outfit's label as NpcVisualVariants names it.
+    //
+    // THE MAN'S LOOK HIS ALONE, AGAIN (Round 5, 7 Nov 2026; the 1 Nov plan, Theme 12: "The man's look his alone (bug)"). The CC0
+    // "Suit" was one look-alike. The other is in the city looks: on 1 Nov at 4:52 PM a man in a dark grey suit, a grey shirt and a
+    // red tie walked the pavement outside (F1359: a Synty face, no sunglasses, so not the CC0 suit), and the only dark-suited city
+    // look besides his own is POLYGON Generic's SM_Gen_Chr_Business_Male_01. A row may now name city looks as well as CC0 outfits:
+    // while his look is kept, nobody else is dealt them either (IsStandInLook counts them), walk-ins, patrons and the street alike.
+    // Character_BusinessMan_Shirt (a white shirt and a red tie, no jacket) stays dealt: no jacket, no suit (Round 0's open call).
     private static readonly System.Collections.Generic.Dictionary<string, string[]> lookAlikes =
         new System.Collections.Generic.Dictionary<string, string[]>(System.StringComparer.Ordinal)
         {
-            ["Character_BusinessMan_Suit"] = new[] { "Suit" },
+            ["Character_BusinessMan_Suit"] = new[] { "Suit", "SM_Gen_Chr_Business_Male_01" },
         };
 
-    /// <summary>The CC0 outfits (NpcVisualVariants' labels) that look like <paramref name="lookName"/> (labs, the report).</summary>
+    /// <summary>The CC0 outfits (NpcVisualVariants' labels) and city looks that look like <paramref name="lookName"/> (labs, the report).</summary>
     public static string[] LookAlikesOf(string lookName) =>
         !string.IsNullOrEmpty(lookName) && lookAlikes.TryGetValue(lookName, out string[] alike) ? alike : System.Array.Empty<string>();
+
+    /// <summary>
+    /// Round 5: true when the city look <paramref name="lookName"/> looks like a look kept for someone (a regular's stand-in, or the
+    /// man at the bins'): nobody else is dealt it while that look is kept.
+    /// </summary>
+    public static bool IsKeptLookAlike(string lookName)
+    {
+        if (string.IsNullOrEmpty(lookName)) return false;
+        foreach (string look in standIns.Values)
+            if (System.Array.IndexOf(LookAlikesOf(look), lookName) >= 0) return true;
+        foreach (string look in otherStandIns.Values)
+            if (System.Array.IndexOf(LookAlikesOf(look), lookName) >= 0) return true;
+        return false;
+    }
 
     /// <summary>
     /// True when <paramref name="outfitLabel"/>, one of the walk-ins' own CC0 outfits (NpcVisualVariants), looks like a look kept

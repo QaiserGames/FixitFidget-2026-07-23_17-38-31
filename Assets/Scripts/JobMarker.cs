@@ -18,6 +18,24 @@ using TMPro;
 //
 // Show(number, colour) keeps its callers (CustomerBrain, EspressoMachine): the number is simply not shown any more.
 // The tag is made in code while playing, with no collider, so it never takes E or the crosshair.
+//
+// 6 NOV 2026 (his playtest; Round 3's 3.5: "consistent"). His note (M55): "There's a blue dot on Valerie's, whereas Grace didn't
+// have a blue dot. I wonder why that is." Asked where (a11) he wasn't sure, then in chat: "the blue dot however were on the item
+// when customers would place on the intake tray, some were blue, some were green, some were purple, but some didn't have any, i
+// just dont like inconsistency when i mentioned that, thats all." Only a device whose PREFAB carried a JobMarker ever got a tag:
+// the pocket watch and the phone did, Grace's reunion camera had none, and nobody showed the thrift find's (E1 §3). So:
+//   * EVERY DEVICE HAS ONE. On(device) gives the device's own tag, or makes one on it (a child of its root) when its prefab has
+//     none: CustomerBrain tags every customer's device that goes on a tray this way, story devices included. Fixit Fidget ›
+//     HUD › Tags 1 also gives every device prefab its own (DeviceTagSteps), so the prefabs agree with the game.
+//   * THE THRIFT FIND WEARS A FIXED THRIFT TAG: the shop's brown (ThriftShelf.Tape, the find's tape on the bench card: it has no
+//     customer, so no customer's colour) with a small price mark, an ink "$" on the brown. It is Ace's own, for sale, not
+//     someone's. ThriftShelf makes the find; this file tags it a few times a second (TagTheFind). Once it is fixed and back on
+//     its shelf, Builder C's paper price card ("$55" over "tonight", ThriftShelf.PriceTagShowing) is its tag and this one stands
+//     aside (7 Nov 2026, C's request): one tag on the find, never two.
+//   * The same tag, the same rules: the ticket's tape and the head dot are the job's colour exactly (JobTicket, UiPins). Off at
+//     night, at the title and in the morning's intro too (the night has its own marks; the café's shots aren't the day yet).
+// Labs: TagShowing, TagColour, IsThrift, PriceMarkShowing, and where the tag was last drawn on the screen (TagScreenCentre,
+// TagScreenWidth): the Day 2 tags lab (Fixit Fidget › HUD › Tags 2) photographs it and finds its colour in the pixels.
 // ---------------------------------------------------------------------------
 [DefaultExecutionOrder(100)]   // after Billboard turns the marker, so the tag's place is this frame's
 public class JobMarker : MonoBehaviour
@@ -28,29 +46,43 @@ public class JobMarker : MonoBehaviour
     const float ColourShare = .74f;  // the colour's share of that width
     const float GapPixels = 5f;      // between the top of the thing and the tag
 
-    static Sprite disc;
+    /// <summary>The name of a tag made while playing on a device whose prefab has none (6 Nov 2026).</summary>
+    public const string MadeWhilePlaying = "JobMarker (made while playing)";
+    /// <summary>The name of the tag Fixit Fidget › HUD › Tags 1 gives a device prefab that had none (DeviceTagSteps).</summary>
+    public const string AddedByTheStep = "JobMarker (device tag)";
+
+    static Sprite disc, priceMark;
     static Material material;
     static ItemInspector inspector;
     static PlayerCarry carry;
     static CafeViewMode view;
     static float lookedAt = -10f;
+    static float nextFindLook;
+    static JobBase taggedFind;
+    static bool watchingForFinds;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
         disc = null;
+        priceMark = null;
         material = null;
         inspector = null;
         carry = null;
         view = null;
         lookedAt = -10f;
+        Canvas.willRenderCanvases -= TagTheFind;
+        watchingForFinds = false;
+        nextFindLook = 0f;
+        taggedFind = null;
     }
 
     Transform tagRoot;
-    SpriteRenderer rim, dot;
+    SpriteRenderer rim, dot, price;
     JobBase job;
     Renderer[] solids;
     Camera cam;
+    bool thrift;
 
     /// <summary>The job's colour, as last shown.</summary>
     public Color TagColour { get; private set; } = Color.white;
@@ -60,6 +92,27 @@ public class JobMarker : MonoBehaviour
     public Vector3 TagPosition => tagRoot != null ? tagRoot.position : transform.position;
     /// <summary>What the old label says (always nothing now: the digit is gone).</summary>
     public string LabelText => label != null ? label.text : "";
+    /// <summary>6 Nov 2026: a thrift find's tag (the shop's brown and the price mark), not a customer's colour.</summary>
+    public bool IsThrift => thrift;
+    /// <summary>The price mark is drawn on it now (a thrift find's tag, showing).</summary>
+    public bool PriceMarkShowing => TagShowing && price != null && price.gameObject.activeSelf;
+    /// <summary>Where the tag's middle was last drawn, in screen pixels from the bottom left, and how wide (labs).</summary>
+    public Vector2 TagScreenCentre { get; private set; }
+    public float TagScreenWidth { get; private set; }
+
+    /// <summary>
+    /// The device's own tag: the JobMarker anywhere under it (its prefab's, or one made before), else one made now on its root
+    /// while playing (6 Nov 2026, 3.5: Grace's reunion camera had none). Null outside Play when the prefab has none.
+    /// </summary>
+    public static JobMarker On(GameObject device)
+    {
+        if (device == null) return null;
+        JobMarker marker = device.GetComponentInChildren<JobMarker>(true);
+        if (marker != null || !Application.isPlaying) return marker;
+        var go = new GameObject(MadeWhilePlaying);
+        go.transform.SetParent(device.transform, false);
+        return go.AddComponent<JobMarker>();   // its Awake puts it away at once, until Show
+    }
 
     private void Awake()
     {
@@ -80,10 +133,24 @@ public class JobMarker : MonoBehaviour
     }
 
     /// <summary>The job's tag, in its colour (the number is not shown: the HUD spec §4).</summary>
-    public void Show(int number, Color color) => ShowTag(color);
+    public void Show(int number, Color color)
+    {
+        thrift = false;
+        ShowTag(color);
+    }
 
     /// <summary>Kept for any caller: the tag in its colour (no words over a person: their name is pinned when E is on them).</summary>
-    public void ShowText(string text, Color color) => ShowTag(color);
+    public void ShowText(string text, Color color) => Show(0, color);
+
+    /// <summary>
+    /// 6 Nov 2026 (3.5): a thrift find's tag, fixed: the shop's brown (ThriftShelf.Tape, the find's tape on the bench card) with
+    /// a small price mark, an ink "$". The find is nobody's, so it never wears a customer's colour.
+    /// </summary>
+    public void ShowThrift()
+    {
+        thrift = true;
+        ShowTag(ThriftShelf.Tape);
+    }
 
     public void Hide()
     {
@@ -98,6 +165,7 @@ public class JobMarker : MonoBehaviour
         {
             Build();
             if (dot != null) dot.color = new Color(color.r, color.g, color.b, 1f);
+            if (price != null && price.gameObject.activeSelf != thrift) price.gameObject.SetActive(thrift);
             job = GetComponentInParent<JobBase>(true);
             solids = null;
         }
@@ -109,30 +177,33 @@ public class JobMarker : MonoBehaviour
         if (tagRoot != null) return;
         tagRoot = new GameObject("Job colour tag").transform;
         tagRoot.SetParent(transform, false);
-        rim = Part("Paper rim", UiSkin.Paper, 0, 1f);
-        dot = Part("The job's colour", TagColour, 1, ColourShare);
+        rim = Part("Paper rim", UiSkin.Paper, 0, 1f, Disc);
+        dot = Part("The job's colour", TagColour, 1, ColourShare, Disc);
+        // The thrift find's price mark: ink on the brown, inside the colour (5.6:1 on ThriftShelf.Tape).
+        price = Part("Price mark (a thrift find)", UiSkin.Ink, 2, ColourShare, PriceMark);
+        price.gameObject.SetActive(false);
         tagRoot.gameObject.SetActive(false);
     }
 
-    SpriteRenderer Part(string name, Color colour, int order, float size)
+    SpriteRenderer Part(string name, Color colour, int order, float size, Sprite sprite)
     {
         var part = new GameObject(name);
         part.transform.SetParent(tagRoot, false);
         part.transform.localScale = new Vector3(size, size, size);
-        var sprite = part.AddComponent<SpriteRenderer>();
-        sprite.sprite = Disc;
-        if (TagMaterial != null) sprite.sharedMaterial = TagMaterial;
-        sprite.color = colour;
-        sprite.sortingOrder = order;
-        sprite.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        sprite.receiveShadows = false;
-        return sprite;
+        var renderer = part.AddComponent<SpriteRenderer>();
+        renderer.sprite = sprite;
+        if (TagMaterial != null) renderer.sharedMaterial = TagMaterial;
+        renderer.color = colour;
+        renderer.sortingOrder = order;
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+        return renderer;
     }
 
     private void LateUpdate()
     {
         if (tagRoot == null) return;
-        bool show = !Quiet();
+        bool show = !Quiet() && !CardStandsIn();
         if (show)
         {
             if (cam == null || !cam.isActiveAndEnabled) cam = Camera.main;
@@ -142,10 +213,12 @@ public class JobMarker : MonoBehaviour
     }
 
     // Out of the way: the bench's close-up is up, a conversation has the screen, the recap is up, or (in first person) it's
-    // in Ace's own hands.
+    // in Ace's own hands. 6 Nov 2026: and at night, at the title and in the morning's intro (the thrift find's tag is up all
+    // day on its shelf; none of those are the café's day).
     bool Quiet()
     {
         if (ConversationController.AnyOpen || RecapUI.Showing) return true;
+        if (TitleScreen.Up || UiPins.DayIntroPlaying || NightWalk.Instance != null && NightWalk.Instance.Active) return true;
         if (Time.unscaledTime - lookedAt > 2f && (inspector == null || carry == null))
         {
             lookedAt = Time.unscaledTime;
@@ -159,6 +232,17 @@ public class JobMarker : MonoBehaviour
         }
         if (inspector != null && inspector.IsHoldingItem) return true;
         return job != null && carry != null && view != null && view.FirstPersonSelected && carry.Contains(job);
+    }
+
+    // 7 Nov 2026 (Builder C's request, Round 3's 3.9): C's paper price card ("$55" over "tonight") stands at the fixed find's front
+    // while it waits on its shelf, and then the card is the find's tag: this one stands aside, so the find wears one tag, not two.
+    // Before it is fixed, and anywhere off its shelf, it wears this one. (ThriftShelf updates before this LateUpdate at 100, so
+    // there is no frame with both.)
+    bool CardStandsIn()
+    {
+        if (!thrift || job == null) return false;
+        ThriftShelf shelf = ThriftShelf.Instance;
+        return shelf != null && shelf.PriceTagShowing && shelf.Find == job;
     }
 
     // Over the top of the thing on the screen, the same size at any distance.
@@ -179,6 +263,8 @@ public class JobMarker : MonoBehaviour
             if (ring != null && ring.gameObject.activeSelf)
                 s.x -= 10f * Mathf.Clamp(Screen.height / 900f, .7f, 1.4f) + 4f * scale + width * .5f;
         }
+        TagScreenCentre = new Vector2(s.x, s.y);
+        TagScreenWidth = width;
         tagRoot.position = cam.ScreenToWorldPoint(s);
         tagRoot.rotation = Quaternion.LookRotation(tagRoot.position - cam.transform.position, cam.transform.up);
         // The disc is one unit across at a scale of one: the tag's width in metres at its distance, whatever it hangs from.
@@ -205,7 +291,32 @@ public class JobMarker : MonoBehaviour
         return any ? new Vector3(b.center.x, b.max.y, b.center.z) : transform.position;
     }
 
-    // ------------------------------------------------------------------ the disc, drawn in code once
+    // ------------------------------------------------------------------ the thrift find, tagged (6 Nov 2026)
+
+    // ThriftShelf (another builder's file) makes today's find; it is tagged from here, a few times a second, just before the
+    // canvases are drawn: the find's own tag (its prefab's, or one made on it) in the thrift style. Nothing to do once it is.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void WatchForTheFind()
+    {
+        if (watchingForFinds) return;
+        watchingForFinds = true;
+        Canvas.willRenderCanvases += TagTheFind;
+    }
+
+    static void TagTheFind()
+    {
+        if (!Application.isPlaying || Time.unscaledTime < nextFindLook) return;
+        nextFindLook = Time.unscaledTime + .25f;
+        ThriftShelf shelf = ThriftShelf.Instance;
+        JobBase find = shelf != null ? shelf.Find : null;
+        if (find == null || find == taggedFind) return;
+        JobMarker marker = On(find.gameObject);
+        if (marker == null) return;
+        marker.ShowThrift();
+        taggedFind = find;
+    }
+
+    // ------------------------------------------------------------------ the disc and the price mark, drawn in code once
 
     // A white disc one unit across, its edge smoothed (the renderer tints it).
     static Sprite Disc
@@ -233,6 +344,55 @@ public class JobMarker : MonoBehaviour
             disc.hideFlags = HideFlags.DontSave;
             return disc;
         }
+    }
+
+    // The price mark, a white "$" one unit across (the renderer tints it ink): an S of two arcs with a bar through it, drawn
+    // as distances to its strokes so its edges are smooth, with mipmaps (it is drawn about 9 px tall on a 1080p tag, where a
+    // texture without them sparkles).
+    static Sprite PriceMark
+    {
+        get
+        {
+            if (priceMark != null) return priceMark;
+            const int size = 64;
+            const float sStroke = 6.5f, barStroke = 5f;
+            // The S: the upper bowl from its upper right round the top and down the left to the middle, then the lower bowl from
+            // the middle round the right and down to its lower left (y up, the texture's own 64 px).
+            var curve = new System.Collections.Generic.List<Vector2>();
+            for (float upper = 25f; upper <= 270f; upper += 7f)
+                curve.Add(new Vector2(32f, 41f) + 9f * new Vector2(Mathf.Cos(upper * Mathf.Deg2Rad), Mathf.Sin(upper * Mathf.Deg2Rad)));
+            for (float lower = 90f; lower >= -155f; lower -= 7f)
+                curve.Add(new Vector2(32f, 23f) + 9f * new Vector2(Mathf.Cos(lower * Mathf.Deg2Rad), Mathf.Sin(lower * Mathf.Deg2Rad)));
+            Vector2 barTop = new Vector2(32f, 57f), barFoot = new Vector2(32f, 7f);
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, true)
+            {
+                name = "Job tag - price mark", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, hideFlags = HideFlags.DontSave,
+            };
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    var p = new Vector2(x + .5f, y + .5f);
+                    float toS = float.MaxValue;
+                    for (int i = 1; i < curve.Count; i++) toS = Mathf.Min(toS, ToSegment(p, curve[i - 1], curve[i]));
+                    float toBar = ToSegment(p, barTop, barFoot);
+                    float alpha = Mathf.Max(Mathf.Clamp01(sStroke * .5f - toS + .5f), Mathf.Clamp01(barStroke * .5f - toBar + .5f));
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+                }
+            texture.SetPixels32(pixels);
+            texture.Apply(true, true);
+            priceMark = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(.5f, .5f), size, 0, SpriteMeshType.FullRect);
+            priceMark.name = texture.name;
+            priceMark.hideFlags = HideFlags.DontSave;
+            return priceMark;
+        }
+    }
+
+    static float ToSegment(Vector2 p, Vector2 a, Vector2 b)
+    {
+        Vector2 ab = b - a;
+        float t = ab.sqrMagnitude > 1e-6f ? Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude) : 0f;
+        return (a + ab * t - p).magnitude;
     }
 
     // The plain sprite shader the cup's freshness ring already draws with (DrinkFreshnessRing): unlit, no shadows.

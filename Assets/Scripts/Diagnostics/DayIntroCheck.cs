@@ -16,20 +16,23 @@ using UnityEngine.InputSystem.LowLevel;
 // photographs every shot in the pool at its best moments (the storyboard, for Art Direction's eye):
 //
 //   * Day 1 plays its fixed order: street.row | bench.ready | drinks.pour | street.front;
-//   * free mornings (Days 2, 3, 4, consecutive): Day 2 (Grace comes in early) ties her house to slot 2; Day 3 shows no Grace
-//     (one morning in six); consecutive mornings differ in at least two slots and never repeat a recent order;
+//   * free mornings (Days 2, 3, 4, consecutive): Day 2 (her story morning) shows the street, never her house, and its line
+//     names nobody (7 Nov 2026, his N074: "That intro does not need to be focused on Grace"); Day 3 shows no Grace;
+//     consecutive mornings differ in at least two slots and never repeat a recent order;
 //   * the storyboard, by name: Day 3 street.storefront|counter.ready|neighbour.front|street.sign, Day 4
 //     street.row|cafe.lights|patio.flower|street.front (street.across and car.pass until 15 Oct: both parked, DayIntro.
-//     ParkedIds), Day 5 street.row|drinks.pour|patio.flower|street.sign, Day 2 (Grace)
-//     street.row|bench.ready|house.grace|street.front, and neighbours.row in a slot-2 run; a moving subject that isn't in
-//     reach (nobody on the pavement) retries once after 3 s, then is noted, not failed;
+//     ParkedIds), Day 5 street.row|drinks.pour|patio.flower|street.sign, Day 2 street.row|bench.ready|neighbour.front|
+//     street.front (her house until 7 Nov), and neighbours.row in a slot-2 run; a moving subject that isn't in reach (nobody
+//     on the pavement) retries once after 3 s, then is noted, not failed;
+//   * "Saved" (7 Nov 2026, his N177): a morning whose day was just saved says it on its title, once; one whose day wasn't
+//     (a save loaded, a new game's first day) doesn't;
 //   * every frame of every shot: (a) the camera never nearer its subject than the shot's least (Wide 4 m, Mid 1.2 m, the
 //     dispenser 0.6 m); at each photo moment (b) the subject inside the middle 80% of a 16:9 frame, (c) nothing hides it,
 //     (d) the camera isn't inside anything, (e) in a shot that isn't Grace's, her door isn't in frame nearer than 15 m;
 //   * the picker, thirty mornings simulated with DayIntro.Plan: Day 1 canonical; no order repeated within six mornings;
 //     consecutive mornings differ in two slots or more; Grace in at most one of any six and never Day 1 (tied on Days 2, 3
-//     and 9 she shows on 2 and 9 only); every untied shot comes at least once; each tie, forced, lands in slot 2 or is noted
-//     "tie not built";
+//     and 9, since 7 Nov she shows on none: her mornings show the street); every untied shot comes at least once; each tie,
+//     forced, lands in slot 2 or is noted "tie not built" (Grace's: no shot of her);
 //   * kept from 12 Oct: Full is 6-8 s from its first frame to the controls coming back; the clock doesn't advance; every
 //     other screen is faded out while it plays and back after; the bell (day.open) rings exactly once; nothing of the intro is
 //     left behind; Ace, the clock, the spawners and the screen's clock are free again; the skip from the first frame (back
@@ -148,8 +151,11 @@ public sealed class DayIntroCheck : PlayLab
         Watched day2 = NewWatch("2-free-day-2");
         yield return PlayMorning(day2, DayIntro.Mode.Full, 2, null, expectFull: true);
         bool graceTied = tie2.kind == DayIntro.Tie.Regular && tie2.grace;
-        Check(!graceTied || graceDoor == null || day2.order.Split('|').Contains("house.grace"),
-            $"Day 2 (Grace comes in early: the story morning) shows her front in slot 2 ({day2.order}{(graceTied ? "" : "; Grace isn't tied on Day 2 in this data")})");
+        // 7 Nov 2026 (his N074: "That intro does not need to be focused on Grace"): her story morning shows the street.
+        Check(!day2.order.Split('|').Contains("house.grace"),
+            $"Day 2 (her story morning) shows the street, not her house ({day2.order}{(graceTied ? "" : "; Grace isn't tied on Day 2 in this data")})");
+        string line2 = DayIntro.LineForDay(2);
+        Check(line2.IndexOf("Grace", StringComparison.OrdinalIgnoreCase) < 0, $"...and its line names nobody (\"{line2}\")");
         Watched day3 = NewWatch("3-free-day-3");
         yield return PlayMorning(day3, DayIntro.Mode.Full, 3, null, expectFull: true);
         Check(!day3.order.Split('|').Contains("house.grace"), $"Day 3 shows no Grace (one morning in six; Days spec §8) ({day3.order})");
@@ -166,7 +172,7 @@ public sealed class DayIntroCheck : PlayLab
             (3, new[] { "street.storefront", "counter.ready", "neighbour.front", "street.sign" }),
             (4, new[] { "street.row", "cafe.lights", "patio.flower", "street.front" }),
             (5, new[] { "street.row", "drinks.pour", "patio.flower", "street.sign" }),
-            (2, new[] { "street.row", "bench.ready", "house.grace", "street.front" }),
+            (2, new[] { "street.row", "bench.ready", "neighbour.front", "street.front" }),   // 7 Nov 2026: her house was slot 2 here
             (6, new[] { "street.storefront", "counter.ready", "neighbours.row", "street.front" }),
         };
         int board = 0;
@@ -215,6 +221,17 @@ public sealed class DayIntroCheck : PlayLab
         Check(brief.seconds >= 2f && brief.seconds <= 3f, $"{brief.run}: Short held the controls 2-3 s ({brief.seconds:0.00} s)");
         Check(brief.cameraMovedDuring <= .01f, $"{brief.run}: the player's camera never moved in Short ({brief.cameraMovedDuring * 100f:0.0} cm at most)");
         Check(brief.titleSeen && brief.bellAfter == brief.bellBefore + 1, $"{brief.run}: the title showed and the bell rang once ({brief.bellAfter - brief.bellBefore})");
+        Check(!DayIntro.LastSaidSaved, $"{brief.run}: a morning whose day wasn't just saved doesn't say \"{DayIntro.SavedWord}\"");
+
+        // ---------- 7b. "Saved" once when a day opens (7 Nov 2026, his N177: "Is there a way we can save?") ----------
+        // The lab's hand marks the day as just saved (no file is written): its morning's title says so, under its line.
+        DayIntro.NoteSavedForCheck(7);
+        Watched saved = NewWatch("7b-short-saved");
+        Vector2 plainTitle = DayIntro.LastTitleSize;
+        yield return PlayMorning(saved, DayIntro.Mode.Short, 7, null, expectFull: false);
+        Check(DayIntro.LastSaidSaved && DayIntro.LastTitleSize.y > plainTitle.y,
+            $"{saved.run}: the day just saved: its title says \"{DayIntro.SavedWord}\" under its line ({DayIntro.LastTitleSize.y:0} px tall, {plainTitle.y:0} without)");
+        DayIntro.NoteSavedForCheck(-1);
 
         // ---------- 8. Off, and the other labs ----------
         yield return OffAndTheLabs();
@@ -516,7 +533,7 @@ public sealed class DayIntroCheck : PlayLab
         var history = new List<DayIntro.Morning>();
         var mornings = new List<DayIntro.Morning>();
         var notes = new List<string>();
-        int[] graceDays = { 2, 3, 9 };
+        int[] graceDays = { 2, 3, 9 };   // 7 Nov 2026 (his N074): tied to her, these mornings still show the street
         for (int day = 1; day <= 30; day++)
         {
             DayIntro.TieToday tie = graceDays.Contains(day) ? new DayIntro.TieToday { kind = DayIntro.Tie.Regular, grace = true, how = "the lab's Grace" } : DayIntro.TieToday.None;
@@ -541,7 +558,8 @@ public sealed class DayIntroCheck : PlayLab
         Check(close == 0, $"the picker: consecutive mornings differ in at least two slots ({close} pair(s) closer)");
         Check(graceRuns == 0 && !mornings[0].grace, $"the picker: Grace in at most one of any six consecutive mornings, never on Day 1 ({graceRuns} window(s) over)");
         string graceOn = string.Join(", ", mornings.Where(m => m.grace).Select(m => m.day));
-        Check(graceOn == "2, 9", $"the picker: tied on Days 2, 3 and 9, Grace shows on Days 2 and 9 only (she showed on: {(graceOn.Length > 0 ? graceOn : "none")})");
+        // 7 Nov 2026 (his N074, "That intro does not need to be focused on Grace"): she never leads a morning, even tied to it.
+        Check(graceOn.Length == 0, $"the picker: tied to Grace on Days 2, 3 and 9, no morning shows her house (she showed on: {(graceOn.Length > 0 ? graceOn : "none")})");
         var untied = catalogue.Where(s => s.Tie == DayIntro.Tie.None).Select(s => s.Id).ToList();
         var unseen = untied.Where(id => !mornings.Any(m => m.Used(id))).ToList();
         Check(unseen.Count == 0, $"the picker: every untied shot comes at least once in thirty mornings ({untied.Count - unseen.Count} of {untied.Count}" +
@@ -574,10 +592,12 @@ public sealed class DayIntroCheck : PlayLab
             var planNotes = new List<string>();
             List<DayIntro.Shot> plan = DayIntro.Plan(10, tie, ready, new List<DayIntro.Morning>(), new System.Random(7), planNotes);
             DayIntro.Shot second = plan.Count > 2 ? plan[2] : null;
-            if (second != null && second.Tie == tie.kind) Check(true, $"tied to {name}: {second.Id} lands in slot 2");
+            // 7 Nov 2026 (his N074): Grace's morning draws the street's B-roll; it never leads with her.
+            if (tie.grace) Check(!plan.Any(s => s.IsGrace), $"tied to {name}: no shot of her, the street's B-roll ({string.Join("|", plan.Select(s => s.Id))})");
+            else if (second != null && second.Tie == tie.kind) Check(true, $"tied to {name}: {second.Id} lands in slot 2");
             else Note($"tied to {name}: tie not built (the normal draw: {string.Join("|", plan.Select(s => s.Id))}){(planNotes.Count > 0 ? "; " + string.Join("; ", planNotes) : "")}");
         }
-        Check(graceDoor == null || ready.Any(s => s.Id == "house.grace"), "Grace's front can be framed in this scene (her door is found)");
+        Check(graceDoor == null || ready.Any(s => s.Id == "house.grace"), "Grace's front can still be framed by name in this scene (her door is found; no morning picks it)");
     }
 
     // ---------- the skip ----------

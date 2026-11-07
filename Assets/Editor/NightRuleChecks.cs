@@ -19,13 +19,18 @@ using UnityEngine;
 // teaches where; from Night 2 each favour's Now line points at the notebook ("Grace's cups: see notes") and the note after his ask
 // says Ace wrote down where, neither naming a house, street, room or hour; and (editor only) the notebook's page holds every
 // errand's address, on an empty notebook as on one that heard of the thing.
+// 7 Nov 2026 (Round 4: his n7 a, a7, n9 a, D13 A, D13b A): the meter rebalanced around Nerve (what holds 9% of the bar for the
+// gnome without Nerve, 15.5% with it; four bands, colours only, still two outcomes); Grace's cold day after Caught (the record,
+// its day, her words); the scare's rules (NightScare); who knows about Grace (the neighbour's clue, strangers' lines retired to
+// small talk, her own evening); the lesson card's lines; and (editor only) the cups' where-line following the clue, the Caught
+// card saying why, and the shelf's Now line's verb ("The reunion cups are on your shelf", Builder N's request).
 public static class NightRuleChecks
 {
 #if UNITY_EDITOR
     [MenuItem("Fixit Fidget/Checks/Night 1 rules")]
     public static void Run()
     {
-        int count = RunAll() + CheckUnityJson() + HerFrontWindow() + TheCaughtCard() + TheNotebookHoldsWhere();
+        int count = RunAll() + CheckUnityJson() + HerFrontWindow() + TheCaughtCard() + TheNotebookHoldsWhere() + TheCupsWhereLine() + TheShelfLine();
         Debug.Log("[Night 1 rules] PASS: " + count + " assertions. No scene, save or asset changes.");
     }
 
@@ -60,6 +65,54 @@ public static class NightRuleChecks
             }
         }
         Check(favours >= 2, $"The gnome and the cups are both checked ({favours} favour(s) that are things in the game).");
+        return n;
+    }
+
+    // 7 Nov 2026 (Round 4; his n7 pick a, "the thing is not in plain sight; the notebook's clue says where"): the page's line for
+    // her house names only the room until Ace has her neighbour's word, then the spot; within the page's words. Editor only.
+    static int TheCupsWhereLine()
+    {
+        int n = 0;
+        void Check(bool ok, string why) { n++; if (!ok) throw new InvalidOperationException(why); }
+        NoteSubjects.Errand cups = NoteSubjects.FindErrand(NightThings.GraceCups);
+        Check(cups != null && cups.clue == NotebookEntries.GossipGraceCups && cups.whereKnown.Length > 0 && cups.where != cups.whereKnown,
+            "The cups' where-line has a clue to wait for (her neighbour's word) and a line for once it's known.");
+        var empty = new Notebook();
+        var heard = new Notebook();
+        heard.Learn(NotebookEntries.Overheard(NotebookEntries.GossipFor(NotebookEntries.GossipGraceCups)), 2);
+        string before = NoteSubjects.WhereLine(cups, empty), after = NoteSubjects.WhereLine(cups, heard);
+        Check(before.IndexOf("cupboard", StringComparison.OrdinalIgnoreCase) < 0 && after.IndexOf("cupboard", StringComparison.OrdinalIgnoreCase) >= 0
+              && after.IndexOf("top shelf", StringComparison.OrdinalIgnoreCase) >= 0,
+            $"Without the clue the page says the room (\"{before}\"); with it the spot (\"{after}\").");
+        Check(WordBudget.Words(before) <= NoteSubjects.LineWords && WordBudget.Words(after) <= NoteSubjects.LineWords,
+            $"Both keep to the page's {NoteSubjects.LineWords} words.");
+        List<NoteEntry> page = NoteSubjects.Entries(heard, new NightLedger(), NoteStage.ToTake, NightThings.GraceCups);
+        Check(page.Count > 1 && NoteSubjects.Plain(page[1].line) == NoteSubjects.Plain(StreetNames.Resolve(after)),
+            $"Tonight's page, with the clue: her house's line is the spot (\"{(page.Count > 1 ? NoteSubjects.Plain(page[1].line) : "")}\").");
+        foreach (string fact in new[] { NightThings.CupsOfGrace.notebookMention, NotebookEntries.GraceEvening(NotebookEntries.GraceName).text })
+            Check(WordBudget.Words(fact) <= NoteSubjects.LineWords || NoteSubjects.Gist(fact) != null,
+                $"\"{fact}\" fits the page's line, or has a short form.");
+        return n;
+    }
+
+    // 7 Nov 2026 (Builder N, Round 3: the shelf's Now line read "The reunion cups is on your shelf"; N's notebook task line
+    // copies the Now line's words): the verb agrees with the name Ace knows the thing by, within the Now line's words. Editor only.
+    static int TheShelfLine()
+    {
+        int n = 0;
+        void Check(bool ok, string why) { n++; if (!ok) throw new InvalidOperationException(why); }
+        NightThing gnome = NightThings.GnomeOfGrace, cups = NightThings.CupsOfGrace;
+        Check(NightCycle.ShelfNowLine(gnome, gnome.name) == "Barnaby is on your shelf, behind the counter",
+            $"The gnome on the shelf: \"{NightCycle.ShelfNowLine(gnome, gnome.name)}\".");
+        Check(NightCycle.ShelfNowLine(cups, cups.name) == "The reunion cups are on your shelf, behind the counter",
+            $"The cups on the shelf: \"{NightCycle.ShelfNowLine(cups, cups.name)}\" (not \"is\").");
+        Check(NightCycle.ShelfNowLine(cups, cups.unknownName) == "A sleeve of cups is on your shelf",
+            $"Before Ace knows them: \"{NightCycle.ShelfNowLine(cups, cups.unknownName)}\" (one sleeve; the line kept to its words).");
+        foreach (NightThing thing in NightThings.All)
+            foreach (string name in new[] { thing.name, thing.unknownName })
+                Check(!WordBudget.Over(NightCycle.ShelfNowLine(thing, name), WordBudget.NowLine),
+                    $"'{thing.id}' as \"{name}\": the shelf's Now line keeps to {WordBudget.NowLine} words.");
+        Check(NightCycle.ShelfNowLine(null, "x") == "" && NightCycle.ShelfNowLine(gnome, "") == "", "No thing, no line.");
         return n;
     }
 
@@ -200,6 +253,18 @@ public static class NightRuleChecks
             "The Caught card, still up: \"" + NightCycle.CaughtLine("in her house", true) + "\".");
         Check(NightCycle.CaughtLine("from her front window", false) == "Grace saw Ace from her front window. Whatever Ace took tonight goes back.",
             "The Caught card, woken: as before (\"" + NightCycle.CaughtLine("from her front window", false) + "\").");
+        // 7 Nov 2026 (Round 4, his n7 pick a: "the Caught card says why (she heard you; she saw you on the stairs)").
+        Check(NightCycle.CaughtLine(NightCycle.WhereSeen(NightThings.Cold.Stairs), false, true) == "Grace heard Ace and found him on her stairs. Whatever Ace took tonight goes back.",
+            "The Caught card, heard: \"" + NightCycle.CaughtLine(NightCycle.WhereSeen(NightThings.Cold.Stairs), false, true) + "\".");
+        Check(NightCycle.CaughtLine(NightCycle.WhereSeen(NightThings.Cold.Kitchen), false, false) == "Grace saw Ace in her kitchen. Whatever Ace took tonight goes back.",
+            "The Caught card, seen: where she saw Ace.");
+        foreach (string room in NightThings.Cold.Rooms())
+        {
+            string line = NightCycle.CaughtLine(NightCycle.WhereSeen(room), true, true);
+            Check(line.Length <= 150 && NightCycle.WhereSeen(room).Length > 0, $"The card for '{room}' keeps to 150 characters (\"{line}\").");
+        }
+        Check(NightThings.Cold.CardLine.Length > 0 && NightThings.Cold.CardLine.IndexOf("that's all", StringComparison.OrdinalIgnoreCase) < 0,
+            $"The card's last line says the next day costs (\"{NightThings.Cold.CardLine}\"), not \"For now, that's all.\"");
         foreach (GraceNight.Act act in new[] { GraceNight.Act.Sit, GraceNight.Act.Tea, GraceNight.Act.ComeHome, GraceNight.Act.Bed })
             Check(NightCycle.StillUp(act), $"Caught during her {act}: she was still up.");
         foreach (GraceNight.Act act in new[] { GraceNight.Act.Sleep, GraceNight.Act.Water, GraceNight.Act.Out })
@@ -372,12 +437,46 @@ public static class NightRuleChecks
         Check(sameA.GreenCentre == sameB.GreenCentre, "The same seed rolls the same green (its own random numbers).");
         Check(StraightFaceMeter.Rolled(1.1f, .22f, .03f, 6f, null).GreenCentre == .5f, "No random numbers: the green sits in the middle.");
 
-        // An easy meter really is easy: a steady player gets two chances a sweep.
+        // Round 4 (7 Nov 2026; his Day 2 note: "the green should be very, very small so that players can make mistakes"; the brief:
+        // "base green about 8-10% of the bar, Nerve makes it about 15-16% (not 41%)"). What holds is the green and its yellow, as
+        // the 41% counted them: the gnome's 9% without Nerve, 15.5% with it; the green alone 5% to 11.5%, visibly more than double.
         NightThing gnome = NightThings.GnomeOfGrace;
         var easy = new StraightFaceMeter(gnome.sweepSeconds, gnome.green, gnome.near, gnome.patience, .5f);
         float window = (easy.Green + 2f * easy.Near) * easy.SweepSeconds;
-        Check(window >= .25f && window <= .5f, $"The gnome's window is a fair {window:0.00} s each pass.");
+        float bare = LodgerStory.Holds(gnome.green, gnome.near, false), nerved = LodgerStory.Holds(gnome.green, gnome.near, true);
+        Check(bare >= .08f && bare <= .10f, $"Without Nerve the gnome's meter holds in {bare:0.000} of the bar (about 8-10%).");
+        Check(nerved >= .15f && nerved <= .16f, $"With Nerve, {nerved:0.000} of the bar (about 15-16%, not 41%).");
+        Check(LodgerStory.Green(gnome.green, true) >= 2f * gnome.green, $"Nerve more than doubles the green ({gnome.green:0.000} to {LodgerStory.Green(gnome.green, true):0.000}): a change anyone sees.");
+        Check(window >= .08f && window <= .12f && nerved * gnome.sweepSeconds >= .15f && nerved * gnome.sweepSeconds <= .2f,
+            $"The gnome's window is {window * 1000f:0} ms a pass without Nerve, {nerved * gnome.sweepSeconds * 1000f:0} ms with it (it was 447 ms).");
         Check(gnome.patience >= 3f * gnome.sweepSeconds, "There's time for a few sweeps before Ace cracks anyway.");
+
+        // Four bands, colours only: green and yellow hold, orange and red crack; still two outcomes (Held, Cracked).
+        var bands = new StraightFaceMeter(1f, .1f, .02f, 6f, .5f, .06f);
+        Check(bands.BandAt(.5f) == StraightFaceMeter.Band.Green && bands.BandAt(.56f) == StraightFaceMeter.Band.Near
+              && bands.BandAt(.6f) == StraightFaceMeter.Band.Close && bands.BandAt(.7f) == StraightFaceMeter.Band.Far
+              && bands.BandAt(.44f) == StraightFaceMeter.Band.Near && bands.BandAt(.38f) == StraightFaceMeter.Band.Close && bands.BandAt(.05f) == StraightFaceMeter.Band.Far,
+            "The bar's bands from its middle out: green, yellow, orange, red, the same both sides.");
+        foreach (float at in new[] { .5f, .53f, .56f, .57f, .6f, .62f, .7f, .9f, .44f, .4f, .2f })
+            Check(bands.InGreen(at) == (bands.BandAt(at) == StraightFaceMeter.Band.Green || bands.BandAt(at) == StraightFaceMeter.Band.Near),
+                $"At {at:0.00} the band ({bands.BandAt(at)}) and the outcome agree: green and yellow hold, orange and red crack.");
+        var inYellow = new StraightFaceMeter(1f, .1f, .02f, 6f, .5f, .06f);
+        inYellow.Tick(.56f);
+        Check(inYellow.Stop() && inYellow.Held && inYellow.StoppedIn == StraightFaceMeter.Band.Near && inYellow.Nervous,
+            "Stopped in the yellow: held, nervously (the same outcome as the green).");
+        var inGreen = new StraightFaceMeter(1f, .1f, .02f, 6f, .5f, .06f);
+        inGreen.Tick(.5f);
+        Check(inGreen.Stop() && !inGreen.Nervous && inGreen.StoppedIn == StraightFaceMeter.Band.Green, "Stopped in the green: held, cleanly.");
+        var inOrange = new StraightFaceMeter(1f, .1f, .02f, 6f, .5f, .06f);
+        inOrange.Tick(.6f);
+        Check(!inOrange.Stop() && inOrange.StoppedIn == StraightFaceMeter.Band.Close && !inOrange.Nervous, "Stopped in the orange: cracked, close.");
+        var inRed = new StraightFaceMeter(1f, .1f, .02f, 6f, .5f, .06f);
+        inRed.Tick(.8f);
+        Check(!inRed.Stop() && inRed.StoppedIn == StraightFaceMeter.Band.Far, "Stopped in the red: cracked.");
+        var never = new StraightFaceMeter(1f, .1f, .02f, 2f, .5f, .06f);
+        for (int i = 0; i < 30; i++) never.Tick(.1f);
+        Check(never.TimedOut && !never.Held && never.StoppedIn == StraightFaceMeter.Band.Far, "Never stopped: cracked, in the red.");
+        Check(Math.Abs(bands.HoldsIn - .14f) < 1e-4f && bands.Close == .06f, "What holds is the green and the yellow both sides; the orange is drawn only.");
 
         // ---------- the gnome's words (placeholders, but never missing) ----------
         Check(NightThings.Find(NightThings.GraceGnome) == gnome && NightThings.OwnedBy("grace") == gnome
@@ -436,6 +535,126 @@ public static class NightRuleChecks
         count += TheFavours();
         count += TheOfficer();
         count += CaughtPutsItBack();
+        count += HerColdDay();
+        count += TheScareOnTheWayOut();
+        count += WhoKnowsAboutGrace();
+        return count;
+    }
+
+    // ---------- Grace's cold day after Caught (Round 4, 7 Nov 2026; his D13 A) ----------
+    static int HerColdDay()
+    {
+        int count = 0;
+        void Check(bool ok, string why) { count++; if (!ok) throw new InvalidOperationException(why); }
+        var ledger = new NightLedger();
+        Check(ledger.ColdWho == "" && !ledger.ColdFor("grace", 3), "Nobody is cold to Ace before anyone has caught him.");
+        int changes = 0;
+        ledger.Changed += () => changes++;
+        ledger.CaughtBy("grace", 2, NightThings.Cold.Kitchen);
+        Check(changes == 1 && ledger.ColdWho == "grace" && ledger.ColdNight == 2 && ledger.ColdWhere == NightThings.Cold.Kitchen,
+            "Caught on Night 2 in her kitchen: the record keeps who, which night and where.");
+        Check(!ledger.ColdFor("grace", 2) && ledger.ColdFor("grace", 3) && !ledger.ColdFor("grace", 4) && !ledger.ColdFor("officer", 3),
+            "Her visit the next day is cold, and only that day; nobody else's.");
+        ledger.CaughtBy("", 3, "x");
+        Check(ledger.ColdWho == "grace" && ledger.ColdNight == 2, "Nobody named, nothing changes.");
+        var back = new NightLedger();
+        back.Restore(ledger.Snapshot());
+        Check(back.ColdFor("grace", 3) && back.ColdWhere == NightThings.Cold.Kitchen, "The save keeps it (the morning after is saved with it).");
+        var old = new NightLedger();
+        old.Restore(new NightSaveData { coldWho = "", coldNight = 4, coldWhere = "stairs" });
+        Check(!old.ColdFor("grace", 5) && old.ColdNight == 0 && old.ColdWhere == "", "A record with nobody named is nobody cold.");
+        // Her words: the line that says why (the brief's own: "You were in my kitchen, Ace."), then what she came in for.
+        Check(NightThings.Cold.Why(NightThings.Cold.Kitchen) == "You were in my kitchen, Ace.", "The line that says why: \"" + NightThings.Cold.Why(NightThings.Cold.Kitchen) + "\".");
+        foreach (string room in NightThings.Cold.Rooms())
+        {
+            string intake = NightThings.Cold.Intake(room, NightThings.Cold.DrinkRequest);
+            string[] lines = intake.Split('\n');
+            Check(lines.Length == 2 && lines[0] == NightThings.Cold.Why(room) && lines[0].Length <= 90 && lines[1].Length <= 90,
+                $"Her cold request for '{room}': the why, then the order, each a line (\"{intake.Replace("\n", " / ")}\").");
+        }
+        Check(NightThings.Cold.Tip > 0f && NightThings.Cold.Tip < 1f, $"A smaller tip ({NightThings.Cold.Tip:0%} of it), never a fine.");
+        Check(NightThings.Cold.Accepted.Length > 0 && WordBudget.Words(NightThings.Cold.Accepted) <= 2, "Taking her order gets a word, not her news.");
+        return count;
+    }
+
+    // ---------- the scare on the way out (Round 4, 7 Nov 2026; his a7, n7 a) ----------
+    static int TheScareOnTheWayOut()
+    {
+        int count = 0;
+        void Check(bool ok, string why) { count++; if (!ok) throw new InvalidOperationException(why); }
+        Check(NightScare.Teaching(0) && !NightScare.Teaching(1), "The first scare teaches (\"Hold still.\"); later ones don't.");
+        Check(NightScare.DelayFor(0, new System.Random(1)) == NightScare.FirstDelay && NightScare.FirstDelay <= 2f,
+            "The first comes soon after the take, so a first-time player meets it inside.");
+        var rolls = new List<float>();
+        var random = new System.Random(5);
+        for (int i = 0; i < 200; i++) rolls.Add(NightScare.DelayFor(3, random));
+        rolls.Sort();
+        Check(rolls[0] >= NightScare.LaterFrom && rolls[199] <= NightScare.LaterTo && rolls[199] - rolls[0] > 4f,
+            $"Later nights, a random moment after the take ({rolls[0]:0.0}-{rolls[199]:0.0} s).");
+        Check(NightScare.LightOffAfter >= NightScare.LightOffFrom && NightScare.LightOffAfter <= NightScare.LightOffBy
+              && NightScare.LightOffFrom == 8f && NightScare.LightOffBy == 12f, "The landing light goes off 8-12 s after the creak (the brief's window).");
+        Check(NightScare.ListenFor(5f, 2.3f) > NightScare.ListenAtLeast && Math.Abs(5f + NightScare.ListenFor(5f, 2.3f) + 2.3f - NightScare.LightOffAfter) < 1e-4f,
+            "She listens long enough that the light goes off on time once she's walked back up...");
+        Check(NightScare.ListenFor(11f, 2.3f) == NightScare.ListenAtLeast, "...and a moment at least, however long her walk took.");
+        Check(NightScare.CanPlay(true, true, true, true) && !NightScare.CanPlay(true, false, true, true) && !NightScare.CanPlay(true, true, false, true)
+              && !NightScare.CanPlay(false, true, true, true) && !NightScare.CanPlay(true, true, true, false),
+            "It plays only with her home, in bed and calm, and Ace still inside her house.");
+        Check(NightScare.HoldStill == "Hold still." && WordBudget.Words(NightScare.HoldStill) <= WordBudget.DayNowLine, "The first one's Now line: \"Hold still.\"");
+        var ledger = new NightLedger();
+        ledger.Scared();
+        var back = new NightLedger();
+        back.Restore(ledger.Snapshot());
+        Check(ledger.Scares == 1 && back.Scares == 1, "The record counts the scares (the next is no longer the teaching one).");
+        // The green grows once (the first morning meter after Nerve), and the save remembers it.
+        var grown = new NightLedger();
+        Check(!grown.NerveGrown, "Nerve's green hasn't grown on a meter yet.");
+        grown.SawNerveGrow();
+        grown.SawNerveGrow();
+        var grownBack = new NightLedger();
+        grownBack.Restore(grown.Snapshot());
+        Check(grown.NerveGrown && grownBack.NerveGrown && !new NightLedger().NerveGrown, "Once grown, it stays grown (saved): the ticks say it after that.");
+        return count;
+    }
+
+    // ---------- who knows about Grace (Round 4, 7 Nov 2026; his n9 a) ----------
+    static int WhoKnowsAboutGrace()
+    {
+        int count = 0;
+        void Check(bool ok, string why) { count++; if (!ok) throw new InvalidOperationException(why); }
+        NotebookEntries.Gossip cups = NotebookEntries.GossipFor(NotebookEntries.GossipGraceCups);
+        Check(cups != null && !cups.retired && cups.by == NotebookEntries.GraceNeighbourId && cups.line.StartsWith(NotebookEntries.GraceNeighbourName, StringComparison.Ordinal),
+            $"Where her good cups are comes from her neighbour, by name (\"{cups?.line}\").");
+        Check(cups.fact.IndexOf("cupboard", StringComparison.OrdinalIgnoreCase) >= 0 && cups.fact.IndexOf("top shelf", StringComparison.OrdinalIgnoreCase) >= 0
+              && WordBudget.Words(cups.line) <= NotebookEntries.GossipLineWords && WordBudget.Words(cups.fact) <= NotebookEntries.GossipFactWords,
+            $"...the kitchen cupboard, top shelf, within the budgets (\"{cups.fact}\").");
+        foreach (NotebookEntries.Gossip g in NotebookEntries.GossipTable)
+            if (g.by.Length == 0) Check(g.retired, $"{g.id}: a stranger's word about the night's people is retired (\"{g.line}\").");
+        var names = new[] { "grace", "officer", "the man", "bins", "cups", "bed", "film", NotebookEntries.GraceNeighbourName.ToLowerInvariant() };
+        var talkIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (NotebookEntries.Talk t in NotebookEntries.SmallTalk)
+        {
+            Check(t.id.StartsWith("talk.", StringComparison.Ordinal) && talkIds.Add(t.id) && NotebookEntries.GossipFor(t.id) == null && NotebookEntries.SmallTalkFor(t.id) == t,
+                $"{t.id}: small talk, its own id, never a gossip's.");
+            Check(WordBudget.Words(t.line) > 0 && WordBudget.Words(t.line) <= NotebookEntries.GossipLineWords, $"{t.id}: within the bubble's budget (\"{t.line}\").");
+            string lower = t.line.ToLowerInvariant();
+            foreach (string name in names) Check(lower.IndexOf(name, StringComparison.Ordinal) < 0, $"{t.id}: about the guest themselves, never \"{name}\" (\"{t.line}\").");
+        }
+        Check(NotebookEntries.SmallTalkOn(2, 0) != null && NotebookEntries.SmallTalkOn(3, 0) != NotebookEntries.SmallTalkOn(3, 1),
+            "Each retired slot gets small talk, two different on one day.");
+        NotebookFactData evening = NotebookEntries.GraceEvening("Grace");
+        Check(evening.id == NotebookEntries.GraceEveningId && evening.who == NotebookEntries.GraceId && evening.source == Notebook.Sources.Told
+              && evening.sure == Notebook.Sureness.Sure && evening.text.Contains("1:20") && WordBudget.Words(evening.text) <= WordBudget.Page,
+            $"Her evening is hers to tell: told, sure (\"{evening.text}\").");
+        Check(NotebookEntries.Twin(NotebookEntries.GossipGraceFilm) == NotebookEntries.GraceEveningId,
+            "A notebook that heard her bedtime from a stranger before shows it once beside her own word.");
+        string his = NightThings.CupsOfGrace.notebookMention;
+        Check(his.Contains("1:45") && his.IndexOf("worktop", StringComparison.OrdinalIgnoreCase) < 0 && WordBudget.Words(his) <= WordBudget.Note,
+            $"His word on the cups is when she sleeps, not where (\"{his}\").");
+        Check(NotebookEntries.GraceNeighbourHome.StartsWith("14 ", StringComparison.Ordinal), "Walter lives next door to her (14 West Street).");
+        // 7 Nov 2026 (Builder N): the cups' name is plural, a sleeve of them isn't, Barnaby isn't.
+        NightThing sleeve = NightThings.CupsOfGrace, barnaby = NightThings.GnomeOfGrace;
+        Check(sleeve.Is(sleeve.name) == "are" && sleeve.Is(sleeve.unknownName) == "is" && barnaby.Is(barnaby.name) == "is" && barnaby.Is(barnaby.unknownName) == "is",
+            "\"The reunion cups are\", \"a sleeve of cups is\", \"Barnaby is\".");
         return count;
     }
 
@@ -520,10 +739,15 @@ public static class NightRuleChecks
         Check(LodgerStory.Green(.22f, false) == .22f && Math.Abs(LodgerStory.Green(.22f, true) - .22f * LodgerStory.NerveWidens) < 1e-5f,
             "Nerve widens the straight face's green.");
         Check(LodgerStory.Green(.5f, true) <= .6f && LodgerStory.Near(.15f, true) <= .2f, "Never so wide the meter is pointless.");
-        var steady = new StraightFaceMeter(1f, LodgerStory.Green(.22f, true), LodgerStory.Near(.03f, true), 6f, .5f);
-        var shaky = new StraightFaceMeter(1f, .22f, .03f, 6f, .5f);
-        float edge = .5f + .22f * .5f + .03f + .01f;   // just outside the plain meter's "near enough"
-        Check(steady.InGreen(edge) && !shaky.InGreen(edge), "With Nerve, a stop just outside the old green still holds.");
+        // 7 Nov 2026: Nerve widens the green only; the yellow either side stays the thin nervous edge it is.
+        Check(LodgerStory.Near(.02f, true) == .02f && LodgerStory.Near(.02f, false) == .02f, "Nerve leaves the yellow as it is.");
+        NightThing barnaby = NightThings.GnomeOfGrace;
+        var steady = new StraightFaceMeter(1f, LodgerStory.Green(barnaby.green, true), LodgerStory.Near(barnaby.near, true), 6f, .5f);
+        var shaky = new StraightFaceMeter(1f, barnaby.green, barnaby.near, 6f, .5f);
+        float edge = .5f + barnaby.green * .5f + barnaby.near + .01f;   // just outside the plain meter's "near enough"
+        Check(steady.InGreen(edge) && !shaky.InGreen(edge), "With Nerve, a stop just outside the old yellow still holds.");
+        Check(steady.BandAt(.5f + barnaby.green * .5f + .005f) == StraightFaceMeter.Band.Green && shaky.BandAt(.5f + barnaby.green * .5f + .005f) == StraightFaceMeter.Band.Near,
+            "...and just outside the old green is green now, where it was yellow: the green the player sees grows.");
 
         // Round trip through the record.
         var back = new NightLedger();
@@ -763,6 +987,13 @@ public static class NightRuleChecks
         }
         foreach (LodgerStory.Lesson l in LodgerStory.Lessons)
             Check(!WordBudget.Over(l.learned, WordBudget.Note), $"Lesson '{l.id}': its note keeps to the budget ({WordBudget.Report(l.learned, WordBudget.Note)}).");
+        // Round 4 (7 Nov 2026; his N072): the lesson card's one line, for the two lessons he pays today, says what changed, short.
+        foreach (string id in new[] { LodgerStory.Nerve, LodgerStory.Feet })
+        {
+            LodgerStory.Lesson l = LodgerStory.FindLesson(id);
+            Check(l != null && l.card.Length > 0 && !WordBudget.Over(l.card, WordBudget.CardLineWords) && l.card.Length <= WordBudget.CardLineChars,
+                $"Lesson '{id}': its card's line keeps to a card's {WordBudget.CardLineWords} words and {WordBudget.CardLineChars} characters (\"{l?.card}\").");
+        }
         foreach (NotebookFactData page in LodgerStory.Pages())
             Check(!WordBudget.Over(page.text, WordBudget.Page), $"Page '{page.id}' keeps to the budget ({WordBudget.Report(page.text, WordBudget.Page)}).");
         foreach (NightThing thing in NightThings.All)
@@ -799,18 +1030,19 @@ public static class NightRuleChecks
         // (the green and its "near enough" either side) is the share of the bar a press at any old moment lands in; the
         // window is how long the needle stays in it on a pass: a hasty press, a reaction after it arrives (about 0.22 s),
         // misses a short window often; a press timed after watching a sweep rarely does.
-        float Band(float green, float near, bool nerve) => LodgerStory.Green(green, nerve) + 2f * LodgerStory.Near(near, nerve);
+        // Round 4 (7 Nov 2026): the gnome's 15.5% with Nerve, the cups' 12.2% (110 ms a pass, two thirds of the gnome's 170 ms).
+        float Band(float green, float near, bool nerve) => LodgerStory.Holds(green, near, nerve);
         float cupsBand = Band(sleeve.green, sleeve.near, true), gnomeBand = Band(gnome.green, gnome.near, true);
         float cupsWindow = cupsBand * sleeve.sweepSeconds, gnomeWindow = gnomeBand * gnome.sweepSeconds;
-        Check(cupsBand <= .27f && gnomeBand >= .35f,
+        Check(cupsBand <= .13f && cupsBand < gnomeBand && gnomeBand <= .16f,
             $"A press at any old moment holds about {cupsBand:0%} of the time for the cups (with Nerve), {gnomeBand:0%} for the gnome.");
-        Check(cupsWindow < .6f * gnomeWindow && cupsWindow >= .2f && cupsWindow <= .25f,
-            $"The cups' window ({cupsWindow * 1000f:0} ms a pass, with Nerve) is little over half the gnome's ({gnomeWindow * 1000f:0} ms): a hasty " +
+        Check(cupsWindow < .7f * gnomeWindow && cupsWindow >= .09f && cupsWindow <= .13f,
+            $"The cups' window ({cupsWindow * 1000f:0} ms a pass, with Nerve) is two thirds of the gnome's ({gnomeWindow * 1000f:0} ms): a hasty " +
             "press often misses it, a watched one rarely.");
         var cupsMeter = new StraightFaceMeter(sleeve.sweepSeconds, sleeve.green, sleeve.near, sleeve.patience, .5f);
         float bare = (cupsMeter.Green + 2f * cupsMeter.Near) * cupsMeter.SweepSeconds;
-        Check(bare < (gnome.green + 2f * gnome.near) * gnome.sweepSeconds && bare >= .15f,
-            $"Even without Nerve the cups' window ({bare * 1000f:0} ms) is shorter than the gnome's, and still fair.");
+        Check(bare < (gnome.green + 2f * gnome.near) * gnome.sweepSeconds && bare >= .05f,
+            $"Even without Nerve the cups' window ({bare * 1000f:0} ms) is shorter than the gnome's (rarely met without Nerve: the gnome's lesson comes first).");
         Check(sleeve.green < gnome.green && sleeve.sweepSeconds < gnome.sweepSeconds && sleeve.patience >= 3f * sleeve.sweepSeconds,
             "Narrower and quicker than the gnome's, with time for a few sweeps before Ace cracks anyway.");
         return count;
@@ -843,9 +1075,13 @@ public static class NightRuleChecks
             foreach (string line in new[] { q.question, q.held, q.cracked })
                 foreach (string beat in line.Split('\n'))
                     Check(beat.Trim().Length > 0 && beat.Length <= 150, $"Each line is short (\"{beat}\").");
-            var meter = new StraightFaceMeter(q.sweepSeconds, q.green, q.near, q.patience, .5f);
-            float window = (meter.Green + 2f * meter.Near) * meter.SweepSeconds;
-            Check(window >= .15f && q.green < NightThings.GnomeOfGrace.green, $"Saying nothing is harder than a complaint, but fair ({window:0.00} s).");
+            // Round 4 (7 Nov 2026): the officer's questions come from Day 3 (OfficerStory.Due), most often after the gnome has
+            // earned Nerve (Night 1); the fair window is Nerve's, and without it the question is harder than the gnome's complaint.
+            float window = LodgerStory.Holds(q.green, q.near, true) * q.sweepSeconds;
+            float bareWindow = LodgerStory.Holds(q.green, q.near, false) * q.sweepSeconds;
+            Check(window >= .08f && q.green < NightThings.GnomeOfGrace.green, $"Saying nothing is harder than a complaint, but fair ({window * 1000f:0} ms a pass, with Nerve).");
+            Check(bareWindow < LodgerStory.Holds(NightThings.GnomeOfGrace.green, NightThings.GnomeOfGrace.near, false) * NightThings.GnomeOfGrace.sweepSeconds,
+                $"Without Nerve, harder than the gnome's ({bareWindow * 1000f:0} ms a pass).");
             Check(q.patience >= 3f * q.sweepSeconds, "There's time for a few sweeps.");
         }
 

@@ -15,6 +15,14 @@ using UnityEngine;
 ///    scene the cup goes home with them.
 /// The cup is the café's own paper cup (DrinkLiquidVisual's shell and surface, as the man at the bins' used cups), made
 /// in code, never saved. Presentation only: no patience, money or order changes.
+///
+/// THE SIP (Round 5, 7 Nov 2026; the 1 Nov plan, Theme 12, "Guests sit and drink 20–40 s before leaving", and his N094: "there
+/// just needs to be more life"). A cup on the table in front of someone seated there is drunk: every 7-13 s (the first 2-4.5 s
+/// after it's set down) they reach for it, lift it to their mouth, hold it there tipped a little, and set it back where it was:
+/// about 2.6 s. There is no drinking clip, so the hand is moved: on a city body through PolygonNpcVisual.ReachHand, on the CC0
+/// body here on the rig's own arm (the same two-bone reach). The hand goes up in front of the chest first and only then out to
+/// the cup, so it never comes up through the table's edge from the lap. Not while a beat plays (a gesture, the phone): the next
+/// quiet moment. Customers waiting with a drink sip too, and guests staying for theirs (CustomerBrain.StayForTheDrink).
 /// </summary>
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(160)] // after PolygonNpcVisual (150) has posed the hand this frame
@@ -82,6 +90,183 @@ public sealed class NpcCup : MonoBehaviour
         rigRoot = animator != null ? animator.transform : transform;
         visual = GetComponent<PolygonNpcVisual>();
         beats = GetComponent<NpcBeats>();
+        seating = GetComponent<NpcSeating>();
+    }
+
+    // ---------- the sip (Round 5; see the class notes) ----------
+
+    /// <summary>How long one sip takes, seconds: the reach (to 0.45), the lift (to 1.0), at the mouth (to 1.8), back down (to
+    /// 2.3, the cup set back), the hand home (to 2.6).</summary>
+    public const float SipSeconds = 2.6f;
+    private const float TakeAt = .45f, AtMouthFrom = 1f, AtMouthTo = 1.8f, BackAt = 2.3f;
+
+    private NpcSeating seating;
+    private bool sipping, sipLeft;
+    private float sipStart = -1f, nextSipAt = -1f, sipWeight;
+    private Vector3 sipCupAt, wristToCup, sipWristGoal;
+    private float sipCupYaw;
+    private TableSeat sipTable;
+    private int sipSide = -1;   // the hand the sip uses (0 left, 1 right), or -1: HandPoint's own choice
+    private int sipsTaken;
+
+    /// <summary>A sip in progress (the checks).</summary>
+    public bool Sipping => sipping;
+    /// <summary>Sips taken from this cup (the checks).</summary>
+    public int Sips => sipsTaken;
+    /// <summary>Every sip taken this session, by anyone (the checks).</summary>
+    public static int SipsTaken { get; private set; }
+    /// <summary>Where the mouth is for the sip in progress (world), as this cup aims at it (the checks photograph and measure it).</summary>
+    public Vector3 MouthPoint { get; private set; }
+    /// <summary>In the hold of a sip: the cup's rim from the mouth, metres (the checks), or -1.</summary>
+    public float RimFromMouth { get; private set; } = -1f;
+    /// <summary>The hand holding it during the sip (the rig's or the city body's), for the checks; null otherwise.</summary>
+    public Transform SipHand => sipping ? SipHandBone() : null;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetSips() => SipsTaken = 0;
+
+    private void Update()
+    {
+        if (cup == null) { if (sipping) EndSip(false); return; }
+        if (!sipping)
+        {
+            if (where != Where.OnTable || table == null || !SeatedHere(table)) { nextSipAt = -1f; return; }
+            if (nextSipAt < 0f) { nextSipAt = Time.time + Mathf.Lerp(2f, 4.5f, SipDice(1)); return; }
+            if (Time.time < nextSipAt || !HandsFree()) return;
+            BeginSip();
+        }
+        RunSip();
+    }
+
+    private bool SeatedHere(TableSeat at) => seating != null && seating.Current == NpcSeating.Phase.Seated && seating.Seat == at;
+
+    // Not while a beat plays (a seated gesture, a laugh) or the phone is out: the next quiet moment.
+    private bool HandsFree() => beats == null || (!beats.Playing && beats.Phone == null);
+
+    private void BeginSip()
+    {
+        sipping = true;
+        sipStart = Time.time;
+        sipTable = table;
+        sipCupAt = tableAt;
+        sipCupYaw = tableYaw;
+        // The hand nearer the cup.
+        sipLeft = Vector3.Dot(tableAt - transform.position, transform.right) < 0f;
+        sipSide = sipLeft ? 0 : 1;
+        RimFromMouth = -1f;
+    }
+
+    private void RunSip()
+    {
+        float t = Time.time - sipStart;
+        // Whoever got up (or the seat changed) mid-sip: the cup stays where it is (in the hand goes with them), the sip ends.
+        if (!SeatedHere(sipTable)) { EndSip(false); return; }
+        float unit = Mathf.Max(1e-4f, transform.lossyScale.y);
+        Transform head = SipHead();
+        Vector3 forward = Flat(transform.forward);
+        Vector3 headAt = head != null ? head.position : transform.position + Vector3.up * 1.5f * unit;
+        MouthPoint = headAt + forward * (.1f * unit) + Vector3.up * (.03f * unit);
+        Vector3 cupAtMouth = MouthPoint - Vector3.up * (.085f * unit) + forward * (.015f * unit);
+        // In front of the chest, over the table's height: the hand comes up here from the lap before it goes out to the cup.
+        Vector3 chest = headAt - Vector3.up * (.38f * unit) + forward * (.24f * unit);
+
+        Vector3 cupGoal;
+        if (t < .25f) cupGoal = chest;
+        else if (t < TakeAt) cupGoal = Vector3.Lerp(chest, sipCupAt, Smooth((t - .25f) / (TakeAt - .25f)));
+        else if (t < AtMouthFrom) cupGoal = Vector3.Lerp(sipCupAt, cupAtMouth, Smooth((t - TakeAt) / (AtMouthFrom - TakeAt)));
+        else if (t < AtMouthTo) cupGoal = cupAtMouth;
+        else if (t < BackAt) cupGoal = Vector3.Lerp(cupAtMouth, sipCupAt, Smooth((t - AtMouthTo) / (BackAt - AtMouthTo)));
+        else cupGoal = Vector3.Lerp(sipCupAt, chest, Smooth((t - BackAt) / (SipSeconds - BackAt)));
+
+        // The cup into the hand at the reach's end; back on the table where it stood when it's lowered.
+        if (t >= TakeAt && t < BackAt && where == Where.OnTable) where = Where.InHand;
+        if (t >= BackAt && where == Where.InHand)
+        {
+            where = Where.OnTable;
+            tableAt = sipCupAt;
+            tableYaw = sipCupYaw;
+            cup.transform.SetPositionAndRotation(tableAt, Quaternion.Euler(0f, tableYaw, 0f));
+        }
+
+        sipWeight = t < .25f ? Smooth(t / .25f) : t < BackAt ? 1f : 1f - Smooth((t - BackAt) / (SipSeconds - BackAt));
+        sipWristGoal = cupGoal - wristToCup;
+        // A city body reaches through its own follower (posed in its LateUpdate, before this one's); the CC0 body is reached
+        // in LateUpdate below.
+        if (visual != null && visual.VisualInstance != null) visual.ReachHand(sipLeft, sipWristGoal, sipWeight);
+
+        if (t >= AtMouthFrom && t < AtMouthTo && where == Where.InHand) RimFromMouth = Vector3.Distance(cup.transform.position + Vector3.up * (.1f * unit), MouthPoint);
+        if (t >= SipSeconds) EndSip(true);
+    }
+
+    private void EndSip(bool done)
+    {
+        sipping = false;
+        sipSide = -1;
+        sipWeight = 0f;
+        if (done)
+        {
+            sipsTaken++;
+            SipsTaken++;
+            nextSipAt = Time.time + Mathf.Lerp(7f, 13f, SipDice(sipsTaken + 1));
+        }
+    }
+
+    private Transform SipHead()
+    {
+        if (visual != null && visual.VisualInstance != null && visual.CityHead != null) return visual.CityHead;
+        if (rigHead == null) rigHead = RigBone("Head");
+        return rigHead;
+    }
+
+    private Transform rigHead;
+    private readonly Transform[] rigUpper = new Transform[2], rigLower = new Transform[2];
+
+    private Transform SipHandBone()
+    {
+        int side = sipSide >= 0 ? sipSide : (left ? 0 : 1);
+        Transform city = visual != null && visual.VisualInstance != null ? visual.CityHand(side == 0) : null;
+        if (city != null) return city;
+        if (!bonesSearched[side]) HandPoint(out _);
+        return wrists[side];
+    }
+
+    // The CC0 body (no city look): the rig's own arm reaches, after the Animator and the head's look, before the cup is placed.
+    private void ReachTheRig()
+    {
+        if (!sipping || sipWeight <= 0f || (visual != null && visual.VisualInstance != null)) return;
+        int side = sipLeft ? 0 : 1;
+        string s = sipLeft ? "L" : "R";
+        if (rigUpper[side] == null) rigUpper[side] = RigBone("UpperArm." + s);
+        if (rigLower[side] == null) rigLower[side] = RigBone("LowerArm." + s);
+        if (!bonesSearched[side]) HandPoint(out _);
+        Transform upper = rigUpper[side], lower = rigLower[side], wrist = wrists[side];
+        if (upper == null || lower == null || wrist == null) return;
+        Quaternion turn = wrist.rotation;
+        PolygonNpcVisual.SolveTwoBone(upper, lower, wrist, Vector3.Lerp(wrist.position, sipWristGoal, sipWeight), -transform.forward);
+        wrist.rotation = turn;
+    }
+
+    private float SipDice(int salt)
+    {
+        unchecked
+        {
+            uint h = (uint)System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this) * 2654435761u;
+            h ^= (uint)salt * 2246822519u + 0x9E3779B9u;
+            h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; h *= 3266489917u; h ^= h >> 16;
+            return (h & 0xFFFFFF) / (float)0x1000000;
+        }
+    }
+
+    private static float Smooth(float x)
+    {
+        x = Mathf.Clamp01(x);
+        return x * x * (3f - 2f * x);
+    }
+
+    private static Vector3 Flat(Vector3 v)
+    {
+        v.y = 0f;
+        return v.sqrMagnitude > 1e-6f ? v.normalized : Vector3.forward;
     }
 
     private void Build(DrinkDefinition drink)
@@ -242,6 +427,14 @@ public sealed class NpcCup : MonoBehaviour
     private void LateUpdate()
     {
         if (cup == null) return;
+        ReachTheRig();   // Round 5: a sip on the CC0 body moves the rig's own arm first
+        if (sipping)
+        {
+            // Where the cup sits in the sipping hand, from its wrist: next frame's reach aims the wrist so the cup lands right.
+            Vector3 grip = HandPoint(out bool gripFound);
+            Transform holding = SipHandBone();
+            if (gripFound && holding != null) wristToCup = grip - holding.position;
+        }
         switch (where)
         {
             case Where.Hidden:
@@ -251,7 +444,10 @@ public sealed class NpcCup : MonoBehaviour
             case Where.InHand:
                 Vector3 at = HandPoint(out bool found);
                 if (!found) { if (cup.activeSelf) cup.SetActive(false); return; }
-                cup.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, transform.eulerAngles.y, 0f));
+                Quaternion upright = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+                // Round 5: at the mouth during a sip the cup tips towards the face.
+                float tip = sipping ? SipTip(Time.time - sipStart) : 0f;
+                cup.transform.SetPositionAndRotation(at, tip > 0f ? Quaternion.AngleAxis(-28f * tip, transform.right) * upright : upright);
                 if (!cup.activeSelf) cup.SetActive(true);
                 break;
             case Where.OnTable:
@@ -271,7 +467,7 @@ public sealed class NpcCup : MonoBehaviour
     {
         found = false;
         NpcBeatLibrary.Hand phone = beats != null && beats.Phone != null ? beats.PhoneHand : NpcBeatLibrary.Hand.None;
-        left = phone == NpcBeatLibrary.Hand.Right;
+        left = sipSide >= 0 ? sipSide == 0 : phone == NpcBeatLibrary.Hand.Right;   // Round 5: a sip uses the hand nearer the cup
         int side = left ? 0 : 1;
         string s = left ? "L" : "R";
         if (!bonesSearched[side])
@@ -299,6 +495,12 @@ public sealed class NpcCup : MonoBehaviour
         // The cup's base sits below the fingers so the fingers wrap its middle.
         return hand.position + along * reach + palm * (.038f * transform.lossyScale.y) - Vector3.up * (.05f * transform.lossyScale.y);
     }
+
+    // How far the cup is tipped towards the face (0-1) at this moment of a sip: in as it reaches the mouth, out as it leaves.
+    private static float SipTip(float t) =>
+        t < AtMouthFrom - .2f || t > AtMouthTo + .2f ? 0f
+        : t < AtMouthFrom ? Smooth((t - (AtMouthFrom - .2f)) / .2f)
+        : t <= AtMouthTo ? 1f : 1f - Smooth((t - AtMouthTo) / .2f);
 
     private Transform RigBone(string boneName)
     {

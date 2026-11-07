@@ -15,6 +15,15 @@ using UnityEngine;
 // His prices (24 Oct, r2: "the furniture spec's"): bistro $80, square $90, window counter $150, banquette bay $140, lounge
 // corner $160, communal $360; plants $35 (looks only: "seats count, décor is looks", f5). A piece sells back for half its
 // price (f3); moving is free. Tier 2 (Marble & Brass) is later (f4): the save keeps every piece's tier from day one.
+//
+// 7 Nov 2026 (Round 4 F; his l4 a of 6 Nov: "the planner look... 3-4 looks-only pieces"; N160, "What's a banquette bay?"):
+//   * THE NAMES ARE PLAIN (displayName; the asset names, the save identity, never change): "Wall booth" for the banquette bay,
+//     "Armchairs" for the lounge corner; Furniture 4 sets them (FurnitureDecorSteps), Furniture 2's table agrees;
+//   * FOUR LOOKS-ONLY PIECES moved forward from Tier 2 (his f4: "later, not in v1"; his l4 pick brings 3-4 forward, his f5 stands:
+//     "seats count, décor is looks"): a rug, a plant stand, a floor lamp and a bookshelf (Tools/Blender/cafe_decor.py), each
+//     with no seats, sold from Day 2's closing (Day 1 stays the first table's teach);
+//   * picture: a card's own picture, for a kind the icon sheet doesn't draw yet (the four, drawn in the sheet's style by
+//     Tools/Furniture/draw_furniture_cards.py). The sheet's picture (NoteIcons.Furniture) wins when there is one.
 // ---------------------------------------------------------------------------
 [CreateAssetMenu(menuName = "Fixit Fidget/Furniture kind")]
 public sealed class FurnitureDefinition : ScriptableObject
@@ -24,6 +33,10 @@ public sealed class FurnitureDefinition : ScriptableObject
 
     [Tooltip("The piece itself: a prefab with a PlacedPiece at its root (Furniture 2 builds it). Plants: the first variant's.")]
     public GameObject prefab;
+
+    [Tooltip("7 Nov 2026: its card's picture when the icon sheet has none for it (NoteIcons.Furniture wins): the décor pieces' own " +
+             "(Furniture 4 sets them). Empty: the sheet's, or words only.")]
+    public Sprite picture;
 
     [Tooltip("Plants only: one prefab per kind of plant, chosen with Turn while it's in hand. Empty for everything else.")]
     public GameObject[] variants = new GameObject[0];

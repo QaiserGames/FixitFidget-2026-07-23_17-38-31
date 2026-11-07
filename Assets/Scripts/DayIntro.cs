@@ -46,6 +46,17 @@ using UnityEngine.UI;
 // shot's subject is missing the shot is dropped and its slot redraws; fewer than two shots plays the Short form; if anything
 // throws, the intro ends at once and the day starts.
 //
+// MORNINGS THAT SHOW THE STREET (7 Nov 2026, Round 5; his D7 A). His Day 2 morning on 1 Nov: "This is awesome" (N073), then "It
+// doesn't need to just focus on Grace's part, though. That intro does not need to be focused on Grace" (N074): Day 2 is her
+// story morning, so the picker gave slot 2 to her house (TiedShot) and the title named her ("Grace comes in early..."). Her
+// 14 Oct rule stands (at most one morning in six, never Day 1) and she never leads one now: a morning she is tied to draws its
+// slot 2 from the street's B-roll like any other (her house, house.grace, is out of the picker's pool; a lab can still ask for
+// it by name), and Day 2's line names nobody.
+// "SAVED" ONCE WHEN A DAY OPENS (the same day; his N177 on 1 Nov: "Is there a way we can save?"; the game saves at Open Tomorrow,
+// a lock). When the day being opened was just saved (SaveManager wrote tomorrow's checkpoint this session: SavedDay), the
+// morning's title says so under its line, once: a small green "Saved". With the morning Off, the same word comes up alone for a
+// moment as the day opens (SavedNote). After Continue nothing was saved, so nothing says it was.
+//
 // Never a hostage: any key, mouse button or pad button from the first frame skips to a shortened pull-out (0.5 s); the
 // title still shows for its 1.2 s minimum (it carries the day's one line), over a game that is already yours. Short: the
 // sting and the title over the player's own camera. 19 Oct 2026 (playtest 7): the title holds 6 s by itself (TitleHoldSeconds:
@@ -175,6 +186,9 @@ public sealed class DayIntro : MonoBehaviour
         LastTitleSize = Vector2.zero;
         ShotBegan = null;
         labWanted = false;
+        SavedDay = -1;
+        LastSaidSaved = false;
+        savesHeard = null;
 #if UNITY_EDITOR
         // A lab session that asked for the intro (the whole-game playtest from Day 1, played by hand): read once, then forgotten.
         if (PlayerPrefs.GetInt(LabKey, 0) == 1)
@@ -189,6 +203,41 @@ public sealed class DayIntro : MonoBehaviour
     static bool labWanted;
     /// <summary>This lab session plays as the real game (the whole-game playtest from Day 1): the morning's guests come too.</summary>
     public static bool LabWanted => labWanted;
+
+    // ------------------------------------------------------------------ "Saved" (7 Nov 2026, Round 5; his N177; the header)
+
+    /// <summary>The day whose morning checkpoint SaveManager wrote this session (Open Tomorrow: TrySaveNextDay), or -1. Its morning
+    /// says "Saved" once; a day opened from a save loaded by Continue was not saved now, so it doesn't.</summary>
+    public static int SavedDay { get; private set; } = -1;
+    /// <summary>The last morning's title said "Saved" (labs).</summary>
+    public static bool LastSaidSaved { get; private set; }
+    /// <summary>The word, as the title and the note draw it.</summary>
+    public const string SavedWord = "Saved";
+    static SaveManager savesHeard;
+
+    // Every scene load (and again after the start screen's reload, which runs these hooks again): hear the save's writer. A
+    // checkpoint written for a morning (not a closed day's recap) marks that day as saved.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void HearTheSaves()
+    {
+        SaveManager saves = SaveManager.Instance;
+        if (saves == null || saves == savesHeard) return;
+        if (savesHeard != null) savesHeard.SaveStatusChanged -= OnSaveStatus;
+        savesHeard = saves;
+        saves.SaveStatusChanged += OnSaveStatus;
+    }
+
+    static void OnSaveStatus()
+    {
+        SaveManager saves = savesHeard;
+        if (saves == null || !string.IsNullOrEmpty(saves.LastSaveError) || saves.Loaded == null || saves.Loaded.dayCompleted) return;
+        SavedDay = saves.Loaded.day;
+        // With the morning Off there is no title to say it on: a moment's note as the day opens (SavedNote) does.
+        if (Application.isPlaying) SavedNote.WaitFor(SavedDay);
+    }
+
+    /// <summary>A lab's hand: as if <paramref name="day"/>'s morning checkpoint had just been written (no file is touched).</summary>
+    public static void NoteSavedForCheck(int day) => SavedDay = day;
 
     // ------------------------------------------------------------------ the setting
 
@@ -890,6 +939,10 @@ public sealed class DayIntro : MonoBehaviour
         var ruleImage = rule.gameObject.AddComponent<Image>();
         ruleImage.color = UiSkin.BrandBright;
         ruleImage.raycastTarget = false;
+        // 7 Nov 2026 (his N177, "Is there a way we can save?"): this day was just saved, so the title says so under its line, once.
+        bool saved = SavedDay == day;
+        LastSaidSaved = saved;
+        RectTransform pill = saved ? SavedPill(titleRoot) : null;
 
         // Laid out from the texts' own sizes, so a long line or a wide font never leaves the plate.
         Vector2 daySize = dayText.GetPreferredValues(dayText.text);
@@ -897,6 +950,7 @@ public sealed class DayIntro : MonoBehaviour
         float lineWidth = Mathf.Min(LineMaxWidth, Mathf.Ceil(lineSize.x) + 4f);
         float width = Mathf.Ceil(Mathf.Max(daySize.x, lineWidth) + 2f * PadX);
         float height = Mathf.Ceil(PadY + daySize.y + Gap + RuleHeight + Gap + lineSize.y + PadY);
+        if (pill != null) height += Mathf.Ceil(Gap + pill.sizeDelta.y);
         titleRoot.sizeDelta = new Vector2(width, height);
         float y = -PadY;
         Lay(dayText.rectTransform, y, new Vector2(width - 2f * PadX, daySize.y));
@@ -904,8 +958,100 @@ public sealed class DayIntro : MonoBehaviour
         Lay(rule, y, new Vector2(RuleWidth, RuleHeight));
         y -= RuleHeight + Gap;
         Lay(lineText.rectTransform, y, new Vector2(lineWidth, lineSize.y));
+        y -= lineSize.y + Gap;
+        if (pill != null) Lay(pill, y, pill.sizeDelta);
         LastTitleSize = new Vector2(width, height);
         titleRoot.anchoredPosition = new Vector2(0f, -24f);   // it slides up as it comes in
+    }
+
+    /// <summary>The word's size on its pill (26 px: never under the house's 26 at 1080p).</summary>
+    public const float SavedSize = 26f;
+
+    // "Saved" on a small pill in the brand's soft green, its words in the deep green (about 7:1): a plain word, no glyph a font
+    // might not have. Sized to its word (the caller lays it out).
+    static RectTransform SavedPill(Transform parent)
+    {
+        var pill = new GameObject("Saved", typeof(RectTransform)).GetComponent<RectTransform>();
+        pill.SetParent(parent, false);
+        UiSkin.Paint(pill, UiSkin.BrandSoft, 16f);
+        TextMeshProUGUI word = UiSkin.Text("Word", pill, SavedSize, UiSkin.BrandDeep, TextAlignmentOptions.Center, UiSkin.SemiBold);
+        word.text = SavedWord;
+        RectTransform rect = word.rectTransform;
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+        Vector2 size = word.GetPreferredValues(SavedWord);
+        pill.sizeDelta = new Vector2(Mathf.Ceil(size.x) + 36f, Mathf.Ceil(size.y) + 10f);
+        return pill;
+    }
+
+    /// <summary>
+    /// "Saved" with the morning Off (7 Nov 2026; the header): there is no title to say it on, so once the saved day has opened
+    /// (its clock running, no morning playing, nothing paused), the pill comes up alone where the title would be, for 2.5 s, and
+    /// goes. With the morning on, its title said it already and this goes quietly. One per Play session at a time.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class SavedNote : MonoBehaviour
+    {
+        const float HoldSeconds = 2.5f, FadeSeconds = .3f;
+        // The longest it waits for its day to open (the save comes a moment before it: DayClock.TryNextDay saves, then starts the
+        // day), and how long a morning that should play may take to begin before the note says it itself.
+        const float WaitMost = 30f, MorningGrace = 4f;
+        static SavedNote waiting;
+        int day, morningsBefore;
+        float since, openFrom = -1f, shownAt = -1f;
+        Canvas canvas;
+        CanvasGroup group;
+
+        /// <summary>Shown now (labs).</summary>
+        public static bool Showing => waiting != null && waiting.shownAt >= 0f;
+
+        public static void WaitFor(int day)
+        {
+            if (waiting != null) Destroy(waiting.gameObject);
+            var go = new GameObject("Saved note (while playing)") { hideFlags = PlaySessionLeftovers.RuntimeFlags };
+            waiting = go.AddComponent<SavedNote>();
+            waiting.day = day;
+            waiting.since = Time.unscaledTime;
+            waiting.morningsBefore = MorningsPlayed;
+        }
+
+        void OnDestroy() { if (waiting == this) waiting = null; }
+
+        void Update()
+        {
+            if (shownAt >= 0f)
+            {
+                float age = Time.unscaledTime - shownAt;
+                group.alpha = Mathf.Clamp01(age / FadeSeconds) * (1f - Mathf.Clamp01((age - HoldSeconds) / FadeSeconds));
+                if (age >= HoldSeconds + FadeSeconds) Destroy(gameObject);
+                return;
+            }
+            if (Time.unscaledTime - since > WaitMost) { Destroy(gameObject); return; }   // its day never opened (a lab, a quit)
+            // A morning for this day began: its title says "Saved" (BuildTitle), so the note has nothing to add.
+            if (MorningsPlayed > morningsBefore) { Destroy(gameObject); return; }
+            DayClock clock = DayClock.Instance;
+            if (clock == null || clock.Day != day || clock.DayOver || !clock.enabled || Time.timeScale <= 0f || TitleScreen.Up) return;
+            if (openFrom < 0f) openFrom = Time.unscaledTime;
+            // The morning is on: it begins a beat into the day and says it. Only if it never comes does the note.
+            if (WouldPlay && Time.unscaledTime - openFrom < MorningGrace) return;
+            Show();
+        }
+
+        void Show()
+        {
+            canvas = UiSkin.ScreenCanvas("Saved note screen", transform, SortingOrder);
+            group = canvas.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0f;
+            group.interactable = false;
+            group.blocksRaycasts = false;
+            RectTransform pill = SavedPill(canvas.transform);
+            pill.anchorMin = pill.anchorMax = new Vector2(.5f, TitleUp);
+            pill.pivot = new Vector2(.5f, .5f);
+            pill.anchoredPosition = Vector2.zero;
+            shownAt = Time.unscaledTime;
+            LastSaidSaved = true;
+        }
     }
 
     static void Lay(RectTransform rect, float top, Vector2 size)
@@ -988,7 +1134,9 @@ public sealed class DayIntro : MonoBehaviour
             // 24 Oct 2026 (Furniture): the cart lives in the intro and nowhere else (his choice of 23 Oct; furniture-spec.md §1.1).
             // Was "Fix what they bring. Pour what they order. Make the rent." (the hook: the recap could carry it, P's call).
             case 1: return "Years at a coffee cart bought this place. Now make it a café.";   // Learn the Shop
-            case 2: return "Grace comes in early. The coffee won't wait for the bench.";   // Juggle
+            // 7 Nov 2026 (his N074: "That intro does not need to be focused on Grace"): the line names nobody. Was "Grace comes in
+            // early. The coffee won't wait for the bench."
+            case 2: return "Early regulars. The coffee won't wait for the bench.";         // Juggle
             case 3: return "Full house today. Some of them are in a hurry.";              // The Real Game
             case 4: return "Everyone at once. Breathe when you can.";                     // Pressure
             case 5: return "Two rushes, a lull between. Use the quiet.";                  // Two Rushes
@@ -1018,17 +1166,19 @@ public sealed class DayIntro : MonoBehaviour
     /// <summary>Day 1's fixed order (spec §4.1.7 rule 1): what the place is. The street, the bench, the drinks, the café's name.</summary>
     public static readonly string[] Day1Order = { "street.row", "bench.ready", "drinks.pour", "street.front" };
 
-    /// <summary>Every shot that can be built from the scene today (the storyboard), by slot; house.grace is tied (her mornings only).</summary>
+    /// <summary>Every shot a morning can show (the storyboard), by slot. 7 Nov 2026 (his N074): house.grace is out of it, her
+    /// mornings show the street (the header); its class stays in the catalogue for a lab that asks for it by name.</summary>
     public static readonly string[] PoolIds =
     {
         "street.row", "street.storefront",
         "bench.ready", "counter.ready", "cafe.lights", "drinks.pour",
-        "neighbour.front", "neighbours.row", "patio.flower", "house.grace",
+        "neighbour.front", "neighbours.row", "patio.flower",
         "street.front", "street.sign",
     };
 
-    /// <summary>The day's own shots (slot 2, tied): Grace's house exists; the rest wait on other leads and never frame yet.</summary>
-    public static readonly string[] TiedIds = { "house.grace", "regular.walkup", "queue.door", "police.car", "rain.window" };
+    /// <summary>The day's own shots (slot 2, tied): they wait on other leads and never frame yet (7 Nov 2026: Grace's house is no
+    /// morning's own any more: a regular's morning is a walk-up on the street once there is one, else the street's B-roll).</summary>
+    public static readonly string[] TiedIds = { "regular.walkup", "queue.door", "police.car", "rain.window" };
 
     /// <summary>
     /// Parked (spec §4.1.6): the bench close-ups, out of the pool until the new mat and the one scale exist and Art Direction
@@ -1194,14 +1344,15 @@ public sealed class DayIntro : MonoBehaviour
     {
         if (tie.kind == Tie.None || day <= 1) return null;
         string why = string.IsNullOrEmpty(tie.how) ? "" : $" ({tie.how})";
-        if (tie.grace && history != null)
-            foreach (Morning m in history)
-                if (m != null && m.grace && m.day >= day - 5 && m.day < day)
-                {
-                    notes?.Add($"Grace is today's regular{why}, but she was in Day {m.day}'s intro: at most one morning in six, so B-roll");
-                    return null;
-                }
-        string[] wanted = tie.kind == Tie.Regular ? (tie.grace ? new[] { "house.grace", "regular.walkup" } : new[] { "regular.walkup" })
+        // 7 Nov 2026 (his N074: "That intro does not need to be focused on Grace"; the header): Grace never leads a morning, so her
+        // morning has no shot of its own: the street's B-roll, like any other.
+        if (tie.grace)
+        {
+            notes?.Add($"Grace is today's regular{why}: her mornings show the street, never her (N074), so B-roll");
+            return null;
+        }
+        // A regular's morning wants a walk-up on the street (not built yet: the normal draw).
+        string[] wanted = tie.kind == Tie.Regular ? new[] { "regular.walkup" }
                         : tie.kind == Tie.Caught ? new[] { "police.car" }
                         : tie.kind == Tie.Rush ? new[] { "queue.door" }
                         : new[] { "rain.window" };

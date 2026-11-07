@@ -43,8 +43,10 @@ using UnityEngine.TextCore;
 //     someone is, what they own, when they do something, what was said, who they are to someone, a secret of Ace's; the
 //     man at the bins' pages wear the same marks on his paper with his rim (kind_*_his: his square bullet's job). Nothing
 //     else on the page: the headings, the names, the entries' lines and the polaroids are words and pictures already.
-//   - THE FURNITURE (ArrangeUI's strip, the phone's YOUR CAFÉ card): one picture a kind (Furniture, by the asset name that
-//     is the save identity), a plain picture like the drinks', drawn to tell the pieces apart at 40-60 px.
+//   - THE FURNITURE (ArrangeUI's strip; the phone's YOUR CAFÉ card too until 7 Nov 2026, when the card left the Shop): one picture
+//     a kind (Furniture, by the asset name that is the save identity), a plain picture like the drinks', drawn to tell the pieces
+//     apart at 40-60 px. Eleven since 7 Nov 2026: Round 4 F's four looks-only décor pieces (the rug, the plant stand, the floor
+//     lamp, the bookshelf), F's own drawings.
 //   - THE TICKETS' ITEMS (the HUD round that comes next builds the tickets): the repair devices (ForDevice) and a clock,
 //     plain pictures beside the six drink_* cups (JobTicket.DrinkIconName).
 // An Image (not a text) wants a Sprite: SpriteOf(name) cuts one from the same sheet, through TMP's default sprite asset.
@@ -60,6 +62,19 @@ using UnityEngine.TextCore;
 //   - Cafes (cafe_ace, cafe_second): the Franchise app's picture, Ace's café and the second one greyed (RecapPhone).
 //   - The phone's Notes (opened on a person) wear each fact's kind chip (ForFact) as its bullet, as the night's page does: one
 //     mark for a kind on both notebooks.
+//
+// 7 Nov 2026 (Round 3; his 6 Nov playtest). More pictures, on rows of the sheet under the old ones (the sheet is 2048 x 2560):
+//   - PressGlyphs (press_*): a stick clicked in, one per pad family (L3/R3, LS/RS, the Switch's stick with a press arrow), for
+//     builder N's sneak hint ("it should be L3 or honestly any click"). Button icons, drawn in a line like the discs.
+//   - ShopPictures (pack_*, upg_*): the Shop's tiles ("less words and more pictures"): ForPack, ForUpgrade (by UpgradeType: what
+//     it does, never renamed).
+//   - Stats (stat_*): the money card's tiles on Reviews (Details, "Just a bunch of words").
+//   - PauseTiles (app_today, app_notes, app_settings): the pause phone's bar, the night phone's bar's look.
+//   An Image each (SpriteOf), except the press glyphs, which are text.
+//   - The pause phone's first card is the Now line's task with its chip (his N5: "I'm gonna press start to see on the objective
+//     what my current task is"): the line's own chip, as drawn on the HUD the moment Start was pressed, so it is the same
+//     picture in both places (the second exception to "never on the phone", after Notes' kind chips).
+// And the note chips draw at the kind chips' size in a line (ButtonIconSteps.ChipScale; his "Grace's icons were enormous").
 // ---------------------------------------------------------------------------
 public static class NoteIcons
 {
@@ -87,6 +102,59 @@ public static class NoteIcons
 
     /// <summary>Both cafés.</summary>
     public static readonly string[] Cafes = { CafeAce, CafeSecond };
+
+    // ---------- 7 Nov 2026 (Round 3): the sticks' clicks, the Shop, Details, the pause phone ----------
+
+    /// <summary>A stick clicked in, for the sneak hint (builder N): PlayStation's L3 and R3, Xbox's LS and RS, the Switch's sticks
+    /// with a press arrow. Button icons (drawn in a line, a disc's height).</summary>
+    public const string PressL3Ps = "press_l3_ps", PressR3Ps = "press_r3_ps", PressLsXb = "press_ls_xb", PressRsXb = "press_rs_xb",
+        PressLsSw = "press_ls_sw", PressRsSw = "press_rs_sw";
+
+    /// <summary>The six press glyphs, left and right for each pad family.</summary>
+    public static readonly string[] PressGlyphs = { PressL3Ps, PressR3Ps, PressLsXb, PressRsXb, PressLsSw, PressRsSw };
+
+    /// <summary>The Shop's tiles (RecapPhone): the two packs, and one picture per upgrade, by what it does.</summary>
+    public const string PackCups = "pack_cups", PackBeans = "pack_beans", UpgDriver = "upg_driver", UpgMachine = "upg_machine",
+        UpgBench = "upg_bench", UpgShelf = "upg_shelf", UpgBrush = "upg_brush", UpgRestock = "upg_restock";
+
+    /// <summary>The Shop's eight pictures.</summary>
+    public static readonly string[] ShopPictures = { PackCups, PackBeans, UpgDriver, UpgMachine, UpgBench, UpgShelf, UpgBrush, UpgRestock };
+
+    /// <summary>A pack's picture: the sleeve of cups, the bag of beans.</summary>
+    public static string ForPack(ShopInventory.Pack pack) => pack == ShopInventory.Pack.Cups ? PackCups : PackBeans;
+
+    /// <summary>
+    /// An upgrade's picture by what it does (its UpgradeType, append-only like the asset names, so a new level or a renamed line
+    /// keeps its picture): the magnetic driver, the faster machine, the bigger bench, bulk restock, the wide brush, shelf space.
+    /// "" for a type the sheet has no picture for (the tile shows the phone's own glyph).
+    /// </summary>
+    public static string ForUpgrade(UpgradeType type)
+    {
+        switch (type)
+        {
+            case UpgradeType.BrewSpeed: return UpgMachine;
+            case UpgradeType.ScrewSpeed: return UpgDriver;
+            case UpgradeType.BenchCapacity: return UpgBench;
+            case UpgradeType.RestockSize: return UpgRestock;
+            case UpgradeType.ScrubSpeed: return UpgBrush;
+            case UpgradeType.ShelfCapacity: return UpgShelf;
+            default: return "";
+        }
+    }
+
+    /// <summary>The money card's tiles on Reviews (RecapPhone, Details as pictures): your work, the café's guests, your finds,
+    /// the reviews, the reputation.</summary>
+    public const string StatWork = "stat_work", StatGuests = "stat_guests", StatFinds = "stat_finds", StatReviews = "stat_reviews",
+        StatReputation = "stat_reputation";
+
+    /// <summary>The five money-card pictures.</summary>
+    public static readonly string[] Stats = { StatWork, StatGuests, StatFinds, StatReviews, StatReputation };
+
+    /// <summary>The pause phone's tiles on its bar: Today (a sun), Notes (the night phone's), Settings (a gear).</summary>
+    public const string AppToday = "app_today", AppSettings = "app_settings";
+
+    /// <summary>The pause phone's three tiles, in its apps' order (by day; at night Notes and Settings).</summary>
+    public static readonly string[] PauseTiles = { AppToday, AppNotes, AppSettings };
 
     // ---------- 26 Oct 2026 (Icons 2): the notebook page ----------
 
@@ -147,15 +215,22 @@ public static class NoteIcons
     public const string FurnBistro = "furn_bistro", FurnSquare = "furn_square", FurnPlant = "furn_plant", FurnBanquette = "furn_banquette",
         FurnCounter = "furn_counter", FurnLounge = "furn_lounge", FurnCommunal = "furn_communal";
 
+    /// <summary>7 Nov 2026 (Round 4 F; his l4 a, "3-4 looks-only pieces"; f5 "seats count, décor is looks"): the four décor pieces'
+    /// pictures, F's drawings on the sheet (draw_button_icons.py, DECOR_ICONS).</summary>
+    public const string FurnRug = "furn_rug", FurnPlantStand = "furn_plantstand", FurnLamp = "furn_lamp", FurnBookshelf = "furn_bookshelf";
+
     /// <summary>
-    /// Each kind the Shop sells, by its asset name (FurnitureDefinition: THE SAVE IDENTITY, never renamed; FurnitureSteps'
-    /// table), and its picture. A kind not listed here shows no picture (its card keeps its words), and the Note icons check
-    /// says so.
+    /// Each kind Arrange the café sells, by its asset name (FurnitureDefinition: THE SAVE IDENTITY, never renamed; FurnitureSteps'
+    /// table and, for the décor, Furniture 4's), and its picture. Arrange's cards show it (the plain display names, "Wall booth"
+    /// and "Armchairs", are the kinds' own: the asset names stay). A kind not listed here shows its own picture
+    /// (FurnitureDefinition.picture) or none, and the Note icons check says so. 7 Nov 2026: the four looks-only décor pieces,
+    /// on sale from Day 2 with no seats (Round 4 F).
     /// </summary>
     public static readonly (string kind, string icon)[] FurnitureKinds =
     {
         ("Bistro table", FurnBistro), ("Square table", FurnSquare), ("Plant", FurnPlant), ("Banquette bay", FurnBanquette),
         ("Window counter", FurnCounter), ("Lounge corner", FurnLounge), ("Communal table", FurnCommunal),
+        ("Plant stand", FurnPlantStand), ("Rug", FurnRug), ("Floor lamp", FurnLamp), ("Bookshelf", FurnBookshelf),
     };
 
     /// <summary>The picture for a furniture kind's asset name, or "".</summary>

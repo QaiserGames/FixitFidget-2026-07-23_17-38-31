@@ -34,6 +34,14 @@ using UnityEngine;
 //     matters there is whether a word the player is sent to look for ever reads: each is listed with the largest it was
 //     seen, and one never seen at 18 px or more is called out;
 //   * a list's rows scrolled out of its window are no longer measured (ReviewScreen skips what a RectMask2D culls).
+//
+// 7 NOV 2026 (Round 5; his D8 A's lab: "the words gather: no text off-screen, every word ≥ 22 px"). Two rules over every word on
+// the UI (the words in the world aside: their size is the camera's distance), and a verdict the lab queue can read:
+//   * OFF THE SCREEN: a text whose words, in any photo, reach past the screen's edge (two customer lines "printed half off the
+//     top of the screen" on 1 Nov, F2073 and F2512; Grace's thank-you ran off both ends, F1156);
+//   * UNDER 22 PX: a text ever seen smaller than 22 px to the em at 1080p (the house's floor for every word on the screen).
+// Its last line is "[Review screens] PASS: ..." when no word on the UI breaks either, else "[Review screens] FAILED: ...", with
+// the start's and the dialogue's own texts (TitleMenuUI, ConversationUI, Barks, DayIntro) counted on their own in the same line.
 // ---------------------------------------------------------------------------
 static class ReviewScreenGather
 {
@@ -42,6 +50,9 @@ static class ReviewScreenGather
     const string SnapMenu = "Fixit Fidget/Review/Screens 2 - Photograph the Game view now and check its words (Play mode)";
     const string HistoryMenu = "Fixit Fidget/Review/Screens 3 - Gather every run of the last three days, the history (edit mode, read-only)";
     const float ReadablePx = 18f; // a word in the world the player must read should reach this somewhere (ReviewScreen.TinyPx)
+    const float FloorPx = 22f;    // 7 Nov 2026: every word on the UI at least this, to the em at 1080p (the house's floor)
+    // 7 Nov 2026: the start's and the dialogue's texts, counted on their own in the verdict (Round 5, Builder S's).
+    static readonly string[] StartAndDialogue = { "TitleMenuUI", "ConversationUI", "Barks", "DayIntro" };
     // A run folder's date and time: taken out, what is left names the lab ("recap-phone-check-2026-10-20_015041").
     static readonly Regex Stamp = new Regex(@"\d{4}-\d{2}-\d{2}(?:[_ ]\d{4,6})?", RegexOptions.CultureInvariant);
     const int Days = 3;           // photos older than this are another build's
@@ -54,6 +65,11 @@ static class ReviewScreenGather
         public int severity;                      // re-graded from the worst measures below (1 worst; 0 never flagged)
         public string why = "";
         public float px = float.MaxValue;         // the smallest it was seen (one em at 1080p)
+        // 7 Nov 2026 (run 2 on his Mac): the smallest size the text was SET at (TMP's fontSize, the fitted size when it
+        // auto-sizes). px is the em as projected, and a card mid-squish or a plate sliding in projects a 24 px text at 21 for
+        // a frame ("I" at 20.6, "Grace" at 21.9, typically 24); the floor judges the set size, which an auto-fit shrinks for
+        // real (the stock chip's "Refill from the back shelf" at 18.7).
+        public float em = float.MaxValue;
         public float contrast = float.MaxValue;   // the lowest known contrast it was seen at
         // Every sighting's size and contrast, for the typical (median) value beside the worst: one photo of a sign
         // mid-flip or a card half faded gives a text its worst number, and a reader must see that it is the exception.
@@ -68,7 +84,15 @@ static class ReviewScreenGather
         public int uguiSeen, worldSeen;           // sightings on a canvas (the UI) / drawn in the scene (a sign, a label)
         public float pxMax;                       // the largest it was seen
         public bool InTheWorld => uguiSeen == 0 && worldSeen > 0;
+        public int offScreen;                     // 7 Nov 2026: photos where its words reached past the screen's edge (on the UI)
+        public readonly List<string> offPhotos = new List<string>();
+        public bool StartOrDialogue => owners.Any(o => StartAndDialogue.Contains(o));
     }
+
+    // 7 Nov 2026: a text on the UI whose words reach past the photo's screen (a pixel's slack for rounding).
+    static bool OffTheScreen(ReviewScreen.TextMeasure m, ReviewScreen.PhotoCheck photo) =>
+        m.kind != "world" && m.w > 0f && m.h > 0f && photo.screenWidth > 0 && photo.screenHeight > 0
+        && (m.x < -1f || m.y < -1f || m.x + m.w > photo.screenWidth + 1f || m.y + m.h > photo.screenHeight + 1f);
 
     // ------------------------------------------------------------------ Screens 1
 
@@ -162,6 +186,7 @@ static class ReviewScreenGather
                 if (m.kind == "world") f.worldSeen++; else f.uguiSeen++;
                 if (m.severity > 0) f.flagged++;
                 if (m.px1080 > 0f) { f.sizes.Add(m.px1080); if (m.px1080 < f.px) f.px = m.px1080; if (m.px1080 > f.pxMax) f.pxMax = m.px1080; }
+                if (m.fontSize > 0f && m.fontSize < f.em) f.em = m.fontSize;
                 if (m.backgroundKnown && m.contrast > 0f) { f.contrasts.Add(m.contrast); if (m.contrast < f.contrast) f.contrast = m.contrast; }
                 f.thin |= m.thin;
                 f.outlined |= m.outlined;
@@ -170,6 +195,11 @@ static class ReviewScreenGather
                 if (!string.IsNullOrEmpty(m.rawTag)) f.rawTag = m.rawTag;   // 1 Nov 2026 (N081): a tag drawn as letters, in any photo
                 f.owners.Add(!string.IsNullOrEmpty(m.owner) ? m.owner : "no script above it: " + (!string.IsNullOrEmpty(m.root) ? m.root : "?"));
                 if (m.severity > 0 && f.photos.Count < PhotosListed && !f.photos.Contains(marked)) f.photos.Add(marked);
+                if (OffTheScreen(m, photo))
+                {
+                    f.offScreen++;
+                    if (f.offPhotos.Count < PhotosListed && !f.offPhotos.Contains(marked)) f.offPhotos.Add(marked);
+                }
             }
         }
 
@@ -197,6 +227,12 @@ static class ReviewScreenGather
         List<Finding> fine = ui.Where(f => f.severity == 0).OrderBy(f => f.text, StringComparer.Ordinal).ToList();
         List<Finding> neverReadable = world.Where(f => f.pxMax < ReadablePx).ToList();
         int s1 = flagged.Count(f => f.severity == 1), s2 = flagged.Count(f => f.severity == 2), s3 = flagged.Count(f => f.severity == 3);
+        // 7 Nov 2026 (the header): the words gather's two rules, over every word on the UI.
+        List<Finding> offList = ui.Where(f => f.offScreen > 0).OrderByDescending(f => f.offScreen).ThenBy(f => f.text, StringComparer.Ordinal).ToList();
+        // The floor judges the set size (em; the projected px where no size was recorded): a squish mid-animation isn't a reading size.
+        List<Finding> smallList = ui.Where(f => (f.em < float.MaxValue ? f.em : f.px) < FloorPx).OrderBy(f => f.em < float.MaxValue ? f.em : f.px)
+                                    .ThenBy(f => f.text, StringComparer.Ordinal).ToList();
+        int offMine = offList.Count(f => f.StartOrDialogue), smallMine = smallList.Count(f => f.StartOrDialogue);
 
         // ---- report.txt ----
         var r = new StringBuilder();
@@ -212,6 +248,17 @@ static class ReviewScreenGather
         r.AppendLine();
         r.AppendLine(Inv($"Totals: {flagged.Count} texts flagged of {ui.Count} on the UI ({sightings} sightings in all): S1 {s1}, S2 {s2}, S3 {s3}; {fine.Count} fine."));
         r.AppendLine(Inv($"Words in the world (signs, labels, lines drawn in the scene): {world.Count}, listed at the end; {neverReadable.Count} never seen at {ReadablePx:0} px or more."));
+        r.AppendLine();
+        // 7 Nov 2026: the words gather's two rules (no word on the UI off the screen; every one 22 px or more).
+        r.AppendLine(Inv($"The words gather's rules: {offList.Count} text(s) on the UI ever off the screen, {smallList.Count} ever under {FloorPx:0} px (the start's and the dialogue's own: {offMine} and {smallMine})."));
+        foreach (Finding f in offList)
+        {
+            r.AppendLine(Inv($"  OFF THE SCREEN in {f.offScreen} photo(s): \"{f.text}\" ({string.Join(", ", f.owners)})"));
+            foreach (string p in f.offPhotos) r.AppendLine("       " + p);
+        }
+        foreach (Finding f in smallList)
+            r.AppendLine(Inv($"  UNDER {FloorPx:0} PX: set at {(f.em < float.MaxValue ? f.em : f.px):0.0} px at its smallest (seen {f.px:0.0}{Typical(f.px, Median(f.sizes), "0", " px")}): \"{f.text}\" ({string.Join(", ", f.owners)})"));
+        r.AppendLine();
         r.AppendLine("By owner script (texts flagged):");
         var byOwner = new Dictionary<string, int[]>(StringComparer.Ordinal);
         foreach (Finding f in flagged)
@@ -275,7 +322,12 @@ static class ReviewScreenGather
             Debug.LogError($"{Tag} The report couldn't be written to {outFolder} ({e.Message}).");
             return;
         }
-        Debug.Log($"{Tag} {flagged.Count} findings on the UI (S1 {s1}, S2 {s2}, S3 {s3}) and {neverReadable.Count} of {world.Count} words in the world never readable, from {photos} photos in {folders.Count} folders" +
+        // 7 Nov 2026: the verdict first, so the lab queue reads it (PASS, or FAILED with the counts).
+        string verdict = offList.Count == 0 && smallList.Count == 0
+            ? Inv($"PASS: every word on the UI on the screen and {FloorPx:0} px or more ({ui.Count} texts)")
+            : Inv($"FAILED: {offList.Count} text(s) on the UI off the screen, {smallList.Count} under {FloorPx:0} px");
+        verdict += Inv($"; the start's and the dialogue's: {offMine} off, {smallMine} under. ");
+        Debug.Log($"{Tag} {verdict}{flagged.Count} findings on the UI (S1 {s1}, S2 {s2}, S3 {s3}) and {neverReadable.Count} of {world.Count} words in the world never readable, from {photos} photos in {folders.Count} folders" +
                   (newestOnly ? $" (the newest run of {labs} labs). " : " (every run). ") + outFolder);
     }
 

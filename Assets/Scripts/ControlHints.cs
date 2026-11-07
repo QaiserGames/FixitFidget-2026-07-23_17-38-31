@@ -59,8 +59,15 @@ public static class ControlHints
     public static string Torch => Icon(Verb.Torch);
     /// <summary>Night walk: Ace's notebook page.</summary>
     public static string NotebookPage => Icon(Verb.NotebookPage);
-    /// <summary>Night walk: sneak (held Ctrl or C; the pad's left-stick click switches it on and off).</summary>
+    /// <summary>
+    /// Night walk: sneak (held Ctrl or C; the pad's left-stick click switches it on and off). 6 Nov 2026 (3.2, his M46: "we added
+    /// a L logo for sneak, and it should be L3"): the pad's icon is the stick's press as the pad in hand names it (L3 on a
+    /// PlayStation pad, LS on an Xbox pad, a stick with a press arrow on a Nintendo pad: PadInput.StickPressIcon), its word
+    /// until the sheet has it; never the old one-for-all "L" stick.
+    /// </summary>
     public static string Sneak => Icon(Verb.Sneak);
+    /// <summary>The icon sheet's name the Sneak hint asks for on the device in hand (labs: "press_l3_ps" on a PlayStation pad, "key_ctrl").</summary>
+    public static string SneakIconName => Pad ? PadInput.IconName(PadButton.LeftStickPress) : "key_ctrl";
     /// <summary>A pad's aim steps (D-pad left / right, by day): to the next thing to use that side.</summary>
     public static string AimStep => Icon(Verb.AimStep);
     /// <summary>The phone and the pause (PausePhone, playtest 3 session 3): Esc, or the pad's Start / Options / Plus.</summary>

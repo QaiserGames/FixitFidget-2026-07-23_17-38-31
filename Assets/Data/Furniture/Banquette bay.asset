@@ -12,8 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0694821abf8fe463d83f3f81e22ec172, type: 3}
   m_Name: Banquette bay
   m_EditorClassIdentifier: Assembly-CSharp::FurnitureDefinition
-  displayName: Banquette bay
+  displayName: Wall booth
   prefab: {fileID: 7078482886774239070, guid: 6a61b356ca0ac447f9169d3bf9226cbc, type: 3}
+  picture: {fileID: 0}
   variants: []
   variantNames: []
   price: 140

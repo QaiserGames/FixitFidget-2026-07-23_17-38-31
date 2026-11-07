@@ -84,7 +84,10 @@ public class DropInteractable : Interactable
         && !(spot.Kind == DropSpot.SpotKind.Counter && carried == DayOneGuideUI.CarryingToBench)
         // 24 Oct 2026 (Days, restock by hand): a crate of cups and beans goes to the machine or back to its shelf, never on a
         // counter or the bench (StockCrate).
-        && !(carried is StockCrate);
+        && !(carried is StockCrate)
+        // Round 4 (7 Nov 2026, his n8 a): a table's used cups go to the drinks machine's return tray (CupReturn), never on the
+        // counter's intake tray or the bench (TableCups).
+        && !(carried is TableCups);
 
     /// <summary>What E says at <paramref name="spot"/> with <paramref name="carried"/> in hand ("" when it doesn't take it).</summary>
     public static string TrayWords(DropSpot spot, JobBase carried)

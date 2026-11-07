@@ -22,17 +22,29 @@ using UnityEngine;
 //   5. handing over: a cup flies from Ace to one of them and pops into their hands; and (his playtest of 1 Nov 2026, the
 //      magenta phone) a real phone with its screen woken, handed over and destroyed at once as the café does: its copy draws
 //      every material it has, all the way (none missing, none the phone's own lit one);
-//   6. a repair done: the one ending (playtest 4, 10 Oct), "Fixed! · Perfect" on its dark plate with the big sparkle,
-//      counted once, its contrast measured (the playtesters: pale green on the freshly lit white screen); and the quiet
-//      "Back together · Good" a device closed up with faults left gets instead (no sparkle, not an ending);
+//   6. a repair done: the one ending (playtest 4, 10 Oct), dressed as his D9 A asks since Round 4 (7 Nov): a stamp comes down,
+//      "Fixed!" over "Perfect", the thwack and then the chime, counted once, no sparkle ring and no plate of words (his N041 "I
+//      hate the way that it says 'Fixed, Perfect'"), its ink measured on its paper; a device closed up with faults left gets
+//      the stamp's "Done" over its grade instead (not an ending), and a missed step stays a line over the device (19 Oct);
 //   7. a lasting badge (the man at the bins' mess on a table, playtest 3): up over a point, still up after a pop would
 //      have gone, and gone when it's taken down;
 //   8. the forgiving bench (14 Oct; systems-forgiving-bench.md §6): the four repairs of the clumsy-hand lab (Grace's camera
 //      clean and swap, the phone's screen, the watch's seized movement) done at the bench by the check's hand, each piece
 //      waited for until it has landed: each ends once, face up, "Fixed! · Perfect" (Juice.OnFixed once for each), and the
 //      fresh part laid on its pad as the close-up opens pops no "New part" word any more (the pad and the glow say it); and
-//      when the close-up closes its words go with it (1 Nov 2026: "Fixed! · Perfect" hung over the café after he stepped back);
-// and nothing logs an error the whole time. A photo for each and report.txt go to Logs/Juice/juice-check-<time>/. Nothing is
+//      when the close-up closes its words go with it (1 Nov 2026: "Fixed! · Perfect" hung over the café after he stepped back).
+//      Round 4: the stamp comes down after the device's wake, once (a beat after the wake when the two come together: Juice.WakeBeat),
+//      with no sparkle ring; its owner (a customer in the café is made its owner) turns their head to the bench; with a ticket on
+//      the rail the stamp lies on it; and the stamp goes with the close-up;
+//   9. a drink served (Round 4): a hot drink steams, from above and in first person (its own wisps, found in the photo's
+//      pixels: fix round 4, 7 Nov), a cold one doesn't; paid for, "+$X" rises from the till in its green, and the payer's own
+//      cup steams (a cup handed them when they hold none);
+//  10. a lesson learned (Round 4, for E's Nerve): the card, its picture and name, its sting, the meter's green growing, held,
+//      its line, gone;
+//  11. a device lands on the intake tray (Round 4): a hop as it lands, a ding, settled exactly where it landed;
+//  12. the grammar (D9 A, "no two rows alike"): every moment by name, no two alike in shape or sound, this lab's moments counted,
+//      and each moment's own sound in the bank (Fixit Fidget › Sound › Juice sounds), never another's file at the same pitch;
+// and nothing logs an error the whole time (the table's two trips are the Clear the tables lab's). A photo for each and report.txt go to Logs/Juice/juice-check-<time>/. Nothing is
 // saved in the scene; the lab save is the only file written (by the game). The view goes back where it was at the end.
 // ---------------------------------------------------------------------------
 public sealed class JuiceCheck : MonoBehaviour
@@ -73,7 +85,11 @@ public sealed class JuiceCheck : MonoBehaviour
 
     void OnEnable() => Application.logMessageReceived += Heard;
 
-    void OnDisable() => Application.logMessageReceived -= Heard;
+    void OnDisable()
+    {
+        Application.logMessageReceived -= Heard;
+        Juice.LabSteamOff = false;   // the steam's photo frame (§9) is never left off, however the check ends
+    }
 
     // Anything that logs an error while the check runs is counted (the check's own lines aside).
     void Heard(string message, string stack, LogType type)
@@ -266,32 +282,44 @@ public sealed class JuiceCheck : MonoBehaviour
         // 5b (1 Nov 2026): a real phone whose screen has woken, handed back the café's way.
         yield return HandBackAWokenPhone(ace, to);
 
-        // ---------- 6. a repair done: the one ending (playtest 4), as the bench makes it ----------
+        // ---------- 6. a repair done: the one ending (playtest 4), dressed as D9 A asks (Round 4): a stamp, no ring ----------
+        // His words: "I hate the way that it says 'Fixed, Perfect'" (N041), "It looks so ugly" (N135), and on 6 Nov again. The plate
+        // went: a stamp comes down, "Fixed!" over the grade, the chime after it, and no sparkle ring. (On a point: no ticket here.)
         Vector3 bench = ace.transform.position + Flat(ace.transform.forward).normalized * .7f + Vector3.up * .15f;
-        int finishesBefore = Juice.Finishes;
+        int finishesBefore = Juice.Finishes, slamsBefore = FixedStamp.Slams, ringsBefore = Juice.BigSparkles, platesBefore = Juice.WordsSaid;
+        int stampAsked = JuiceSounds.Asked(JuiceSounds.Stamp), chimes = Sfx.Requested("repair.fixed");
         Juice.FixedMoment(bench, bench + Vector3.up * .12f, JobGrade.Perfect);
-        yield return Seconds(.12f);
-        Check(Juice.SparksUp >= 16, $"a repair done: the big sparkle ({Juice.SparksUp} sparks flying)");
-        Check(Juice.PopsUp >= 1 && Juice.Finishes == finishesBefore + 1 && Juice.LastWords == "Fixed! · Perfect",
-            $"...and \"{Juice.LastWords}\" pops up, counted once ({Juice.Finishes - finishesBefore})");
-        Check(Juice.LastWordsContrast >= 4.5f,
-            $"...on its dark plate, legible on any background: {Juice.LastWordsContrast:0.0}:1 over the plate on white, its worst case (4.5:1 is the bar)");
-        yield return Photo("60-fixed");
-        yield return Seconds(2.3f);   // the ending stays up 2.1 s, a little longer than a word
-        // A device closed up with faults left: the quiet line, not an ending.
+        yield return Seconds(.35f);   // past the stamp's slam (0.12 s) and the chime's beat after it (0.1 s)
+        Check(FixedStamp.Showing && FixedStamp.Slams == slamsBefore + 1 && FixedStamp.LastWords == "Fixed! · Perfect" && !FixedStamp.LastOnTicket,
+            $"a repair done: the stamp comes down, \"{FixedStamp.LastWords}\" (a point's ending: over the device, no ticket)");
+        Check(Juice.Finishes == finishesBefore + 1 && Juice.LastWords == "Fixed! · Perfect", $"...counted once as the ending ({Juice.Finishes - finishesBefore}): \"{Juice.LastWords}\"");
+        Check(Juice.BigSparkles == ringsBefore && Juice.WordsSaid == platesBefore, $"...and no sparkle ring, no plate of words ({Juice.BigSparkles - ringsBefore} ring(s), {Juice.WordsSaid - platesBefore} plate(s))");
+        Check(JuiceSounds.Asked(JuiceSounds.Stamp) == stampAsked + 1 && Sfx.Requested("repair.fixed") > chimes,
+            $"...the stamp's thwack ({JuiceSounds.Stamp}, played as \"{JuiceSounds.Playable(JuiceSounds.Stamp)}\"), then the chime (repair.fixed)");
+        Check(Juice.LastWordsContrast >= 4.5f && FixedStamp.LastContrast >= 4.5f,
+            $"...its ink {FixedStamp.LastContrast:0.0}:1 on its paper (4.5:1 is the bar), whatever is under it");
+        Rect stamped = FixedStamp.OnScreen;
+        Check(stamped.width > 0f && stamped.xMin >= 0f && stamped.yMin >= 0f && stamped.xMax <= Screen.width && stamped.yMax <= Screen.height,
+            $"...whole on the screen ({stamped.xMin:0}-{stamped.xMax:0} x {stamped.yMin:0}-{stamped.yMax:0})");
+        yield return Photo("60-fixed-stamp");
+        yield return Seconds(FixedStamp.Life);
+        Check(!FixedStamp.Showing, $"...and it lifts after {FixedStamp.Life:0.0} s");
+        // A device closed up with faults left: the stamp says "Done" and the grade, the softer chime; not an ending.
         Juice.BackTogether(bench + Vector3.up * .12f, JobGrade.Good);
-        yield return Seconds(.3f);
-        Check(Juice.LastWords == "Back together · Good" && Juice.Finishes == finishesBefore + 1 && Juice.LastWordsContrast >= 4.5f && Juice.LastWordsSecondLine == "",
-            $"closed up with faults left: \"{Juice.LastWords}\", quietly and not counted as an ending, {Juice.LastWordsContrast:0.0}:1 on its plate");
-        yield return Photo("61-back-together");
-        yield return Seconds(1.6f);
-        // 19 Oct: closed up with a step missed, the line says which, by its verb, under the grade (and stays up longer to be read).
+        yield return Seconds(.35f);
+        Check(Juice.LastWords == "Done · Good" && FixedStamp.LastWords == "Done · Good" && FixedStamp.Showing && Juice.Finishes == finishesBefore + 1
+              && Juice.LastWordsSecondLine == "" && Juice.BigSparkles == ringsBefore,
+            $"closed up with faults left: the stamp says \"{FixedStamp.LastWords}\", not an ending, no ring");
+        yield return Photo("61-done-good");
+        yield return Seconds(FixedStamp.Life);
+        // 19 Oct: closed up with a step missed, what was missed stays a line over the device, by its verb (read slowly).
         Juice.BackTogether(bench + Vector3.up * .12f, JobGrade.Passable, "wipe the crystal");
-        yield return Seconds(.3f);
-        Check(Juice.LastWords == "Back together · Passable" && Juice.LastWordsSecondLine == "Missed: wipe the crystal" && Juice.Finishes == finishesBefore + 1,
-            $"closed up with a step missed: \"{Juice.LastWords}\" / \"{Juice.LastWordsSecondLine}\" (19 Oct)");
-        yield return Photo("62-back-together-missed");
-        yield return Seconds(2.6f);
+        yield return Seconds(.35f);
+        Check(Juice.LastWords == "Done · Passable" && Juice.LastWordsSecondLine == "Missed: wipe the crystal" && Juice.Finishes == finishesBefore + 1
+              && Juice.LastWordsContrast >= 4.5f,
+            $"closed up with a step missed: \"{Juice.LastWords}\" and \"{Juice.LastWordsSecondLine}\" over it ({Juice.LastWordsContrast:0.0}:1; 19 Oct)");
+        yield return Photo("62-done-missed");
+        yield return Seconds(2.9f);
         Note($"a moment later: {Juice.SparksUp} sparks, {Juice.PopsUp} pops up (the café's own may be among them)");
 
         // ---------- 7. a lasting badge (playtest 3: the man at the bins' mess on a table) ----------
@@ -315,6 +343,12 @@ public sealed class JuiceCheck : MonoBehaviour
 
         // ---------- 8. the bench's endings, the four repairs by the check's hand (the forgiving bench, §6) ----------
         yield return BenchEndings(ace);
+
+        // ---------- 9-12. Round 4 (D9 A): a drink served, a lesson learned, a device on the tray, the grammar ----------
+        yield return DrinkServed(ace);
+        yield return LessonLearned();
+        yield return LandsOnTheTray();
+        TheGrammar();
 
         Check(errors == 0, errors == 0 ? "nothing logged an error the whole time" : $"{errors} error(s) logged: {string.Join(" | ", errorLines)}");
     }
@@ -426,6 +460,11 @@ public sealed class JuiceCheck : MonoBehaviour
                 int perfect = Mathf.RoundToInt(job.Payout * JobBase.PayMultiplier(JobGrade.Perfect)), passable = Mathf.RoundToInt(job.Payout * JobBase.PayMultiplier(JobGrade.Passable));
                 Check(Juice.PerfectPays(null, passable, job) == $"Perfect pays ${perfect}",
                     $"{what}: paid ${passable} (Passable) the pay pop would add \"{Juice.PerfectPays(null, passable, job)}\" (payout ${job.Payout}, x1.25 = ${perfect})");
+                // Round 4 (D9 A: "the customer's head turns"): someone in the café owns it, so their head can turn as the stamp comes
+                // down; one with a ticket on the rail if there is one, and then the stamp lands on that ticket.
+                CustomerBrain owner = Owner();
+                if (owner != null) job.SetOwner(owner);
+                int slamsBefore = FixedStamp.Slams, ringsBefore = Juice.BigSparkles, platesBefore = Juice.WordsSaid, turnsBefore = Juice.HeadTurns;
                 if (!inspector.BeginInspection(job)) { Check(false, $"{what}: the close-up opens on it"); Destroy(device); continue; }
                 yield return Seconds(1.2f);
                 Check(Juice.LastWords == wordsBefore && Juice.LastWords != "New part",
@@ -433,20 +472,44 @@ public sealed class JuiceCheck : MonoBehaviour
                 yield return ByHand(job);
                 float until = Time.realtimeSinceStartup + 3f;
                 while (Juice.Finishes == finishesBefore && Time.realtimeSinceStartup < until) yield return null;
+                // D9 A: "hold the words a beat while the screen lights, the watch ticks or the shutter fires; then a stamp".
+                bool wokeWithTheEnd = Mathf.Abs(Juice.LastEndingAt - Juice.LastWakeAt) < .05f;
+                float afterWake = FixedStamp.LastSlamAt - Juice.LastWakeAt, afterEnd = FixedStamp.LastSlamAt - Juice.LastEndingAt;
                 yield return Seconds(.9f);
                 fixedFor.TryGetValue(job, out int endings);
                 Check(job.IsFinished && Juice.Finishes == finishesBefore + 1 && endings == 1 && Juice.LastWords == "Fixed! · Perfect" && inspector.FaceShowing,
                     $"{what}: it ends once, face up: \"{Juice.LastWords}\" (Juice.OnFixed {endings} time(s); endings {Juice.Finishes - finishesBefore}; {job.Grade})");
+                Check(FixedStamp.Slams == slamsBefore + 1 && FixedStamp.LastJob == job && FixedStamp.LastWords == "Fixed! · Perfect" && afterWake > 0f
+                      && (!wokeWithTheEnd || afterWake >= Juice.WakeBeat(job) - .06f),
+                    $"{what}: the stamp comes down after the wake, once (" + (wokeWithTheEnd
+                        ? $"woken with the end: {afterWake:0.00} s after it, its beat {Juice.WakeBeat(job):0.00} s)"
+                        : $"woken earlier, at its last seat: {afterEnd:0.00} s after the last screw)"));
+                Check(Juice.BigSparkles == ringsBefore && Juice.WordsSaid == platesBefore,
+                    $"{what}: no sparkle ring and no plate of words ({Juice.BigSparkles - ringsBefore} ring(s), {Juice.WordsSaid - platesBefore} plate(s))");
+                if (owner != null)
+                {
+                    NpcSocial social = owner.GetComponent<NpcSocial>();
+                    Check(Juice.HeadTurns == turnsBefore + 1 && Juice.LastHeadTurned == owner,
+                        $"{what}: its owner's head turns to the bench ({owner.name}: {(social == null ? "no NpcSocial" : social.BrainHasFocus ? "already looking at Ace" : social.CurrentBeat.ToString())})");
+                    if (TicketRailUI.InService.Contains(owner))
+                    {
+                        Rect stamp = FixedStamp.OnScreen, ticket = FixedStamp.TicketOnScreen;
+                        Check(FixedStamp.LastOnTicket && stamp.width > 0f && ticket.width > 0f && stamp.Overlaps(ticket),
+                            $"{what}: the stamp lies on its ticket on the rail (the stamp {stamp.xMin:0}-{stamp.xMax:0} x {stamp.yMin:0}-{stamp.yMax:0}, the ticket {ticket.xMin:0}-{ticket.xMax:0} x {ticket.yMin:0}-{ticket.yMax:0})");
+                    }
+                    else Note($"{what}: its owner has no ticket on the rail: the stamp landed over the device");
+                }
+                else Note($"{what}: nobody in the café to own it: the head turn and the ticket aren't checked");
                 Check(job.IsFinished && Juice.PerfectPays(null, Mathf.RoundToInt(job.Payout * JobBase.PayMultiplier(JobGrade.Perfect)), job) == "",
                     $"{what}: fixed to Perfect, the pay pop adds nothing (19 Oct)");
                 yield return Photo("80-bench-ending-" + new string(what.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant());
                 // 1 Nov 2026 (F1154 at 19:37, F2073 at 35:05: "Fixed! · Perfect" stayed up over the café after he stepped back):
-                // the close-up's words go with it, the frame it closes.
+                // the close-up's words go with it, the frame it closes (Round 4: its stamp).
                 int wordsUp = Juice.BenchWordsUp;
                 inspector.CancelInspection();
                 yield return null;
-                Check(wordsUp >= 1 && Juice.BenchWordsUp == 0,
-                    $"{what}: the close-up closed, its words go with it ({wordsUp} up in it, {Juice.BenchWordsUp} after; they hung over the café for 2.1 s)");
+                Check(wordsUp >= 1 && Juice.BenchWordsUp == 0 && !FixedStamp.Showing,
+                    $"{what}: the close-up closed, its stamp goes with it ({wordsUp} up in it, {Juice.BenchWordsUp} after; the plate hung over the café for 2.1 s on 1 Nov)");
                 yield return Seconds(.6f);
                 foreach (DropSpot spot in FindObjectsByType<DropSpot>()) spot.Release(job);
                 Destroy(device);
@@ -455,6 +518,288 @@ public sealed class JuiceCheck : MonoBehaviour
         }
         finally { Juice.OnFixed -= counted; }
     }
+
+    // A customer in the café to own a lab's device (Round 4: their head turns at the stamp): one with a ticket on the rail if there
+    // is one (the stamp lands on it), else anyone there with an NpcSocial; null with nobody.
+    static CustomerBrain Owner()
+    {
+        foreach (CustomerBrain c in TicketRailUI.InService)
+            if (c != null && c.isActiveAndEnabled && !c.IsLeaving && c.GetComponent<NpcSocial>() != null) return c;
+        foreach (CustomerBrain c in FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude))
+            if (c != null && c.isActiveAndEnabled && !c.IsLeaving && c.GetComponent<NpcSocial>() != null) return c;
+        return null;
+    }
+
+    // 9. A DRINK SERVED (Round 4, D9 A: "steam curls off the cup ... '+$5' on the till"; the brief: "a small particle; none on a
+    // cold drink"). A hot drink in a cup as the machine makes it, held up in view: it steams, then, gone cold, it doesn't. Then a
+    // drink paid for: "+$X" rises from the till in the till's own green, and the payer's own cup steams.
+    // FIX ROUND 4 (7 Nov 2026; his Mac's second run: "a hot drink steams (a Americano, fresh: 0 wisp(s) in the air)"; Juice.cs's
+    // steam has the two causes). The check had counted every wisp in the air and asked only whether a steamer existed, so it could
+    // never say which cup steamed, nor whether anything was drawn. Now: the wisps are counted off THIS cup (Juice.WispsOff: the
+    // served cups steam from above now as well, so a wisp in the air proves nothing about this one) and found in the photo's pixels
+    // (the frame as it is and the next with the steam off, Juice.LabSteamOff: Steaming); from above, as before, and in
+    // first person (the same cup in front of his eye, where his own drink is seen: the far limit had been a view's matter). The
+    // payer is handed a cup of their own when they hold none (NpcCup.Give, as a drink's hand-over gives one), so the served cup's
+    // steam, never checked on his Mac ("the payer holds no cup of their own just now"), is judged too, from above.
+    IEnumerator DrinkServed(PlayerMovement ace)
+    {
+        Camera cam = Camera.main;
+        GameObject cupPrefab = FindObjectsByType<BeverageCupSupply>(FindObjectsInactive.Exclude).Where(s => s != null && !s.discard && s.cupPrefab != null).Select(s => s.cupPrefab).FirstOrDefault();
+        DrinkDefinition drink = Resources.FindObjectsOfTypeAll<DrinkDefinition>().FirstOrDefault(d => d != null && !string.IsNullOrEmpty(d.drinkName));
+        DrinkJob cup = cupPrefab != null && drink != null ? Instantiate(cupPrefab).GetComponent<DrinkJob>() : null;
+        if (cup == null) Note("a drink served: no cup or no drink on this build: the steam isn't staged");
+        else
+        {
+            cup.name = "Juice check: a hot drink";
+            cup.EnsureDispenserVisual();
+            cup.SetDrink(drink, true);
+            cup.transform.position = ace.transform.position + Flat(ace.transform.forward).normalized * 1.1f;
+            yield return Seconds(.3f);
+            yield return Steaming(cup.transform, $"a hot drink steams (a {drink.drinkName}, {cup.FreshnessStage.ToString().ToLowerInvariant()})",
+                "from above", "90-steam-off-a-hot-cup");
+            yield return SteamUpClose(cup, drink);
+            DrinkFreshness freshness = Field<DrinkFreshness>(cup, "freshness");
+            if (freshness != null) freshness.Advance(drink.coldSeconds + 1f);
+            yield return Seconds(.6f);
+            Check(cup.FreshnessStage == DrinkFreshness.Stage.Cold && !Juice.Steams(cup.transform), "...and none once it has gone cold");
+            Destroy(cup.gameObject);
+        }
+        List<NpcSeating> people = SittingInView(cam);
+        Transform payer = people.Count > 0 ? people[0].transform : null;
+        if (payer == null || TillDisplay.Main == null) { Note("a drink paid for: nobody sitting in view, or no till here: the till's \"+$X\" isn't staged"); yield break; }
+        // Their own cup to steam: the one in their hand or on their table, else one in their hand now, as a drink's hand-over gives
+        // it (presentation only; a patron's cup still hidden, to come a few seconds after they sit, comes now).
+        NpcCup theirs = NpcCup.Of(payer.gameObject);
+        bool handed = false;
+        if (theirs == null || theirs.Cup == null || !(theirs.InHand || theirs.OnTable))
+        {
+            theirs = NpcCup.Give(payer.gameObject, drink);
+            handed = theirs != null;
+            yield return null;
+            yield return null;
+        }
+        int pops = Juice.TillPops, served = Juice.MomentCount(Juice.MomentServed);
+        Juice.Money(payer, 6, 0);
+        yield return Seconds(.6f);
+        Check(Juice.TillPops == pops + 1 && Juice.LastTillWords == "+$6" && Juice.MomentCount(Juice.MomentServed) == served + 1,
+            $"a drink paid for: \"{Juice.LastTillWords}\" rises from the till (the pay pop over them and the bill to the jar as before)");
+        yield return Photo("91-plus-at-the-till");
+        if (theirs != null && theirs.Cup != null && theirs.Cup.activeInHierarchy && (theirs.InHand || theirs.OnTable))
+            yield return Steaming(theirs.Cup.transform,
+                $"...and {payer.name}'s cup steams, {(theirs.InHand ? "in their hand" : "on their table")}{(handed ? " (a cup the lab handed them)" : "")}",
+                "from above", "91b-their-cup-steams");
+        else Note($"the payer's cup isn't drawn ({(theirs == null ? "none" : theirs.State.ToString())}): the served cup's steam isn't checked here");
+    }
+
+    // In first person: the same hot cup in front of his eye, a little under the middle of the view, where his own drink is seen;
+    // then back to the view from above, at the angle and distance the lab had it.
+    IEnumerator SteamUpClose(DrinkJob cup, DrinkDefinition drink)
+    {
+        if (view == null || cup == null) yield break;
+        Vector3 overhead = view.OverheadAngle;
+        if (!view.SetFirstPerson(true))
+        {
+            Note("in first person: the view wouldn't turn to first person here: the steam up close isn't checked");
+            yield break;
+        }
+        yield return AfterBlend();
+        Camera cam = Camera.main;
+        if (cam != null && view.FirstPersonSelected)
+        {
+            Transform eye = cam.transform;
+            cup.transform.position = eye.position + eye.forward * .75f - eye.up * .18f;
+            yield return Seconds(.3f);
+            yield return Steaming(cup.transform, $"a hot drink steams up close (a {drink.drinkName})", "in first person", "90b-steam-in-first-person");
+        }
+        else Note("in first person: no camera on it: the steam up close isn't checked");
+        view.SetFirstPerson(false);
+        yield return AfterBlend();
+        view.OrbitTo(overhead.x, overhead.y, overhead.z);
+        yield return Seconds(1f);
+    }
+
+    // The steam off one cup, in the count and in the photo's pixels. Up to two seconds for a young wisp (in, under 0.4 s old: near
+    // its thickest), then the frame as it is and the next with the steam off (Juice.LabSteamOff). Each wisp drawn is judged at its
+    // middle, nine points across its inner third, where Juice's dust sprite is most opaque: the brightness it adds there, against
+    // what a white puff at its alpha adds over what is behind it (the frame without it); found when it adds at least half of that
+    // (the screen blends in linear light, which adds more than this, never less). A thin puff over something near white can't
+    // show: then it is said, not judged.
+    IEnumerator Steaming(Transform cup, string what, string how, string photo)
+    {
+        var seen = new List<Juice.WispSeen>();
+        float until = Time.realtimeSinceStartup + 2f;
+        while (Time.realtimeSinceStartup < until)
+        {
+            yield return new WaitForEndOfFrame();
+            Juice.WispsOff(cup, seen);
+            if (seen.Any(w => w.age < .4f && w.alpha >= .25f)) break;
+            yield return null;
+        }
+        int off = Juice.WispsOff(cup);
+        Check(Juice.Steams(cup) && off > 0, $"{what}, {how}: {off} wisp(s) off it ({Juice.SteamUp} in the air)");
+        if (off == 0) { yield return Photo(photo); yield break; }
+
+        yield return new WaitForEndOfFrame();
+        Juice.WispsOff(cup, seen);
+        Texture2D withSteam = ScreenCapture.CaptureScreenshotAsTexture(), noSteam = null;
+        Juice.LabSteamOff = true;
+        try
+        {
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            noSteam = ScreenCapture.CaptureScreenshotAsTexture();
+        }
+        finally { Juice.LabSteamOff = false; }
+        float sx = withSteam.width / (float)Mathf.Max(1, Screen.width), sy = withSteam.height / (float)Mathf.Max(1, Screen.height);
+        int found = 0, judged = 0;
+        float bestGain = 0f, bestWant = 0f;
+        foreach (Juice.WispSeen w in seen)
+        {
+            if (w.alpha < .08f) continue;   // fading out: too thin to judge
+            float gain = 0f, want = 0f;
+            int n = 0;
+            for (int i = -1; i <= 1; i++)
+                for (int j = -1; j <= 1; j++)
+                {
+                    var at = new Vector2(i * .15f, j * .15f);   // of the wisp's size, from its middle
+                    Vector2 p = w.centre + Vector2.Scale(at, w.size);
+                    if (p.x < 0f || p.y < 0f || p.x >= Screen.width || p.y >= Screen.height) continue;
+                    float lit = Luminance(Pixel(withSteam, p, sx, sy)), behind = Luminance(Pixel(noSteam, p, sx, sy));
+                    float sprite = Mathf.Pow(Mathf.Clamp01(1f - at.magnitude / .5f), 2f);   // Juice.DrawDust: (1 - d)^2
+                    gain += lit - behind;
+                    want += w.alpha * sprite * (1f - behind);
+                    n++;
+                }
+            if (n == 0) continue;
+            gain /= n;
+            want /= n;
+            if (want < .006f) continue;   // over something near white: a white puff can't show there
+            judged++;
+            if (gain >= .5f * want) found++;
+            if (judged == 1 || gain - .5f * want > bestGain - .5f * bestWant) { bestGain = gain; bestWant = want; }
+        }
+        Destroy(withSteam);
+        if (noSteam != null) Destroy(noSteam);
+        if (judged == 0)
+            Note($"...{how}, the steam isn't judged in the pixels ({seen.Count} wisp(s) drawn; none thick enough over something dark enough to show)");
+        else
+            Check(found > 0, $"...{how}, drawn in the photo's pixels: {found} of {judged} wisp(s) brighten what's behind them " +
+                             $"(the best {bestGain:+0.000;-0.000;0.000} at its middle, where a white puff at its alpha adds {bestWant:0.000})");
+        yield return Photo(photo);
+    }
+
+    static Color Pixel(Texture2D shot, Vector2 p, float sx, float sy)
+    {
+        if (shot == null) return Color.clear;
+        int x = Mathf.Clamp(Mathf.RoundToInt(p.x * sx), 0, shot.width - 1), y = Mathf.Clamp(Mathf.RoundToInt(p.y * sy), 0, shot.height - 1);
+        return shot.GetPixel(x, y);
+    }
+
+    static float Luminance(Color c) => .2126f * c.r + .7152f * c.g + .0722f * c.b;
+
+    // The camera has finished blending to the view just chosen (the steam is placed and photographed from the camera on screen).
+    static IEnumerator AfterBlend()
+    {
+        for (int i = 0; i < 3; i++) yield return null;
+        Unity.Cinemachine.CinemachineBrain brain = Camera.main != null ? Camera.main.GetComponent<Unity.Cinemachine.CinemachineBrain>() : null;
+        float until = Time.realtimeSinceStartup + 4f;
+        while (brain != null && brain.IsBlending && Time.realtimeSinceStartup < until) yield return null;
+        for (int i = 0; i < 3; i++) yield return null;
+    }
+
+    // 10. A LESSON LEARNED (Round 4, D9 A; his N072 "'Learned: Nerve.' Like, what? This needs to be juicier", and 6 Nov "There should
+    // be that wow feature"): the card with the skill's picture and its name, the sting, the meter's green growing (Nerve's 9% to
+    // 15.5%, E's numbers), held for a beat, then its line, then gone to the notebook's corner.
+    IEnumerator LessonLearned()
+    {
+        int shows = LessonCard.Shows, asked = JuiceSounds.Asked(JuiceSounds.Lesson);
+        bool shown = LessonCard.Show("Nerve", "nerve", "It's in your notebook now.", .09f, .155f);
+        yield return Seconds(.35f);
+        Check(shown && LessonCard.Showing && LessonCard.Shows == shows + 1 && LessonCard.PictureShown && LessonCard.ShownTitle == "Nerve",
+            "a lesson learned: its card, the skill's picture and its name");
+        Check(JuiceSounds.Asked(JuiceSounds.Lesson) == asked + 1, $"...its sting ({JuiceSounds.Lesson}, played as \"{JuiceSounds.Playable(JuiceSounds.Lesson)}\")");
+        float before = LessonCard.GreenNow;
+        yield return Seconds(LessonCard.GrowFrom + LessonCard.GrowSeconds + .1f - .35f);
+        float after = LessonCard.GreenNow;
+        Check(Mathf.Abs(before - .09f) < .01f && Mathf.Abs(after - .155f) < .006f, $"...the meter's green grows on the card ({before:P1} to {after:P1})");
+        Check(!LessonCard.LineShowing, "...held for a beat before its line");
+        yield return Photo("92-lesson-card");
+        yield return Seconds(LessonCard.LineAt + .35f - (LessonCard.GrowFrom + LessonCard.GrowSeconds + .1f));
+        Rect card = LessonCard.OnScreen;
+        Check(LessonCard.LineShowing && LessonCard.ShownLine == "It's in your notebook now.", $"...then its line: \"{LessonCard.ShownLine}\"");
+        Check(card.width > 0f && card.xMin >= 0f && card.yMin >= 0f && card.xMax <= Screen.width && card.yMax <= Screen.height,
+            $"...whole on the screen ({card.xMin:0}-{card.xMax:0} x {card.yMin:0}-{card.yMax:0})");
+        yield return Photo("93-lesson-card-its-line");
+        yield return Seconds(LessonCard.GoneAt - LessonCard.LineAt);
+        Check(!LessonCard.Showing, "...and then it goes, down to the notebook's corner");
+    }
+
+    // 11. A DEVICE LANDS ON THE TRAY (Round 4, D9 A: "a small bounce and a ding"; N083): a phone left on a free intake tray, as a
+    // customer's device is at the counter: it hops once as it lands, rings its ding, and settles exactly where it landed.
+    IEnumerator LandsOnTheTray()
+    {
+        GameObject prefab = null;
+#if UNITY_EDITOR
+        prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/AssetsPrefabs/PhoneRepair.prefab");
+#endif
+        IntakeShelf shelf = IntakeShelf.Instance;
+        if (prefab == null || shelf == null) { Note("a device on the tray: no phone prefab or no intake shelf here: left out"); yield break; }
+        GameObject phone = Instantiate(prefab, new Vector3(0f, -50f, 0f), Quaternion.identity);
+        phone.name = "Juice check: a phone left at the counter";
+        JobBase job = phone.GetComponent<JobBase>();
+        Transform slot = job != null && shelf.HasRoom ? shelf.Claim(job) : null;
+        if (slot == null) { Note("the intake trays are full: the landing isn't staged"); Destroy(phone); yield break; }
+        int hops = Juice.TrayHops, asked = JuiceSounds.Asked(JuiceSounds.TrayLand);
+        phone.transform.SetPositionAndRotation(slot.position + Vector3.up * job.restHeight, slot.rotation);
+        float restY = phone.transform.position.y;
+        yield return Seconds(.15f);
+        float up = phone.transform.position.y - restY;
+        Check(Juice.TrayHops == hops + 1 && Juice.LastHopped == job && up > .01f, $"a device left on the intake tray hops as it lands ({up * 100f:0.0} cm up a moment in)");
+        yield return Photo("94-a-device-hops-on-the-tray");
+        yield return Seconds(.6f);
+        Check(Mathf.Abs(phone.transform.position.y - restY) < .001f && JuiceSounds.Asked(JuiceSounds.TrayLand) == asked + 1,
+            $"...and settles where it landed, with its ding ({JuiceSounds.TrayLand}, played as \"{JuiceSounds.Playable(JuiceSounds.TrayLand)}\")");
+        foreach (DropSpot spot in FindObjectsByType<DropSpot>()) spot.Release(job);
+        Destroy(phone);
+        yield return null;
+    }
+
+    // 12. THE GRAMMAR (D9 A: "one shape and one sound per event", "no two rows alike"): every moment by name, no two alike in shape or
+    // in sound; this lab's moments happened by name; and each moment's sound is its own in the bank (Fixit Fidget › Sound › Juice
+    // sounds): its own cue with a file, never the same file at the same pitch as another moment's or as the cue it borrowed from.
+    void TheGrammar()
+    {
+        Juice.Row[] rows = Juice.Grammar;
+        Check(rows.Select(r => r.moment).Distinct().Count() == rows.Length && rows.Select(r => r.shape).Distinct().Count() == rows.Length
+              && rows.Select(r => string.Join("+", r.sounds)).Distinct().Count() == rows.Length,
+            $"the juice grammar: {rows.Length} moments, no two alike in shape or sound (" + string.Join("; ", rows.Select(r => $"{r.moment}: {string.Join(" + ", r.sounds)}")) + ")");
+        foreach (string m in new[] { Juice.MomentFixed, Juice.MomentDone, Juice.MomentServed, Juice.MomentLesson, Juice.MomentLanded })
+            Check(Juice.MomentCount(m) > 0, $"\"{m}\" happened in this lab, by name ({Juice.MomentCount(m)} time(s))");
+        Note("the table's three moments (cups gathered, cups at the tray, table wiped) are the Clear the tables lab's (Days › Lab - Clear the tables (Day 3))");
+        SoundPlayer player = SoundPlayer.Ensure();
+        SoundBank bank = player != null ? player.Bank : null;
+        if (bank == null) { Check(false, "the sound bank is there"); return; }
+        List<string> missing = JuiceSounds.Picks.Where(p => !JuiceSounds.InTheBank(p.cue)).Select(p => p.cue).ToList();
+        Check(missing.Count == 0, missing.Count == 0 ? $"each moment plays a file of its own from the CC0 bank ({JuiceSounds.Picks.Length} cues)"
+            : $"the bank lacks the juice's files for {string.Join(", ", missing)} (run Fixit Fidget › Sound › Juice sounds - One sound per moment (bank))");
+        var voices = new List<string>();
+        var same = new List<string>();
+        foreach (JuiceSounds.Pick p in JuiceSounds.Picks)
+        {
+            SoundBank.Cue cue = bank.Find(p.cue);
+            if (cue == null || !cue.HasClips) continue;
+            string voice = Voice(cue);
+            voices.Add(voice);
+            SoundBank.Cue source = bank.Find(p.from);
+            if (source != null && source.HasClips && Voice(source) == voice) same.Add($"{p.cue} sounds as {p.from}");
+        }
+        Check(voices.Count == 0 || voices.Distinct().Count() == voices.Count && same.Count == 0,
+            same.Count == 0 ? $"...no two the same file at the same pitch, and none the same as the cue it borrows from ({voices.Count} heard)"
+                            : "...but some sound as another: " + string.Join("; ", same));
+    }
+
+    static string Voice(SoundBank.Cue cue) =>
+        string.Join(",", cue.clips.Where(c => c != null).Select(c => c.name).OrderBy(n => n, StringComparer.Ordinal)) + "@" + cue.pitch.ToString("0.00");
 
     // The job's steps by the check's hand in the work's order (the Stations lab's hand): open it up and fix it while work is left,
     // then close it up; each piece is waited for until it lands in its place (or back on the device) before the next.
@@ -597,6 +942,8 @@ public sealed class JuiceCheck : MonoBehaviour
 
     void Finish()
     {
+        Juice.LabSteamOff = false;
+        if (view != null && view.FirstPersonSelected) view.SetFirstPerson(false);   // §9 looks in first person for a moment
         if (viewMoved && view != null) view.OrbitTo(viewWas.x, viewWas.y, viewWas.z);
         report.AppendLine();
         report.AppendLine($"{checks} checks, {failures} failed; {photos} photos; {Time.realtimeSinceStartup - started:0} s.");

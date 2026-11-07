@@ -15,7 +15,9 @@ using System;
 //   * the press pass (§4.4.4): one full pass of the tool over a speck takes a fixed share of what was painted there, at any
 //     frame rate, speed or zoom (the chord of the frame's path inside the speck's circle, over the whole chord); grease
 //     smears first; at 90 % the next pass finishes the spot (§4.4.5);
-//   * the stroke speed the sounds, the cloth and the rumble follow (Audio §7.1).
+//   * the stroke speed the sounds, the cloth and the rumble follow (Audio §7.1);
+//   * THE BENCH'S DIRT (7 Nov 2026, his decision D12 A): where a job's spots lie, drawn per job from a device's places (the
+//     draw), and the grime layer's sweep (the wake: when each point of a dirty device comes clean after the first wipe).
 // Pixels are 1080p reference pixels throughout (multiply by Screen.height / 1080 for real ones). Seconds are game seconds.
 // ---------------------------------------------------------------------------
 public static class BenchRules
@@ -327,6 +329,106 @@ public static class BenchRules
     public static bool Reversed(float vx, float vy, float px, float py)
         => vx * px + vy * py < -.3f * Hypot(vx, vy) * Hypot(px, py);
 
+    // ================================================================== the bench's dirt (D12 A, 7 Nov 2026)
+    //
+    // His 1 Nov note (N149, 35:15): "everyone's phone shouldn't have gunk in the same places"; and 6 Nov (M08): "I would prefer
+    // that the dust and the grime overall be entirely on the camera." The 1 Nov plan's answer (Theme 10, D12 A, which he
+    // approved): make it LOOK everywhere and keep the WORK on a few spots: a grime layer over the whole body that the first wipe
+    // sweeps off in one stroke's wake, and the real spots drawn per job from a device's places. The hands do the same amount.
+
+    /// <summary>Two spots of one job lie at least this share of their two radii apart, middle to middle (a little overlap at
+    /// most: the phone's three authored spots overlap by 5.5 mm of their 36, 0.85 of the sum).</summary>
+    public const float SpotGapShare = .8f;
+    /// <summary>A draw gives up (and the spots keep their authored places) after this many shuffles that couldn't place them all.</summary>
+    public const int DrawTries = 16;
+
+    /// <summary>
+    /// One draw of places for the spots that share a surface (D12 A): each spot i (radius radius[i], metres) gets its own place
+    /// j of placeX/placeZ (metres) into chosen[i], every two spots' middles at least SpotGapShare x the sum of their radii apart.
+    /// Seeded: the same seed draws the same places. The spots go in a shuffled order, each to the first place of a shuffled list
+    /// that is free and keeps the gaps; a shuffle that strands a spot is tried again (DrawTries in all). False when none worked
+    /// (chosen is then left as it was: the caller keeps the authored places).
+    /// </summary>
+    public static bool DrawPlaces(int seed, float[] placeX, float[] placeZ, int places, float[] radius, int spots, int[] chosen)
+    {
+        if (spots <= 0) return true;
+        if (places < spots || placeX == null || placeZ == null || radius == null || chosen == null) return false;
+        var rng = new Random(seed);
+        var placeOrder = new int[places];
+        var spotOrder = new int[spots];
+        var taken = new int[spots];
+        var used = new bool[places];
+        for (int attempt = 0; attempt < DrawTries; attempt++)
+        {
+            Shuffle(rng, placeOrder, places);
+            Shuffle(rng, spotOrder, spots);
+            for (int j = 0; j < places; j++) used[j] = false;
+            bool stranded = false;
+            for (int k = 0; k < spots && !stranded; k++)
+            {
+                int s = spotOrder[k];
+                int found = -1;
+                for (int n = 0; n < places && found < 0; n++)
+                {
+                    int p = placeOrder[n];
+                    if (used[p]) continue;
+                    bool clear = true;
+                    for (int m = 0; m < k && clear; m++)
+                    {
+                        int o = spotOrder[m];
+                        float dx = placeX[p] - placeX[taken[o]], dz = placeZ[p] - placeZ[taken[o]];
+                        clear = Hypot(dx, dz) >= SpotGapShare * (radius[s] + radius[o]) - 1e-6f;
+                    }
+                    if (clear) found = p;
+                }
+                if (found < 0) stranded = true;
+                else { taken[s] = found; used[found] = true; }
+            }
+            if (stranded) continue;
+            for (int s = 0; s < spots; s++) chosen[s] = taken[s];
+            return true;
+        }
+        return false;
+    }
+
+    static void Shuffle(Random rng, int[] order, int count)
+    {
+        for (int i = 0; i < count; i++) order[i] = i;
+        for (int i = count - 1; i > 0; i--)
+        {
+            int j = rng.Next(i + 1);
+            int t = order[i]; order[i] = order[j]; order[j] = t;
+        }
+    }
+
+    /// <summary>
+    /// THE SWEEP (the grime layer, DeviceGrime). The first wipe's path clears at once WakeStart (metres) to either side of it,
+    /// and the clear widens from the path at WakeSpeed (metres a second) until the whole body is clean: a 15 cm camera wiped at
+    /// one end is clean at the other 0.6 s later. Each point's front is ragged by up to WakeRagged seconds either way (dust
+    /// doesn't leave in a ruled line), and fades over WakeFade. The path is followed for WakeFollow seconds after the sweep
+    /// starts (where the stroke goes then, the wake goes first); after that it spreads by itself. A wipe is a stroke that has
+    /// moved WipeTravel (metres) on the device: a tap or a press held still sweeps nothing.
+    /// </summary>
+    public const float WakeStart = .014f, WakeSpeed = .22f, WakeFade = .12f, WakeRagged = .05f, WakeFollow = .35f, WipeTravel = .002f;
+
+    /// <summary>When a point comes clean (seconds): the path passed <paramref name="distance"/> metres from it at
+    /// <paramref name="bornAt"/>; <paramref name="ragged01"/> (0..1) is the point's own fixed roughness of the front.</summary>
+    public static float WakeRevealAt(float distance, float bornAt, float ragged01)
+        => bornAt + Math.Max(0f, distance - WakeStart) / WakeSpeed + (Clamp01(ragged01) - .5f) * 2f * WakeRagged;
+
+    /// <summary>How much of the coat is still on a point at <paramref name="now"/>: 1 whole, 0 gone (its front's fade).</summary>
+    public static float WakeCover(float now, float revealAt) => 1f - Clamp01((now - revealAt) / WakeFade);
+
+    /// <summary>The distance from a point to a segment (3D, metres), and where along it the nearest point lies (0 at a, 1 at b).</summary>
+    public static float SegmentDistance(float px, float py, float pz, float ax, float ay, float az, float bx, float by, float bz, out float along)
+    {
+        float ex = bx - ax, ey = by - ay, ez = bz - az;
+        float len2 = ex * ex + ey * ey + ez * ez;
+        along = len2 > 1e-12f ? Clamp01(((px - ax) * ex + (py - ay) * ey + (pz - az) * ez) / len2) : 0f;
+        float dx = px - (ax + ex * along), dy = py - (ay + ey * along), dz = pz - (az + ez * along);
+        return (float)Math.Sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
     // ================================================================== small helpers
 
     public static float Clamp01(float v) => v < 0f ? 0f : v > 1f ? 1f : (float.IsNaN(v) ? 0f : v);
@@ -439,6 +541,51 @@ public static class BenchRules
         for (int f = 0; f < 18; f++) Spring(ref x, ref v, 20f, 1f / 60f);
         for (int f = 0; f < 5; f++) Spring(ref x15, ref v15, 20f, .3f / 5f);
         Check(Math.Abs(x) < .02f && x >= -1e-3f && Math.Abs(x - x15) < 1e-4f, "The budge springs back within 0.3 s, without a bounce, the same at 60 and 15 fps.");
+
+        // ---- the dirt's places (D12 A): the phone's ten places on its glass (DeviceDefinition's preset), three 36 mm spots
+        float[] gx = { .015f, -.014f, .002f, -.012f, .012f, -.013f, .013f, .013f, -.012f, 0f };
+        float[] gz = { .020f, .002f, -.024f, .044f, .034f, -.040f, -.044f, -.008f, -.022f, .048f };
+        float[] three = { .018f, .018f, .018f };
+        var pick = new int[3];
+        var again = new int[3];
+        var layouts = new System.Collections.Generic.HashSet<string>();
+        var placesUsed = new bool[gx.Length];
+        bool allDrawn = true, gapsKept = true, distinct = true, repeatable = true;
+        for (int seed = 1; seed <= 400; seed++)
+        {
+            if (!DrawPlaces(seed, gx, gz, gx.Length, three, 3, pick)) { allDrawn = false; continue; }
+            DrawPlaces(seed, gx, gz, gx.Length, three, 3, again);
+            repeatable &= pick[0] == again[0] && pick[1] == again[1] && pick[2] == again[2];
+            distinct &= pick[0] != pick[1] && pick[1] != pick[2] && pick[0] != pick[2];
+            for (int i = 0; i < 3; i++)
+            {
+                placesUsed[pick[i]] = true;
+                for (int j = i + 1; j < 3; j++)
+                    gapsKept &= Hypot(gx[pick[i]] - gx[pick[j]], gz[pick[i]] - gz[pick[j]]) >= SpotGapShare * .036f - 1e-6f;
+            }
+            var sorted = (int[])pick.Clone();
+            Array.Sort(sorted);
+            layouts.Add(string.Join(",", sorted));
+        }
+        Check(allDrawn && repeatable, "Every draw of the phone's three spots finds places, and the same seed draws the same places.");
+        Check(distinct && gapsKept, "A draw gives each spot its own place, every two middles at least 0.8 of their radii's sum apart.");
+        Check(layouts.Count >= 20 && Array.TrueForAll(placesUsed, u => u), $"Draws differ: {layouts.Count} different layouts in 400, every place used (his N149: not the same places on everyone's phone).");
+        float[] crowd = { 0f, .010f, .020f };
+        float[] zero3 = { 0f, 0f, 0f };
+        int[] keep = { 7, 7, 7 };
+        Check(!DrawPlaces(5, crowd, zero3, 3, three, 3, keep) && keep[0] == 7, "Three 36 mm spots never squeeze onto places 10 mm apart: no draw, the authored places kept.");
+        Check(DrawPlaces(9, gx, gz, gx.Length, three, 0, keep), "A surface with no spots draws nothing.");
+
+        // ---- the sweep (the grime layer): on the path at once, 15 cm away in about 0.6 s, a soft front
+        Check(Near(WakeRevealAt(0f, 2f, .5f), 2f) && Near(WakeRevealAt(WakeStart, 2f, .5f), 2f), "The wipe's own path comes clean at once (within WakeStart of it).");
+        float far = WakeRevealAt(.15f, 0f, .5f);
+        Check(far > .5f && far < .7f, $"The far end of a 15 cm camera comes clean {far:0.00} s after the wipe at its other end (0.5-0.7 s).");
+        Check(WakeRevealAt(.05f, 0f, 1f) - WakeRevealAt(.05f, 0f, 0f) <= 2f * WakeRagged + 1e-5f, "The front is ragged by WakeRagged at most either way.");
+        Check(WakeCover(1f, 1f) == 1f && WakeCover(1f + WakeFade, 1f) == 0f && WakeCover(1f + WakeFade * .5f, 1f) > 0f && WakeCover(0f, 1f) == 1f,
+            "The coat is whole until its point's moment, then fades out over WakeFade.");
+        float sd = SegmentDistance(0f, .01f, 0f, -.05f, 0f, 0f, .05f, 0f, 0f, out float alongMiddle);
+        float sdEnd = SegmentDistance(.08f, 0f, 0f, -.05f, 0f, 0f, .05f, 0f, 0f, out float alongEnd);
+        Check(Near(sd, .01f) && Near(alongMiddle, .5f) && Near(sdEnd, .03f) && Near(alongEnd, 1f), "A point's distance to the stroke's segment, and where along it.");
         return assertions;
     }
 

@@ -70,6 +70,37 @@ using UnityEngine.InputSystem.LowLevel;
 //      pour it away and a hold does; on a paddle with nothing under it a tap doesn't pour and a hold does (the lock stands);
 //      her small nudges still settle on a paddle with empty hands; full pushes are free; with a second order open the stack
 //      offers another cup.
+//
+// ROUND 3 (his 6 Nov playtest; his pick N1 a, "freedom with consequences"). His words: "I can't press another cup and get something
+// else. I can only grab whatever she ordered... I want players to make mistakes so that they reuse or they have to get more cups";
+// his a2: at Grace's latte he tried to grab a second cup. Round 1's lab passed every one of the rules he walked into, because it
+// asserted them ("the stack offers no second cup", "on a pad the crosshair picks no nozzle", "the selection starts on that drink").
+// 1c now asserts the freedom, and the consequences, from above on Day 1 (where he met it, at Nina's hot chocolate):
+//   * with a cup in hand the stack is the crosshair's own ("Take another cup") and RB takes a SECOND CUP, nothing ordered; both
+//     hands full, a tap on the stack keeps both and a HOLD puts THE SPARE BACK on the stack (the ring on the stack, the machine's
+//     cups back by one);
+//   * the selection STARTS ON THE NOZZLE NEAREST THE CROSSHAIR, with no order and with one (never on her drink just because it is
+//     hers), and the stack still offers a second cup with one drink ordered (his Nina moment);
+//   * PAD AIM SELECTS: the right stick pushed onto a cap selects it; the D-pad still steps from there;
+//   * A WRONG DRINK: chosen by the stick, poured in one press, taken ("Nobody's waiting for it: pour it away"), carried to her: E
+//     says "Offer the Coffee", ✕ and she says "That's not my latte." over her head, the cup stays in hand, she still waits, no money
+//     changes hands; the same in first person; then it is poured away on a hold (the beans stay spent: the cost), her own drink is
+//     made and she takes it ("Serve the Latte").
+//
+// FIX ROUND 4 (7 Nov 2026, the second run on his Mac: 19 of 123 failed, 18 of them in 1c from one slip of this lab's own; the 19th
+// was the floor disc's missing CanvasRenderer, fixed by the integrator). The thumb's push (AimByStick) went on only while the
+// selection WASN'T the cap it aimed for. From the stack the selection starts on the nozzle nearest it, Coffee, the left end, and
+// that was the first push's cap: so the push ended before it began (18.6 s to 18.7 s), the
+// crosshair stayed on the stack, where E is rightly the stack's ("Take another cup", Round 3's 1a), and the check read the stack.
+// At Ingrid's Coffee (61.4 s, no time between the two lines) the same: A on the stack took a second cup instead of pouring, and
+// every leg after it read two empty cups in hand: "Reassure" at Ingrid; "Pour Espresso" on the paddle (the selection's words,
+// which need an empty cup in hand), and A poured it into one of them (beans 11 to 10: a pour into a cup, no waste, so the tap was
+// right to pour); the nozzles out of the help's targets (rightly, with a cup in hand), so none of the eight small nudges settled.
+// The game's holds were never touched (BeverageControl.cs is as Round 1 left it). So now: a push goes on until the crosshair is ON
+// that cap (PlayerInteractor.AimedNozzle, the game's own word); the pad-aim leg aims at caps the selection isn't on before each
+// push, so the stick alone can have chosen them; the paddle's legs start from empty hands (the lab's hand empties them after a slip
+// above, and says so) and first say the selection is off and the paddle is one of the help's targets; and "a hold pours with no
+// cup" checks no cup went under it.
 // ---------------------------------------------------------------------------
 public sealed class AimHelpCheck : PlayLab
 {
@@ -643,12 +674,15 @@ public sealed class AimHelpCheck : PlayLab
     // beside the Latte nozzle and A sent his cup back (29:55: "I accidentally threw it away because the aim helper is thinking that
     // I'm doing that"); an Espresso poured into the empty grate (09:36); "Pour away the Hot Chocolate" was one press from losing an
     // order (09:51); a spare cup for one latte rode along for 3 min 17 s. From above, A beside the dispenser opens its close-up (as
-    // a player gets there); then, in order: no second cup with no order; the selection starts on the nozzle nearest the crosshair;
-    // the D-pad steps it, each step named and lit, the ends not wrapping; nothing in his hands, no nozzle and never the tray is a
-    // target; a nudge toward the tray never settles on it; a tap at the tray keeps the cup, a hold puts it back; with a drink
-    // ordered the selection starts on it and A pours in one press; the pour done, A takes it; a tap doesn't pour it away, a hold
-    // does; a paddle with nothing under it: a tap pours nothing, a hold pours (the lock); her small nudges still settle on a paddle
-    // with empty hands; full pushes are free; with another order open the stack offers another cup.
+    // a player gets there); then, in order (Round 3, his N1 a, where the rules changed): a cup, then a SECOND CUP with nothing
+    // ordered, and the spare back on the stack on a hold; the selection starts on the nozzle nearest the crosshair; the right stick
+    // onto a cap selects it; the D-pad steps it, each step named and lit, the ends not wrapping; nothing in his hands, no nozzle and
+    // never the tray is a target; a nudge toward the tray never settles on it; a tap at the tray keeps the cup, a hold puts it back;
+    // with a drink ordered the stack still offers a second cup and the selection starts where he looks, not on hers; a WRONG drink
+    // poured in one press, taken, offered to her and refused ("That's not my latte."), kept in hand, from above and in first person;
+    // a tap at the return doesn't pour it away, a hold does; her own drink made and served; a paddle with nothing under it: a tap
+    // pours nothing, a hold pours (the lock); her small nudges still settle on a paddle with empty hands; full pushes are free; with
+    // another order open the stack offers another cup.
     IEnumerator Drinks(StationInteractable drinks)
     {
         DispenserFrameCheck.Face face = DispenserFrameCheck.Face.Of(drinks);
@@ -679,7 +713,7 @@ public sealed class AimHelpCheck : PlayLab
         ShopInventory stock = ShopInventory.Instance;
         int cupsBefore = stock != null ? stock.MachineCups : -1;
 
-        // ---- no order: one cup, no second; the selection starts on the nozzle nearest the crosshair ----
+        // ---- no order: a cup, then a second (Round 3, N1 a); the selection starts on the nozzle nearest the crosshair ----
         Vector3 stackPoint = Centre(face.stack.transform);
         yield return Glide(look, stackPoint);
         Check(interactor.Focused == face.stack && !interactor.SelectingNozzle, $"on the cup stack with empty hands: the stack is the crosshair's ({Name(interactor.Focused)}), no nozzle chosen yet");
@@ -690,29 +724,68 @@ public sealed class AimHelpCheck : PlayLab
         if (first == null) yield break;
         yield return Frames(2);
         BeverageSlot nearest = NearestNozzle(nozzles, look.transform);
-        Check(interactor.SelectingNozzle && interactor.Focused == nozzles && nozzles.Selected == nearest,
-            $"a cup in hand, nobody waiting: the nozzle selection is on, E is its, and it starts on the nozzle nearest the crosshair " +
-            $"({SlotName(nozzles.Selected)}; nearest {SlotName(nearest)})");
-        Check(!face.stack.IsAvailable && DrinkOrders.CupsStillWanted() == 0,
-            $"one cup in hand and no drink ordered: the stack offers no second cup (available {face.stack.IsAvailable}; cups still wanted {DrinkOrders.CupsStillWanted()})");
+        // Round 3 (N1 a): the crosshair is still on the stack, and the stack is the crosshair's own now (until 6 Nov it fell through
+        // to the selection, and A "on the cups" poured); the selection is on all the same (its cap lit), started where he looks.
+        Check(interactor.SelectingNozzle && nozzles.Selected == nearest && interactor.Focused == face.stack && face.stack.IsAvailable
+              && line.ActionText == ControlHints.Interact + "  Take another cup",
+            $"a cup in hand, nobody waiting, the crosshair still on the stack: E is the stack's (\"{RecapPhone.Plain(line.ActionText)}\"), and the nozzle " +
+            $"selection is on and starts on the nozzle nearest the crosshair ({SlotName(nozzles.Selected)}; nearest {SlotName(nearest)})");
         // 2 Nov 2026 (the lab's first run on his Mac): R1 here POURED the left hand's cup (NozzleSelection fell back from the empty
-        // right hand to the other), and twenty checks fell with it. R1 names the right hand: empty, it does nothing.
+        // right hand to the other), and twenty checks fell with it. Round 3 (his a2, "a second cup": what he tried to grab at Grace's
+        // latte): R1 on the stack takes a second cup into the right hand, with nothing ordered, and pours nothing.
         yield return PadPress(GamepadButton.RightShoulder);
         yield return Frames(3);
-        Check(carry.Count == 1 && carry.Contains(first) && first.IsEmpty && !first.Locked && !nearest.IsPouring,
-            $"RB on the stack takes no second cup, and pours nothing with the empty right hand (in hand: {(carry.Count == 0 ? "nothing" : carry.Summary)}; " +
-            $"{SlotName(nearest)} {(nearest.IsPouring ? "POURING" : "idle")})");
-        yield return Photo("06-one-cup-the-nozzle-chosen");
+        DrinkJob secondCup = carry.GetHandItem(1) as DrinkJob;
+        Check(carry.Count == 2 && carry.Contains(first) && first.IsEmpty && !first.Locked && secondCup != null && secondCup.IsEmpty && !nearest.IsPouring
+              && stock != null && stock.MachineCups == cupsBefore - 2,
+            $"RB on the stack takes a second cup into the right hand, nothing ordered, and pours nothing (in hand: {(carry.Count == 0 ? "nothing" : carry.Summary)}; " +
+            $"the machine has {(stock != null ? stock.MachineCups : -1)} cups, {cupsBefore} before; {SlotName(nearest)} {(nearest.IsPouring ? "POURING" : "idle")})");
+        yield return Photo("06-a-second-cup");
+
+        // ---- both hands full: the spare goes back on the stack, on a hold (Round 3, N1 a); a tap keeps both ----
+        yield return Frames(2);
+        Check(interactor.Focused == face.stack && face.stack.NeedsHold && line.ActionText == ControlHints.Interact + "  " + BeverageStation.HoldPutBackWords,
+            $"both hands full, the crosshair on the stack: a hold puts the spare back, \"{RecapPhone.Plain(line.ActionText)}\"");
+        yield return PadPress(GamepadButton.South);
+        yield return Frames(3);
+        Check(carry.Count == 2, $"a tap on the stack with both hands full keeps both cups (in hand: {carry.Summary})");
+        yield return HoldSouth(PlayerInteractor.HoldSeconds * .5f, true);
+        Check(interactor.HoldProgress > .2f && interactor.HoldProgress < .95f && HoldRing.Fill > .2f && HoldRing.Who == null
+              && (HoldRing.At - stackPoint).magnitude < .3f,
+            $"half a hold: the ring fills on the stack itself ({interactor.HoldProgress:P0}; ring {HoldRing.Fill:P0}, {(HoldRing.At - stackPoint).magnitude:0.00} m from it)");
+        PadRelease();
+        yield return Frames(3);
+        Check(carry.Count == 2 && interactor.HoldProgress == 0f, "let go half way: nothing happened");
+        yield return HoldSouth(PlayerInteractor.HoldSeconds + .4f, false);
+        Check(carry.Count == 1 && carry.Contains(first) && stock != null && stock.MachineCups == cupsBefore - 1,
+            $"a hold on the stack puts the spare back (in hand: {(carry.Count == 0 ? "nothing" : carry.Summary)}; the machine has " +
+            $"{(stock != null ? stock.MachineCups : -1)} cups, {cupsBefore - 1} wanted)");
+        yield return Photo("06b-the-spare-back-on-the-stack");
         // Whatever happened above, the legs below need exactly one empty cup in hand and nothing pouring: put back by the lab's hand.
         yield return OneEmptyCup(face, nozzles);
         first = carry.GetHandItem(0) as DrinkJob;
         if (first == null) yield break;
 
+        // ---- pad aim selects (Round 3, N1 a): the right stick onto a cap chooses it; the D-pad still steps from there ----
+        // Fix round 4 (7 Nov 2026, his Mac): each push aims at a cap the selection isn't on before it, so only the stick can have
+        // chosen it. The first used to be the left end, Coffee, which is where the selection starts from the stack (its nearest), so
+        // the check passed or failed on where the selection began, not on the thumb. Of the two left caps, the one not selected;
+        // then the other, back across.
+        BeverageSlot startedOn = nozzles.Selected;
+        BeverageSlot firstCap = startedOn != nozzles.Slots[0] ? nozzles.Slots[0] : nozzles.Slots[1];
+        BeverageSlot secondCap = firstCap != nozzles.Slots[0] ? nozzles.Slots[0] : nozzles.Slots[1];
+        bool took = false;
+        yield return AimByStick(look, nozzles, PaddleFor(face, firstCap), ok => took = ok);
+        Check(took && interactor.Focused == nozzles && line.ActionText == ControlHints.Interact + "  Pour " + SlotName(firstCap),
+            $"on a pad the right stick from the stack onto {SlotName(firstCap)}'s cap selects it (the selection was on {SlotName(startedOn)}; " +
+            $"until 6 Nov a pad's aim never did): selected {SlotName(nozzles.Selected)}, the crosshair on {SlotName(interactor.AimedNozzle)}'s, " +
+            $"E {Name(interactor.Focused)}'s, \"{RecapPhone.Plain(line.ActionText)}\"");
+        yield return AimByStick(look, nozzles, PaddleFor(face, secondCap), ok => took = ok);
+        Check(took && interactor.Focused == nozzles && line.ActionText == ControlHints.Interact + "  Pour " + SlotName(secondCap) && nozzles.Glowing,
+            $"and onto {SlotName(secondCap)}'s, that one, its cap lit: \"{RecapPhone.Plain(line.ActionText)}\"");
+        yield return Photo("06c-the-stick-chose-a-cap");
+
         // ---- the D-pad steps the selection: each step the next nozzle, named, lit; the ends don't wrap ----
-        yield return Glide(look, Centre(paddle.transform));   // the crosshair on a paddle: on a pad that picks no nozzle
-        yield return Frames(2);
-        Check(interactor.Focused == nozzles && nozzles.Selected == nearest,
-            $"on a pad the crosshair on {Name(paddle)} picks no nozzle: still {SlotName(nozzles.Selected)}");
         int from = nozzles.Index;
         int direction = from <= 2 ? 1 : -1;   // toward the far end
         var landed = new List<string>();
@@ -802,7 +875,7 @@ public sealed class AimHelpCheck : PlayLab
         Check(carry.Count == 0 && stock != null && stock.MachineCups == cupsBefore,
             $"a hold on the return puts the cup back (in hand: {(carry.Count == 0 ? "nothing" : carry.Summary)}; the machine has {(stock != null ? stock.MachineCups : -1)} cups, {cupsBefore} before)");
 
-        // ---- a drink ordered: the selection starts on it, A pours in one press, the pour done A takes it ----
+        // ---- a drink ordered (Round 3, N1 a): a second cup still on offer, the selection where he looks, not on hers ----
         interactor.ExitStation();
         yield return AfterBlend();
         CustomerBrain who = null;
@@ -811,6 +884,8 @@ public sealed class AimHelpCheck : PlayLab
         BeverageSlot wantedSlot = wanted != null ? nozzles.SlotFor(wanted) : null;
         Check(who != null && wantedSlot != null, $"a customer has ordered a drink the machine pours ({(who != null ? who.CustomerName : "nobody")}: {(wanted != null ? wanted.drinkName : "nothing")})");
         if (wantedSlot == null) yield break;
+        string called = who.CustomerName;
+        CustomerInteractable talk = who.GetComponent<CustomerInteractable>();
         DrinkOrders.Refresh();
         PutAce(drinks.StandPoint.position, drinks.StandPoint.eulerAngles.y);
         yield return Frames(4);
@@ -823,62 +898,171 @@ public sealed class AimHelpCheck : PlayLab
         DrinkJob cup = carry.GetHandItem(0) as DrinkJob;
         Check(cup != null && cup.IsEmpty, $"a cup taken for the order (in hand: {carry.Summary})");
         if (cup == null) yield break;
-        yield return Glide(look, Centre(paddle.transform));   // anywhere on the machine: the chosen nozzle's line
         yield return Frames(2);
-        Check(interactor.SelectingNozzle && nozzles.Selected == wantedSlot && line.ActionText == ControlHints.Interact + "  Pour " + wanted.drinkName,
-            $"with {who.CustomerName}'s {wanted.drinkName} ordered the selection starts on its nozzle ({SlotName(nozzles.Selected)}): \"{RecapPhone.Plain(line.ActionText)}\"");
-        Check(!face.stack.IsAvailable, "one cup in hand, one drink ordered: no second cup is offered");
-        yield return Photo("11-the-ordered-drink-chosen");
-        int beansBeforePour = stock != null ? stock.MachineBeans : -1;
+        BeverageSlot start = NearestNozzle(nozzles, look.transform);
+        // His Nina moment (Day 1, from above): "I can't press another cup and get something else. I can only grab whatever she
+        // ordered." Both were so: the stack refused a second cup with one drink ordered, and the selection sat on hers.
+        Check(interactor.SelectingNozzle && nozzles.Selected == start && interactor.Focused == face.stack && face.stack.IsAvailable
+              && line.ActionText == ControlHints.Interact + "  Take another cup",
+            $"{called}'s {wanted.drinkName} ordered, one cup in hand: the stack still offers a second (\"{RecapPhone.Plain(line.ActionText)}\"), and the selection " +
+            $"starts on the nozzle nearest the crosshair, {SlotName(nozzles.Selected)}, {(start == wantedSlot ? "which happens to be hers" : "not on hers")}");
+        if (start == wantedSlot) Note($"the nozzle nearest the stack is {wanted.drinkName}'s own: the second start below shows the rule");
+        yield return Photo("11-an-order-open-the-selection-where-he-looks");
+        // ...and where he looks when it comes on again: out of the close-up and back after a while (over the 4 s the same cup keeps
+        // its nozzle), the selection starts afresh on the nozzle nearest the close-up's rest view, its middle. The stack's end and the
+        // middle are different nozzles, so at least one of the two starts isn't hers: under the old rule both were.
+        interactor.ExitStation();
+        yield return AfterBlend();
+        yield return Seconds(4.5f);
+        PutAce(drinks.StandPoint.position, drinks.StandPoint.eulerAngles.y);
+        yield return Frames(4);
+        interactor.EnterStation(drinks);
+        yield return AfterBlend();
+        yield return Frames(3);
+        BeverageSlot restStart = NearestNozzle(nozzles, look.transform);
+        Check(interactor.CurrentStation == drinks && interactor.SelectingNozzle && nozzles.Selected == restStart && (start != wantedSlot || restStart != wantedSlot),
+            $"back in the close-up a while later the selection starts afresh where he looks: {SlotName(nozzles.Selected)} (nearest the rest view: " +
+            $"{SlotName(restStart)}); of its two starts ({SlotName(start)}, {SlotName(restStart)}) at least one isn't {called}'s {wanted.drinkName}");
+
+        // ---- a WRONG drink: chosen with the stick, poured in one press, taken: the machine says nobody waits for it ----
+        BeverageSlot wrongSlot = start != wantedSlot && start != null && stock != null && stock.CanBrew(start.drink) ? start
+            : nozzles.Slots.FirstOrDefault(s => s != null && s != wantedSlot && s.drink != null && stock != null && stock.CanBrew(s.drink));
+        DrinkDefinition wrong = wrongSlot != null ? wrongSlot.drink : null;
+        Check(wrong != null, $"another drink to get wrong ({(wrong != null ? wrong.drinkName : "none brewable")})");
+        if (wrong == null) yield break;
+        yield return AimByStick(look, nozzles, PaddleFor(face, wrongSlot), ok => took = ok);
+        Check(took && interactor.Focused == nozzles && line.ActionText == ControlHints.Interact + "  Pour " + wrong.drinkName,
+            $"the stick onto {wrong.drinkName}'s cap chooses it, with {called}'s ticket saying {wanted.drinkName}: \"{RecapPhone.Plain(line.ActionText)}\"");
+        int beansBeforeWrong = stock != null ? stock.MachineBeans : -1;
         yield return PadPress(GamepadButton.South);
-        yield return Until(() => wantedSlot.Cup == cup && wantedSlot.IsPouring, 2f, $"A puts the cup under the {wanted.drinkName} nozzle and pours, one press");
+        yield return Until(() => wrongSlot.Cup == cup && wrongSlot.IsPouring, 2f, $"A puts the cup under the {wrong.drinkName} nozzle and pours, one press: nothing stops the wrong drink");
         yield return Frames(2);
-        Check(carry.Count == 0 && line.RingShowing && line.ActionText == "Pouring " + wanted.drinkName,
+        Check(carry.Count == 0 && line.RingShowing && line.ActionText == "Pouring " + wrong.drinkName,
             $"the cup is under the nozzle, the line \"{RecapPhone.Plain(line.ActionText)}\" with the ring ({line.RingFill:P0})");
         yield return Photo("12-pouring-in-one-press");
-        yield return Until(() => !wantedSlot.IsPouring && cup != null && !cup.IsEmpty, wanted.brewSeconds * 1.6f + 6f, "the drink is poured");
+        yield return Until(() => !wrongSlot.IsPouring && cup != null && !cup.IsEmpty, wrong.brewSeconds * 1.6f + 6f, $"the {wrong.drinkName} is poured");
         yield return Frames(3);
-        Check(interactor.SelectingNozzle && interactor.Focused == nozzles && line.ActionText == ControlHints.Interact + "  Take the " + wanted.drinkName,
+        Check(interactor.SelectingNozzle && interactor.Focused == nozzles && line.ActionText == ControlHints.Interact + "  Take the " + wrong.drinkName,
             $"the pour done, the selection stays on it to take it: \"{RecapPhone.Plain(line.ActionText)}\"");
         yield return PadPress(GamepadButton.South);
         yield return Until(() => carry.Contains(cup) && !cup.IsEmpty, 2f, "A takes the poured drink into a free hand");
         yield return Frames(2);
-        Check(RecapPhone.Plain(line.ActionText).Contains($"Take the {wanted.drinkName} to "), $"the drink in hand, who it is for: \"{RecapPhone.Plain(line.ActionText)}\"");
-        yield return Photo("13-the-drink-made");
+        Check(RecapPhone.Plain(line.ActionText).Contains("Nobody's waiting for it"),
+            $"the {wrong.drinkName} in hand, and nobody ordered one: the machine says so, \"{RecapPhone.Plain(line.ActionText)}\"");
+        yield return Photo("12b-the-wrong-drink-made");
 
-        // ---- a tap doesn't pour it away; a hold does ----
+        // ---- carried to her: "Offer the Coffee", ✕, "That's not my latte."; the cup stays in hand, she still waits ----
+        interactor.ExitStation();
+        yield return AfterBlend();
+        yield return Until(() => who == null || talk != null && talk.OffersWrongDrink, 30f,
+            $"{called} waits for their {wanted.drinkName}: the {wrong.drinkName} in hand is an offer they'd refuse");
+        if (who == null || talk == null) yield break;
+        yield return OfferTheWrongDrink(who, talk, cup, wanted, wrong, false);
+        // The same in first person: the crosshair on them, the same words, the same refusal.
+        view.SetFirstPerson(true);
+        yield return AfterBlend();
+        if (who != null) yield return OfferTheWrongDrink(who, talk, cup, wanted, wrong, true);
+        view.SetFirstPerson(false);
+        yield return AfterBlend();
+        if (who == null) yield break;
+
+        // ---- back at the machine: a tap at the return doesn't pour it away; a hold does (the cup and the beans: the cost) ----
+        PutAce(drinks.StandPoint.position, drinks.StandPoint.eulerAngles.y);
+        yield return Frames(4);
+        interactor.EnterStation(drinks);
+        yield return AfterBlend();
+        yield return Frames(3);
         yield return Glide(look, trayPoint);
         yield return Frames(2);
-        Check(interactor.Focused == face.basin && face.basin.NeedsHold && line.ActionText == ControlHints.Interact + "  " + BeverageStation.HoldPourAwayWords(wanted.drinkName),
-            $"the drink in hand, the crosshair on the return: a hold, \"{RecapPhone.Plain(line.ActionText)}\"");
+        Check(interactor.Focused == face.basin && face.basin.NeedsHold && line.ActionText == ControlHints.Interact + "  " + BeverageStation.HoldPourAwayWords(wrong.drinkName),
+            $"the refused drink in hand, the crosshair on the return: a hold, \"{RecapPhone.Plain(line.ActionText)}\"");
         yield return PadPress(GamepadButton.South);
         yield return Frames(3);
         Check(carry.Contains(cup), $"a tap on the return keeps the drink (in hand: {carry.Summary})");
         yield return HoldSouth(PlayerInteractor.HoldSeconds + .4f, false);
-        Check(carry.Count == 0 && stock != null && stock.MachineBeans == beansBeforePour - wanted.beansCost,
-            $"a hold pours it away (in hand: {(carry.Count == 0 ? "nothing" : carry.Summary)}; the beans stay spent: {(stock != null ? stock.MachineBeans : -1)})");
-        yield return Photo("14-poured-away-on-a-hold");
+        Check(carry.Count == 0 && stock != null && stock.MachineBeans == beansBeforeWrong - wrong.beansCost,
+            $"a hold pours it away (in hand: {(carry.Count == 0 ? "nothing" : carry.Summary)}; the beans stay spent: {(stock != null ? stock.MachineBeans : -1)}, " +
+            $"{beansBeforeWrong - wrong.beansCost} wanted)");
+        yield return Photo("13-poured-away-on-a-hold");
+
+        // ---- her own drink: chosen with the stick, poured, taken, and served ("Serve the Latte") ----
+        yield return Glide(look, stackPoint);
+        yield return PadPress(GamepadButton.LeftShoulder);
+        yield return Frames(3);
+        DrinkJob right = carry.GetHandItem(0) as DrinkJob;
+        Check(right != null && right.IsEmpty, $"another cup for {called}'s {wanted.drinkName} (in hand: {carry.Summary})");
+        if (right == null) yield break;
+        yield return AimByStick(look, nozzles, PaddleFor(face, wantedSlot), ok => took = ok);
+        Check(took && line.ActionText == ControlHints.Interact + "  Pour " + wanted.drinkName,
+            $"the stick onto {wanted.drinkName}'s cap: \"{RecapPhone.Plain(line.ActionText)}\"");
+        yield return PadPress(GamepadButton.South);
+        yield return Until(() => wantedSlot.Cup == right && wantedSlot.IsPouring, 2f, $"A pours the {wanted.drinkName}, one press");
+        yield return Until(() => !wantedSlot.IsPouring && right != null && !right.IsEmpty, wanted.brewSeconds * 1.6f + 6f, $"the {wanted.drinkName} is poured");
+        yield return Frames(3);
+        yield return PadPress(GamepadButton.South);
+        yield return Until(() => carry.Contains(right) && !right.IsEmpty, 2f, "A takes it");
+        yield return Frames(2);
+        Check(RecapPhone.Plain(line.ActionText).Contains($"Take the {wanted.drinkName} to "), $"the drink in hand, who it is for: \"{RecapPhone.Plain(line.ActionText)}\"");
+        interactor.ExitStation();
+        yield return AfterBlend();
+        if (who != null)
+        {
+            int moneyBefore = ShopEconomy.Instance != null ? ShopEconomy.Instance.Money : -1;
+            yield return WalkUpTo(who, false);
+            Check(interactor.Focused == talk && interactor.CurrentPrompt == "Serve the " + wanted.drinkName,
+                $"walking up to {called} with their own {wanted.drinkName}: E is theirs, \"{interactor.CurrentPrompt}\"");
+            if (interactor.Focused == talk) yield return PadPress(GamepadButton.South);
+            else { Note($"E wasn't {called}'s from here ({Name(interactor.Focused)}): the lab's hand serves it"); talk.Interact(interactor); }
+            yield return Frames(3);
+            Check(!carry.Contains(right) && (who == null || !who.HasDrinkOrder) && ShopEconomy.Instance != null && ShopEconomy.Instance.Money > moneyBefore,
+                $"their own drink is taken: the cup has gone, paid {(ShopEconomy.Instance != null ? ShopEconomy.Instance.Money - moneyBefore : 0)}");
+            yield return Photo("14-their-own-drink-taken");
+        }
         if (who != null) { Destroy(who.gameObject); yield return Frames(2); }
         DrinkOrders.Refresh();
+        // The paddle's legs need empty hands: whatever a slip above left in them goes back first (said when it does).
+        yield return EmptyHands(nozzles);
+        // The paddle's leg below is in the close-up again.
+        PutAce(drinks.StandPoint.position, drinks.StandPoint.eulerAngles.y);
+        yield return Frames(4);
+        interactor.EnterStation(drinks);
+        yield return AfterBlend();
+        yield return Frames(3);
 
         // ---- a paddle with nothing under it: a tap pours nothing, a hold pours (the lock stands) ----
+        // His D16 A: "a hold to pour with no cup". With an empty cup in hand the paddle is the selection's ("Pour Espresso": A puts
+        // the cup under and pours, no waste), so "empty hands" is said, not assumed: the run of 7 Nov read the selection's words
+        // here with two cups in hand, and its tap rightly poured into one.
         yield return Glide(look, Centre(paddle.transform));
         yield return Frames(2);
         string espresso = paddle.slot.drink.drinkName;
-        Check(interactor.Focused == paddle && paddle.NeedsHold && line.ActionText == ControlHints.Interact + "  " + BeverageStation.HoldPourNoCupWords(espresso),
-            $"empty hands, the crosshair on {Name(paddle)} with nothing under it: a hold, \"{RecapPhone.Plain(line.ActionText)}\"");
+        Check(carry.Count == 0 && !interactor.SelectingNozzle && interactor.Focused == paddle && paddle.NeedsHold
+              && line.ActionText == ControlHints.Interact + "  " + BeverageStation.HoldPourNoCupWords(espresso),
+            $"empty hands ({(carry.Count == 0 ? "nothing in them" : carry.Summary)}; the selection {(interactor.SelectingNozzle ? "ON" : "off")}), the crosshair on " +
+            $"{Name(paddle)} with nothing under it: E is the paddle's ({Name(interactor.Focused)}), a hold, \"{RecapPhone.Plain(line.ActionText)}\"");
         int beansBeforeWaste = stock != null ? stock.MachineBeans : -1;
         yield return PadPress(GamepadButton.South);
         yield return Frames(3);
-        Check(!paddle.slot.IsPouring && stock != null && stock.MachineBeans == beansBeforeWaste, $"a tap pours nothing (beans {(stock != null ? stock.MachineBeans : -1)})");
+        Check(!paddle.slot.IsPouring && paddle.slot.Cup == null && stock != null && stock.MachineBeans == beansBeforeWaste,
+            $"a tap pours nothing (beans {(stock != null ? stock.MachineBeans : -1)}, {beansBeforeWaste} before; {(paddle.slot.Cup == null ? "no cup under it" : "A CUP UNDER IT")})");
         yield return HoldSouth(PlayerInteractor.HoldSeconds + .4f, false);
-        Check(paddle.slot.IsPouring && stock != null && stock.MachineBeans == beansBeforeWaste - paddle.slot.drink.beansCost,
-            $"a hold pours with no cup (the lock stands; beans {(stock != null ? stock.MachineBeans : -1)}, {beansBeforeWaste} before)");
+        Check(paddle.slot.IsPouring && paddle.slot.Cup == null && stock != null && stock.MachineBeans == beansBeforeWaste - paddle.slot.drink.beansCost,
+            $"a hold pours with no cup (the lock stands; beans {(stock != null ? stock.MachineBeans : -1)}, {beansBeforeWaste} before; " +
+            $"{(paddle.slot.Cup == null ? "onto the tray, no cup under it" : "INTO A CUP")})");
         yield return Photo("15-a-hold-pours-with-no-cup");
         paddle.slot.CancelForDayClose();   // the lab's hand stops the waste (nothing to strand)
         yield return Frames(3);
 
         // ---- help still helps: her case, with empty hands (a paddle is a target then) ----
+        // Fix round 4 (7 Nov 2026, his Mac): the eight settles below failed with "isn't among the help's targets", two cups in hand
+        // from the slip above. That was right for what was there: with a cup in hand the selection is on, and the nozzles are no
+        // targets (step, don't aim; nothing settles a thumb onto Tea). With empty hands the selection is off and a paddle is a target,
+        // which is her case; said first, so a wrong start reads as itself and not as eight lost settles.
+        interactor.AimTargets(scratch);
+        bool paddleIsATarget = scratch.Any(t => t.thing == paddle);
+        Check(carry.Count == 0 && !interactor.SelectingNozzle && paddleIsATarget,
+            $"empty hands, nothing under the paddle: the selection is {(interactor.SelectingNozzle ? "ON" : "off")} and {Name(paddle)} is " +
+            $"{(paddleIsATarget ? "" : "NOT ")}one of the help's targets ({scratch.Count} target(s); in hand: {(carry.Count == 0 ? "nothing" : carry.Summary)})");
         foreach (AimHelpLevel level in new[] { AimHelpLevel.Light, AimHelpLevel.Strong })
         {
             AimAssist.Strength = level;
@@ -943,13 +1127,41 @@ public sealed class AimHelpCheck : PlayLab
     // first run on his Mac, 2 Nov 2026, lost a cup to R1 at 24.7 s and every check after read a machine the lab never meant to make).
     IEnumerator OneEmptyCup(DispenserFrameCheck.Face face, NozzleSelection nozzles)
     {
-        ShopInventory stock = ShopInventory.Instance;
         bool cupsInPads = false, pouring = false;
         foreach (BeverageSlot s in nozzles.Slots) { if (s == null) continue; if (s.IsPouring) pouring = true; if (s.Cup != null) cupsInPads = true; }
         bool one = carry.Count == 1 && carry.GetHandItem(0) is DrinkJob held && held.IsEmpty && !held.Locked;
         if (one && !cupsInPads && !pouring) yield break;
         Note($"the lab's hand puts the machine back to one empty cup in hand (had: {(carry.Count == 0 ? "nothing" : carry.Summary)}; " +
              $"pouring {pouring}; cups in pads {cupsInPads})");
+        ClearTheMachine(nozzles);
+        yield return Frames(2);
+        DrinkOrders.Refresh();
+        if (face.stack != null) face.stack.Interact(interactor);
+        yield return Frames(2);
+        Check(carry.Count == 1 && carry.GetHandItem(0) is DrinkJob, $"one empty cup in the left hand again (in hand: {(carry.Count == 0 ? "nothing" : carry.Summary)})");
+    }
+
+    // Nothing in Ace's hands, nothing pouring, nothing standing in a pad: what the paddle's legs need (a paddle with no cup under it
+    // and none in hand to put there, so the selection is off). When it is already so, nothing happens; otherwise the lab's hand puts
+    // it so and says what it found, so a slip above costs its own checks and not the paddle's (fix round 4, 7 Nov 2026: a push that
+    // never left the stack left two empty cups in hand, and ten checks after it read the selection's machine as the paddle's).
+    IEnumerator EmptyHands(NozzleSelection nozzles)
+    {
+        bool cupsInPads = false, pouring = false;
+        foreach (BeverageSlot s in nozzles.Slots) { if (s == null) continue; if (s.IsPouring) pouring = true; if (s.Cup != null) cupsInPads = true; }
+        if (carry.Count == 0 && !cupsInPads && !pouring) yield break;
+        Note($"the lab's hand empties Ace's hands for the paddle's legs (had: {(carry.Count == 0 ? "nothing" : carry.Summary)}; " +
+             $"pouring {pouring}; cups in pads {cupsInPads})");
+        ClearTheMachine(nozzles);
+        yield return Frames(2);
+        DrinkOrders.Refresh();
+    }
+
+    // The lab's hand: every pour stopped, every cup standing in a pad taken away, and Ace's hands emptied (an empty cup back to the
+    // machine's stock, a drink thrown away). A player can't do this in one go: it only resets what a slip above left.
+    void ClearTheMachine(NozzleSelection nozzles)
+    {
+        ShopInventory stock = ShopInventory.Instance;
         foreach (BeverageSlot s in nozzles.Slots)
         {
             if (s == null) continue;
@@ -961,17 +1173,167 @@ public sealed class AimHelpCheck : PlayLab
                 Destroy(standing.gameObject);
             }
         }
-        while (carry.Count > 0)
+        // Two hands at most: the bound only keeps a hand that won't let go from turning this into a hang.
+        for (int guard = 0; guard < 4 && carry.Count > 0; guard++)
         {
             carry.UseAutomaticHand();
             if (carry.Carried is DrinkJob spare && spare.IsEmpty && stock != null) stock.ReturnCup();
             carry.Consume();
         }
+    }
+
+    // ---------- Round 3 (N1 a): the thumb's aim, and a drink offered ----------
+
+    // The right stick pushed toward a cap's paddle, the way a thumb aims, until the crosshair is ON that cap (its paddle or its cup
+    // pad: PlayerInteractor.AimedNozzle, the same word the selection takes on arriving) or the push times out; then let go. The
+    // nozzles are no targets of the help while one is chosen, so nothing pulls the crosshair there: the thumb alone gets it on.
+    // `took`: let go, the crosshair is still on that cap and the selection is that nozzle.
+    // Fix round 4 (7 Nov 2026, his Mac): the push went on only while the selection wasn't that nozzle. Aimed at the cap the selection
+    // already sat on (from the stack it starts on its nearest, Coffee), it ended before its first frame, with the crosshair still on
+    // the stack, where E is the stack's ("Take another cup"): A then took a second cup instead of pouring Ingrid's Coffee. Whatever
+    // the selection is, the thumb now gets there.
+    IEnumerator AimByStick(BeverageLook look, NozzleSelection nozzles, BeverageControl paddle, Action<bool> took)
+    {
+        if (paddle == null || paddle.slot == null) { took(false); yield break; }
+        Vector3 point = Centre(paddle.transform);
+        float until = Time.realtimeSinceStartup + 3f / LookSpeed;
+        while (Time.realtimeSinceStartup < until && interactor.AimedNozzle != paddle.slot)
+        {
+            Vector2 way = StickToward(look, LookAngles(look.transform), point);
+            PadHold(new GamepadState { rightStick = way * .6f });
+            yield return null;
+        }
+        PadRelease();
+        yield return Frames(3);
+        took(nozzles.Selected == paddle.slot && interactor.AimedNozzle == paddle.slot);
+    }
+
+    // The paddle (the cap's hit box) of a nozzle, from the face's row.
+    static BeverageControl PaddleFor(DispenserFrameCheck.Face face, BeverageSlot slot)
+    {
+        foreach (var p in face.paddles)
+            if (p.thing is BeverageControl c && c.slot == slot) return c;
+        return null;
+    }
+
+    // Ace a step from them (a free spot that sees them in first person), turned to them; in first person the view on a part of them
+    // the reach ray gets to (a chair or a table can hide the chest from one side: the Stations lab's way).
+    IEnumerator WalkUpTo(CustomerBrain who, bool firstPerson)
+    {
+        if (who == null) yield break;
+        Vector3 spot = FreeSpotNear(who.transform.position, 1.1f, firstPerson ? who : null);
+        PutAce(spot, Yaw(spot, who.transform.position));
+        yield return Frames(4);
+        if (firstPerson && who != null)
+        {
+            yield return AfterBlend();
+            Vector2 a = AimAssist.Angles(Eye(), SeenPoint(Eye(), who));
+            view.LookTo(a.x, a.y);
+            view.Aim.Reset();
+        }
+        yield return Frames(4);
+    }
+
+    // A wrong drink carried to them (Round 3, N1 a): E is theirs with "Offer the Coffee" (the words match ✕: it offers), ✕, and they
+    // say "That's not my latte." over their head with their own drink's picture; the cup stays in Ace's hand, full; they still wait
+    // for their drink; no money changes hands.
+    IEnumerator OfferTheWrongDrink(CustomerBrain who, CustomerInteractable talk, DrinkJob cup, DrinkDefinition wanted, DrinkDefinition wrong, bool firstPerson)
+    {
+        string where = firstPerson ? "first person" : "from above";
+        string called = who != null ? who.CustomerName : "them";
+        yield return WalkUpTo(who, firstPerson);
+        if (who == null) yield break;
+        Check(interactor.Focused == talk && interactor.CurrentPrompt == CustomerInteractable.OfferWords(wrong) && !interactor.PromptIsReason,
+            $"{where}, walking up to {called} with the {wrong.drinkName}: E is theirs, \"{interactor.CurrentPrompt}\" (on {Name(interactor.Focused)}; " +
+            $"not \"Serve\": ✕ offers, they say whether it's theirs)");
+        int moneyBefore = ShopEconomy.Instance != null ? ShopEconomy.Instance.Money : -1;
+        int refusedBefore = talk.Refusals;
+        if (interactor.Focused == talk) yield return PadPress(GamepadButton.South);
+        else
+        {
+            Note($"{where}: E wasn't {called}'s from here ({Name(interactor.Focused)}): the lab's hand offers it, so the refusal is still read");
+            talk.Interact(interactor);
+            yield return Frames(3);
+        }
         yield return Frames(2);
-        DrinkOrders.Refresh();
-        if (face.stack != null) face.stack.Interact(interactor);
-        yield return Frames(2);
-        Check(carry.Count == 1 && carry.GetHandItem(0) is DrinkJob, $"one empty cup in the left hand again (in hand: {(carry.Count == 0 ? "nothing" : carry.Summary)})");
+        if (who == null) yield break;
+        bool said = Barks.TryGetShown(who.transform, out Barks.Shown shown);
+        string words = CustomerInteractable.WrongDrinkWords(wanted), picture = CustomerBrain.OrderIcon(wanted);
+        Check(talk.Refusals == refusedBefore + 1 && said && shown.text == words && shown.icon == picture,
+            $"{where}, ✕: {called} refuses it over their head, \"{(said ? shown.text : "nothing shown")}\" (\"{words}\"), the picture beside it " +
+            $"'{(said ? shown.icon : "")}' (their own drink's, '{picture}')");
+        Check(cup != null && carry.Contains(cup) && !cup.IsEmpty && cup.Drink == wrong && who.HasDrinkOrder && !who.IsLeaving
+              && (ShopEconomy.Instance == null || ShopEconomy.Instance.Money == moneyBefore),
+            $"{where}: the cup stays in hand, full ({(carry.Count == 0 ? "nothing" : carry.Summary)}); {called} still waits for their {wanted.drinkName} " +
+            $"(order open {who.HasDrinkOrder}, leaving {who.IsLeaving}); no money changed hands");
+        yield return Photo(firstPerson ? "12d-refused-in-first-person" : "12c-a-wrong-drink-refused");
+    }
+
+    // A spot `distance` from `target` where Ace's body fits (and, given `seeing`, from whose eye that customer can be aimed at):
+    // the Stations lab's search.
+    Vector3 FreeSpotNear(Vector3 target, float distance, CustomerBrain seeing = null)
+    {
+        float floor = movement.transform.position.y - 1f;
+        Vector3 fallback = Vector3.zero;
+        bool anyFree = false;
+        for (int ring = 0; ring < 4; ring++)
+            for (int k = 0; k < 16; k++)
+            {
+                float a = k * 22.5f * Mathf.Deg2Rad;
+                Vector3 p = new Vector3(target.x + Mathf.Sin(a) * (distance + ring * .3f), floor, target.z + Mathf.Cos(a) * (distance + ring * .3f));
+                Vector3 low = p + Vector3.up * (PlayerMovement.CapsuleRadius + .1f), high = p + Vector3.up * (PlayerMovement.StandingHeight - PlayerMovement.CapsuleRadius);
+                bool blocked = false;
+                foreach (Collider c in Physics.OverlapCapsule(low, high, PlayerMovement.BodyRadius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                    if (!c.transform.IsChildOf(movement.transform)) { blocked = true; break; }
+                if (blocked) continue;
+                Vector3 spot = new Vector3(p.x, 0f, p.z);
+                if (seeing == null || Sees(p + Vector3.up * 1.65f, seeing)) return spot;
+                if (!anyFree) { fallback = spot; anyFree = true; }
+            }
+        return anyFree ? fallback : target + Vector3.back * distance;
+    }
+
+    bool Sees(Vector3 eye, CustomerBrain who)
+    {
+        foreach (Vector3 point in AimPointsOf(who))
+            if (Clear(eye, point, who)) return true;
+        return false;
+    }
+
+    // The first part of them the eye sees (their face, their chest, their middle), the chest when none is clear.
+    Vector3 SeenPoint(Vector3 eye, CustomerBrain who)
+    {
+        foreach (Vector3 point in AimPointsOf(who))
+            if (Clear(eye, point, who)) return point;
+        return Chest(who);
+    }
+
+    static IEnumerable<Vector3> AimPointsOf(CustomerBrain who)
+    {
+        if (who.LookTarget != null) yield return who.LookTarget.position;
+        yield return Chest(who);
+        yield return who.transform.position + Vector3.up * 1f;
+    }
+
+    static Vector3 Chest(CustomerBrain who) =>
+        who.LookTarget != null ? who.LookTarget.position - Vector3.up * .2f : who.transform.position + Vector3.up * 1.4f;
+
+    // Nothing solid between an eye and a point but the customer (the reach ray stops at the first solid).
+    bool Clear(Vector3 eye, Vector3 point, CustomerBrain who)
+    {
+        Vector3 to = point - eye;
+        foreach (RaycastHit hit in Physics.RaycastAll(eye, to.normalized, to.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.collider.transform.IsChildOf(movement.transform) || hit.collider.transform.IsChildOf(who.transform)) continue;
+            return false;
+        }
+        return true;
+    }
+
+    static float Yaw(Vector3 from, Vector3 to)
+    {
+        Vector3 d = to - from;
+        return Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
     }
 
     // The nozzle nearest the look's crosshair, as the selection reckons it (the angle from the look to each cup pad's middle).

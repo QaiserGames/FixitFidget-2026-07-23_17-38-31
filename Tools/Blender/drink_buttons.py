@@ -24,15 +24,29 @@ aim's targets don't change):
     exactly as the drawing paints, and seen from the front its silhouette is the icon's (0.98-1.00 overlap, measured).
 And in the machine's own frame (BeverageDispenserV2.fbx: its base the origin, front -Y; Unity puts it under the dispenser's
 root turned 180 degrees, as every Blender piece):
-  * DB2_NameRail: the names' rail, a cream bar (the machine's own BF_Cream, its ivory header's) from cheek to cheek under the
-    six caps, 44 mm tall, its face tipped back 14 degrees toward Ace's eye, standing 3 mm in front of the spouts' bends so
-    the nozzles and the cups stay in view, a paper label strip seated in its face. The words themselves are TextMesh Pro,
-    put on the strip by the Unity step (so the labs measure them like every word on the screen): Coffee, Tea, Cocoa,
-    Espresso, Americano, Latte, each centred under its cap, 28 mm to the em (about 31 px at the close-up and in first
-    person at 1080p), ink on paper.
-Materials: BF_<Drink> and BF_Cream (the machine's, mapped by name in Unity and never remade there) and the pictures' DB2_<Key>
-(Tools/UI/drink_pictures.PALETTE: the Unity step makes them as URP Lit from the manifest), and the names' strip's own
-DB2_NameStrip, an unlit cream that shows its colour in any light (2 Nov 2026, fix round 3: STRIP_MATERIAL below says why).
+  * DB2_NameRail: the names' rail, a bar from cheek to cheek under the six caps, 44 mm tall, its face tipped back 14 degrees
+    toward Ace's eye, standing 3 mm in front of the spouts' bends so the nozzles and the cups stay in view. Since 7 Nov 2026
+    it is in the machine's own dark green enamel (BF_Enamel), with no strip, and carries the six plates below as its
+    children (one FBX, so the Unity step places one model).
+  * DB2_NamePlate_<Name> (7 Nov 2026, Round 3, his N2 b): six small enamel plates on the rail, one centred under each cap,
+    132 x 38 mm, 2 mm proud: a base in the cap's own colour (BF_<Drink>) whose bevelled edge shows as a 3 mm rim, the cream
+    field (DB2_NameStrip, today's unlit cream) set in it, and a 1 mm hairline rule in the cap's colour over the name.
+    The words themselves are TextMesh Pro, put on the plates by the Unity step (so the labs measure them like every word on
+    the screen): Coffee, Tea, Cocoa, Espresso, Americano, Latte, in Oswald SemiBold, Title case, tracked +0.06 em, 22 mm to
+    the em (about 25 px at the close-up and 24 in first person at 1080p), ink on the cream.
+    WHY. His 6 Nov playtest: "the writing and logos of the beverage machine just look lazy, it seems very AI slop ... can we
+    improve on the way the labels look and are", and "us just putting down coffee, tea, cocoa, espresso, americano, latte,
+    and then having the logos. It just looks... it doesn't feel good." The label mock (7 Nov, four looks rendered on this
+    machine) found the trouble wasn't only the font: one flat strip of six evenly spaced words in the HUD's font, nothing
+    tying a word to its cap. He picked look B, six plates, each rimmed in its cap's colour. In Title case, not the mock's
+    capitals: his 19 Oct review standard reads every word at a glance, and capitals lose the word shape a slow reader uses
+    (his girlfriend is dyslexic). The em follows from Title case: at the mock's 19.5 mm (capitals 15.8 mm) the lowercase
+    would stand 11.3 mm and first person would fall under the lab's 22 px floor; at 22 mm the capitals are 17.8 mm and the
+    lowercase 12.7 mm (today's Baloo 2: 17.2 and 13.6), and Americano, the widest, is 102 of the field's 126 mm.
+Materials: BF_<Drink>, BF_Cream and BF_Enamel (the machine's, mapped by name in Unity and never remade there) and the
+pictures' DB2_<Key> (Tools/UI/drink_pictures.PALETTE: the Unity step makes them as URP Lit from the manifest), and the plates'
+field DB2_NameStrip, an unlit cream that shows its colour in any light (2 Nov 2026, fix round 3: STRIP_MATERIAL below says
+why; until 7 Nov it was the rail's strip, now each plate's field).
 """
 import math
 import os
@@ -86,19 +100,43 @@ RAIL_BACK = -0.2080               # 3 mm clear of the spouts' bends
 RAIL_Z0, RAIL_Z1 = 0.356, 0.400   # its bottom (clear of the nozzle collars' tops, 0.32) and top (15 mm under the caps)
 RAIL_FRONT0, RAIL_FRONT1 = -0.2290, -0.2180   # the face's bottom and top edges: tipped back 14 degrees toward the eye
 RAIL_BEVEL = 0.002
-STRIP_INSET = 0.004               # the paper label strip seated in the rail's face: 4 mm in from its top and bottom edges,
-STRIP_X = 0.468                   # 7 mm short of each cheek,
-STRIP_PROUD = 0.0006              # 0.6 mm proud of the face
-WORD_LIFT = 0.0010                # the words stand this far in front of the face (0.4 mm in front of the strip)
-WORD_EM = 0.028                   # the words' em as drawn (Baloo 2's own; TextMesh Pro, placed by the Unity step):
-                                  # Americano, the widest, is 4.85 em in Baloo 2 Bold, 136 mm of its 150
-WORD_SECTION = 0.150              # each word keeps inside its 158 mm section, 8 mm between sections
-# How TextMesh Pro lays out the UI font (Assets/Editor/UiFontSteps.cs: Baloo 2 at a 1.12 face scale, with LiberationSans'
-# line box, ascent 0.905 and descent -0.212 of TMP's size). The Unity step divides the size by the face scale so the letters
-# are WORD_EM as drawn (2 Nov 2026, fix round 2: without it "Americano" ran 152 mm on his Mac); its Center alignment puts
-# the baseline (ascent + descent) / 2 of TMP's size under the line's middle. The review renders use both.
-UI_FACE_SCALE = 1.12
-UI_ASCENT, UI_DESCENT = 0.905, -0.212
+
+# The six name plates (7 Nov 2026, Round 3, his N2 b: the label mock's look B, /root/pt27/mock-labels/README.md), each built
+# in its own frame on the rail's face (x across, u up the face from the face's middle, h out of it toward the eye) and laid
+# into the machine's frame by on_face(). The face is 45.4 mm up its slope and flat for 41.4 of it (the rail's 2 mm bevels),
+# so a 38 mm plate sits on the flat with 1.7 mm to spare above and below.
+NAMEPLATE_W, NAMEPLATE_H = 0.132, 0.038   # each plate across and up its face: 26 mm of dark enamel between two plates
+NAMEPLATE_R = 0.004               # its corners' radius
+NAMEPLATE_RIM = 0.003             # the cap-coloured rim round the cream field (the base's edge and its bevel)
+NAMEPLATE_BEVEL = 0.0008          # the base's front edges rounded 0.8 mm (two segments): the rim catches the light
+NAMEPLATE_BACK = -0.0003          # the base sinks 0.3 mm into the rail's face
+NAMEPLATE_FRONT = 0.0020          # and stands 2 mm proud of it
+FIELD_FRONT = NAMEPLATE_FRONT + 0.0004    # the cream field stands 0.4 mm proud of the base (and sinks 0.2 mm into it)
+FIELD_W, FIELD_H = NAMEPLATE_W - 2 * NAMEPLATE_RIM, NAMEPLATE_H - 2 * NAMEPLATE_RIM   # 126 x 32 mm
+FIELD_R = NAMEPLATE_R - 0.6 * NAMEPLATE_RIM
+RULE_H = 0.0010                   # the hairline rule over the name, in the cap's colour, 1 mm tall,
+RULE_GAP = 0.0030                 # 3 mm over the capitals,
+RULE_INSET = 0.009                # 9 mm short of each end of the field,
+RULE_PROUD = 0.0002               # 0.2 mm proud of the field (and sunk 0.2 mm into it)
+
+# The words on the plates: TextMesh Pro, placed by the Unity step from the manifest. Oswald SemiBold (SIL OFL 1.1, a static
+# 600 instance of Oswald[wght], in Assets/Fonts/Oswald/ with its OFL.txt; OswaldFontSteps.cs makes its TextMesh Pro asset
+# at a face scale of 1, so TMP's size is the letters' em as drawn), Title case, tracked +0.06 em (TMP's character spacing
+# 6, the mock README's), ink on the cream. The Unity step sets each word on its baseline (TMP's Baseline alignment), so
+# where it sits doesn't hang on the font's line box (Oswald's reaches 1.193 em up, room for accents).
+WORD_FONT = 'Assets/Fonts/Oswald/Oswald-SemiBold.ttf'             # from the repo's root
+WORD_FONT_ASSET = 'Assets/Fonts/Oswald/Oswald-SemiBold SDF.asset'  # made in Unity by OswaldFontSteps
+WORD_EM = 0.022                   # the letters' em: capitals 17.8 mm, lowercase 12.7 (the header says why not 19.5)
+WORD_TRACK = 0.06                 # +0.06 em after each letter
+WORD_CAP_EM = 0.810               # Oswald SemiBold's capitals and ascenders (H, l, d 0.810; f 0.788; t 0.753)
+WORD_DESC_EM = 0.200              # and its deepest descender (p 0.190, g 0.196): of the six, only Espresso has one
+WORD_SECTION = FIELD_W            # each word keeps inside its plate's 126 mm field
+# The name and the rule over it as one block, from the deepest descender to the rule's top, centred in the field: the
+# capitals sit in the field's middle, and Espresso's p clears the bottom rim as far as the rule clears the top (2.9 mm).
+_BLOCK = (WORD_DESC_EM + WORD_CAP_EM) * WORD_EM + RULE_GAP + RULE_H
+WORD_BASELINE = -FIELD_H / 2.0 + (FIELD_H - _BLOCK) / 2.0 + WORD_DESC_EM * WORD_EM    # up the face from its middle
+RULE_U = WORD_BASELINE + WORD_CAP_EM * WORD_EM + RULE_GAP + RULE_H / 2.0              # the rule's middle
+WORD_LIFT = FIELD_FRONT + 0.0004  # the words stand this far in front of the rail's face: 0.4 mm in front of the field
 
 # ----------------------------------------------------------------------------- materials
 
@@ -108,10 +146,16 @@ BF_MATERIALS = {
     'BF_Coffee': '#5c331a', 'BF_Tea': '#699445', 'BF_Cocoa': '#994a2b', 'BF_Espresso': '#384545',
     'BF_Americano': '#4d7d8f', 'BF_Latte': '#cf994a', 'BF_Cream': '#decc9e',
 }
+# The machine's own dark green enamel (BeverageStationSetup: .075/.19/.175, metallic .22, smoothness .56), the rail's since
+# 7 Nov 2026: the plates read as six labels on the machine's body, not one strip stuck on it. Kept apart from BF_MATERIALS
+# (its finish is the machine's, so a review render of the machine and the rail show one enamel).
+RAIL_MATERIAL = 'BF_Enamel'
+RAIL_ENAMEL = '#13302d'
 # The pictures' own colours (drink_pictures.PALETTE), for the Unity step to make as URP Lit (smoothness 0.45, not metallic).
 DB2_MATERIALS = {PREFIX + key: (hexstr, why) for key, (hexstr, why) in dp.PALETTE.items()}
 
-# The names' strip: its own material, an UNLIT CREAM, a menu strip under the buttons that shows its colour in any light.
+# The plates' cream field (7 Nov 2026; until then the rail's strip, and the reasoning below is the strip's, unchanged): its
+# own material, an UNLIT CREAM that shows its colour in any light.
 # 2 Nov 2026 (fix round 3; his Mac, the drink buttons lab at 9:16 on Day 1): the strip was the caps' label paper (DB2_Paper)
 # and photographed #7E828B, a bluish mid-grey, in both views: the machine's face gets the morning's cool ambient and little
 # of the lamps (the white marble counter photographed #7A838C in the same frame), so the ink read 4.3-4.5:1 against the
@@ -164,6 +208,7 @@ def materials():
     for name, (hexstr, _why) in DB2_MATERIALS.items():
         mats[name] = fb.material(name, hexstr, rough=0.6)
     mats[STRIP_MATERIAL] = unlit_material(STRIP_MATERIAL, STRIP_CREAM)
+    mats[RAIL_MATERIAL] = fb.material(RAIL_MATERIAL, RAIL_ENAMEL, rough=0.44, metal=0.22)
     return mats
 
 
@@ -320,7 +365,8 @@ def rail_profile():
 
 def build_rail(mats, collection=None):
     """The names' rail (DB2_NameRail): the profile swept from cheek to cheek, its face's two long edges rounded 2 mm (one
-    segment, the house rule), in the machine's own frame (its origin the machine's base)."""
+    segment, the house rule), in the machine's own frame (its origin the machine's base), in the machine's enamel. Until
+    7 Nov 2026 it was cream with a paper strip in its face; the plates (build_plate) carry the names now."""
     p = fb.Prop(PREFIX + 'NameRail', floor=False)
     bm = bmesh.new()
     prof = rail_profile()
@@ -341,30 +387,7 @@ def build_rail(mats, collection=None):
         if any(abs(a.co.y - fy) < 1e-6 and abs(a.co.z - fz) < 1e-6 for fy, fz in ((RAIL_FRONT0, RAIL_Z0), (RAIL_FRONT1, RAIL_Z1))):
             long_front.append(e)
     bmesh.ops.bevel(bm, geom=long_front, offset=RAIL_BEVEL, segments=1, affect='EDGES', profile=0.5)
-    p.add('rail', bm, mats['BF_Cream'])
-    # The paper label strip the names are printed on, seated in the face: paper white, so ink on it keeps its contrast in
-    # the café's dimmer corners (ink on the lit cream alone falls under 4.5:1 below about 60 % light; on paper, 5:1), and
-    # since 2 Nov (fix round 3) its own material, an unlit cream (STRIP_MATERIAL): the morning light alone left it 4.3:1.
-    (y0, z0), (y1, z1) = (RAIL_FRONT0, RAIL_Z0), (RAIL_FRONT1, RAIL_Z1)
-    length = math.hypot(y1 - y0, z1 - z0)
-    dy, dz = (y1 - y0) / length, (z1 - z0) / length          # up the face
-    ny, nz = -dz, dy                                          # its normal, toward the front (-y) and a little up
-
-    def on_face(t, h):
-        return (y0 + dy * t + ny * h, z0 + dz * t + nz * h)
-
-    quad = [on_face(STRIP_INSET, -SINK), on_face(STRIP_INSET, STRIP_PROUD), on_face(length - STRIP_INSET, STRIP_PROUD),
-            on_face(length - STRIP_INSET, -SINK)]
-    strip = bmesh.new()
-    sl = [strip.verts.new((-STRIP_X, y, z)) for y, z in quad]
-    sr = [strip.verts.new((STRIP_X, y, z)) for y, z in quad]
-    strip.faces.new(list(reversed(sl)))
-    strip.faces.new(sr)
-    for i in range(4):
-        j = (i + 1) % 4
-        strip.faces.new([sl[i], sl[j], sr[j], sr[i]])
-    bmesh.ops.recalc_face_normals(strip, faces=strip.faces[:])
-    p.add('label strip', strip, mats[STRIP_MATERIAL])
+    p.add('rail', bm, mats[RAIL_MATERIAL])
     ob = p.finish(collection)
     return ob, p
 
@@ -375,6 +398,72 @@ def rail_face():
     (y0, z0), (y1, z1) = (RAIL_FRONT0, RAIL_Z0), (RAIL_FRONT1, RAIL_Z1)
     tilt = math.degrees(math.atan2(y1 - y0, z1 - z0))
     return {'mid': ((y0 + y1) / 2.0, (z0 + z1) / 2.0), 'tilt': tilt, 'length': math.hypot(y1 - y0, z1 - z0)}
+
+
+def on_face(x, u=0.0, h=0.0):
+    """A point on the rail's face in the machine's frame: x across, u up the face from its middle, h out of it toward the
+    eye (metres). The face tips back 14 degrees, so up the face is +z and a little back (+y), and out of it is the front
+    (-y) and a little up."""
+    face = rail_face()
+    (fy, fz), t = face['mid'], math.radians(face['tilt'])
+    return (x, fy + math.sin(t) * u - math.cos(t) * h, fz + math.cos(t) * u + math.sin(t) * h)
+
+
+def slab(points_xu, h_back, h_front, bevel=0.0, segments=2):
+    """A flat shape on the face (x, u) as a solid from h_back to h_front (out of the face), its front edges rounded when
+    bevel > 0, in the face's own frame: (x, u, h) as bmesh (x, y, z). on_face() lays it on the rail."""
+    pts = dp.dedupe(list(points_xu))
+    bm = bmesh.new()
+    back = [bm.verts.new((x, u, h_back)) for x, u in pts]
+    front = [bm.verts.new((x, u, h_front)) for x, u in pts]
+    bm.faces.new(front)
+    bm.faces.new(list(reversed(back)))
+    n = len(pts)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new([back[i], back[j], front[j], front[i]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    if bevel > 0:
+        edges = [e for e in bm.edges if all(abs(v.co.z - h_front) < 1e-7 for v in e.verts)]
+        bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=segments, profile=0.5, affect='EDGES', clamp_overlap=True)
+    big = [f for f in bm.faces if len(f.verts) > 4]
+    if big:
+        bmesh.ops.triangulate(bm, faces=big)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return bm
+
+
+def onto_face(bm, x):
+    """A slab built in the face's frame, laid on the rail with its middle at x across (in place: the bmesh is returned)."""
+    for v in bm.verts:
+        v.co = on_face(x + v.co.x, v.co.y, v.co.z)
+    return bm
+
+
+def plate_name(name):
+    return PREFIX + 'NamePlate_' + name
+
+
+def build_plate(name, index, mats, collection=None):
+    """One name plate (DB2_NamePlate_<Name>), centred under its cap on the rail's face, in the machine's frame (its origin
+    the machine's base, as the rail's): the base in the cap's own colour, 132 x 38 mm and 2 mm proud with its front edges
+    rounded 0.8 mm, so a 3 mm rim of the cap's colour shows round the cream field set 0.4 mm proud of it; the 1 mm rule in the
+    cap's colour over the name. Its parts stand on each other (each sinks into the one under it), so nothing floats."""
+    x = machine_place(index)[0]
+    cap_mat, field_mat = mats['BF_' + name], mats[STRIP_MATERIAL]
+    p = fb.Prop(plate_name(name), floor=False)
+    hw, hh = NAMEPLATE_W / 2.0, NAMEPLATE_H / 2.0
+    base = slab(dp.rrect(-hw, -hh, hw, hh, NAMEPLATE_R, 6), NAMEPLATE_BACK, NAMEPLATE_FRONT, bevel=NAMEPLATE_BEVEL)
+    p.add('base', onto_face(base, x), cap_mat)
+    fw, fh = FIELD_W / 2.0, FIELD_H / 2.0
+    field = slab(dp.rrect(-fw, -fh, fw, fh, FIELD_R, 6), NAMEPLATE_FRONT - 0.0002, FIELD_FRONT)
+    p.add('field', onto_face(field, x), field_mat)
+    rw = fw - RULE_INSET
+    rule = slab(dp.rrect(-rw, RULE_U - RULE_H / 2.0, rw, RULE_U + RULE_H / 2.0, 0.0003, 3), FIELD_FRONT - RULE_PROUD,
+                FIELD_FRONT + RULE_PROUD)
+    p.add('rule', onto_face(rule, x), cap_mat)
+    ob = p.finish(collection)
+    return ob, p
 
 
 def build_all(collection=None):
@@ -388,13 +477,19 @@ def build_all(collection=None):
             results.append(entry(name, ob, prop))
     rail, rail_prop = build_rail(mats, collection)
     results.append(entry('Rail', rail, rail_prop))
+    # The six plates are the rail's children (the rail's FBX carries them; the Unity step places one model). Every piece
+    # here is built at the machine's origin, so a child keeps its place with no offset.
+    for i, name in enumerate(DRINKS):
+        plate, plate_prop = build_plate(name, i, mats, collection)
+        plate.parent = rail
+        results.append(entry('Plate', plate, plate_prop, paddle=name))
     return results
 
 
-def entry(name, ob, prop):
+def entry(name, ob, prop, paddle=None):
     n_islands, floating = fb.audit(ob)
     st = fb.stats(ob)
-    return {'name': name, 'object': ob, 'prop': prop, 'islands': n_islands, 'floating': floating,
+    return {'name': name, 'paddle': paddle or name, 'object': ob, 'prop': prop, 'islands': n_islands, 'floating': floating,
             'tris': st['tris'], 'size': st['size'], 'min': st['min'], 'max': st['max'],
             'materials': st['materials'], 'turned': ob.get('fixit_shells_turned', 0)}
 

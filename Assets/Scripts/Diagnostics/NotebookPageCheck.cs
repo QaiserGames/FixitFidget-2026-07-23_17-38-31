@@ -30,6 +30,8 @@ using UnityEngine.InputSystem.LowLevel;
 //   * 2 Nov 2026 (Round 2, his D10: "After Night 1 the addresses live only in the notebook; the Now line points at it"): on Night 2
 //     the Now line is "Grace's cups: see notes"; the page's first line opens with those words, and where the cups are (her house,
 //     titled "12 West Street", its map, and where in it) is the page's alone.
+//   * 7 Nov 2026 (Round 4, his n7 a and n9 a): her house's line names the room until Ace has heard her neighbour Walter (Day 2),
+//     then the spot ("Kitchen cupboard, top shelf. After her bedtime.").
 // By day, in the café lab (the page draws over the café the same as over the street: it is its own dark card).
 // Photos and the report: Logs/Night/notebook-page-<time>/.
 // ---------------------------------------------------------------------------
@@ -188,6 +190,28 @@ public sealed class NotebookPageCheck : PlayLab
             $"Barnaby, given, is with the man at the bins now (\"{Plain(barnaby?.line)}\")");
         CheckScreen("the cups to take");
         yield return PagePhoto("04-tonight-the-cups");
+
+        // 7 Nov 2026 (Round 4; his n7 pick a, "the thing is not in plain sight; the notebook's clue says where", and n9 pick a,
+        // the clues come from Grace, her neighbour and the man): until Ace has heard her neighbour, her house's line names the
+        // room only; once Walter has said it (Day 2's seated guest, NotebookEntries' gossip.grace.cups), it names the spot.
+        NoteSubjects.Errand cupsWhere = NoteSubjects.FindErrand(errand);
+        Shown(1, out NightNotebook.Shown roomOnly);
+        string room = Words(roomOnly?.line);
+        Check(cupsWhere != null && room == cupsWhere.where && room.IndexOf("cupboard", StringComparison.OrdinalIgnoreCase) < 0,
+            $"without her neighbour's word, her house's line is the room only (\"{room}\")");
+        night2.Learn(NotebookEntries.Overheard(NotebookEntries.GossipFor(NotebookEntries.GossipGraceCups)), 2);
+        page.UseForChecks(night2, ledger, NoteStage.ToTake, errand);
+        yield return Frames(2);
+        Shown(1, out NightNotebook.Shown spot);
+        string where = Words(spot?.line);
+        Check(spot != null && spot.entry.key == NoteSubjects.GraceHouse && cupsWhere != null && where == cupsWhere.whereKnown
+              && where.IndexOf("top shelf", StringComparison.OrdinalIgnoreCase) >= 0,
+            $"with Walter's word (\"{NotebookEntries.GossipFor(NotebookEntries.GossipGraceCups).line}\"), her house's line is the spot (\"{where}\")");
+        NoteEntry grace = page.Entries.FirstOrDefault(e => e.key == NoteSubjects.Grace);
+        Check(grace != null && grace.facts.Any(f => f.id == NotebookEntries.GossipGraceCups),
+            "...and what he said is behind her entry, under the overheard");
+        CheckScreen("the cups to take, with the clue");
+        yield return PagePhoto("04b-tonight-the-cups-with-the-clue");
 
         // Night 0's first step: the bag, at the back door (before the deal: the man is no one yet).
         var fresh = new Notebook();

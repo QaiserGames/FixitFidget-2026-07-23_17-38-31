@@ -68,6 +68,13 @@ using UnityEngine.UI;
 // THE HELP PRESS (2 Nov 2026, D5 "nothing else bounces"): "what's left" lights the CURRENT step's things (BenchWork.Flash
 // flashes its spots), not every spot of every step; with every step ticked and the job unfinished, everything left, as before.
 //
+// WHICH TOOL, AND WHERE THE DIRT IS, AT ONCE (7 Nov 2026; his playtest of 6 Nov at the thrift watch, M13: "I'm trying to clean
+// the pocket watch, and I'm having issues on what", then his answer to a4: "which tool, where the dirt was"). While the step's
+// tool lay on the rest only the tool was marked, and its line was in slivers (BenchOutline, fix 3.10); the dirt got its ring
+// only once the tool was in hand. Now the step's things are marked from the moment the step is current: the tool glows on the
+// rest (its outline and its beacon) AND each of the step's spots (or screws, or parts) wears its ring, until the spot is wiped
+// clean or the piece is done. LabHidden lets a lab photograph the same frame with nothing drawn, to find the lines in pixels.
+//
 // Made while playing, on a canvas of its own under the cards (15 < 20). Nothing is saved; nothing is allocated per frame once
 // the targets' renderers are known (lists and rings are kept and reused). Timed on UiClock, a pure function of the time, so
 // 15 fps breathes as 60 does. The put-down ring on the screen (19 Oct) is the guide's one mark now (GuideMark draws it at the
@@ -140,7 +147,18 @@ public sealed class BenchGlow : MonoBehaviour
     public static Color GuideOuterNow => Instance != null ? Instance.outerNow : BenchOutline.Guide;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() => Instance = null;
+    static void ResetStatics()
+    {
+        Instance = null;
+        LabHidden = false;
+    }
+
+    /// <summary>
+    /// Labs (7 Nov 2026): true hides every glow, ring and mark from the next LateUpdate on, for a frame to diff against the
+    /// frame with them (Bench 3 finds the outline in the pixels that way, whatever the post-processing does to its colour). Put
+    /// back to false by whoever set it; nothing else reads it.
+    /// </summary>
+    public static bool LabHidden;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -246,6 +264,8 @@ public sealed class BenchGlow : MonoBehaviour
         ItemInspector inspector = ItemInspector.Instance;
         JobBase focused = inspector != null ? inspector.FocusedItem : null;
         if (focused != job) Begin(focused);
+        // 7 Nov 2026: a lab's frame without the glow, to set against the frame with it (Bench 3's outline in the pixels).
+        if (LabHidden) { AllOff(); PutDownOff(); return; }
         bool live = Time.timeScale > 0f && !RecapUI.Showing;
         bool on = focused != null && live && !focused.IsFinished;
         if (cam == null) cam = Camera.main;
@@ -391,16 +411,26 @@ public sealed class BenchGlow : MonoBehaviour
                 Hull(tool, tool.gameObject, inner, outer, outerWidth, false);
                 seatRinged = SeatRing(tool, WithAlpha(outer, ringAlpha), WithAlpha(inner, ringAlpha), stroke, ringGrow);
             }
-            return;
+            // 7 Nov 2026 (a4; his playtest of 6 Nov at the thrift watch, M13 "I'm trying to clean the pocket watch, and I'm having
+            // issues on what", and his answer: "which tool, where the dirt was"): no return here any more. The step's things are
+            // marked from the moment the step is current, not only once its tool is in hand: the tool on the rest says which, the
+            // ring on each spot says where, both at once, and each spot's ring stays until it is wiped clean (it leaves the
+            // step's targets). Until now the dirt showed no mark while the tool lay on the rest, and the tool's own line was in
+            // slivers (fix 3.10), so neither told him.
         }
 
         if (step.targets == null) return;
         BenchInteractable held = inspector.HoldTarget;
+        // 7 Nov 2026 (the first run on his Mac, Bench 6 at S2): with the step's things marked while its tool still lies on the
+        // rest (a4, above), a spot on the far side wore the dash and "Underneath: flip it" stood over the device and the mat's
+        // cups in the words check. The dash and its words are advice for the moment he works, so they wait for the tool in hand
+        // (the hand itself counts); until then a far-side spot wears a whole ring, where it is.
+        bool toolInHand = step.tool == ToolType.Hand || inspector.CurrentTool == step.tool;
         foreach (Component target in step.targets)
         {
             if (target == null || !target.gameObject.activeInHierarchy) continue;
             // Dashed only underneath (the face turned away), with the words; behind the tool or a wall it is drawn whole (2 Nov).
-            bool hidden = Hidden(inspector, target, now) && Underneath(target);
+            bool hidden = toolInHand && Hidden(inspector, target, now) && Underneath(target);
             // The cursor's white hover, or a hold under way, stands in for the ring on its own target: only when the cursor is
             // really on the thing. FIX 2 (2 Nov 2026; Bench 3 on his Mac, 28.4 s: "the fresh screen on its pad: wears a ring on
             // the screen (no ring)"): the cursor over the EMPTY SEAT hovers the fresh part by its alias (ItemInspector: a press
@@ -607,7 +637,7 @@ public sealed class BenchGlow : MonoBehaviour
 
     BenchRing MakeRing(string name)
     {
-        var go = new GameObject(name, typeof(RectTransform));
+        var go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer));   // 7 Nov 2026: the renderer in hand (GuideMark's disc drew nothing without one)
         go.transform.SetParent(root, false);
         var ring = go.AddComponent<BenchRing>();
         ring.raycastTarget = false;

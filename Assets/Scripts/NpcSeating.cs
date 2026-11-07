@@ -93,6 +93,16 @@ using UnityEngine.AI;
 /// sitting idle at a random phase so guests placed together never breathe in
 /// step. Standing up from it is the ordinary Stand Up and walk out.
 ///
+/// UP FROM THE TABLE WITHOUT GOING THROUGH IT (Round 5, 7 Nov 2026; his N125 of 1 Nov, 30:16: "Why is their hands going through
+/// the table?", Grace getting up from a bistro table, her head and hand over and into its top, F1789). The seated feet are where
+/// the clip puts them, under the knees, which at a bistro table is 5 cm inside the top's edge; Stand Up rises in place, leaning
+/// forward over the feet, so the head, the arms and the hands went into the table. Now the table top in front of the seat is
+/// found when the sit begins (the first solid under the seat's cup spot, TableTop), and getting up from a chair the body moves
+/// along its way out while it rises, as far as it takes for the standing body to clear the top (Stand Clearance, at most Max
+/// Stand Slide): people swing their legs out to the side of a chair pulled in to a table and stand up beside it. The walk out
+/// carries on from there. The city body is told where the top is (PolygonNpcVisual.TableTopAt) and keeps its hands on it, never
+/// in it, while it is in or getting out of the chair. Benches and the repair-bar stools rise as before.
+///
 /// Needs the "Seated" and "Talking" animator parameters and the sit states that
 /// Fixit Fidget > NPC > Sit 2 - Wire sitting adds, plus a TableSeat with Snap
 /// To Seat on. Without them TrySit returns false and the NPC stands beside the
@@ -168,6 +178,11 @@ public sealed class NpcSeating : MonoBehaviour
     [SerializeField, Range(0f, 1f)] private float chatWithCompany = .55f;
     [Tooltip("Chance that a seated NPC alone at a table is talking (on the phone, to themselves).")]
     [SerializeField, Range(0f, 1f)] private float chatAlone = .12f;
+    [Tooltip("Round 5: getting up from a chair at a table, the body moves along its way out while it rises until it stands this " +
+             "far clear of the table top's outline, metres (the standing body's front and its hands). 0: rise in place, as before.")]
+    [SerializeField, Range(0f, .5f)] private float standClearance = .22f;
+    [Tooltip("Round 5: the most the body moves while it rises, metres (the rest of the way out is walked as before).")]
+    [SerializeField, Range(0f, 1f)] private float maxStandSlide = .6f;
 
     private static readonly int SeatedHash = Animator.StringToHash("Seated");
     private static readonly int TalkingHash = Animator.StringToHash("Talking");
@@ -221,6 +236,11 @@ public sealed class NpcSeating : MonoBehaviour
     private int standingLayer = -1;
     // For checks: how the last walk in or out went.
     private float lastYaw, stepTurned, stepWorstRate;
+    // Round 5: the table top in front of the seat (its outline and surface), found when the sit begins; how far along the way
+    // out the body moves while it rises (clear of it); and where on the way out the walk carries on from.
+    private bool hasTable;
+    private Bounds tableOutline;
+    private float tableSurface, standSlide, returnFrom;
 
     public Phase Current => phase;
     /// <summary>True from the first step towards the chair until the agent has been handed back.</summary>
@@ -238,6 +258,13 @@ public sealed class NpcSeating : MonoBehaviour
     public float StepWorstTurnRate => stepWorstRate;
     /// <summary>Length of the current (or last) walk in or out, metres (for checks).</summary>
     public float StepRouteLength => routeLength;
+    /// <summary>Round 5: a table top is in front of this seat (for the checks: where the hands must stay out of).</summary>
+    public bool HasTableTop => hasTable;
+    /// <summary>Round 5: the table top's outline (world, axis-aligned) and its surface's height, when HasTableTop.</summary>
+    public Bounds TableOutline => tableOutline;
+    public float TableSurface => tableSurface;
+    /// <summary>Round 5: how far the body moved along its way out while it rose from the chair this time, metres (the checks).</summary>
+    public float StandSlide => standSlide;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() => active.Clear();
@@ -289,6 +316,7 @@ public sealed class NpcSeating : MonoBehaviour
         }
         if (fromStandPoint.sqrMagnitude > allowed * allowed && entrySide == 0f) return false;
         seat = target;
+        FindTableTop();   // Round 5
         float floor = transform.position.y;
         Placement(seat, floor, out Vector3 feet, out seatRotation);
         // A seat with its own lift (the repair-bar stools) is met inside the clips: the walk ends on the floor under the
@@ -371,6 +399,7 @@ public sealed class NpcSeating : MonoBehaviour
         if (!agent.Warp(stand)) return false;
 
         seat = target;
+        FindTableTop();   // Round 5
         float floor = stand.y;
         Placement(seat, floor, out Vector3 feet, out seatRotation);
         seatLift = seat.MaxLift > 0f ? feet.y - floor : 0f;
@@ -563,6 +592,7 @@ public sealed class NpcSeating : MonoBehaviour
                 animator.SetBool(SeatedHash, false);
                 animator.SetBool(TalkingHash, false);
                 PlanWayOut(true);
+                standSlide = SlideClearOfTheTable();   // Round 5: along the way out while rising, clear of the table
                 // Rising, the body already turns a little towards the way out.
                 Vector3 first = route.Count > 1 ? Flat(PointAt(.35f) - path[2]) : Vector3.zero;
                 risingTurn = first.sqrMagnitude > 1e-4f
@@ -610,7 +640,15 @@ public sealed class NpcSeating : MonoBehaviour
             case Phase.StandingUp:
                 // Upright enough over the last third of the clip to start turning away.
                 float r = Mathf.InverseLerp(.62f, 1f, t);
-                transform.SetPositionAndRotation(SeatedAt(liftAtStand * LiftWhileStanding(t)), Quaternion.Slerp(seatRotation, risingTurn, r * r * (3f - 2f * r)));
+                Vector3 rising = SeatedAt(liftAtStand * LiftWhileStanding(t));
+                // Round 5: out from the table while rising (the legs swung out to the side as the hips leave the seat).
+                if (standSlide > 0f)
+                {
+                    Vector3 along = PointAt(standSlide * Smooth01(Mathf.InverseLerp(.12f, .7f, t)));
+                    rising.x = along.x;
+                    rising.z = along.z;
+                }
+                transform.SetPositionAndRotation(rising, Quaternion.Slerp(seatRotation, risingTurn, r * r * (3f - 2f * r)));
                 if (t >= 1f) BeginReturning();
                 break;
             case Phase.Returning:
@@ -641,7 +679,9 @@ public sealed class NpcSeating : MonoBehaviour
         routeStartRotation = transform.rotation;
         walkSpeed = phase == Phase.Approaching ? walkSpeed : 0f;
         cruiseSpeed = stepSpeed;
-        walked = 0f;
+        // Round 5: out of a chair the walk carries on from where rising left the body on its way out.
+        walked = phase == Phase.StandingUp ? Mathf.Clamp(standSlide, 0f, routeLength) : 0f;
+        returnFrom = walked;
         yawVelocity = 0f;
         ResetStepStats();
         Begin(Phase.Returning, 0f);
@@ -834,6 +874,67 @@ public sealed class NpcSeating : MonoBehaviour
 
     private void Hold() => transform.SetPositionAndRotation(path[2], seatRotation);
 
+    // ---------- the table in front (Round 5; see the class notes) ----------
+
+    // The table top in front of the seat: the first solid under its cup spot (the café's tables are their own colliders, the
+    // purpose rule), never a person (a seated body is solid to Ace) or a trigger, and only one whose surface is the cup spot's
+    // height. Its outline is its collider's box. The city body is told (PolygonNpcVisual.TableTopAt).
+    private void FindTableTop()
+    {
+        hasTable = false;
+        standSlide = 0f;
+        if (seat == null || seat.CupSpot == seat.transform) return;
+        Vector3 cupAt = seat.CupSpot.position;
+        int mask = Physics.DefaultRaycastLayers;
+        int npc = LayerMask.NameToLayer("NPC"), player = LayerMask.NameToLayer("Player");
+        if (npc >= 0) mask &= ~(1 << npc);
+        if (player >= 0) mask &= ~(1 << player);
+        RaycastHit[] hits = Physics.RaycastAll(cupAt + Vector3.up * .35f, Vector3.down, .7f, mask, QueryTriggerInteraction.Ignore);
+        // Of the solids at the cup's height, the widest: the table, not a laptop or a napkin box standing on it.
+        float widest = -1f;
+        Collider top = null;
+        float surface = 0f;
+        foreach (RaycastHit hit in hits)
+        {
+            Collider c = hit.collider;
+            if (c == null || c.transform.IsChildOf(transform) || c.GetComponentInParent<NpcSeating>() != null) continue;
+            if (Mathf.Abs(hit.point.y - cupAt.y) > .1f) continue;
+            float wide = c.bounds.size.x * c.bounds.size.z;
+            if (wide > widest) { widest = wide; top = c; surface = hit.point.y; }
+        }
+        if (top == null) return;
+        hasTable = true;
+        tableOutline = top.bounds;
+        tableSurface = surface;
+        if (visual != null) visual.TableTopAt(tableOutline, tableSurface);
+    }
+
+    // How far from the table top's outline a point on the floor is, flat, metres (0 inside it).
+    private float FromTheTable(Vector3 point)
+    {
+        float dx = Mathf.Max(tableOutline.min.x - point.x, 0f, point.x - tableOutline.max.x);
+        float dz = Mathf.Max(tableOutline.min.z - point.z, 0f, point.z - tableOutline.max.z);
+        return Mathf.Sqrt(dx * dx + dz * dz);
+    }
+
+    // Getting up from a chair at a table: how far along the way out (the route PlanWayOut just made) the body goes while it
+    // rises, so it stands Stand Clearance clear of the top; 0 when it is clear already, or for a bench or a raised stool (they rise
+    // as before). At most Max Stand Slide, and never the whole way (the walk out keeps its last steps).
+    private float SlideClearOfTheTable()
+    {
+        if (!hasTable || seat == null || seat.Style != TableSeat.SitStyle.Chair || seat.MaxLift > 0f || standClearance <= 0f) return 0f;
+        if (route.Count < 2 || FromTheTable(PointAt(0f)) >= standClearance) return 0f;
+        float most = Mathf.Min(maxStandSlide, routeLength - .1f);
+        float best = 0f, bestClear = FromTheTable(PointAt(0f));
+        for (float s = .05f; s <= most + 1e-4f; s += .05f)
+        {
+            float clear = FromTheTable(PointAt(s));
+            if (clear >= standClearance) return s;
+            if (clear > bestClear + 1e-3f) { bestClear = clear; best = s; }
+        }
+        return best;
+    }
+
     // ---------- the rise inside the clips (14 Oct 2026, the repair-bar stools) ----------
 
     // How far through the current clip, 0-1 (1 for a phase with no length).
@@ -947,7 +1048,7 @@ public sealed class NpcSeating : MonoBehaviour
         // Out of the chair: the first step waits until the stand-up clip has
         // blended out (it leaves through Idle), or the body would glide off in
         // the standing-up pose before the walk arrives.
-        if (!routeIn && walked <= 0f && Time.time - phaseStarted < .6f && StillRising())
+        if (!routeIn && walked <= returnFrom + 1e-4f && Time.time - phaseStarted < .6f && StillRising())
         {
             if (locomotion != null) locomotion.DriveWalk(0f, dt);
             return false;
@@ -1148,7 +1249,9 @@ public sealed class NpcSeating : MonoBehaviour
         liftAtStand = 1f;
         standHeading = null;
         exitOnward = null;
-        if (visual != null) visual.Seated = false;
+        hasTable = false;
+        returnFrom = 0f;
+        if (visual != null) { visual.Seated = false; visual.NoTableTop(); }
         PlaceOverheads();
         System.Action back = whenStanding;
         whenStanding = null;

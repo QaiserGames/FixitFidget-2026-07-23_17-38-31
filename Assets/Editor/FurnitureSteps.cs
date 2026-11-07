@@ -161,15 +161,19 @@ internal static class FurnitureSteps
 
     // The strip's order: by the day they come on sale (the tables first on Day 1, then the plant), then price. THE ASSET NAMES
     // ARE SAVE IDENTITY: never rename them. A kind's zone is its bought seats' zone (the labs' and reports' word).
+    // 7 Nov 2026 (Round 4 F; his l4 a, "the catalogue as picture cards with plain names"; N160 "What's a banquette bay?"): the
+    // names on the cards are plain, "Wall booth" and "Armchairs" (the display only: the asset names stay, the save identity);
+    // FurnitureDecorSteps (Furniture 4) sets the same two, so either step leaves them plain. Its four décor kinds follow these
+    // seven in the catalogue (EnsureCatalogue keeps them).
     static readonly KindSpec[] Kinds =
     {
         new KindSpec { asset = "Bistro table", display = "Bistro table", price = 80, seats = 2, day = 1, zone = "bistro" },
         new KindSpec { asset = "Square table", display = "Square table", price = 90, seats = 2, day = 1, zone = "square table" },
         new KindSpec { asset = "Plant", display = "Plant", price = 35, seats = 0, day = 1, zone = "",
                        variants = new[] { "Monstera", "Rubber plant", "Fiddle-leaf fig", "Olive tree" } },
-        new KindSpec { asset = "Banquette bay", display = "Banquette bay", price = 140, seats = 2, day = 2, wall = true, zone = "banquette" },
+        new KindSpec { asset = "Banquette bay", display = "Wall booth", price = 140, seats = 2, day = 2, wall = true, zone = "banquette" },
         new KindSpec { asset = "Window counter", display = "Window counter", price = 150, seats = 3, day = 2, wall = true, zone = "window counter" },
-        new KindSpec { asset = "Lounge corner", display = "Lounge corner", price = 160, seats = 2, day = 3, zone = "lounge" },
+        new KindSpec { asset = "Lounge corner", display = "Armchairs", price = 160, seats = 2, day = 3, zone = "lounge" },
         new KindSpec { asset = "Communal table", display = "Communal table", price = 360, seats = 8, day = 3, zone = "communal table" },
     };
 
@@ -858,7 +862,11 @@ internal static class FurnitureSteps
             c = ScriptableObject.CreateInstance<FurnitureCatalogue>();
             AssetDatabase.CreateAsset(c, CataloguePath);
         }
-        c.kinds = Kinds.Select(k => kinds[k.asset]).ToArray();
+        // 7 Nov 2026 (Round 4 F): these seven in this table's order, then any other kind already in the catalogue (Furniture 4's
+        // four décor pieces), so running Furniture 1 or 2 again never drops them.
+        FurnitureDefinition[] own = Kinds.Select(k => kinds[k.asset]).ToArray();
+        FurnitureDefinition[] others = (c.kinds ?? new FurnitureDefinition[0]).Where(k => k != null && !own.Contains(k)).ToArray();
+        c.kinds = own.Concat(others).ToArray();
         EditorUtility.SetDirty(c);
         AssetDatabase.SaveAssets();
         return c;
@@ -1018,8 +1026,10 @@ internal static class FurnitureSteps
                 Check(piece != null && statics == 0 && piece.Obstacles.Count == piece.SolidColliders.Count && piece.SolidColliders.Count > 0 && !piece.FromScene,
                       $"{kv.Key}: no static flag, {(piece != null ? piece.SolidColliders.Count : 0)} solid(s) with a carving box each, a bought piece's PlacedPiece");
             }
-            Check(catalogue.kinds.Length == Kinds.Length && catalogue.kinds.All(k => k != null && k.PrefabFor(k.FirstVariant) != null) && catalogue.ghostMaterial != null,
-                  $"the catalogue: {catalogue.kinds.Length} kinds, each with its prefab, and the ghost's material");
+            // 7 Nov 2026 (Round 4 F): this step's seven first, in order; Furniture 4's décor kinds may follow.
+            Check(catalogue.kinds.Length >= Kinds.Length && Kinds.Select((k, i) => catalogue.kinds[i] == kinds[k.asset]).All(same => same)
+                  && catalogue.kinds.All(k => k != null && k.PrefabFor(k.FirstVariant) != null) && catalogue.ghostMaterial != null,
+                  $"the catalogue: {catalogue.kinds.Length} kinds (this step's {Kinds.Length} first), each with its prefab, and the ghost's material");
             Check(Kinds.All(k => kinds[k.asset].price == k.price && kinds[k.asset].SellBack == k.price / 2),
                   "his prices (r2): " + string.Join(", ", Kinds.Select(k => $"{k.asset.ToLowerInvariant()} ${k.price}")) + "; each sells back for half (f3)");
             Line();

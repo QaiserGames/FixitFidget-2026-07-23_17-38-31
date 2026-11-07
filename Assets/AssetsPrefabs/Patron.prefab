@@ -6476,6 +6476,9 @@ MonoBehaviour:
   paletteAlternates:
   - {fileID: 2100000, guid: a8e32d2cd442e564aa46c99f0ae7c0c8, type: 2}
   - {fileID: 2100000, guid: c01b7c8cb1175b54aab24b670c2d58dd, type: 2}
+  - {fileID: 2100000, guid: 6aaf4f105a5d14f53be4a19cc1c13dba, type: 2}
+  - {fileID: 2100000, guid: 0988b39f26e634826ac83da076cc4c24, type: 2}
+  - {fileID: 2100000, guid: 50b59f3f552834a0ea8b8d864df6ac93, type: 2}
   maxFollowRate: 120
 --- !u!114 &6224756885650047934
 MonoBehaviour:
@@ -6513,6 +6516,8 @@ MonoBehaviour:
   maxHeightCorrection: 0.12
   chatWithCompany: 0.55
   chatAlone: 0.12
+  standClearance: 0.22
+  maxStandSlide: 0.6
 --- !u!114 &4315566200852983925
 MonoBehaviour:
   m_ObjectHideFlags: 0

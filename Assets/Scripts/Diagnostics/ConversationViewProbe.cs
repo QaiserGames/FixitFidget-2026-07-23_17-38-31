@@ -27,6 +27,17 @@ using UnityEngine;
 //   * the replies' column laid out for other shapes of screen (16:10, 4:3, 21:9, 32:9) stays inside the margins, right of
 //     the face and above their line.
 //
+// ONE PANEL (7 Nov 2026, Round 5; his D8 A, after "Genuinely not liking how the dialogue looks", N011, F0126). Now checked:
+//   * everything said is in one panel along the bottom: their portrait disc (their initial until there is art), their name,
+//     their line and Ace's replies stacked under it, and the keys' line at its foot, every one of them inside the panel; the
+//     panel inside the safe margins, at the bottom, and under their face (nothing covers it); the replies under the line;
+//   * the name, the line and the replies are 26 px to the em at 1080p or more, the keys' line 22 or more, measured in the
+//     photo (ReviewScreen), and every word of the panel's on the screen (the words gather's rules);
+//   * from above, the view is beside and behind Ace's shoulder and his head is out of the frame's left third (it filled it:
+//     x 5-27% of the frame, by a model of the 26 Oct offset);
+//   * the panel on other shapes of screen (16:10, 4:3, 21:9, 32:9): inside the margins and under the face;
+//   * Settings' dyslexia-friendly text: the same panel in the reading set (Open Sans), still inside itself, and back.
+//
 // Fixit Fidget > Dialogue > Conversation view - the camera and the replies (lab, a check). Photos and report.txt go to
 // Logs/ConversationViewProbe/check-<time>/. Nothing is saved in the scene; the lab's own save only.
 // ---------------------------------------------------------------------------
@@ -182,36 +193,44 @@ public sealed class ConversationViewProbe : PlayLab
             float back = Vector3.Dot(during.position - eyes, flat);
             Check(conversation.SeenOverShoulder && view.TalkingOverShoulder,
                 $"{name}: from above, it is seen over Ace's shoulder");
-            Check(back < -.2f && (during.position - eyes).magnitude < 1f,
-                $"{name}: the view came down to just behind Ace ({-back * 100f:0} cm behind his eyes, {(during.position - eyes).magnitude * 100f:0} cm from them)");
-            if (body != null && body.Worn)
-            {
-                Check(body.Drawn, $"{name}: Ace is drawn in the shot ({body.BodyName})");
-                Rect head = Box(cam, eyes + Vector3.up * .03f, .11f, .13f);
-                Check(!head.Overlaps(faceBox) && head.center.x < faceBox.center.x,
-                    $"{name}: his head is at the left, clear of their face (his head {Px(head)}, their face {Px(faceBox)})");
-            }
-            else Note($"{name}: Ace wears no body here (the capsule), so his shoulder isn't checked");
+            // 7 Nov 2026: out to his side (1.0 m) and a little back (0.3 m), so his head leaves the frame's left third.
+            Check(back < -.05f && (during.position - eyes).magnitude < 1.2f,
+                $"{name}: the view came down beside and behind Ace ({-back * 100f:0} cm behind his eyes, {(during.position - eyes).magnitude * 100f:0} cm from them)");
+            // D8 A: "Ace's head drops out of the frame's left third". His head's box (the eyes and 3 cm up, 11 cm either side, 13 cm
+            // up and down, as the camera sees it) wholly off the frame, or at most a sliver at its very edge (6% of the width:
+            // someone nearer than 1.3 m across the counter); nothing of it over their face.
+            Rect head = Box(cam, eyes + Vector3.up * .03f, .11f, .13f);
+            float inFrame = Mathf.Max(0f, Mathf.Min(head.xMax, Screen.width) - Mathf.Max(head.xMin, 0f)) / Screen.width;
+            Check(head.xMax <= Screen.width * .06f && !head.Overlaps(faceBox),
+                $"{name}: Ace's head is out of the frame's left third ({inFrame * 100f:0}% of the width shows; his head {Px(head)}, their face {Px(faceBox)})");
+            if (body != null && body.Worn) Check(body.Drawn, $"{name}: Ace is still drawn (out of the shot, not hidden: {body.BodyName})");
+            else Note($"{name}: Ace wears no body here (the capsule)");
         }
         Check(Mathf.Abs(cam.fieldOfView - 45f) <= 1.5f, $"{name}: the lens leans in to 45° ({cam.fieldOfView:0.0}°)");
         Check(faceOn.z > 0f && faceOn.x >= .42f && faceOn.x <= .58f && faceOn.y >= .5f && faceOn.y <= .66f,
             $"{name}: their face sits in the middle band, a little above the middle ({P(faceOn)})");
 
-        // What's on the screen: nothing over the face, everything inside the margins, the replies right of the face.
-        List<Rect> plates = ui.ReplyPlatesOnScreen();
-        Rect line = ui.LineOnScreen, card = ui.NameCardOnScreen, hint = ui.FooterOnScreen;
-        Note($"{name}: replies {string.Join("; ", plates.Select(Px))}; their line {Px(line)}; the name card \"{Plain(ui.NameCard)}\" {Px(card)}; the hint {Px(hint)}");
-        Check(plates.Count >= 2 && conversation.Highlighted == 0, $"{name}: the replies are up, each on its plate, the first lit ({plates.Count})");
-        var everything = new List<Rect>(plates) { line, card, hint };
-        everything.RemoveAll(r => r.width <= 0f || r.height <= 0f);
-        Check(everything.All(r => !r.Overlaps(faceBox)), $"{name}: nothing covers their face ({Px(faceBox)})");
-        Check(everything.All(Inside), $"{name}: everything is inside the safe margins (5% from each edge)");
-        Check(plates.All(r => r.xMin > faceBox.xMax), $"{name}: the replies are right of their face");
-        Check(Plain(ui.NameCard).Contains(who.CustomerName), $"{name}: the name card names them (\"{Plain(ui.NameCard)}\")");
-        Check(ui.TypeSizes.x >= 32f && ui.TypeSizes.y >= 32f, $"{name}: the replies and their line are 32 px at 1080 ({ui.TypeSizes.x:0}, {ui.TypeSizes.y:0})");
-        yield return Photo(name + "-b-talking");
+        // What's on the screen (7 Nov 2026, one panel): everything said inside one panel along the bottom, the panel inside the
+        // margins and under their face, the replies under their line, their disc with their initial; measured in the photo too.
+        yield return OnePanel(name, who, faceBox, "b-talking");
 
         if (!shapesChecked) { shapesChecked = true; Shapes(); }
+        // Settings' dyslexia-friendly text, once: the same panel in the reading set, still inside itself; then back as it was.
+        if (!readingChecked)
+        {
+            readingChecked = true;
+            readingWas = GameSettings.DyslexiaText;
+            readingRestored = false;
+            GameSettings.DyslexiaText = true;
+            yield return Frames(3);
+            Check(ui.ReadingSet && UiSkin.ReadingFont != null,
+                $"{name}: dyslexia-friendly text puts the panel in the reading set ({(UiSkin.ReadingFont != null ? UiSkin.ReadingFont.name : "no reading font: Resources/UI/Reading is missing")})");
+            yield return OnePanel(name + " (dyslexia-friendly text)", who, faceBox, "c-dyslexia-friendly");
+            GameSettings.DyslexiaText = readingWas;
+            readingRestored = true;
+            yield return Frames(3);
+            Check(!ui.ReadingSet, $"{name}: and back to the skin's lettering when it is off");
+        }
 
         conversation.End();
         if (!firstPerson && body != null && body.Worn)
@@ -230,21 +249,85 @@ public sealed class ConversationViewProbe : PlayLab
         yield return Seconds(.3f);
     }
 
-    // The replies' column on other shapes of screen (laid out, measured and put back): inside the margins, right of the face,
-    // above their line. Canvas units: the HUD's scaler keeps the screen's area near 1920 x 1080's.
+    bool readingChecked, readingWas, readingRestored = true;
+
+    // ONE PANEL (7 Nov 2026; the header): what's on the screen while they talk, and the photo's own measure of its words.
+    IEnumerator OnePanel(string name, CustomerBrain who, Rect faceBox, string photo)
+    {
+        Rect panel = ui.PanelOnScreen;
+        List<Rect> plates = ui.ReplyPlatesOnScreen();
+        List<Rect> replyWords = ui.ReplyWordsOnScreen();
+        Rect line = ui.LineOnScreen, card = ui.NameCardOnScreen, hint = ui.FooterOnScreen, disc = ui.DiscOnScreen;
+        Note($"{name}: the panel {Px(panel)}; their disc {Px(disc)} \"{ui.DiscLetter}\"; the name \"{Plain(ui.NameCard)}\" {Px(card)}; their line {Px(line)}; " +
+             $"replies {string.Join("; ", plates.Select(Px))}; the keys' line {Px(hint)}");
+        Check(plates.Count >= 2 && conversation.Highlighted == 0, $"{name}: the replies are up, a row each, the first lit ({plates.Count})");
+        var parts = new List<Rect>(replyWords) { line, card, hint, disc };
+        parts.AddRange(plates);
+        parts.RemoveAll(r => r.width <= 0f || r.height <= 0f);
+        Check(panel.width > 0f && parts.All(r => Within(r, panel)),
+            $"{name}: everything said is inside one panel (their disc, name, line, every reply and the keys' line: {parts.Count} parts)");
+        Check(Inside(panel) && panel.yMin <= Screen.height * (Margin + .01f) && panel.yMax < faceBox.yMin,
+            $"{name}: the panel sits along the bottom, inside the margins, under their face (the panel's top {panel.yMax / Screen.height * 100f:0}%, their face's foot {faceBox.yMin / Screen.height * 100f:0}%)");
+        Check(!panel.Overlaps(faceBox), $"{name}: nothing covers their face ({Px(faceBox)})");
+        Check(plates.Count > 0 && plates.All(r => r.yMax <= line.yMin + 1f) && line.yMax <= card.yMin + 4f,
+            $"{name}: their name, then their line, then the replies under it, top to bottom");
+        Check(plates.All(r => Mathf.Abs(r.xMin + RowInset() - line.xMin) <= 6f), $"{name}: the replies start where their line starts");
+        Check(disc.width > 0f && disc.xMax <= line.xMin && !string.IsNullOrEmpty(ui.DiscLetter) && ui.DiscLetter == who.CustomerName.Trim().Substring(0, 1).ToUpperInvariant(),
+            $"{name}: their portrait disc, at the left, with their initial (\"{ui.DiscLetter}\": a letter disc until there is art)");
+        Check(Plain(ui.NameCard).Contains(who.CustomerName), $"{name}: the name card names them (\"{Plain(ui.NameCard)}\")");
+        Check(ui.TypeSizes.x >= 26f && ui.TypeSizes.y >= 26f, $"{name}: the replies and their line are 26 px at 1080 ({ui.TypeSizes.x:0}, {ui.TypeSizes.y:0})");
+        yield return Photo(name.Replace(" (dyslexia-friendly text)", "") + "-" + photo);
+        WordCheck(name, name.Replace(" (dyslexia-friendly text)", "") + "-" + photo);
+    }
+
+    // The panel's row plates reach this far left of their words (ConversationUI's RowPadX), in pixels on this screen.
+    float RowInset()
+    {
+        Canvas canvas = ui.GetComponentInParent<Canvas>();
+        float scale = canvas != null ? canvas.rootCanvas.scaleFactor : 1f;
+        return 14f * scale;
+    }
+
+    static bool Within(Rect r, Rect outer) => r.xMin >= outer.xMin - 1f && r.xMax <= outer.xMax + 1f && r.yMin >= outer.yMin - 1f && r.yMax <= outer.yMax + 1f;
+
+    // The photo's word check, read back: the panel's own texts (ConversationUI's) none under 22 px (the house's floor), the line,
+    // the name and the replies 26 or more, and every one on the screen.
+    void WordCheck(string name, string photo)
+    {
+        string file = Path.Combine(folder, photo + ".text.json");
+        if (!ReviewScreen.Enabled || !File.Exists(file)) { Note($"{name}: the word check is off this session, so the panel's words weren't measured"); return; }
+        ReviewScreen.PhotoCheck check = null;
+        try { check = JsonUtility.FromJson<ReviewScreen.PhotoCheck>(File.ReadAllText(file)); }
+        catch (Exception e) { Note($"{name}: its word check couldn't be read ({e.Message})"); }
+        if (check == null) return;
+        List<ReviewScreen.TextMeasure> mine = check.items.Where(m => m.owner == nameof(ConversationUI) && m.kind != "world").ToList();
+        List<ReviewScreen.TextMeasure> small = mine.Where(m => m.px1080 < 22f).ToList();
+        List<ReviewScreen.TextMeasure> off = mine.Where(m => m.x < -1f || m.y < -1f || m.x + m.w > check.screenWidth + 1f || m.y + m.h > check.screenHeight + 1f).ToList();
+        float least = mine.Count > 0 ? mine.Min(m => m.px1080) : 0f;
+        Check(mine.Count >= 3 && small.Count == 0 && off.Count == 0,
+            $"{name}: the panel's {mine.Count} texts measured in the photo: none under 22 px (the smallest {least:0} px), all on the screen" +
+            (small.Count > 0 ? "; UNDER 22: " + string.Join("; ", small.Select(m => $"\"{Short(m.text)}\" {m.px1080:0} px")) : "") +
+            (off.Count > 0 ? "; OFF THE SCREEN: " + string.Join("; ", off.Select(m => $"\"{Short(m.text)}\"")) : ""));
+        var sized = mine.Where(m => m.px1080 > 0f && m.px1080 < 25.5f && !(m.text ?? "").Contains("Step away") && !(m.text ?? "").Contains("Choose")).ToList();
+        if (sized.Count > 0) Note($"{name}: under 26 px (not the keys' line): {string.Join("; ", sized.Select(m => $"\"{Short(m.text)}\" {m.px1080:0.0} px"))}");
+    }
+
+    // The panel on other shapes of screen (laid out for that size, measured, nothing moved): inside the margins, along the
+    // bottom, under the face. Canvas units: the HUD's scaler keeps the screen's area near 1920 x 1080's.
     void Shapes()
     {
         var shapes = new (string name, float aspect)[] { ("16:9", 16f / 9f), ("16:10", 1.6f), ("4:3", 4f / 3f), ("21:9", 21f / 9f), ("32:9", 32f / 9f) };
         foreach (var (shape, aspect) in shapes)
         {
             var size = new Vector2(Mathf.Sqrt(aspect * 1920f * 1080f), Mathf.Sqrt(1920f * 1080f / aspect));
-            List<Rect> boxes = ui.PlatesIfTheScreenWere(size);
-            float faceRight = size.x * .5f + .074f * size.y + 20f;   // a face at a metre and a bit, with its hair (the 45° lens)
-            bool inside = boxes.Count > 0 && boxes.All(b => b.xMin >= size.x * Margin && b.xMax <= size.x * (1f - Margin)
-                                                        && b.yMin >= size.y * Margin && b.yMax <= size.y * (1f - Margin));
-            bool clear = boxes.All(b => b.xMin > faceRight && b.yMin > 72f + 120f);
-            Check(inside && clear, $"the replies on a {shape} screen ({size.x:0} x {size.y:0}): inside the margins, right of the face, above their line " +
-                                   $"({string.Join("; ", boxes.Select(b => $"x {b.xMin:0}-{b.xMax:0}, y {b.yMin:0}-{b.yMax:0}"))})");
+            ConversationUI.Laid laid = ui.PanelIfTheScreenWere(size);
+            Rect p = laid.panel;
+            float faceFoot = size.y * (.5f + ui.FaceAboveMiddle) - .16f * size.y;   // a face at a metre and a bit (the 45° lens)
+            bool inside = p.xMin >= size.x * Margin - 1f && p.xMax <= size.x * (1f - Margin) + 1f && p.yMin >= size.y * Margin - 1f;
+            bool under = p.yMax < faceFoot;
+            bool rows = laid.rows.All(r => r.xMin >= p.xMin && r.xMax <= p.xMax + 1f && r.yMin >= p.yMin && r.yMax <= p.yMax);
+            Check(inside && under && rows, $"the panel on a {shape} screen ({size.x:0} x {size.y:0}): inside the margins, along the bottom, under the face " +
+                                           $"(x {p.xMin:0}-{p.xMax:0}, y {p.yMin:0}-{p.yMax:0}; the face's foot about {faceFoot:0}; {laid.rows.Count} rows inside)");
         }
     }
 
@@ -293,5 +376,6 @@ public sealed class ConversationViewProbe : PlayLab
     {
         if (conversation != null && conversation.InConversation) conversation.End();
         if (spawner != null) spawner.enabled = spawnerWas;
+        if (!readingRestored) GameSettings.DyslexiaText = readingWas;   // the player's own setting, as it was
     }
 }

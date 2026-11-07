@@ -58,6 +58,21 @@ using UnityEngine.UI;
 // back" at the return, "(A) No cup: hold to pour (wastes the Latte)" on a paddle with nothing under it (the ring fills on the
 // thing: HoldRing). NO SECOND CUP WITH ONE DRINK ORDERED: the stack says "Take another cup" only while the open orders need one
 // (DrinkOrders.CupWanted), and glows only then.
+//
+// ROUND 3 (his 6 Nov playtest; his pick N1 a, "freedom with consequences"). "I can't press another cup and get something else. I
+// can only grab whatever she ordered... I want players to make mistakes." The last sentence above is undone, and the stack speaks
+// for itself whatever Ace holds:
+//   * A CUP ANY TIME: "(A) Take another cup" with a cup in hand and a hand free, one drink ordered or none (BeverageCupSupply); the
+//     stack still GLOWS only while a cup is the next step (CupWanted: guidance, not a gate);
+//   * THE SPARE BACK ON THE STACK: no hand free, "(A) Hold to put the cup back" (the spare, an empty cup, goes back to the stock), or
+//     with only drinks in hand "(A) Hold to pour away the Latte", the cup and the beans lost, as at the return (AtStack; one rule
+//     with the press: BeverageCupSupply.CupBackOnTheStack);
+//   * THE STACK'S OWN LINE with a drink in hand: until now "Take the Coffee to Beatriz" covered the stack too (the 19 Oct
+//     reviewers: "a newcomer will try to take another cup"), but ✕ there takes another cup now, or puts one back, so the words
+//     say that. Anywhere else on the machine the drink in hand still says who it is for, or "Nobody's waiting for it: pour it
+//     away": the machine's honest word when the cup poured is nobody's drink;
+//   * the nozzle selection starts where he looks and his aim chooses a cap (NozzleSelection, PlayerInteractor); the line reads
+//     the selection as before.
 // ---------------------------------------------------------------------------
 [RequireComponent(typeof(StationInteractable))]
 public sealed class BeverageStation : MonoBehaviour
@@ -283,7 +298,7 @@ public sealed class BeverageStation : MonoBehaviour
         DrinkJob carriedCup = usual as DrinkJob;
         bool takeACup = show && carry != null && carry.HasSpace && carriedCup == null
                         && ShopInventory.Instance != null && ShopInventory.Instance.MachineCups > 0   // 24 Oct 2026 (Days): the machine's
-                        && DrinkOrders.CupWanted(carry);   // Round 1 (D16): not for a second cup no order needs
+                        && DrinkOrders.CupWanted(carry);   // Round 1 (D16): not for a second cup no order needs (Round 3: the glow only; the stack gives one any time)
         SetStackGlow(takeACup);
         // One line at a time: lingering, this line gives way the moment the café's prompt line has words of its own.
         bool up = show && (!lingering || shop == null || string.IsNullOrEmpty(shop.PromptLine));
@@ -397,9 +412,11 @@ public sealed class BeverageStation : MonoBehaviour
         if (selection != null) return AtSelectedNozzle(w, slot, inSlot);
 
         // A filled cup in hand: who it is for, whatever the crosshair is on (the reviewers: with a full cup in hand the card
-        // still said "Take a cup"). The cup return and a filled cup in a slot keep their own lines. A cold one can't be served
+        // still said "Take a cup"). The cup return and a filled cup in a slot keep their own lines, and since Round 3 the stack
+        // does too (✕ there takes another cup, or puts one back: the words match the press). A cold one can't be served
         // (DrinkJob.CanHandBack), so it says so instead of "Nobody's waiting".
-        if (carriedCup != null && !carriedCup.IsEmpty && !atReturn && !filledInSlot)
+        bool atStack = supply != null && !supply.discard;
+        if (carriedCup != null && !carriedCup.IsEmpty && !atReturn && !atStack && !filledInSlot)
         {
             w.drink = carriedCup.Drink;
             w.button = DrinkPicture;
@@ -453,7 +470,10 @@ public sealed class BeverageStation : MonoBehaviour
     // reads as the next step (the reviewers' worry of 19 Oct, "a newcomer will try to take another cup"). ROUND 1 (his D16: he
     // took two cups for one latte and carried the spare for 3 min 17 s): "Take another cup" only while the open orders need
     // another (DrinkOrders.CupWanted); otherwise the stack isn't offered at all (BeverageCupSupply.IsAvailable), and the
-    // crosshair on it falls through to the nozzle selection's line.
+    // crosshair on it falls through to the nozzle selection's line. ROUND 3 (his N1 a, "I can't press another cup and get
+    // something else"): another cup whenever a hand is free; no hand free, the stack takes one back on a hold, the spare first
+    // (BeverageCupSupply.CupBackOnTheStack, the press's own rule), and the words say which: "Hold to put the cup back", or with
+    // only drinks in hand "Hold to pour away the Latte" (as at the return). The hold is E / A's, so no hands line with it.
     private Wording AtStack(Wording w)
     {
         // 24 Oct 2026 (Days): a crate from the back shelf in either hand: E fills the machine back to 12 of each
@@ -465,7 +485,14 @@ public sealed class BeverageStation : MonoBehaviour
             return w;
         }
         int free = HandsFor(Fit.Free);
-        if (free == 0) w.kind = Kind.HandsFull;
+        DrinkJob back = free == 0 ? BeverageCupSupply.CupBackOnTheStack(carry) : null;
+        if (back != null)
+        {
+            w.kind = back.IsEmpty ? Kind.HoldPutBack : Kind.HoldPourAway;
+            w.drink = back.Drink;
+            w.button = InteractButton;
+        }
+        else if (free == 0) w.kind = Kind.HandsFull;
         else if (!CupsInStock) w.kind = Kind.OutOfCups;
         else
         {
@@ -690,7 +717,7 @@ public sealed class BeverageStation : MonoBehaviour
             case Kind.ReturnHere: return "Spare cups go back here";
             // 24 Oct 2026 (Days): with stock on the back shelf, the machine is only empty until a refill.
             case Kind.OutOfCups: return OnTheShelf(true) ? "No cups: refill from the back shelf" : "Out of cups: restock at closing";
-            case Kind.HandsFull: return "Both hands are full";           // short: both cups are drawn either side of it
+            case Kind.HandsFull: return HandsFullWords;                  // short: both cups are drawn either side of it
             case Kind.TakeACup: return "Take a cup";
             case Kind.TakeAnother: return "Take another cup";
             case Kind.ToPaddle: return $"{look} at the {drink} button to pour";   // 26 Oct 2026 (Drink buttons): picture buttons now, no names on them
@@ -745,6 +772,8 @@ public sealed class BeverageStation : MonoBehaviour
     public static string HoldPourAwayWords(string drink) => $"Hold to pour away the {drink}";
     /// <summary>On a paddle with nothing under it: a hold still dispenses (the lock), onto the tray (F0556: an Espresso poured into the empty grate).</summary>
     public static string HoldPourNoCupWords(string drink) => $"No cup: hold to pour (wastes the {drink})";
+    /// <summary>No hand free and nothing for the press to do here (the stack's HUD fallback too since Round 3; labs).</summary>
+    public const string HandsFullWords = "Both hands are full";
 
     // ------------------------------------------------------------------ who the drink is for
 

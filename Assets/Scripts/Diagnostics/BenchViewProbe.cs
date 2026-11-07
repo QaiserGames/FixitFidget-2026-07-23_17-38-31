@@ -48,6 +48,11 @@ using UnityEditor;
 //     one of each, everything), each tool shows its level's model at home on its seat, picked by a box that holds what it
 //     draws, in view and clear of the HUD's zones and of the device, and nothing on the mat sits on anything else (UpgradedRest;
 //     Bench 11 buys them through the purchase itself);
+//   * THE BENCH'S DIRT (7 Nov 2026, Round 5 B2; his D12 A, his M08 "dusty and grimy on the entirety of the watch" and M16 "the
+//     fingerprint... looks fake"): the gunked phone, the watch's debris, the thrift watch and Grace's Day 1 camera each read
+//     dirty from the close-up and clean after, found in the pixels (the grime layer drawn and hidden, Dirt); 24 draws of each
+//     fault's spots keep every spot on its own surface, apart and under its cover, in 8 layouts or more; the smudge is real
+//     prints on a finer mask, drawn over the coat. The checks above play the authored places (draw 0), as they were written;
 //   * with a controller (only with Unity in front, where a virtual pad's presses arrive): the controls card in the pad's
 //     glyphs, and A uses, as RT does, and never takes the device away. (X taking it away needs a customer's device: the
 //     game only lets Ace pick up a device someone owns. The Stations lab does it with a customer's.) And the stick swap
@@ -85,6 +90,8 @@ public sealed class BenchViewProbe : PlayLab
     const string Phone = "Assets/AssetsPrefabs/PhoneRepair.prefab";
     const string Watch = "Assets/AssetsPrefabs/PocketWatch.prefab";
     const string Camera_ = "Assets/GraceShowcase/GraceReunionCamera.prefab";
+    // Day 1's find (ThriftSteps.VariantPath, an editor class this can't name): a variant of the pocket watch with its one clean.
+    const string ThriftWatchPath = "Assets/Data/Thrift/ThriftWatch.prefab";
 
     PlayerMovement movement;
     PlayerInteractor interactor;
@@ -126,6 +133,14 @@ public sealed class BenchViewProbe : PlayLab
         yield return Try(Watch, "watch", null);
         yield return Try(Camera_, "grace-camera", null);
 
+        // 7 Nov 2026 (a4 and 3.11): the thrift watch he cleaned on 6 Nov: which tool and where the dirt is, at once; the zoom's
+        // words; and the watch at the zoom's limit.
+        yield return ThriftWatch();
+
+        // 7 Nov 2026 (D12 A): the bench's dirt: each dirty device reads dirty from the close-up and clean after, in the pixels;
+        // a job's spots drawn from its device's places; the smudge's real prints (Dirt).
+        yield return Dirt();
+
         // The upgraded tools on the rest, bought and not bought (2 Nov 2026, Round 2: UpgradedRest).
         yield return UpgradedRest();
 
@@ -150,7 +165,11 @@ public sealed class BenchViewProbe : PlayLab
         else Note("the controller's A and X at the bench: left out (Unity was in the background; the Stations lab also covers X)");
     }
 
-    GameObject Make(string path, out JobBase job)
+    GameObject Make(string path, out JobBase job) => Make(path, out job, null, 0);
+
+    // A device as a customer's, with the fault whose description holds one of `faultWords` (null: the first), its dirt at draw
+    // `spotDraw` (7 Nov 2026, D12 A: 0 the authored places, which the checks above were written on; Dirt() asks for draws).
+    GameObject Make(string path, out JobBase job, string[] faultWords, int spotDraw)
     {
         job = null;
         GameObject prefab = null;
@@ -162,12 +181,13 @@ public sealed class BenchViewProbe : PlayLab
         made.Add(device);
         var definition = device.GetComponent<DeviceDefinition>();
         job = device.GetComponent<JobBase>();
-        DeviceFault fault = definition != null ? definition.GetFault(0) : null;
-        if (definition == null || job == null || fault == null) { Check(false, path + " has a definition, a job and a first fault"); return device; }
-        definition.ApplyFault(0);
+        int index = FaultIndex(definition, faultWords);
+        DeviceFault fault = definition != null && index >= 0 ? definition.GetFault(index) : null;
+        if (definition == null || job == null || fault == null) { Check(false, path + " has a definition, a job and the fault asked for"); return device; }
+        definition.ApplyFault(index, spotDraw);
         job.Configure(new Job
         {
-            kind = JobKind.Repair, devicePrefab = prefab, deviceName = definition.displayName, faultIndex = 0,
+            kind = JobKind.Repair, devicePrefab = prefab, deviceName = definition.displayName, faultIndex = index,
             faultType = fault.type, faultDescription = fault.description, payout = fault.payout, number = 1, color = JobColour
         });
         // As CustomerBrain does for a customer's device: its job's tag shown.
@@ -361,6 +381,437 @@ public sealed class BenchViewProbe : PlayLab
             count++;
         }
         return count > 0 ? least : 0f;
+    }
+
+    // ---------- the thrift watch (7 Nov 2026: a4 and fix 3.11) ----------
+    // His 6 Nov at Day 1's find, M13: "I'm trying to clean the pocket watch, and I'm having issues on what", and his answer to a4:
+    // "which tool, where the dirt was"; and M14: "zoom in so that we can zoom in on the pocket watch too". Opened by the lab's
+    // hand (a find is worked on its corner; here the close-up is what is looked at), with its tag as Make shows it:
+    //   * the step's tool glows on the rest AND each of the step's spots wears its ring, at once (BenchGlow), photographed;
+    //   * the help hint carries the zoom's words exactly when the rule says (the first two close-ups, after a Help press, never
+    //     on a flip), then forced on for its photo: two lines, its keys an icon, inside U5;
+    //   * the watch at the zoom's limit, measured and photographed as every bench device is (Framing).
+    IEnumerator ThriftWatch()
+    {
+        Note("---------- the thrift watch ----------");
+#if UNITY_EDITOR
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(ThriftWatchPath) == null)
+        {
+            Note($"the thrift watch ({ThriftWatchPath}) isn't in this project yet (Fixit Fidget > Days > Thrift 1 makes it): left out");
+            yield break;
+        }
+#endif
+        GameObject device = Make(ThriftWatchPath, out JobBase job);
+        if (device == null || job == null) yield break;
+        yield return Frames(2);
+        view.SetFirstPerson(false);
+        yield return AfterBlend();
+        bool opened = inspector.BeginInspection(job);
+        Check(opened, "thrift watch: the close-up opens on it");
+        if (!opened) { Cleanup(device, job); yield break; }
+        yield return AfterBlend();
+        yield return Seconds(1.1f);
+
+        // Which tool, and where the dirt is: both marked while the tool still lies on the rest.
+        RepairChecklist.Step step = BenchCards.CurrentStep;
+        bool cleaning = step != null && (step.tool == ToolType.Brush || step.tool == ToolType.Cloth) && !step.under;
+        if (!cleaning && step != null && step.under)
+        {
+            inspector.FlipOver();   // its dirt facing the mat (the card says flip): the lab's hand turns it up first
+            yield return Await(() => !inspector.Flipping, 2f);
+            yield return Seconds(.8f);
+            step = BenchCards.CurrentStep;
+            cleaning = step != null && (step.tool == ToolType.Brush || step.tool == ToolType.Cloth) && !step.under;
+        }
+        Check(cleaning, $"thrift watch: its step is a clean, face up (\"{BenchCards.CurrentVerb}\", the {(step != null ? step.tool.ToString() : "no step")})");
+        if (cleaning)
+        {
+            int spots = 0, ringed = 0;
+            foreach (Component target in step.targets)
+                if (target is GrimeSpot spot && !spot.IsClean) { spots++; if (BenchGlow.TryGetRing(spot, out _, out _)) ringed++; }
+            Check(BenchGlow.GlowingTool != null && BenchGlow.GlowingTool.tool == step.tool && !BenchGlow.GlowingTool.InHand && BenchGlow.SeatRinged,
+                $"thrift watch: the step's tool glows on the rest, with its beacon ({(BenchGlow.GlowingTool != null ? BenchGlow.GlowingTool.displayName : "nothing glows")})");
+            Check(spots > 0 && ringed == spots,
+                $"thrift watch: ...and at the same time the step's dirt is marked: {ringed} of {spots} spot(s) wear their ring (which tool, and where)");
+        }
+        yield return Photo("thrift-watch-1-which-tool-and-where");
+
+        // The zoom's words on the help hint: the game's rule first (the box off so the hint shows), then forced for the photo.
+        BenchCards.LabControls = false;
+        yield return Seconds(.35f);
+        step = BenchCards.CurrentStep;
+        bool rule = inspector.CloseUpsOpened <= BenchCards.ZoomTipCloseUps && !(step != null && step.under) && !job.IsFinished;
+        Check(BenchCards.HintShowing && BenchCards.ZoomTipShowing == rule,
+            $"thrift watch: the hint names the zoom exactly when the rule says (close-up {inspector.CloseUpsOpened} of this session; the first {BenchCards.ZoomTipCloseUps} do): {BenchCards.ZoomTipShowing} (\"{Plain(BenchCards.HintText)}\")");
+        BenchCards.LabZoomTip = true;
+        yield return Seconds(.35f);
+        string hint = BenchCards.HintText ?? "";
+        Rect hintRect = BenchCards.HintOnScreen;
+        Rect u5 = BenchStageContract.Rect(BenchStageContract.Zone.U5, UnityEngine.Screen.width, UnityEngine.Screen.height);
+        // Inside U5 to the pixel (its right edge is the HUD's margin, the same 24 px: Rect.Contains is strict at the max).
+        bool inU5 = hintRect.width > 0f && hintRect.xMin >= u5.xMin - 1f && hintRect.xMax <= u5.xMax + 1f && hintRect.yMin >= u5.yMin - 1f && hintRect.yMax <= u5.yMax + 1f;
+        Check(BenchCards.ZoomTipShowing && LineHas(hint, BenchCards.ZoomVerb, ControlHints.BenchZoom) && LineHas(hint, BenchCards.HelpName, ControlHints.BenchHelp)
+              && hint.Split('\n').Length == 2 && inU5,
+            $"thrift watch: the hint's two lines, the zoom's keys an icon: \"{Plain(hint)}\" ({Px(hintRect)}; U5 {Px(u5)})");
+        yield return Photo("thrift-watch-2-the-zoom-words");
+        BenchCards.LabZoomTip = null;
+        BenchCards.LabControls = null;
+
+        // At the zoom's limit, as every bench device is measured (T9: at least 55 % of the frame's height).
+        yield return Framing("thrift-watch", "watch", job);
+        Cleanup(device, job);
+        yield return AfterBlend();
+    }
+
+    // ---------- the bench's dirt (7 Nov 2026, Round 5 B2; his decision D12 A) ----------
+    // His notes of 6 Nov: "I would prefer that the dust and the grime overall be entirely on the camera" and "I would prefer to
+    // be dusty and grimy on the entirety of the watch" (M08); "The fingerprint also doesn't look good. It looks fake." (M16); and
+    // of 1 Nov: "everyone's phone shouldn't have gunk in the same places" (N149). Found in the pixels and in the numbers:
+    //   * DIRTY READS DIRTY: each dirty device as a job brings it (the gunked phone, the watch's debris, the thrift watch, Grace's
+    //     Day 1 camera) opens wearing its coat, whole; two frames of the same close-up, the coat drawn and hidden
+    //     (DeviceGrime.LabHidden; every glow hidden in both, BenchGlow.LabHidden, so nothing else changes): inside the device's
+    //     box on screen at least DirtyShare of the pixels change by more than PixelStep (the three channels' sum, of 765), and
+    //     none of them turns the pink of a shader that didn't compile;
+    //   * CLEAN AFTER: swept by the labs' hand from the device's middle (DeviceGrime.Touched: what dirt coming off any spot
+    //     does), the coat is gone within 1.5 s with its meshes freed; of the box's pixels that hold still between two frames
+    //     with it drawn, under CleanShare change in the frame between them with it hidden (nothing of it lingers); and the
+    //     sweep took no dirt off the spots (the device is as it was with its coat hidden: the work is still theirs).
+    //     Fix round 4 (7 Nov 2026, his Mac's second run): this compared the swept device with the FIRST hidden frame, 2.5 s
+    //     earlier, and failed on 1.4-4.3 % of the box with nothing of the coat drawn (0.0 %). Frames seconds apart differ for
+    //     more than the coat: CafeDaylight turns the sun with the clock every 0.1 s, and Grace's camera moved 1.7 % between two
+    //     frames. Now the day's light holds still for these photos (HoldTheLight, as ArrangeMode holds it for its lab's A/B
+    //     frame), the coat's own pixels are told from what moved by itself (CoatOnly: drawn, hidden, drawn again), and the
+    //     difference from the first hidden frame is said, not judged;
+    //   * THE PLACES: 24 draws on each device's faults: every spot of a surface at a place of its own, the gaps kept, its height
+    //     and its cover as authored, at least 8 different layouts; draw 0 puts every spot back; another draw of the phone
+    //     photographed beside the first;
+    //   * THE PRINT: the smudge's grease is the real prints on a finer mask, drawn over the coat (one queue after it).
+    // DirtyShare against the Blender review (Tools/Blender/review_bench_dirt.py, the same angle, the box made the same way):
+    // the coat alone changes 84 % of the phone's box, 52 % of the watch's and 33 % of Grace's camera's (its strap's loop puts
+    // the mat inside the box). A coat that isn't drawn, or is drawn ten times too faint, changes almost none.
+    const float DirtyShare = .20f, CleanShare = .01f;
+    const int PixelStep = 12, Draws = 24, LayoutsAtLeast = 8;
+    Color32[] shot;
+    int shotW, shotH;
+
+    IEnumerator Dirt()
+    {
+        Note("---------- the bench's dirt (D12 A) ----------");
+        Check(DeviceGrime.CanDraw, $"the grime layer's shader is in (\"{DeviceGrime.ShaderName}\": URP's Particles/Lit, or its Simple Lit)");
+        Check(DeviceGrime.DustFromFile, "the grime layer's dust is the drawn tile (Resources/Bench/BT_GrimeDust), not the stand-in");
+        Check(GrimeSpot.PrintsLoaded, "the smudges' prints are in (Resources/Bench/BT_Fingerprints)");
+        yield return DirtyDevice(Phone, "phone-gunked", new[] { "gunk", "charge" }, 1);
+        yield return DirtyDevice(Watch, "watch-debris", new[] { "debris" }, 1);
+#if UNITY_EDITOR
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(ThriftWatchPath) != null) yield return DirtyDevice(ThriftWatchPath, "thrift-watch", null, 1);
+        else Note($"the thrift watch ({ThriftWatchPath}) isn't in this project yet: its dirt is left out");
+#endif
+        // Grace's camera: her story's lens and film path stay where they were authored (it has no places); its coat is checked.
+        yield return DirtyDevice(Camera_, "grace-camera-day-1", null, 1);
+        yield return Places(Phone, "phone-gunked", new[] { "gunk", "charge" });
+        yield return Places(Watch, "watch-debris", new[] { "debris" });
+        yield return Places(Watch, "watch-seized", new[] { "seiz", "spring" });
+#if UNITY_EDITOR
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(ThriftWatchPath) != null) yield return Places(ThriftWatchPath, "thrift-watch", (string[])null);
+#endif
+    }
+
+    IEnumerator DirtyDevice(string path, string name, string[] faultWords, int draw)
+    {
+        GameObject device = Make(path, out JobBase job, faultWords, draw);
+        if (device == null || job == null) yield break;
+        yield return Frames(2);
+        view.SetFirstPerson(false);
+        yield return AfterBlend();
+        bool opened = inspector.BeginInspection(job);
+        Check(opened, $"{name}: the close-up opens on it");
+        if (!opened) { Cleanup(device, job); yield break; }
+        yield return AfterBlend();
+        DeviceGrime coat = DeviceGrime.Of(job);
+        yield return Await(() => coat != null && coat.Built && coat.Coats > 0, 3f);
+        Check(coat != null && coat.Whole && coat.Built && coat.Coats > 0 && coat.Unreadable == 0,
+            $"{name}: it wears its grime layer, whole ({(coat != null ? $"{coat.Coats} mesh(es) coated, {coat.Unreadable} that can't be read (Bench outline 1 makes them readable)" : "no coat")})");
+        GrimeSpot grease = job.GetComponentsInChildren<GrimeSpot>().FirstOrDefault(s => s.What == GrimeSpot.Kind.Smudge);
+        if (grease != null)
+        {
+            Renderer gr = grease.GetComponent<Renderer>();
+            Check(GrimeSpot.PrintsLoaded && grease.MaskTexels >= GrimeSpot.SmudgeTexelsMin && gr != null && gr.sharedMaterial != null
+                  && gr.sharedMaterial.renderQueue == GrimeSpot.Queue && GrimeSpot.Queue > DeviceGrime.Queue,
+                $"{name}: its smudge is real prints on a {grease.MaskTexels}-texel mask, drawn over the coat (queue {(gr != null && gr.sharedMaterial != null ? gr.sharedMaterial.renderQueue : 0)}, the coat's {DeviceGrime.Queue})");
+        }
+        if (coat == null || !coat.Whole) { Cleanup(device, job); yield break; }
+        yield return Seconds(1.1f);   // past the close-up's re-measure and the cards' fade
+        BenchGlow.LabHidden = true;   // in every frame below: the rings breathe, and only the coat may change
+        HoldTheLight(true);           // fix round 4: and the day's light holds still (the sun turns with the clock)
+        yield return Frames(3);
+        Rect box = OnScreen(job);
+        yield return Photo($"dirt-{name}-1-dirty");
+        yield return Shot();
+        Color32[] dirty = shot;
+        int w = shotW, h = shotH;
+        DeviceGrime.LabHidden = true;
+        yield return Frames(2);
+        yield return Shot();
+        Color32[] hidden = shot;
+        float hiddenAt = Time.realtimeSinceStartup;
+        DeviceGrime.LabHidden = false;
+        PixelDiff reads = Compare(dirty, hidden, w, h, box);
+        SaveDiff(dirty, hidden, w, h, box, Path.Combine(folder, $"dirt-{name}-1-coat-diff.png"));
+        Check(reads.counted > 0 && reads.share >= DirtyShare && reads.pink == 0,
+            $"{name}: dirty reads dirty: the coat drawn and hidden, {reads.share:P0} of its box's pixels change by more than {PixelStep} " +
+            $"(at least {DirtyShare:P0}; box {Px(box)}), {reads.pink} turn pink");
+
+        // Swept by the labs' hand from its middle, as dirt coming off any spot sweeps it. What its spots held, to compare after.
+        GrimeSpot[] spots = job.GetComponentsInChildren<GrimeSpot>();
+        float[] dirtWas = spots.Select(s => s.Progress).ToArray();
+        Vector3 middle = DeviceBounds.TryGet(job.gameObject, out Bounds b) ? b.center : job.transform.position;
+        DeviceGrime.Touched(job, middle);
+        Check(coat.Sweeping || coat.Gone, $"{name}: dirt off a spot begins the sweep (the labs' hand, from its middle)");
+        yield return Await(() => coat.Gone, 2.5f);
+        float swept = coat.GoneAt >= 0f && coat.StartedAt >= 0f ? coat.GoneAt - coat.StartedAt : -1f;
+        Check(coat.Gone && swept >= 0f && swept <= 1.5f, $"{name}: the coat is gone {swept:0.00} s after its sweep began (at most 1.5 s)");
+        yield return Seconds(1f);     // the sweep's dust puffs settle (they live 0.4-0.6 s)
+        // Fix round 4: drawn, hidden, drawn again, so what the coat leaves is told from what moves by itself (CoatOnly).
+        yield return Shot();
+        Color32[] after = shot;
+        DeviceGrime.LabHidden = true;
+        yield return Frames(2);
+        yield return Shot();
+        Color32[] afterHidden = shot;
+        float afterAt = Time.realtimeSinceStartup;
+        DeviceGrime.LabHidden = false;
+        yield return Frames(2);
+        yield return Shot();
+        Color32[] afterAgain = shot;
+        CoatShare lingers = CoatOnly(after, afterHidden, afterAgain, w, h, box);
+        Check(coat.Coats == 0 && coat.Pending == 0 && lingers.counted > 0 && lingers.moved < .5f && lingers.share < CleanShare,
+            $"{name}: clean after: nothing of the coat is left to draw ({coat.Coats} mesh(es) kept) and nothing of it lingers on screen " +
+            $"({lingers.share:P1} of the box changes with it hidden, against both frames with it drawn either side; under {CleanShare:P0}; " +
+            $"{lingers.moved:P1} moved by itself between those two, under half)");
+        int asDirty = 0;
+        for (int i = 0; i < spots.Length; i++)
+            if (spots[i] != null && !spots[i].IsClean && Mathf.Abs(spots[i].Progress - dirtWas[i]) < 1e-4f) asDirty++;
+        Check(spots.Length > 0 && asDirty == spots.Length,
+            $"{name}: ...and the sweep took no dirt off its spots, so the device is as it was with its coat hidden ({asDirty} of {spots.Length} spot(s) as dirty as before)");
+        // The first hidden frame came seconds before: frames that far apart differ for more than the coat (his Mac's second run,
+        // 1.4-4.3 % with the light moving), so this is said, not judged; the two checks above are the judgement.
+        PixelDiff sinceFirst = Compare(afterHidden, hidden, w, h, box);
+        Note($"{name}: with its coat hidden, the swept device differs from the first hidden frame in {sinceFirst.share:P1} of the box " +
+             $"({afterAt - hiddenAt:0.0} s apart, the light held): said, not judged");
+        yield return Photo($"dirt-{name}-2-swept");
+        if (path == Phone)
+        {
+            // Another job's phone: the same fault at another draw (his N149), photographed beside the first.
+            var definition = job.GetComponent<DeviceDefinition>();
+            int index = FaultIndex(definition, faultWords);
+            definition.ApplyFault(index, draw + 1);
+            yield return Frames(3);
+            Note($"{name}: draw {draw + 1} puts its spots at " + string.Join(", ", job.GetComponentsInChildren<GrimeSpot>().Select(s => s.Place != null ? s.Place.ToString() : s.name + " (authored)")));
+            yield return Photo($"dirt-{name}-3-another-job-another-draw");
+        }
+        BenchGlow.LabHidden = false;
+        HoldTheLight(false);
+        Cleanup(device, job);
+        yield return AfterBlend();
+    }
+
+    // The day's light held still while a device's dirt is photographed (fix round 4, 7 Nov 2026): CafeDaylight turns the sun
+    // with the clock every 0.1 s, so frames seconds apart differ in their light. ArrangeMode's way (its HoldTheLight, kept for
+    // its lab's A/B frame): the hour, the moon and the lamps as they were, the hour then held; given back as they were.
+    CafeDaylight daylight;
+    bool lightHeld;
+    float? hourWas;
+    float moonWas, lampsWas = 1f;
+
+    void HoldTheLight(bool on)
+    {
+        if (on == lightHeld) return;
+        if (on)
+        {
+            if (daylight == null) daylight = FindAnyObjectByType<CafeDaylight>();
+            if (daylight == null) return;   // no café light in this scene: nothing turns it
+            hourWas = daylight.HourOverride;
+            moonWas = daylight.MoonStrength;
+            lampsWas = daylight.InteriorLampScale;
+            DayClock clock = daylight.clock != null ? daylight.clock : DayClock.Instance;
+            float hour = hourWas.HasValue ? hourWas.Value : clock != null ? clock.CurrentHour : 9f;
+            daylight.SetNight(hour, moonWas, lampsWas);
+            lightHeld = true;
+            return;
+        }
+        if (daylight != null) daylight.SetNight(hourWas, moonWas, lampsWas);
+        lightHeld = false;
+    }
+
+    // 24 draws of a fault's spots, by the numbers (no camera needed): each spot of a surface with places at a place of its own,
+    // the gaps kept, on its own surface's plane (its height as authored) and under its cover as authored; layouts that differ;
+    // draw 0 puts every spot back where the prefab had it.
+    IEnumerator Places(string path, string name, string[] faultWords)
+    {
+        GameObject device = Make(path, out JobBase job, faultWords, 0);
+        if (device == null || job == null) yield break;
+        yield return Frames(2);
+        var definition = job.GetComponent<DeviceDefinition>();
+        int index = FaultIndex(definition, faultWords);
+        GrimeSpot[] spots = job.GetComponentsInChildren<GrimeSpot>();
+        var authored = spots.ToDictionary(s => s, s => s.transform.localPosition);
+        var covered = spots.ToDictionary(s => s, s => s.CoveredBy != null);
+        int placed = 0, surfaced = 0, offPlane = 0, coverChanged = 0, shared = 0, crowded = 0, offDevice = 0;
+        string firstOff = "";
+        var layouts = new HashSet<string>();
+        for (int k = 1; k <= Draws; k++)
+        {
+            definition.ApplyFault(index, k);
+            Physics.SyncTransforms();
+            var bySurface = spots.Where(s => SpotPlaces.SurfaceOf(s).Length > 0).GroupBy(SpotPlaces.SurfaceOf);
+            foreach (IGrouping<string, GrimeSpot> group in bySurface)
+            {
+                GrimeSpot[] on = group.ToArray();
+                for (int i = 0; i < on.Length; i++)
+                {
+                    surfaced++;
+                    if (on[i].Place != null) placed++;
+                    if (Mathf.Abs(on[i].transform.localPosition.y - authored[on[i]].y) > 1e-5f) offPlane++;
+                    if ((on[i].CoveredBy != null) != covered[on[i]]) coverChanged++;
+                    if (!OnTheDevice(on[i], job)) { offDevice++; if (firstOff.Length == 0) firstOff = $"{on[i].name} at {on[i].Place}, draw {k}"; }
+                    for (int j = i + 1; j < on.Length; j++)
+                    {
+                        Vector3 a = on[i].transform.localPosition, c = on[j].transform.localPosition;
+                        float apart = new Vector2(a.x - c.x, a.z - c.z).magnitude;
+                        if (on[i].Place != null && on[i].Place == on[j].Place) shared++;
+                        if (apart < BenchRules.SpotGapShare * (on[i].Radius + on[j].Radius) - 1e-4f) crowded++;
+                    }
+                }
+            }
+            layouts.Add(string.Join(";", spots.Select(s => $"{s.transform.localPosition.x * 1000f:0.0},{s.transform.localPosition.z * 1000f:0.0}")));
+            yield return null;
+        }
+        Check(surfaced > 0 && placed == surfaced && shared == 0 && crowded == 0,
+            $"{name}: {Draws} draws: every spot at a place drawn for it ({placed} of {surfaced}), never two on one place ({shared}), the gaps kept ({crowded} too close)");
+        Check(offPlane == 0 && coverChanged == 0 && offDevice == 0,
+            $"{name}: ...each on its own surface: its height as authored ({offPlane} off it), under its cover as authored ({coverChanged} changed), " +
+            $"the device's own solid under its middle within 3 mm ({offDevice} over nothing{(firstOff.Length > 0 ? ": first " + firstOff : "")})");
+        Check(layouts.Count >= LayoutsAtLeast, $"{name}: ...and the draws differ: {layouts.Count} different layouts in {Draws} (at least {LayoutsAtLeast}; his N149)");
+        definition.ApplyFault(index, 0);
+        int home = spots.Count(s => (s.transform.localPosition - authored[s]).sqrMagnitude < 1e-10f && s.Place == null);
+        Check(home == spots.Length, $"{name}: draw 0 puts every spot back where the prefab had it ({home} of {spots.Length})");
+        Cleanup(device, job);
+        yield return Frames(2);
+    }
+
+    // Something of the device's own solid (not a spot's slab) lies under the spot's middle, within 3 mm along its facing: a place
+    // drawn off the glass's edge, or past the watch's case, lies over nothing. (The colliders are the pieces' solids, near enough:
+    // the watch's case boxes stop 2 mm short of the movement's plate, so 3 mm, not a hair.)
+    static readonly RaycastHit[] underHits = new RaycastHit[16];
+
+    static bool OnTheDevice(GrimeSpot spot, JobBase job)
+    {
+        Vector3 n = spot.Normal, from = spot.Centre + n * .004f;
+        int count = Physics.RaycastNonAlloc(from, -n, underHits, .007f, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            Collider c = underHits[i].collider;
+            if (c != null && c.transform.IsChildOf(job.transform) && c.GetComponentInParent<GrimeSpot>() == null) return true;
+        }
+        return false;
+    }
+
+    static int FaultIndex(DeviceDefinition definition, string[] words)
+    {
+        if (definition == null || definition.faults == null || definition.faults.Length == 0) return -1;
+        if (words == null || words.Length == 0) return 0;
+        for (int i = 0; i < definition.faults.Length; i++)
+        {
+            string d = (definition.faults[i]?.description ?? "").ToLowerInvariant();
+            foreach (string word in words) if (d.Contains(word)) return i;
+        }
+        return -1;
+    }
+
+    // The frame as the player sees it (the Game view), into `shot`.
+    IEnumerator Shot()
+    {
+        yield return new WaitForEndOfFrame();
+        Texture2D t = ScreenCapture.CaptureScreenshotAsTexture();
+        shotW = t.width;
+        shotH = t.height;
+        shot = t.GetPixels32();
+        Destroy(t);
+    }
+
+    struct PixelDiff { public float share; public int pink, counted; }
+
+    // Inside the box (screen pixels, y up as the capture's rows): the share of pixels whose three channels move by more than
+    // PixelStep between the two frames, and how many of those are the missing-shader pink in the first.
+    static PixelDiff Compare(Color32[] a, Color32[] b, int w, int h, Rect box)
+    {
+        var d = new PixelDiff();
+        if (a == null || b == null || a.Length != b.Length || a.Length != w * h || box.width <= 0f) return d;
+        int x0 = Mathf.Clamp(Mathf.FloorToInt(box.xMin), 0, w - 1), x1 = Mathf.Clamp(Mathf.CeilToInt(box.xMax), 0, w - 1);
+        int y0 = Mathf.Clamp(Mathf.FloorToInt(box.yMin), 0, h - 1), y1 = Mathf.Clamp(Mathf.CeilToInt(box.yMax), 0, h - 1);
+        int changed = 0;
+        for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++)
+            {
+                int i = y * w + x;
+                d.counted++;
+                int s = Mathf.Abs(a[i].r - b[i].r) + Mathf.Abs(a[i].g - b[i].g) + Mathf.Abs(a[i].b - b[i].b);
+                if (s <= PixelStep) continue;
+                changed++;
+                if (a[i].r > 200 && a[i].b > 200 && a[i].g < 80) d.pink++;
+            }
+        d.share = d.counted > 0 ? changed / (float)d.counted : 0f;
+        return d;
+    }
+
+    // The coat's own pixels in the box, whatever else moves (fix round 4, 7 Nov 2026): a pixel is the coat's when the frame
+    // with it hidden differs by more than PixelStep from BOTH frames with it drawn, taken either side, while those two agree. A
+    // pixel that changed between the two drawn frames moved by itself (the light, anything animated): not the coat's; its
+    // share is `moved`. (A coat left drawn holds still in both drawn frames and goes in the hidden one: it is counted.)
+    struct CoatShare { public float share, moved; public int counted; }
+
+    static CoatShare CoatOnly(Color32[] drawn, Color32[] hidden, Color32[] drawnAgain, int w, int h, Rect box)
+    {
+        var c = new CoatShare();
+        if (drawn == null || hidden == null || drawnAgain == null || drawn.Length != w * h || hidden.Length != w * h
+            || drawnAgain.Length != w * h || box.width <= 0f) return c;
+        int x0 = Mathf.Clamp(Mathf.FloorToInt(box.xMin), 0, w - 1), x1 = Mathf.Clamp(Mathf.CeilToInt(box.xMax), 0, w - 1);
+        int y0 = Mathf.Clamp(Mathf.FloorToInt(box.yMin), 0, h - 1), y1 = Mathf.Clamp(Mathf.CeilToInt(box.yMax), 0, h - 1);
+        int coat = 0, moved = 0;
+        for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++)
+            {
+                int i = y * w + x;
+                c.counted++;
+                if (ChannelStep(drawn[i], drawnAgain[i]) > PixelStep) { moved++; continue; }
+                if (ChannelStep(drawn[i], hidden[i]) > PixelStep && ChannelStep(drawnAgain[i], hidden[i]) > PixelStep) coat++;
+            }
+        c.share = c.counted > 0 ? coat / (float)c.counted : 0f;
+        c.moved = c.counted > 0 ? moved / (float)c.counted : 0f;
+        return c;
+    }
+
+    // Two pixels apart: the three channels' sum (of 765), as Compare measures it.
+    static int ChannelStep(Color32 a, Color32 b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b);
+
+    // The two frames' difference inside the box as a picture: white where the coat changed the pixel, black elsewhere.
+    static void SaveDiff(Color32[] a, Color32[] b, int w, int h, Rect box, string file)
+    {
+        if (a == null || b == null || a.Length != b.Length || a.Length != w * h) return;
+        var diff = new Texture2D(w, h, TextureFormat.RGB24, false);
+        var px = new Color32[w * h];
+        for (int i = 0; i < px.Length; i++)
+        {
+            int x = i % w, y = i / w;
+            bool inBox = x >= box.xMin && x <= box.xMax && y >= box.yMin && y <= box.yMax;
+            int s = Mathf.Abs(a[i].r - b[i].r) + Mathf.Abs(a[i].g - b[i].g) + Mathf.Abs(a[i].b - b[i].b);
+            px[i] = s > PixelStep ? new Color32(255, 255, 255, 255) : inBox ? new Color32(40, 40, 48, 255) : new Color32(0, 0, 0, 255);
+        }
+        diff.SetPixels32(px);
+        diff.Apply(false);
+        try { File.WriteAllBytes(file, diff.EncodeToPNG()); }
+        catch (Exception e) { Debug.Log("[Bench view check] couldn't save " + file + ": " + e.Message); }
+        Destroy(diff);
     }
 
     // The controller at the bench (agreed 12 Oct): A uses, as RT does, and never takes the device away; X picks it up and
@@ -870,6 +1321,11 @@ public sealed class BenchViewProbe : PlayLab
     protected override void Restore()
     {
         PadRelease();
+        BenchCards.LabZoomTip = null;   // 7 Nov 2026: the thrift watch's step forces these for its photo
+        BenchCards.LabControls = null;
+        DeviceGrime.LabHidden = false;  // 7 Nov 2026 (D12 A): the dirt's photos hide the coat and the glows for a frame at a time
+        BenchGlow.LabHidden = false;
+        HoldTheLight(false);            // fix round 4: and hold the day's light still while they are taken
         if (swapTouched) GameSettings.SwapBenchSticks = swapWas;   // the player's setting, never the check's
         // The upgrades' levels as the check found them (UpgradedRest).
         if (UpgradeManager.Instance != null)

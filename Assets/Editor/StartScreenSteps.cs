@@ -20,8 +20,10 @@ using UnityEngine.SceneManagement;
 //     The dev toggle (EditorPrefs, on by default). Off: the editor's own Play goes straight into the day as before. A build
 //     always shows it. Labs never show it either way (TitleScreen.ShouldShow).
 //   Fixit Fidget › Start screen › Lab - The start screen (drives itself)
-//     StartScreenLab, in the lab's own save (a Day 3 lab save with 2 stars; his playtest save is not used): the diorama,
-//     Continue, then the cold open with no save, the rewind and Day 1. About a minute; hands off. Logs/StartScreen/check-<time>/.
+//     StartScreenLab, in the lab's own save (a Day 3 lab save with 2 stars; his playtest save is not used): the pan down to the
+//     café and Continue, then the first start with no save (two forced stalls, the pan, New Game's cut to "Monday · Day 1"),
+//     then a skipped pan (7 Nov 2026, Round 5: the cold open and its rewind are gone). About three minutes; hands off.
+//     Logs/StartScreen/check-<time>/.
 // ---------------------------------------------------------------------------
 static class StartScreenSteps
 {
@@ -161,7 +163,7 @@ static class StartScreenSteps
         PlayerPrefs.SetInt(TitleScreen.LabKey, 1);
         PlayerPrefs.SetInt(StartScreenLab.PendingKey, 1);
         PlayerPrefs.Save();
-        Debug.Log(Tag + "The start screen's lab: a lab session that drives itself (about a minute). Keep the Game view in front and leave the " +
+        Debug.Log(Tag + "The start screen's lab: a lab session that drives itself (about three minutes). Keep the Game view in front and leave the " +
                   $"mouse, keyboard and pad alone until it reports. Test save {path}; your playtest save is not used.");
         EditorApplication.EnterPlaymode();
     }

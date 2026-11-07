@@ -18,7 +18,7 @@ using UnityEditor;
 //
 // Fixit Fidget > Bench > Bench 8 - The clumsy hand (lab, drives itself). His playtest 5 said the bench was too hard to get
 // past Day 1. This lab is the gate: a first-timer's hand (ClumsyHand: slow to react, overshooting, pressing early, letting go
-// early, taking the wrong tool, scrubbing blind) plays the four repairs through the REAL input path, a virtual mouse (his
+// early, taking the wrong tool, scrubbing blind) plays the six repairs below through the REAL input path, a virtual mouse (his
 // own mouse switched off for the run, so a nudge can't take over) or the lab's virtual pad moving the real pad cursor, at 60
 // fps and at a jittered 12-18 fps (never better than his Mac). It never calls a part's method: it sees only what a player
 // sees (the card's step and its glowing targets, the hover, the tools on the rest, the dirt still drawn, the cursor).
@@ -29,11 +29,19 @@ using UnityEditor;
 //      wasn't able to get a perfect grade"): the grit brushed off the open movement, then the card says flip, the watch is
 //      turned over and the crystal's smudge wiped, then closed up. It plays through the card's own words, so a card that said
 //      "Wipe" with the smudge facing the mat (what she had) leaves the hand scrubbing nothing and the run short of Perfect.
+//   6. the phone's "Gunked Up" (7 Nov 2026, Round 5 B2; D12 A): its three spots on the glass (two of grime, a smudge of real
+//      prints), the grime layer over the whole phone swept by the first wipe; within the camera's clean's 45 s (three spots, no
+//      screws).
 //
-// Each with the mouse and the pad, at 60 and at 15 fps: 20 runs (Full: three seeds each, 60). The same seed plays a repair
+// THE BENCH'S DIRT (7 Nov 2026, D12 A: "the clumsy hand still finishes inside its bars"). A job's dirt lies at a draw of its
+// device's places now (DeviceDefinition), so each run plays one: the draw is the run's seed, the same at 60 and at 15 fps (the
+// per-step comparison below needs the same work), and its places are noted. Grace's camera keeps her story's spots. The grime
+// layer adds no work: it goes with the first wipe.
+//
+// Each with the mouse and the pad, at 60 and at 15 fps: 24 runs (Full: three seeds each, 72). The same seed plays a repair
 // at both frame rates (the hand's choices are the same; only the frames differ), so their steps can be compared.
 //
-// The bars (every run): finished, Perfect, within 45 / 30 / 75 / 110 / 110 s; no piece lost or hidden for a single frame (a
+// The bars (every run): finished, Perfect, within 45 / 30 / 75 / 110 / 110 / 45 s; no piece lost or hidden for a single frame (a
 // piece at rest off the device out of the frame, at zoom ≤ 0.3, or behind something; the tool in the hand and flights don't
 // count); every near-miss press inside a target's hit area acted on it; no step with more than 3 misses; no early-released
 // hold lost its progress; strokes per spot median ≤ 3, every spot ≤ 6, ≥ 90 % within 4; 60 and 15 fps within 25 % per step
@@ -79,11 +87,12 @@ public sealed class ClumsyBenchLab : PlayLab
 
     // ---------- the five repairs ----------
 
-    enum Repair { CameraClean, CameraSwap, PhoneScreen, WatchSeized, WatchDebris }
-    static readonly string[] RepairName = { "Camera clean", "Camera swap", "Phone screen", "Watch seized", "Watch debris" };
+    enum Repair { CameraClean, CameraSwap, PhoneScreen, WatchSeized, WatchDebris, PhoneGunk }
+    static readonly string[] RepairName = { "Camera clean", "Camera swap", "Phone screen", "Watch seized", "Watch debris", "Phone gunk" };
     /// <summary>The bars (seconds, finished and Perfect within): §5's table; the Debris watch the seized one's (the same four
-    /// screws and plate, a flip and a wipe in place of the mainspring's two holds).</summary>
-    static readonly float[] Bar = { 45f, 30f, 75f, 110f, 110f };
+    /// screws and plate, a flip and a wipe in place of the mainspring's two holds); the gunked phone the camera clean's (7 Nov
+    /// 2026: three spots, the brush and the cloth, no screws).</summary>
+    static readonly float[] Bar = { 45f, 30f, 75f, 110f, 110f, 45f };
     const string PhonePath = "Assets/AssetsPrefabs/PhoneRepair.prefab", WatchPath = "Assets/AssetsPrefabs/PocketWatch.prefab",
                  CameraPath = "Assets/GraceShowcase/GraceReunionCamera.prefab";
 
@@ -94,6 +103,10 @@ public sealed class ClumsyBenchLab : PlayLab
         public float started, took = -1f;
         public int presses, misses, retries, nearMisses, nearInside, nearActed;
         public int flips;   // times the card said "Flip it over" in this step and the hand turned the device over
+        // Fix round 4 (7 Nov 2026): the stick's pushes in this step (the pad's reaches; 0 with the mouse). ClumsyHand.StickReach
+        // draws from the decisions' stream at every push, so the first step whose pushes differ at 60 and 15 fps is where the
+        // two runs' hands part (the report says so with the 60/15 comparison).
+        public int pushes;
         public readonly List<float> nearPx = new List<float>();
     }
 
@@ -112,6 +125,10 @@ public sealed class ClumsyBenchLab : PlayLab
         public readonly HashSet<string> lost = new HashSet<string>(), hidden = new HashSet<string>();
         public readonly List<StepLog> steps = new List<StepLog>();
         public readonly List<int> strokes = new List<int>();
+        // Fix round 4 (7 Nov 2026): each counted spot's name, strokes and seconds, and when the run's coat went (or that it had
+        // none), so a miss can be read against the hand's count and the coat (his Mac's second run read them as the coat's).
+        public readonly List<string> strokeSpots = new List<string>();
+        public string coat = "";
         public readonly List<float> frames = new List<float>();
         // Call 23: per cloth wipe, the mean share of the spot left in sight over its middle; the worst frame; wipes unmeasured.
         public readonly List<float> clothSeen = new List<float>();
@@ -170,6 +187,7 @@ public sealed class ClumsyBenchLab : PlayLab
     float reachStarted;
     bool reachLeft, nearMissNow;
     ClumsyHand.StickReach stickReach;
+    StepLog stepNow;   // fix round 4: the step under way (a reach's stick pushes are counted on it)
 
     protected override IEnumerator Run()
     {
@@ -261,7 +279,8 @@ public sealed class ClumsyBenchLab : PlayLab
         Application.targetFrameRate = rate;
 
         // The device, by the lab's hand: on the bench, its fault on, with a full day ahead.
-        GameObject prefab = repair == Repair.PhoneScreen ? phonePrefab : repair == Repair.WatchSeized || repair == Repair.WatchDebris ? watchPrefab : cameraPrefab;
+        GameObject prefab = repair == Repair.PhoneScreen || repair == Repair.PhoneGunk ? phonePrefab
+            : repair == Repair.WatchSeized || repair == Repair.WatchDebris ? watchPrefab : cameraPrefab;
         int fault = prefab != null ? FaultFor(repair, prefab.GetComponent<DeviceDefinition>()) : -1;
         if (prefab == null || fault < 0)
         {
@@ -276,7 +295,12 @@ public sealed class ClumsyBenchLab : PlayLab
         var definition = device.GetComponent<DeviceDefinition>();
         job = device.GetComponent<JobBase>();
         DeviceFault f = definition.GetFault(fault);
-        definition.ApplyFault(fault);
+        // 7 Nov 2026 (D12 A): the run's dirt at the draw its seed names (the same at both frame rates); Grace's camera has no
+        // places, so her story's spots stay where they were authored whatever the draw.
+        int draw = SpotDraw(seed);
+        definition.ApplyFault(fault, draw);
+        string places = string.Join(", ", device.GetComponentsInChildren<GrimeSpot>().Where(g => g.Place != null).Select(g => g.Place.ToString()));
+        if (places.Length > 0) Note($"{log.Label}: its dirt at draw {draw}: {places}");
         job.Configure(new Job
         {
             kind = JobKind.Repair, devicePrefab = prefab, deviceName = definition.displayName, faultIndex = fault,
@@ -316,6 +340,7 @@ public sealed class ClumsyBenchLab : PlayLab
         log.errors = errors - errorsBefore;
         log.bounces = Sfx.Requested("screw.bounce") - bouncesBefore;
         log.wipes = Sfx.Requested("cloth.wipe") - wipesBefore;
+        log.coat = CoatTimeline(log);
         yield return Photo($"{(int)repair}{(withPad ? "p" : "m")}{rate}-{seed}-end");
 
         // Hands off, step back, the device goes.
@@ -346,8 +371,25 @@ public sealed class ClumsyBenchLab : PlayLab
             case Repair.CameraSwap: return definition.faults.Length >= 2 ? 1 : -1;
             case Repair.PhoneScreen: return Find(definition, "crack", "screen");
             case Repair.WatchDebris: return Find(definition, "debris", "tell time");
+            case Repair.PhoneGunk: return Find(definition, "gunk", "charge");
             default: return Find(definition, "seiz", "spring");
         }
+    }
+
+    /// <summary>The draw of a run's dirt: its seed, never 0 (0 is the authored places, which no player sees twice now).</summary>
+    static int SpotDraw(int seed) => seed == 0 ? 1 : seed;
+
+    // Fix round 4 (7 Nov 2026): when the run's grime layer went, against its steps (DeviceGrime's times are Time.time, as the
+    // steps' are), or that it had none: a fault with no dirt on it (the phone's cracked screen, the camera's swap) never wears one.
+    string CoatTimeline(RunLog log)
+    {
+        DeviceGrime grime = job != null ? DeviceGrime.Of(job) : null;
+        if (grime == null || (grime.StartedAt < 0f && grime.Gone)) return "none (no dirt on this fault)";
+        if (grime.StartedAt < 0f) return "on to the end (never swept)";
+        float at = grime.StartedAt;
+        StepLog during = log.steps.LastOrDefault(s => s.started <= at);
+        string gone = grime.GoneAt >= 0f ? $", gone {grime.GoneAt - at:0.00} s later" : ", still sweeping at the end";
+        return (during != null ? $"swept in step {during.index} ({during.verb})" : "swept before the first step") + gone;
     }
 
     static int Find(DeviceDefinition definition, params string[] words)
@@ -500,10 +542,17 @@ public sealed class ClumsyBenchLab : PlayLab
         while (!stickReach.Done && Time.realtimeSinceStartup < giveUp)
         {
             stick = stickReach.Update(PadCursor.Position, Time.realtimeSinceStartup, Time.unscaledDeltaTime, Scale, PadCursor.Gliding);
-            if (early && stickReach.JustLetGo && PadCursor.Gliding) { nearMissNow = true; stick = Vector2.zero; yield break; }
+            if (early && stickReach.JustLetGo && PadCursor.Gliding) { nearMissNow = true; stick = Vector2.zero; CountPushes(); yield break; }
             yield return Frame();
         }
         stick = Vector2.zero;
+        CountPushes();
+    }
+
+    // Fix round 4 (7 Nov 2026): the reach just ended, its stick's pushes on the step under way (read only: the hand is unchanged).
+    void CountPushes()
+    {
+        if (stepNow != null && stickReach != null) stepNow.pushes += stickReach.Pushes;
     }
 
     // The rest of a reach that stopped early for a near-miss press (the button may be down).
@@ -605,6 +654,7 @@ public sealed class ClumsyBenchLab : PlayLab
                 if (now == null) { yield return Idle(.2f); continue; }
                 step = new StepLog { verb = now.verb, index = index, started = Time.time };
                 log.steps.Add(step);
+                stepNow = step;
                 wrongToolTried = nextPartTried = false;
                 mark = "step " + now.verb;
                 // Thinking: a new step's reaction (longer the first time its verb shows).
@@ -647,6 +697,7 @@ public sealed class ClumsyBenchLab : PlayLab
         }
         if (step != null && step.took < 0f) step.took = Time.time - step.started;
         if (job != null && job.IsFinished && log.seconds < 0f) log.seconds = Time.time - runStarted;
+        stepNow = null;
     }
 
     static string Safe(string s) => string.IsNullOrEmpty(s) ? "step" : new string(s.Where(char.IsLetterOrDigit).ToArray());
@@ -911,6 +962,7 @@ public sealed class ClumsyBenchLab : PlayLab
     {
         if (!OnScreen(spot, out Vector2 at, out float width)) { yield return Idle(.2f); yield break; }
         mark = "reach " + spot.name;
+        string spotName = spot.name;   // fix round 4: for the report (a clean spot fades and goes)
         yield return Move(at, width);
         bool near = nearMissNow;
         yield return Frame();
@@ -944,7 +996,9 @@ public sealed class ClumsyBenchLab : PlayLab
                     // T6 counts the hand's own strokes (its half-cycles) until the spot came clean: GrimeSpot.Passes misses a
                     // stroke's start and the hand's sideways turn (review-bench M3, 14 Oct).
                     float hz = usePad ? ClumsyHand.PadWaggleHz : ClumsyHand.ScrubHz;
-                    run.strokes.Add(Mathf.FloorToInt((Time.realtimeSinceStartup - scrub.StartedAt) * 2f * hz) + 1);
+                    float scrubbed = Time.realtimeSinceStartup - scrub.StartedAt;
+                    run.strokes.Add(Mathf.FloorToInt(scrubbed * 2f * hz) + 1);
+                    run.strokeSpots.Add($"{spotName} {run.strokes[run.strokes.Count - 1]} in {scrubbed:0.00} s");
                     counted = true;
                 }
                 if (goneAt < 0f) goneAt = Time.realtimeSinceStartup;
@@ -1230,9 +1284,9 @@ public sealed class ClumsyBenchLab : PlayLab
         foreach (RunLog r in runs)
         {
             table.AppendLine();
-            table.AppendLine($"{r.Label} (seed {r.seed}){(r.note.Length > 0 ? ": " + r.note : "")}");
+            table.AppendLine($"{r.Label} (seed {r.seed}){(r.note.Length > 0 ? ": " + r.note : "")}{(r.coat.Length > 0 ? "; its grime layer: " + r.coat : "")}");
             foreach (StepLog s in r.steps)
-                table.AppendLine($"    {s.index,2} {s.verb,-12} {(s.took >= 0f ? s.took.ToString("0.0") : "-"),6} s  presses {s.presses}, misses {s.misses}, retries {s.retries}, near misses {s.nearMisses} ({s.nearInside} in, {s.nearActed} acted{(s.nearPx.Count > 0 ? $", {string.Join("/", s.nearPx.Select(p => p.ToString("0")))} px" : "")}){(s.flips > 0 ? $", flipped {s.flips}x" : "")}");
+                table.AppendLine($"    {s.index,2} {s.verb,-12} {(s.took >= 0f ? s.took.ToString("0.0") : "-"),6} s  presses {s.presses}, misses {s.misses}, retries {s.retries}, near misses {s.nearMisses} ({s.nearInside} in, {s.nearActed} acted{(s.nearPx.Count > 0 ? $", {string.Join("/", s.nearPx.Select(p => p.ToString("0")))} px" : "")}){(s.flips > 0 ? $", flipped {s.flips}x" : "")}{(r.pad ? $", stick pushes {s.pushes}" : "")}");
             if (r.lost.Count > 0) table.AppendLine("    lost: " + string.Join(", ", r.lost));
             if (r.hidden.Count > 0) table.AppendLine($"    hidden ({r.hiddenFrames} frames): " + string.Join(", ", r.hidden));
             if (r.holeHoverFrames > 0) table.AppendLine($"    a screw hole hovered in a brush or cloth step: {r.holeHoverFrames} frames, first in \"{r.holeHoverStep}\"");
@@ -1254,8 +1308,13 @@ public sealed class ClumsyBenchLab : PlayLab
             if (r.strokes.Count > 0)
             {
                 float within4 = r.strokes.Count(s => s <= 4) / (float)r.strokes.Count;
-                Check(Median(r.strokes) <= 3 && r.strokes.Max() <= 6 && within4 >= .9f,
-                    $"{r.Label}: strokes per spot median {Median(r.strokes)} (≤ 3), most {r.strokes.Max()} (≤ 6), {within4:P0} within 4 (≥ 90 %)");
+                bool strokesOk = Median(r.strokes) <= 3 && r.strokes.Max() <= 6 && within4 >= .9f;
+                // Fix round 4 (7 Nov 2026): a miss names its spots and their seconds, against the hand's count (a stroke a half-cycle:
+                // at the pad's 2 Hz, a spot clean in 0.75 s or more is a fourth), so it reads as the scrub's time, not the dirt's.
+                float hz = r.pad ? ClumsyHand.PadWaggleHz : ClumsyHand.ScrubHz;
+                Check(strokesOk,
+                    $"{r.Label}: strokes per spot median {Median(r.strokes)} (≤ 3), most {r.strokes.Max()} (≤ 6), {within4:P0} within 4 (≥ 90 %)" +
+                    (strokesOk ? "" : $": {string.Join(", ", r.strokeSpots)} (the hand counts a stroke each {1f / (2f * hz):0.00} s of its {hz:0.#} Hz {(r.pad ? "waggle" : "scrub")})"));
             }
             Check(r.guardTrips == 0 && r.errors == 0, $"{r.Label}: no guard trips ({r.guardTrips}), nothing logged an error ({r.errors})");
             Check(r.bounces == 0 && r.wipes == 0, $"{r.Label}: the retired cues stayed quiet (screw.bounce {r.bounces}, cloth.wipe {r.wipes})");
@@ -1297,7 +1356,26 @@ public sealed class ClumsyBenchLab : PlayLab
                 float frames = 2f / 15f;
                 if (Mathf.Abs(a - b) > .25f * Mathf.Max(a, b) + frames) off.Add($"{quick.steps[i].verb} {a:0.0}/{b:0.0} s");
             }
-            Check(off.Count == 0, $"{slow.Label.Replace(" / 15 fps", "")}: 60 and 15 fps within 25 % per step beyond whole frames{(off.Count > 0 ? ": " + string.Join(", ", off) : "")}");
+            // Fix round 4 (7 Nov 2026): a miss says where the two runs' hands part. The same seed makes the same choices only while
+            // every reach takes the same pushes: ClumsyHand.StickReach draws from the decisions' stream at each push and let-go, and
+            // how many pushes a reach takes depends on the frames (the mouse's reach draws a fixed set, so the mouse keeps one hand).
+            // From the first step whose pushes or presses differ, the 15 fps run is another hand. His Mac's second run read these
+            // misses as the grime layer's; they were the same as before it (19-26 Oct), on the pad alone, the cracked screen's too.
+            string parted = "";
+            if (off.Count > 0)
+            {
+                int part = -1;
+                for (int i = 0; i < n && part < 0; i++)
+                {
+                    StepLog p = quick.steps[i], q = slow.steps[i];
+                    if (p.pushes != q.pushes || p.presses != q.presses || p.misses != q.misses || p.retries != q.retries || p.nearMisses != q.nearMisses || p.flips != q.flips) part = i;
+                }
+                parted = part < 0 ? " (the same presses and stick pushes in every step)"
+                    : $" (the two hands part at step {quick.steps[part].index} {quick.steps[part].verb}: stick pushes {quick.steps[part].pushes}/{slow.steps[part].pushes}, " +
+                      $"presses {quick.steps[part].presses}/{slow.steps[part].presses}, misses {quick.steps[part].misses}/{slow.steps[part].misses}, " +
+                      $"retries {quick.steps[part].retries}/{slow.steps[part].retries}; from there the same seed draws other choices)";
+            }
+            Check(off.Count == 0, $"{slow.Label.Replace(" / 15 fps", "")}: 60 and 15 fps within 25 % per step beyond whole frames{(off.Count > 0 ? ": " + string.Join(", ", off) + parted : "")}");
         }
     }
 

@@ -66,6 +66,19 @@ using UnityEngine.UI;
 //     device in hand, builder T's contract of 19 Oct), with no "[ ]" round it and no "Press X" spelled out; the card's words
 //     follow whichever device was touched last (the key for the controls card carries it). A press on the cloth and a drag
 //     is one line, "Drag a tool", after the mouse's icon.
+//
+// THE ZOOM, MADE FINDABLE (7 Nov 2026; his playtest of 6 Nov, M14: "I would like it for us to zoom in so that we can zoom in on
+// the pocket watch too"; fix 3.11). The close-up has zoomed since 14 Oct (the D-pad up / down held, or the wheel: its lens
+// narrows to at least 55 % of the frame on the watch), and only the held card named it, as "Zoom". Nothing about the zoom
+// changes; its words now say how, with its own keys: "(D-pad ↑↓) Hold to zoom" on a pad (the D-pad must be held: a tap moves
+// it a hair), "(wheel) Scroll to zoom" with a mouse (ZoomWords). They are on:
+//   * the first repair's box (and the stuck box), before "Help": 8 words with a pad, 9 with a mouse (the rule is 11); the box
+//     that leads with the flip's key leaves it out (one thing at a time, and it would run to 12);
+//   * the help hint, as its first line, for the first two close-ups since the scene loaded (ItemInspector.CloseUpsOpened; on
+//     Day 1 that is Grace's camera and the next thing opened), and for the rest of any close-up once Help was pressed in it
+//     (his watch came after Grace's camera and, by his log, while Deshawn's phone waited: Help on it shows the line); never
+//     while the step is a flip, nor once the job is done;
+//   * the held card (Help held), always, in the same words.
 // ---------------------------------------------------------------------------
 public sealed class BenchCards : MonoBehaviour
 {
@@ -84,7 +97,11 @@ public sealed class BenchCards : MonoBehaviour
 
     // ---- the controls card and the hint (§5.5) ----
     const float ControlsWidth = 430f, ControlsSize = 24f, ControlsPadX = 14f, ControlsPadY = 11f, Bottom = 26f;
-    const float HintSize = 24f, HintHeight = 42f;
+    const float HintSize = 24f, HintHeight = 42f, HintPadX = 14f;
+    /// <summary>The zoom's words ride on the help hint for this many close-ups after the scene loads (7 Nov 2026, 3.11).</summary>
+    public const int ZoomTipCloseUps = 2;
+    /// <summary>The zoom's line, its key an icon: at most this many words ("Scroll to zoom").</summary>
+    public const int ZoomWordsMost = 3;
     const float ChipRow = 74f, LabNudge = 92f;   // HudCorners' stock chips (two lines each since 20 Oct: 66 px at a 74 px pitch since 26 Oct) and the café lab's banner
 
     // ---- timing (UiClock seconds) ----
@@ -103,6 +120,15 @@ public sealed class BenchCards : MonoBehaviour
     /// forces it on or off. Put back to null by whoever set it.
     /// </summary>
     public static bool? LabControls;
+
+    /// <summary>
+    /// Labs: null for the game's rule (the zoom's words on the help hint for the first two close-ups, and once Help was pressed
+    /// in this one); true or false forces them on or off. Put back to null by whoever set it.
+    /// </summary>
+    public static bool? LabZoomTip;
+
+    /// <summary>The help hint carries the zoom's words now, as its first line (7 Nov 2026, 3.11).</summary>
+    public static bool ZoomTipShowing => HintShowing && Instance.hintZoom;
 
     /// <summary>The paper card is on screen.</summary>
     public static bool Showing => Instance != null && Instance.group != null && Instance.canvas.enabled && Instance.group.alpha > .5f;
@@ -168,6 +194,7 @@ public sealed class BenchCards : MonoBehaviour
     {
         Instance = null;
         LabControls = null;
+        LabZoomTip = null;
         icons.Clear();
         check = flipArrow = null;
     }
@@ -219,17 +246,35 @@ public sealed class BenchCards : MonoBehaviour
     public static string FirstRepairControlsWords(bool flip = false)
     {
         string lead = flip ? $"{K(ControlHints.Flip)}  Flip it over\n" : "";
+        // 7 Nov 2026 (3.11): the zoom, said with its keys, before Help; not on the box that leads with the flip (one thing at a
+        // time: stuck on a flip, the flip is the one button wanted; and it would make 12 words with a mouse, over the 11).
+        string zoom = flip ? "" : ZoomWords() + "\n";
         if (ControlHints.Pad)
             return lead
                  + $"{K(ControlHints.BenchHandStick)}  Move\n"
                  + $"{K(PadInput.Label(PadButton.South))}  Use\n"
                  + $"{K(ControlHints.Back)}  Step back\n"
+                 + zoom
                  + $"{K(ControlHints.BenchHelp)}  {HelpName}";
         return lead
              + $"{K(ControlHints.Use)}  Drag a tool\n"
              + $"{K(ControlHints.Cancel)}  Step back\n"
+             + zoom
              + $"{K(ControlHints.BenchHelp)}  {HelpName}";
     }
+
+    /// <summary>
+    /// The zoom's line (7 Nov 2026, 3.11; his M14): its keys as an icon (the D-pad's up and down on a pad, the wheel with a
+    /// mouse: ControlHints.BenchZoom), two spaces, and what to do with them: "Hold to zoom" on a pad (the D-pad zooms while it
+    /// is held, 0.8 of the way a second: a tap barely moves it), "Scroll to zoom" with a mouse (a notch is a quarter).
+    /// </summary>
+    public static string ZoomWords() => $"{K(ControlHints.BenchZoom)}  {ZoomVerb}";
+
+    /// <summary>What the zoom's keys do, in words, for the device in hand: "Hold to zoom" (a pad), "Scroll to zoom" (a mouse).</summary>
+    public static string ZoomVerb => ControlHints.Pad ? "Hold to zoom" : "Scroll to zoom";
+
+    /// <summary>The help hint with the zoom's line over it (the first two close-ups, and after a Help press: ZoomTipRule).</summary>
+    public static string ZoomHintWords() => ZoomWords() + "\n" + HintWords();
 
     /// <summary>The full card (Tab / View held): every control of the close-up, in the order a stranger needs them. No word budget.</summary>
     public static string HeldControlsWords()
@@ -242,14 +287,14 @@ public sealed class BenchCards : MonoBehaviour
                  + $"{K(ControlHints.BenchTurnStick)}  Turn it a quarter · up/down tilts it\n"
                  + $"{K(ControlHints.Flip)}  Flip it over\n"
                  + $"{K(PadInput.Label(PadButton.DpadLeft))} {K(PadInput.Label(PadButton.DpadRight))}  Next part\n"
-                 + $"{K(ControlHints.BenchZoom)}  Zoom\n"
+                 + ZoomWords() + "\n"   // 7 Nov 2026 (3.11): "Hold to zoom", the words the box and the hint use (was "Zoom")
                  + $"{K(ControlHints.Back)}  Step back\n"
                  + $"{K(ControlHints.TakeFromBench)}  Pick it up\n"
                  + help;
         return $"{K(ControlHints.Use)}  Drag a tool to use it\n"
              + $"{K(ControlHints.Use)}  Drag the mat to turn it · up/down tilts it\n"
              + $"{K(ControlHints.Flip)}  Flip it over\n"
-             + $"{K(ControlHints.BenchZoom)}  Zoom\n"
+             + ZoomWords() + "\n"   // "Scroll to zoom"
              + $"{K(ControlHints.Cancel)}  Step back\n"
              + $"{K(ControlHints.TakeFromBench)}  Pick it up\n"
              + help;
@@ -367,6 +412,8 @@ public sealed class BenchCards : MonoBehaviour
     float nextRefresh, inSince = -10f, outSince = -10f, cardAlpha, stepSince = -10f, lastProgressAt, stuckPulseAt = -10f, helpPulseAt = -10f;
     float tickedSince = -1f, finishedAt = -1f, helpDownSince = -1f, pulseAt = -10f;
     bool refreshNow, wasWanted, stuckPulsed, stuckControls, tickedFlashed, finishedFolded;
+    // 7 Nov 2026 (3.11): the hint carries the zoom's line now; Help was pressed in this close-up (the line stays for the rest of it).
+    bool hintZoom, helpPressedHere;
     float lineH = LineHeight;   // the customer's line as measured in the skin's font (one line, or two when it wraps)
     JobBase flashedJob;   // the last job "what's left" showed for, kept across close-ups: T17's automatic flash is once a job
     int currentIndex = -1;
@@ -465,6 +512,7 @@ public sealed class BenchCards : MonoBehaviour
         lastProgressAt = now;
         stuckPulseAt = helpPulseAt = -10f;
         stuckPulsed = stuckControls = tickedFlashed = finishedFolded = false;
+        helpPressedHere = false;
         tickedSince = finishedAt = -1f;
         nextRefresh = 0f;
         refreshNow = true;
@@ -489,12 +537,24 @@ public sealed class BenchCards : MonoBehaviour
             // 2 Nov 2026: the press points at the step: its things light for 1.5 s, and its steady mark pulses (BenchGlow).
             helpPulseAt = now;
             pulseAt = now;
+            helpPressedHere = true;   // 7 Nov 2026 (3.11): and the hint names the zoom for the rest of this close-up
             BenchWork.Flash(job, FlashSeconds);
         }
         if (!down) helpDownSince = -1f;
     }
 
     bool HelpHeld(float now) => helpDownSince >= 0f && now - helpDownSince >= HoldForControls;
+
+    // 7 Nov 2026 (3.11): the zoom's words on the help hint for the first two close-ups since the scene loaded (a new game, or
+    // a game loaded: a reminder, never a setting), and for the rest of a close-up once Help was pressed in it. Never while the
+    // step is a flip (the card says flip: one thing at a time) or the job is done (nothing left to look at closely).
+    bool ZoomTipRule(JobBase job, RepairChecklist.Step current)
+    {
+        if (LabZoomTip.HasValue) return LabZoomTip.Value;
+        if (job == null || job.IsFinished || current != null && current.under) return false;
+        ItemInspector inspector = ItemInspector.Instance;
+        return helpPressedHere || inspector != null && inspector.CloseUpsOpened <= ZoomTipCloseUps;
+    }
 
     // ------------------------------------------------------------------ the steps
 
@@ -693,16 +753,25 @@ public sealed class BenchCards : MonoBehaviour
         if (controlsShadow.gameObject.activeSelf != (mode != ControlsMode.None)) controlsShadow.gameObject.SetActive(mode != ControlsMode.None);
 
         bool hintOn = mode == ControlsMode.None;
-        int hintNow = hintOn ? 1 + (pad ? 2 : 0) + ((int)PadInput.Kind << 2) : 0;
+        // 7 Nov 2026 (3.11): the zoom's line over "Help" on the first two close-ups and after a Help press (ZoomTipRule); the
+        // pill grows to two lines, left-aligned (its keys in one column, as on the box), and goes back to one after.
+        bool zoomTip = hintOn && ZoomTipRule(job, current);
+        hintZoom = zoomTip;
+        int hintNow = hintOn ? 1 + (pad ? 2 : 0) + (zoomTip ? 4 : 0) + ((int)PadInput.Kind << 3) : 0;
         if (hintNow != hintKey)
         {
             hintKey = hintNow;
             if (hintOn)
             {
-                string hintWords = HintWords();
+                string hintWords = zoomTip ? ZoomHintWords() : HintWords();
                 hintText.text = hintWords;
-                float width = hintText.GetPreferredValues(hintWords, 999f, HintHeight).x;
-                hint.sizeDelta = new Vector2(Mathf.Ceil(width) + 28f, HintHeight);
+                hintText.alignment = zoomTip ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Center;
+                RectTransform ht = hintText.rectTransform;
+                ht.offsetMin = new Vector2(zoomTip ? HintPadX : 0f, 0f);
+                ht.offsetMax = new Vector2(zoomTip ? -HintPadX : 0f, 0f);
+                Vector2 measured = hintText.GetPreferredValues(hintWords, 999f, zoomTip ? 999f : HintHeight);
+                float pillHeight = zoomTip ? Mathf.Max(HintHeight, Mathf.Ceil(measured.y) + 2f * ControlsPadY) : HintHeight;
+                hint.sizeDelta = new Vector2(Mathf.Ceil(measured.x) + 2f * HintPadX, pillHeight);
             }
         }
         if (hint.gameObject.activeSelf != hintOn) hint.gameObject.SetActive(hintOn);
@@ -953,6 +1022,7 @@ public sealed class BenchCards : MonoBehaviour
         UiSkin.Round(hintEdge, HintHeight * .5f + 3f);
         hintShadow.gameObject.SetActive(false);
         hintText = UiSkin.Text("Words", hint, HintSize, UiSkin.BandText, TextAlignmentOptions.Center, FontStyles.Bold);
+        hintText.lineSpacing = 4f;   // 7 Nov 2026: two lines when it carries the zoom's words (as the box spaces its lines)
         RectTransform ht = hintText.rectTransform;
         ht.anchorMin = Vector2.zero;
         ht.anchorMax = Vector2.one;

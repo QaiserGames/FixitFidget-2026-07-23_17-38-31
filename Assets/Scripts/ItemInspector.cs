@@ -61,6 +61,23 @@ using Unity.Cinemachine;
 // THE STICK, SIMPLE (12-13 Oct 2026): a push of the stick SIDEWAYS turns the device exactly one quarter, eased over a third of a
 // second, landing with a click (device.snap); held, it keeps turning a quarter at a time; UP or DOWN lifts an edge to peek
 // under only when the push is clearly up or down; with GameSettings.SwapBenchSticks the sticks swap at the bench.
+//
+// HIS PLAYTEST OF 6 NOV 2026 (Round 3; his picks N4 a and D15 A):
+//   * THE BENCH OPENS ITSELF (M07, Day 2: "just place the item down and start automatically working on it"). The frame a
+//     device Ace carried lands on the mat, the close-up opens on it without a second press (BenchOpensItself watches for the
+//     landing and calls OpenLanded): the same close-up a press opens, for the same devices (PlayerInteractor.CanWorkOn). A
+//     press still works, and finds it open (BeginInspection on the device already up returns true). ○ steps back at once, so
+//     a player who only wanted to set it down loses nothing; and a close-up that opened by itself is not yet "a go at it"
+//     (JobBase.WorkedOn waits for the first press in it), so a device merely set down is never offered back unfixed.
+//     CloseUpOpened / CloseUpClosed / DeviceLanded are raised for the HUD (G's floor disc at the bench goes out on them).
+//   * FLIP IS ONE-WAY (D15 A, approved 1 Nov: "an extra press flipped the device back and lost the step three times", observer
+//     B at 31:15, 31:39, 34:12). R / Y turns the device over only while the step to do now wants it (its work lies on the face
+//     turned down: RepairChecklist's `under`), or with no step left on an unfinished job (look it over). Otherwise the device
+//     nods (an edge lifts 6° and springs back flat) with a soft click and stays on the face its work is on. FlipOver() stays
+//     the labs' hand (it turns it over whatever the step); ShowFace (the ending) is unchanged.
+//
+// THE BENCH'S DIRT (7 Nov 2026, Round 5 B2; his D12 A): a dirty device wears a coat of dust all over (DeviceGrime); the cloth or
+// the brush held on the device and moved sweeps it off in the stroke's wake (WipeTheCoat, the binding: a few lines in the rub).
 // ---------------------------------------------------------------------------
 public class ItemInspector : MonoBehaviour
 {
@@ -117,6 +134,30 @@ public class ItemInspector : MonoBehaviour
     public static ItemInspector Instance { get; private set; }
     /// <summary>The close-up is up: something is being worked on at the bench.</summary>
     public static bool Working => Instance != null && Instance.focusedItem != null;
+
+    // ---------- the bench opens itself (7 Nov 2026, N4 a; the header) ----------
+
+    /// <summary>
+    /// The frame a close-up opens (BeginInspection took the device): the device, and whether it opened BY ITSELF (it landed on
+    /// the mat from Ace's hands: BenchOpensItself) or by a press (E from above, click or RT in first person, a lab's hand).
+    /// Raised before BeginInspection returns. Round 3's hand-off: G's floor disc at the bench goes out on it.
+    /// </summary>
+    public static event System.Action<JobBase, bool> CloseUpOpened;
+    /// <summary>The frame the close-up comes down (stepped back, picked up and stepped back, the day over), with its device.</summary>
+    public static event System.Action<JobBase> CloseUpClosed;
+    /// <summary>The frame a device Ace carried lands on the bench's mat (set down), just before the close-up opens on it; raised
+    /// too when it can't open (a fixed device, the find while someone waits, the day over).</summary>
+    public static event System.Action<JobBase> DeviceLanded;
+    /// <summary>The close-up now up opened by itself (the device landed on the mat from a carry), not by a press.</summary>
+    public static bool OpenedByItself => Instance != null && Instance.focusedItem != null && Instance.openedByItself;
+    /// <summary>Time.frameCount when the last close-up opened, and when the last carried device landed on the bench (labs: the
+    /// bench opens itself in the frame the device lands).</summary>
+    public static int OpenedFrame { get; private set; } = -1;
+    public static int LandedFrame { get; private set; } = -1;
+    /// <summary>Close-ups opened since this scene loaded (the first two carry the zoom's words: BenchCards, 3.11).</summary>
+    public int CloseUpsOpened { get; private set; }
+    // openedByItself: the close-up now up opened by itself; openingByItself: BeginInspection is being called by OpenLanded.
+    private bool openedByItself, openingByItself;
 
     private BenchInteractable currentBenchHover;
     private ToolType currentTool = ToolType.Hand;
@@ -285,6 +326,8 @@ public class ItemInspector : MonoBehaviour
         cam = Camera.main;
         interaction = GetComponent<PlayerInteractor>();
         Instance = this;
+        // 7 Nov 2026 (N4 a): the watch for a device landing on the mat lives beside Ace's hands, made here (no scene edit).
+        if (GetComponent<BenchOpensItself>() == null) gameObject.AddComponent<BenchOpensItself>();
     }
 
     private void OnEnable()
@@ -305,7 +348,15 @@ public class ItemInspector : MonoBehaviour
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() => Instance = null;
+    private static void ResetStatics()
+    {
+        Instance = null;
+        // A Play session without a domain reload keeps statics: last session's listeners went with its scene.
+        CloseUpOpened = null;
+        CloseUpClosed = null;
+        DeviceLanded = null;
+        OpenedFrame = LandedFrame = -1;
+    }
 
     private void OnApplicationFocus(bool focus)
     {
@@ -362,11 +413,17 @@ public class ItemInspector : MonoBehaviour
     /// </summary>
     public bool BeginInspection(JobBase item)
     {
+        // 7 Nov 2026 (N4 a): the bench opens itself when a device lands on the mat, so a press on that device (E from above, RT
+        // in first person) or a lab's own ask can find its close-up already up: it is open on it, which is what was asked.
+        if (item != null && item == focusedItem) return true;
         if (item == null || focusedItem != null || inspectPoint == null || inspectCam == null || Time.timeScale <= 0f
             || DayClock.Instance != null && DayClock.Instance.DayOver) return false;
         if (cam == null) cam = Camera.main;
         focusedItem = item;
-        item.MarkWorkedOn();   // from now on, giving it back unfixed is a choice he can make (CustomerBrain.JobReady)
+        // From now on, giving it back unfixed is a choice he can make (CustomerBrain.JobReady). Not yet for a close-up that opened
+        // by itself (7 Nov 2026): set down and stepped back from at once, a device has had no go; its first press marks it
+        // (HandleBenchPress), so the First Hour's #2 ("Hand it back (Rejected)" before any work) can't come back this way.
+        if (!openingByItself) item.MarkWorkedOn();
         focusedCircuits = item.GetComponentsInChildren<CircuitPuzzle>();
         rotateGesture = false;
         restPosition = item.transform.position;
@@ -383,6 +440,7 @@ public class ItemInspector : MonoBehaviour
         repeatIn = 0f;
         stickArmed = false;
         QuarterTurns = 0;
+        FlipRefusals = 0;
         Presses = 0;
         pressLive = pressActed = pressTookTool = consumedUntilUp = wasHeld = false;
         LastPressTarget = null;
@@ -429,7 +487,54 @@ public class ItemInspector : MonoBehaviour
         // Manipulating, not aiming: the pointer is free (CafeViewMode keeps it so while this is up).
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = !PadInput.UsingPad;
+
+        // 7 Nov 2026 (N4 a): how it opened, counted, and told (the HUD's floor disc at the bench listens: Round 3's hand-off).
+        openedByItself = openingByItself;
+        CloseUpsOpened++;
+        OpenedFrame = Time.frameCount;
+        Raise(CloseUpOpened, item, openedByItself);
         return true;
+    }
+
+    /// <summary>
+    /// The bench opens itself (7 Nov 2026, N4 a): <paramref name="item"/>, carried by Ace, has just landed on the mat
+    /// (BenchOpensItself saw it). The close-up a press would open, opened without the press. False when it can't open now.
+    /// </summary>
+    public bool OpenLanded(JobBase item)
+    {
+        bool opened;
+        openingByItself = true;
+        try { opened = BeginInspection(item); }
+        finally { openingByItself = false; }
+        // The press that set it down is not a press on it: the use button (✕, held a beat long) does nothing until it is let go.
+        if (opened && openedByItself) consumedUntilUp = true;
+        return opened;
+    }
+
+    /// <summary>BenchOpensItself: a device Ace carried has landed on the bench's mat (raises DeviceLanded).</summary>
+    public static void NoteLanded(JobBase item)
+    {
+        if (item == null) return;
+        LandedFrame = Time.frameCount;
+        Raise(DeviceLanded, item);
+    }
+
+    // Each listener on its own: one that throws is logged and the rest still hear, and the close-up opens or closes regardless
+    // (UpgradeManager.LevelsChanged's rule, Round 2).
+    private static void Raise(System.Action<JobBase, bool> listeners, JobBase item, bool byItself)
+    {
+        if (listeners == null) return;
+        foreach (System.Delegate d in listeners.GetInvocationList())
+            try { ((System.Action<JobBase, bool>)d)(item, byItself); }
+            catch (System.Exception e) { Debug.LogException(e); }
+    }
+
+    private static void Raise(System.Action<JobBase> listeners, JobBase item)
+    {
+        if (listeners == null) return;
+        foreach (System.Delegate d in listeners.GetInvocationList())
+            try { ((System.Action<JobBase>)d)(item); }
+            catch (System.Exception e) { Debug.LogException(e); }
     }
 
     // Cancelling for the recap leaves the cursor as the recap wants it.
@@ -489,7 +594,9 @@ public class ItemInspector : MonoBehaviour
             swappedDevice = null;
         }
         if (focusedItem != null && BenchStage.Instance != null) BenchStage.Instance.EndJob(focusedItem);
+        JobBase closed = focusedItem;
         focusedItem = null;
+        openedByItself = false;
         if (inspectCam != null)
         {
             inspectCam.Priority = 0;
@@ -510,6 +617,7 @@ public class ItemInspector : MonoBehaviour
         CurrentJobCard = "";
         HoverName = "";
         HoverAction = "";
+        if (closed != null) Raise(CloseUpClosed, closed);   // 7 Nov 2026: the HUD's floor disc may come back (G, Round 3)
     }
 
     // ---------- MANIPULATING: cursor-aimed ----------
@@ -541,13 +649,16 @@ public class ItemInspector : MonoBehaviour
         }
 
         // Controller: LB / RB cycle the bench tools; the turn stick turns the device a quarter at a time (sideways) and lifts an
-        // edge up to peek under (up or down). R or Y flips it over.
+        // edge up to peek under (up or down). R or Y flips it over, one way (D15 A, 7 Nov 2026): only while the step wants it.
         if (PadInput.Pressed(PadButton.RightShoulder)) CycleTool(1);
         else if (PadInput.Pressed(PadButton.LeftShoulder)) CycleTool(-1);
         StickOnTheMat(dt);
         if (holdTarget == null && grabTarget == null && flipping == null
             && (PadInput.Pressed(PadButton.North) || Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame))
-            flipping = StartCoroutine(Flip());
+        {
+            if (FlipWanted) flipping = StartCoroutine(Flip());
+            else NotNow();
+        }
 
         HandleZoom(dt);
         RefreshSteps();
@@ -637,6 +748,7 @@ public class ItemInspector : MonoBehaviour
             else if (currentToolPickup != null && !currentToolPickup.Returning && IsRubTool(currentTool))
             {
                 rubbedThisFrame = Rub(ray, delta, dt);
+                WipeTheCoat(rubbedThisFrame, hitSomething, hit);
             }
             else if (currentTool == ToolType.Hand && rotateGesture && !overBoard && flipping == null && !turning)
             {
@@ -687,6 +799,8 @@ public class ItemInspector : MonoBehaviour
     private void HandleBenchPress(BenchInteractable part, GrimeSpot grime, ToolPickup tool, bool overBoard)
     {
         if (Time.timeScale <= 0f || DayClock.Instance != null && DayClock.Instance.DayOver) return;
+        // 7 Nov 2026 (N4 a): a close-up that opened by itself becomes "a go at it" at its first press (BeginInspection says why).
+        if (focusedItem != null) focusedItem.MarkWorkedOn();
         Presses++;
         pressLive = true;
         pressAt = Time.unscaledTime;
@@ -809,6 +923,17 @@ public class ItemInspector : MonoBehaviour
         padRubbingInPlace = padStill && rubbing.Count > 0;
         BenchFeel.Rubbing(currentTool, currentToolPickup != null ? currentToolPickup.transform : null, rubbing.Count > 0, cameOff, dt);
         return rubbing.Count > 0;
+    }
+
+    // THE GRIME LAYER'S BINDING (7 Nov 2026, Round 5 B2; his D12 A: "a grime layer over the whole body that the first wipe sweeps
+    // off in one stroke's wake"). The cloth or the brush pressed on the device this frame, at the dirt it rubs or wherever the
+    // pointer's ray meets the device's own solid: DeviceGrime begins the sweep once the stroke has moved on it (a wipe, not a
+    // tap) and lets the wake follow it for a moment. Nothing else here changes: the rub, its sounds and the spots are as they were.
+    private void WipeTheCoat(bool rubbed, bool hitSomething, RaycastHit hit)
+    {
+        if (focusedItem == null) return;
+        if (rubbed) DeviceGrime.Stroke(focusedItem, rubContact);
+        else if (hitSomething && hit.collider != null && hit.collider.transform.IsChildOf(focusedItem.transform)) DeviceGrime.Stroke(focusedItem, hit.point);
     }
 
     // Off the dirt, or let go: every stroke is over and the rub loop fades.
@@ -1328,7 +1453,10 @@ public class ItemInspector : MonoBehaviour
         t.position = new Vector3(tableTop.x - centre.x, tableTop.y - lowest + extraLift, tableTop.z - centre.z) + BenchFeel.BudgeOffset;
     }
 
-    /// <summary>Turns the device over onto its other face, as Y or R does (the labs' hand). False while it can't (mid-flip).</summary>
+    /// <summary>
+    /// Turns the device over onto its other face (the labs' hand). False while it can't (mid-flip). Since 7 Nov 2026 the player's
+    /// Y / R is one-way (FlipWanted, D15 A); this hand turns it over whatever the step, for the labs that stage a pose.
+    /// </summary>
     public bool FlipOver()
     {
         if (focusedItem == null || flipping != null) return false;
@@ -1338,6 +1466,41 @@ public class ItemInspector : MonoBehaviour
 
     /// <summary>The device is still turning over (FlipOver, Y, R).</summary>
     public bool Flipping => flipping != null;
+
+    /// <summary>
+    /// FLIP ONE-WAY (D15 A, approved 1 Nov; built 7 Nov 2026): Y / R turns the device over only while the step to do now wants
+    /// it (every piece of its work lies on the face turned down: RepairChecklist's `under`), or with no step left on an
+    /// unfinished job (look it over: whatever is left may be on either face). Read fresh, the steps rebuilt at the ask, so a
+    /// press a frame after a flip lands can't flip it back. Never on a finished device (the ending turns it face up itself).
+    /// </summary>
+    public bool FlipWanted
+    {
+        get
+        {
+            if (focusedItem == null || focusedItem.IsFinished) return false;
+            stepsAt = -10f;
+            RefreshSteps();
+            return currentStep == null || currentStep.under;
+        }
+    }
+
+    /// <summary>How far the device nods (degrees) when the flip key is pressed and the step doesn't want a flip.</summary>
+    public const float NodTilt = 6f;
+    /// <summary>Flip presses the step didn't want in this close-up (labs: each one nodded and turned nothing over).</summary>
+    public int FlipRefusals { get; private set; }
+
+    // The flip key while the step doesn't want it (D15 A): an edge lifts NodTilt and springs back flat (Coast's spring), with a
+    // soft click: "not now", in the device's own motion and no words. It stays on the face its work is on. 1 Nov 2026 (observer
+    // B, 31:15, 31:39, 34:12): a second press flipped it back and lost the step three times.
+    private void NotNow()
+    {
+        if (focusedItem == null || turning) return;
+        tilt = NodTilt;
+        tiltVelocity = 0f;
+        settling = false;
+        FlipRefusals++;
+        Sfx.Play("device.snap", focusedItem.transform.position, .35f);
+    }
 
     /// <summary>Lays the device flat and square at a yaw (the labs' hand; the device's own settle does this by itself).</summary>
     public void LayDown(float aboutUp = 0f)

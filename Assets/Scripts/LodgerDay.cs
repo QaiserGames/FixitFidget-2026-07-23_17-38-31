@@ -21,6 +21,12 @@ using UnityEngine;
 //     pages.
 // Nothing is money, nothing is permanent, nothing ends; customers never notice him. Added to the patron spawner by
 // itself (PatronSpawner.Awake). Nothing happens on a day with no cost due; at night it rests.
+//
+// HIS COST SEEN (Round 4, 7 Nov 2026; his D13 A of 1 Nov: "the man's costs visible"; the 1 Nov plan: "The consequence he asked
+// for was on screen 23 s after he asked: 'The man at the bins took a table, waiting on his favour' (F1771); he didn't see it, and
+// the man wasn't recognisable"). While he sits at his table a badge stands over it (Juice.Mark), his mess's own badge (the used
+// cup), so the table he takes and the tables he leaves dirty read as one thing: his. It goes when he gets up. Out of the way
+// while Ace is busy, as every lasting badge is (Juice).
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public sealed class LodgerDay : MonoBehaviour
@@ -78,6 +84,9 @@ public sealed class LodgerDay : MonoBehaviour
     public bool TableNoteShown { get; private set; }
     /// <summary>His review was planted today.</summary>
     public bool ReviewPlanted { get; private set; }
+    /// <summary>The badge over his table while he sits at it (Juice.Mark's handle; 0 none): checks read it with Juice.MarkShowing.</summary>
+    public int TableMark => tableMark;
+    int tableMark;
 
     void Awake()
     {
@@ -87,6 +96,7 @@ public sealed class LodgerDay : MonoBehaviour
 
     void OnDestroy()
     {
+        UnmarkHisTable();
         if (Instance == this) Instance = null;
     }
 
@@ -105,6 +115,7 @@ public sealed class LodgerDay : MonoBehaviour
             tableNoteDue = visitDue && !messDue;
             opened = false;
             Visitor = null;
+            UnmarkHisTable();
             SaidHisLine = NoteShown = ReviewPlanted = TableNoteShown = false;
             CupsLaid = 0;
             PutTheCupsAway();
@@ -112,8 +123,10 @@ public sealed class LodgerDay : MonoBehaviour
         if (NightWalk.Instance != null && NightWalk.Instance.Active)
         {
             if (cups.Count > 0) PutTheCupsAway();   // the day is over: whatever he left is cleared with the shop
+            UnmarkHisTable();
             return;
         }
+        MarkHisTable();
         if (!clock.IsOpen) return;
 
         // The day opens: his mess on the tables, his review in the day, and the notes (one a beat).
@@ -142,6 +155,26 @@ public sealed class LodgerDay : MonoBehaviour
             if (tableNoteDue) ShowTheTableNote();
             if (!SaidHisLine) SayHisLine(ledger);
         }
+    }
+
+    // While he sits at his table, a badge over it (his mess's: the used cup); gone when he gets up, leaves, or the day ends.
+    void MarkHisTable()
+    {
+        PatronBrain brain = Visitor != null ? Visitor.GetComponent<PatronBrain>() : null;
+        bool sitting = brain != null && brain.isActiveAndEnabled && brain.IsSeated && !brain.IsLeaving;
+        if (sitting && tableMark == 0)
+        {
+            Vector3 top = FocusNameUI.TopOf(Visitor);
+            if (top == Vector3.zero) top = Visitor.transform.position + Vector3.up * 1.3f;
+            tableMark = Juice.Mark(top + Vector3.up * .22f, Juice.Icon.Mess);
+        }
+        else if (!sitting && tableMark != 0) UnmarkHisTable();
+    }
+
+    void UnmarkHisTable()
+    {
+        if (tableMark != 0) Juice.Unmark(tableMark);
+        tableMark = 0;
     }
 
     // Once he's sat down, on a morning without his mess: the note that he's taken a table (not over a conversation, and

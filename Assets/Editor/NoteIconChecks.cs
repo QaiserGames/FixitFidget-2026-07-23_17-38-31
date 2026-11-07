@@ -26,11 +26,17 @@ using UnityEngine;
 //   5. 26 Oct 2026 (Icons 2): the furniture pictures (furn_*), the tickets' items (item_*) and the facts' kind chips (kind_*,
 //      and kind_*_his) are on the sheet and in TMP's asset, and each cuts as a sprite for an Image; every Notebook.Kinds has
 //      its chip and every fact the game can write gets one; the notebook's tonight chip follows the Now line's table by
-//      stage; every kind the Shop sells (NoteIcons.FurnitureKinds, and the catalogue asset's kinds when it is there) has a
-//      picture; every device a ticket can carry (and the six drinks) has one.
+//      stage; every kind Arrange sells (NoteIcons.FurnitureKinds, and the catalogue asset's kinds when it is there; since 7 Nov
+//      2026 Round 4 F's four looks-only décor pieces too) has a picture; every device a ticket can carry (and the six drinks) has one.
 //   6. 2 Nov 2026 (Round 2; his D6 and D11): the phone's five app tiles (app_*), the Franchise picture's two cafés (cafe_ace,
 //      cafe_second) and the second café's chip (note_second_cafe, one of All now) are on the sheet and in TMP's asset, and
 //      each cuts as a sprite for an Image.
+//   7. 7 Nov 2026 (Round 3; his 6 Nov playtest): the six press glyphs (builder N's names) draw in a line; the Shop's eight
+//      pictures, the money card's five and the pause phone's two tiles are on the sheet and cut as sprites; every kind of
+//      upgrade (UpgradeType) has its picture.
+//   8. 7 Nov 2026 (3.6, "Grace's icons were enormous"): THE HEIGHT RULE. Every note chip drawn as text, on the middle of Day 1's
+//      card's three lines in a 24 and a 26 px line, is a kind chip's height (about 32 px at 26), within 2 px of its line's box,
+//      under the line above's baseline and over the line below's capitals (TextMesh Pro's own layout, measured).
 // The night's Now line (its states) and the drawn chips are proved in Play mode: Night 0, Night 2, Waiting jobs, Day 1 guide;
 // the notebook page's chips by the Night notebook check, the furniture's by the Furniture lab.
 // Report: <project>/Logs/NoteIcons/note-icons-check.txt. Last line: "[Note icons] All N checks passed." or "N of M FAILED".
@@ -172,14 +178,16 @@ public static class NoteIconChecks
                   && NoteIcons.ForStage(NoteStage.ToTake, NightThings.GraceCups) == NoteIcons.Cups && NoteIcons.ForStage(NoteStage.OnShelf, NightThings.GraceGnome) == NoteIcons.Gnome
                   && NoteIcons.ForStage(NoteStage.Home, "") == NoteIcons.Door && NoteIcons.ForStage(NoteStage.None, NightThings.GraceGnome) == "",
                 "the notebook's tonight chip follows the Now line's table: the door for the bag and for calling it a night, the bins in hand, the thing to take or on the shelf, none with no night");
-            // The furniture: every kind the Shop sells has a picture (the asset names are the save identity; FurnitureSteps' table).
-            foreach (string kindName in new[] { "Bistro table", "Square table", "Plant", "Banquette bay", "Window counter", "Lounge corner", "Communal table" })
+            // The furniture: every kind Arrange sells has a picture (the asset names are the save identity; FurnitureSteps' table).
+            // 7 Nov 2026 (Round 4 F): the four looks-only décor pieces too (Furniture 4's asset names), F's drawings on the sheet.
+            foreach (string kindName in new[] { "Bistro table", "Square table", "Plant", "Banquette bay", "Window counter", "Lounge corner", "Communal table",
+                                                "Plant stand", "Rug", "Floor lamp", "Bookshelf" })
                 Check(NoteIcons.Furniture(kindName).Length > 0, $"the kind \"{kindName}\" has a picture ({NoteIcons.Furniture(kindName)})");
             var catalogue = AssetDatabase.LoadAssetAtPath<FurnitureCatalogue>(FurnitureSteps.CataloguePath);
             if (catalogue != null && catalogue.kinds != null)
                 foreach (FurnitureDefinition k in catalogue.kinds)
                     Check(k == null || NoteIcons.SpriteOf(NoteIcons.Furniture(k.name)) != null, $"the catalogue's \"{(k != null ? k.name : "null")}\" has its picture on the sheet");
-            else report.AppendLine("note  no furniture catalogue asset yet (" + FurnitureSteps.CataloguePath + "): the seven kinds checked by name");
+            else report.AppendLine("note  no furniture catalogue asset yet (" + FurnitureSteps.CataloguePath + "): the eleven kinds checked by name");
             // The tickets' items: the devices a ticket can carry, and the six drinks the tickets already show.
             Check(NoteIcons.ForDevice("Phone") == NoteIcons.ItemPhone && NoteIcons.ForDevice("Pocket Watch") == NoteIcons.ItemWatch
                   && NoteIcons.ForDevice("reunion film camera") == NoteIcons.ItemCamera && NoteIcons.ForDevice("thrift watch") == NoteIcons.ItemWatch
@@ -203,6 +211,34 @@ public static class NoteIconChecks
             }
             Check(NoteIcons.Tag(NoteIcons.SecondCafe).Length > 0 && NoteIcons.Lead(NoteIcons.SecondCafe).StartsWith("<sprite", StringComparison.Ordinal),
                 "the second café's chip draws in a line (Day 1's card, the star toasts: NoteIcons.SecondCafe)");
+
+            // 7. 7 Nov 2026 (Round 3; his 6 Nov playtest): the press glyphs for the sneak hint (builder N's names, exactly), the
+            // Shop's eight pictures, the money card's five and the pause phone's two tiles: on the sheet, in TMP's asset; the
+            // pictures cut as sprites for an Image; every upgrade a type has a picture; the press glyphs draw in a line.
+            foreach (string name in new[] { "press_l3_ps", "press_r3_ps", "press_ls_xb", "press_rs_xb", "press_ls_sw", "press_rs_sw" })
+                Check(Array.IndexOf(NoteIcons.PressGlyphs, name) >= 0 && json.Contains("\"" + name + "\"") && NoteIcons.Tag(name).StartsWith("<sprite", StringComparison.Ordinal),
+                    $"{name} is on the sheet and draws in a line (builder N's sneak hint uses the name)");
+            var pictures = new List<string>(NoteIcons.ShopPictures);
+            pictures.AddRange(NoteIcons.Stats);
+            pictures.Add(NoteIcons.AppToday);
+            pictures.Add(NoteIcons.AppSettings);
+            foreach (string name in pictures)
+            {
+                Sprite cut = NoteIcons.SpriteOf(name);
+                Check(json.Contains("\"" + name + "\"") && sheet != null && sheet.GetSpriteIndexFromName(name) >= 0 && cut != null
+                      && cut.rect.width >= 120f && cut.rect.height >= 120f,
+                    $"{name} is on the sheet, in TMP's asset, and cuts as a sprite ({(cut != null ? cut.rect.width + " x " + cut.rect.height : "null")}): if not, run Button icons - Make");
+            }
+            var noPicture = new List<string>();
+            foreach (UpgradeType type in Enum.GetValues(typeof(UpgradeType)))
+                if (NoteIcons.ForUpgrade(type).Length == 0) noPicture.Add(type.ToString());
+            Check(noPicture.Count == 0 && NoteIcons.ForPack(ShopInventory.Pack.Cups) == NoteIcons.PackCups && NoteIcons.ForPack(ShopInventory.Pack.Beans) == NoteIcons.PackBeans,
+                "every kind of upgrade has its picture (by what it does), and each pack its own" + (noPicture.Count > 0 ? ": not " + string.Join(", ", noPicture) : ""));
+
+            // 8. 7 Nov 2026 (Round 3, 3.6; his 6 Nov playtest, Day 1's first screen: "Like Grace's icons were enormous"): every chip
+            // drawn as text sits in its line at the notebook's kind chips' size (ButtonIconSteps.ChipScale), measured as TextMesh Pro
+            // lays it out, in a 24 and a 26 px line: the first card's three lines with the chip on the middle one.
+            ChipsInTheirLines(Check);
         }
         catch (Exception e)
         {
@@ -219,8 +255,9 @@ public static class NoteIconChecks
             File.WriteAllText(Path.Combine(folder, "note-icons-check.txt"), text);
         }
         catch (Exception e) { Debug.LogWarning($"{Tag} Could not write the report: " + e.Message); }
-        if (failures == 0) Debug.Log(text);
-        else Debug.LogError(text);
+        // 7 Nov 2026: the verdict first, the report under it: the lab queue reads the first line of the message its pattern matches.
+        if (failures == 0) Debug.Log(summary + "\n" + report);
+        else Debug.LogError(summary + "\n" + report);
     }
 
     static int Count(string text, string part)
@@ -228,6 +265,115 @@ public static class NoteIconChecks
         int n = 0;
         for (int i = text.IndexOf(part, StringComparison.Ordinal); i >= 0; i = text.IndexOf(part, i + part.Length, StringComparison.Ordinal)) n++;
         return n;
+    }
+
+    // ---------- 7 Nov 2026 (Round 3, 3.6): the chips' height rule ----------
+
+    // How far a chip may stand out of its own line's box (canvas units, a 1080p screen's pixels): a kind chip, the size he
+    // praised, stands about 1 px over the UI font's ascender and 1.5 px under its descender (31.6 px of chip in a 29 px line box
+    // at 26 px), and stays about 5 px clear of the lines above and below. The old 208 px chip stood about 9 px out each way.
+    const float LineSlack = 2f;
+
+    /// <summary>
+    /// The height rule (3.6). Each note chip (NoteIcons.All, the goal's second café among them) on the middle of three lines, as
+    /// Day 1's first card has them ("Day 1 · Grace" / the chip and the goal / "Grace is on her way."), in a 24 and a 26 px line
+    /// of the UI font: as tall as a kind chip in the same line (within 1 px; about 32 px beside 26 px words, 1.2 x the size), within
+    /// LineSlack of its line's box, its top under the line above's baseline (nothing over that line's letters) and its foot over
+    /// the cap line of the line below (nothing over its capitals: the old chip covered "Gr" of "Grace is on her way."). Measured
+    /// with TextMesh Pro's own layout (textInfo), on a canvas made for it and destroyed after (nothing in the scene).
+    /// </summary>
+    static void ChipsInTheirLines(Action<bool, string> check)
+    {
+        TMP_SpriteAsset sheet = TMP_Settings.instance != null ? TMP_Settings.defaultSpriteAsset : null;
+        if (sheet == null || NoteIcons.Tag(NoteIcons.SecondCafe).Length == 0 || NoteIcons.Tag(NoteIcons.KindWhere).Length == 0)
+        {
+            check(false, "the chips' height in a line: the icon sheet is TMP's default sprite asset (run Fixit Fidget › UI › Button icons - Make)");
+            return;
+        }
+        GameObject host = EditorUtility.CreateGameObjectWithHideFlags("Note icons check: a card's lines (edit mode)", HideFlags.HideAndDontSave,
+            typeof(RectTransform), typeof(Canvas));
+        try
+        {
+            host.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            GameObject lines = EditorUtility.CreateGameObjectWithHideFlags("Lines", HideFlags.HideAndDontSave, typeof(RectTransform), typeof(TextMeshProUGUI));
+            lines.transform.SetParent(host.transform, false);
+            var text = lines.GetComponent<TextMeshProUGUI>();
+            TMP_FontAsset font = UiSkin.Font;
+            if (font != null) text.font = font;
+            text.richText = true;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.alignment = TextAlignmentOptions.TopLeft;
+            ((RectTransform)lines.transform).sizeDelta = new Vector2(1400f, 400f);
+            // The cap height in em, as ButtonIconSteps reads it (the face scale counts): Baloo 2's 0.602 x 1.12.
+            float capEm = font != null && font.faceInfo.pointSize > 0f && font.faceInfo.capLine > 0f
+                ? font.faceInfo.capLine / font.faceInfo.pointSize * (font.faceInfo.scale > 0f ? font.faceInfo.scale : 1f) : .674f;
+            foreach (float size in new[] { 24f, 26f })
+            {
+                text.fontSize = size;
+                if (!Measure(text, NoteIcons.KindWhere, capEm, out ChipPlace kind))
+                {
+                    check(false, $"at {size:0} px a kind chip ({NoteIcons.KindWhere}) draws in a line, as the reference");
+                    continue;
+                }
+                var wrong = new List<string>();
+                float tallest = 0f, slack = 0f, clearAbove = float.MaxValue, clearBelow = float.MaxValue;
+                foreach (string chip in NoteIcons.All)
+                {
+                    if (!Measure(text, chip, capEm, out ChipPlace at)) { wrong.Add(chip + " not drawn in the line"); continue; }
+                    float height = at.top - at.bottom;
+                    tallest = Mathf.Max(tallest, height);
+                    slack = Mathf.Max(slack, Mathf.Max(at.top - at.lineTop, at.lineBottom - at.bottom));
+                    clearAbove = Mathf.Min(clearAbove, at.aboveBaseline - at.top);
+                    clearBelow = Mathf.Min(clearBelow, at.bottom - at.belowCaps);
+                    if (Mathf.Abs(height - (kind.top - kind.bottom)) > 1f) wrong.Add($"{chip} {height:0.0} px tall (a kind chip {kind.top - kind.bottom:0.0})");
+                    if (height > 1.3f * size) wrong.Add($"{chip} {height:0.0} px beside {size:0} px words");
+                    if (at.top > at.lineTop + LineSlack || at.bottom < at.lineBottom - LineSlack)
+                        wrong.Add($"{chip} {at.top - at.lineTop:+0.0;-0.0} px over its line's top, {at.lineBottom - at.bottom:+0.0;-0.0} px under its foot");
+                    if (at.top > at.aboveBaseline + .5f) wrong.Add($"{chip} reaches {at.top - at.aboveBaseline:0.0} px over the line above's baseline");
+                    if (at.bottom < at.belowCaps - .5f) wrong.Add($"{chip} reaches {at.belowCaps - at.bottom:0.0} px into the line below's capitals");
+                }
+                check(wrong.Count == 0,
+                    $"at {size:0} px every chip drawn as text sits in its line at the kind chips' size: {tallest:0.0} px at most (a kind chip " +
+                    $"{kind.top - kind.bottom:0.0}), at most {slack:0.0} px out of its line's box (of {LineSlack:0}), {clearAbove:0.0} px under the line above's " +
+                    $"baseline, {clearBelow:0.0} px over the line below's capitals" + (wrong.Count > 0 ? "; WRONG: " + string.Join("; ", wrong) : ""));
+            }
+        }
+        catch (Exception e)
+        {
+            check(false, "the chips' height in a line: the measuring threw (" + e.Message + ")");
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(host);
+        }
+    }
+
+    // Where a chip sits in the middle line (TextMesh Pro's local units, y up): its top and foot, its line's box, the line above's
+    // baseline and the line below's cap line.
+    struct ChipPlace { public float top, bottom, lineTop, lineBottom, aboveBaseline, belowCaps; }
+
+    static bool Measure(TextMeshProUGUI text, string chip, float capEm, out ChipPlace at)
+    {
+        at = default;
+        text.text = "<b>Day 1 · Grace</b>\n" + NoteIcons.Tag(chip) + " <b>Five stars for a second Ace's.</b>\nGrace is on her way.";
+        text.ForceMeshUpdate(true, true);
+        TMP_TextInfo info = text.textInfo;
+        if (info == null || info.lineCount < 3) return false;
+        for (int c = 0; c < info.characterCount; c++)
+        {
+            TMP_CharacterInfo ch = info.characterInfo[c];
+            if (ch.elementType != TMP_TextElementType.Sprite) continue;
+            int n = ch.lineNumber;
+            if (n < 1 || n + 1 >= info.lineCount) return false;
+            at.top = ch.topLeft.y;
+            at.bottom = ch.bottomLeft.y;
+            at.lineTop = info.lineInfo[n].ascender;
+            at.lineBottom = info.lineInfo[n].descender;
+            at.aboveBaseline = info.lineInfo[n - 1].baseline;
+            at.belowCaps = info.lineInfo[n + 1].baseline + capEm * text.fontSize;
+            return true;
+        }
+        return false;
     }
 }
 #endif

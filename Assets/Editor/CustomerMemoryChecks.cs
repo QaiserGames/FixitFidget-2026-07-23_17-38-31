@@ -163,6 +163,12 @@ public static class CustomerMemoryChecks
             string focusIntake = identity.Say(CustomerIdentity.Beat.Intake);
             Require(focusIntake.Contains("unfinished") && focusIntake.Contains(copy.focusReturnLine)
                 && identity.RemembersFocusBoundary, "Focus callback augments rather than replaces the factual repair outcome.");
+            // 7 Nov 2026 (Round 5, D8 A: "the focus-return line separated from the order"; F1742): her focus line first, on a line
+            // of its own, so the last line up, the one Ace's replies answer, is what she came in for.
+            Require(focusIntake.StartsWith(copy.focusReturnLine + "\n", StringComparison.Ordinal)
+                && focusIntake.Substring(copy.focusReturnLine.Length + 1).Contains("unfinished")
+                && !focusIntake.Substring(copy.focusReturnLine.Length + 1).Contains(copy.focusReturnLine),
+                "The focus line comes first, on its own line; the request follows it, the line the replies answer.");
             Require(!identity.Say(CustomerIdentity.Beat.Accepted).Contains(copy.focusReturnLine),
                 "Boundary callback is intake-only, not repeated on every response.");
             identity.SetupRegular(copy, Visit(true, true));

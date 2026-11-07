@@ -32,7 +32,11 @@ using UnityEngine.UI;
 //                      drop, a glint down the road and the café front jumping and lighting up; a toast says "New star! ·
 //                      4 more for a second Ace's" for 4 s; on Day 1 a 6 s hint says "Five stars for a second Ace's"
 //                      (2 Nov 2026, below; both with the second café's chip first).
-//   STOCK CHIPS        bottom right, only when cups or beans run low (as since 19 Oct).
+//   STOCK CHIPS        bottom right, only when cups or beans run low (as since 19 Oct). 7 Nov 2026 (Round 5, his D14 A): each
+//                      says the stock's two numbers, the machine's and the back shelf's, "Cups · Machine 2 · Shelf 27", over what
+//                      to do ("Refill from the back shelf", or "Restock at closing" once the shelf can't): the same two numbers
+//                      the Shop says (ShopInventory.StockWords). It said "Low at the machine · 2 cups" while the Shop said 29,
+//                      his N156: "it says that we have 30 cups and 29, but they still say that we're out".
 // At night only the window shows (top centre), with the night's hour and "Monday night"; the night's old top-right clock is
 // gone (ShopUI). AT THE BENCH the column folds into a strip in zone U2 (24-110 px down): a small window, the time at 30 px
 // and the jar small beside a 30 px figure; at last orders or after closing a honey or plum chip with the sign's word takes
@@ -361,10 +365,14 @@ public sealed class HudCorners : MonoBehaviour
     }
 
     /// <summary>A RectTransform on the screen, in pixels from the bottom left (its canvas's camera when it has one).</summary>
-    public static Rect ScreenRectOf(RectTransform rect)
+    public static Rect ScreenRectOf(RectTransform rect) => ScreenRectOf(rect, false);
+
+    /// <summary>The same for a rect that is switched off (7 Nov 2026: where a ticket's clock WOULD be drawn, so a photo can check its
+    /// place is bare paper): its corners as laid out, under its parents' canvas.</summary>
+    public static Rect ScreenRectOf(RectTransform rect, bool evenIfInactive)
     {
-        if (rect == null || !rect.gameObject.activeInHierarchy) return Rect.zero;
-        Canvas c = rect.GetComponentInParent<Canvas>();
+        if (rect == null || (!evenIfInactive && !rect.gameObject.activeInHierarchy)) return Rect.zero;
+        Canvas c = rect.GetComponentInParent<Canvas>(true);
         Canvas root = c != null ? c.rootCanvas : null;
         Camera cam = root != null && root.renderMode != RenderMode.ScreenSpaceOverlay ? root.worldCamera : null;
         rect.GetWorldCorners(cornersBuffer);
@@ -1171,15 +1179,34 @@ public sealed class HudCorners : MonoBehaviour
         chips.anchoredPosition = new Vector2(-UiSkin.Margin, 26f + (lab ? LabNudge : 0f));
         int row = 0;
         // 24 Oct 2026 (Days; restock by hand, P's §2.5): the machine at 3 or fewer with stock on the back shelf says so.
-        bool cupsMachine = stock != null && !stock.CupsLow && stock.MachineCups <= Downtime.RefillAt && stock.ShelfCups > 0;
-        bool beansMachine = stock != null && !stock.BeansLow && stock.MachineBeans <= Downtime.RefillAt && stock.ShelfBeans > 0;
-        ChipFor(cupsChip, stock != null && (stock.CupsLow || cupsMachine), stock == null ? 0 : cupsMachine ? stock.MachineCups : stock.Cups, "cups", cupsMachine, now, ref row);
-        ChipFor(beansChip, stock != null && (stock.BeansLow || beansMachine), stock == null ? 0 : beansMachine ? stock.MachineBeans : stock.Beans, "beans", beansMachine, now, ref row);
+        // 7 Nov 2026 (Round 5, D14 A): whatever the whole stock, so a low machine says "Refill" even while the café runs low too (the
+        // refill is the thing to do now; "Restock at closing" once the shelf is empty); the words are the two numbers either way.
+        bool cupsRefill = stock != null && stock.MachineCups <= Downtime.RefillAt && stock.ShelfCups > 0;
+        bool beansRefill = stock != null && stock.MachineBeans <= Downtime.RefillAt && stock.ShelfBeans > 0;
+        ChipFor(cupsChip, stock != null && (stock.CupsLow || cupsRefill), stock, ShopInventory.Pack.Cups, cupsRefill, now, ref row);
+        ChipFor(beansChip, stock != null && (stock.BeansLow || beansRefill), stock, ShopInventory.Pack.Beans, beansRefill, now, ref row);
     }
 
-    // What's low and how many are left, and under it when to buy (the Shop is on the phone at closing: her "Oh, I wouldn't
-    // know"). Within WordBudget.BenchAlert (12 words), both lines together.
-    void ChipFor(Chip chip, bool low, int count, string what, bool atMachine, float now, ref int row)
+    /// <summary>
+    /// 7 Nov 2026 (Round 5, D14 A): a stock chip's two lines: "Cups · Machine 2 · Shelf 27" over "Refill from the back shelf" (the
+    /// machine at 3 or fewer, the shelf with some) or "Restock at closing"; "Out of cups" over "Restock at closing" with none left
+    /// anywhere. Pure but for the stock it reads (the labs say the same).
+    /// </summary>
+    public static string ChipTitle(ShopInventory stock, ShopInventory.Pack pack)
+    {
+        if (stock == null) return "";
+        bool cups = pack == ShopInventory.Pack.Cups;
+        int whole = cups ? stock.Cups : stock.Beans;
+        return whole <= 0 ? (cups ? "Out of cups" : "Out of beans") : (cups ? "Cups · " : "Beans · ") + stock.StockWords(pack);
+    }
+
+    /// <summary>The chip's second line: what to do now (see ChipTitle).</summary>
+    public static string ChipLine(bool refill) => refill ? RefillLine : RestockLine;
+    public const string RefillLine = "Refill from the back shelf", RestockLine = "Restock at closing";
+
+    // What's low, as its two numbers, and under it what to do: refill from the shelf, or buy at closing (the Shop is on the phone
+    // at closing: her "Oh, I wouldn't know"). Within WordBudget.BenchAlert (12 words), both lines together (8-10).
+    void ChipFor(Chip chip, bool low, ShopInventory stock, ShopInventory.Pack pack, bool refill, float now, ref int row)
     {
         if (low != chip.showing)
         {
@@ -1190,13 +1217,16 @@ public sealed class HudCorners : MonoBehaviour
             chip.shownCount = int.MinValue;
         }
         if (!low) return;
-        int shownNow = atMachine ? -1000 - count : count;   // the machine's count and the whole stock's never read as the same
+        bool cups = pack == ShopInventory.Pack.Cups;
+        int machine = cups ? stock.MachineCups : stock.MachineBeans, shelf = cups ? stock.ShelfCups : stock.ShelfBeans;
+        // The two numbers and the line's choice in one key: the words are built only when one of them changes.
+        int shownNow = ((machine & 0x3FF) << 12 | (shelf & 0x7FF) << 1 | (refill ? 1 : 0)) ^ (machine + shelf <= 0 ? 0x40000000 : 0);
         if (shownNow != chip.shownCount)
         {
             chip.shownCount = shownNow;
-            chip.title.text = atMachine ? $"Low at the machine · {count} {what}" : count <= 0 ? $"Out of {what}" : $"Low on {what} · {count} left";
-            chip.line.text = atMachine ? "Refill from the back shelf" : "Restock at closing";
-            chip.face.color = !atMachine && count <= 0 ? Plum : Ember;
+            chip.title.text = ChipTitle(stock, pack);
+            chip.line.text = ChipLine(refill);
+            chip.face.color = machine + shelf <= 0 ? Plum : Ember;
             float width = Mathf.Max(Mathf.Ceil(chip.title.GetPreferredValues(chip.title.text, 999f, 28f).x),
                                     Mathf.Ceil(chip.line.GetPreferredValues(chip.line.text, 999f, 26f).x)) + 32f;
             chip.rect.sizeDelta = new Vector2(width, StockHeight);

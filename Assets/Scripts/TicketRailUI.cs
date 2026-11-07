@@ -16,6 +16,22 @@ using UnityEngine.UI;
 // At the bench every ticket is a 160 x 44 chip in the stage's zone U1 (the face in its ring, the icons, the tape; no words:
 // checklist v2, his playtest 5), the rail keeping 512 px clear on the right. The rail itself never takes the pointer: only
 // the cards do (their details).
+//
+// THE BENCH HEARS THE COUNTER (7 Nov 2026, Round 5; his D4 A of 1 Nov). Observer B, 1 Nov: the Officer reached the counter at
+// 31:04 as he took Deshawn's phone to the bench; the repair took 89 s; she walked out unseen ("Officer · Let down" on the recap).
+// The plan: "The bench hears the counter. The ticket rail (or its chips) stays visible in the close-up, with a door chime when
+// someone reaches the counter... pressure you can feel but not see is just loss." The chips were there at the bench, but only for
+// jobs already taken: someone waiting at the counter to be heard has no ticket yet, so the bench showed nothing. Now:
+//   * THE CHIME: when somebody reaches the counter to be heard while Ace is away from the till (at the bench, in a close-up, or more
+//     than AwayFromTill metres from the till's stand point), the café's own bell rings once, flat (the bank's door.bell: "the
+//     café's own bell keeps meaning 'someone's here'", the Producer's call 11 of 14 Oct), softer than at the door. Not over the
+//     title, the morning's intro or the night; at the till he sees them, so no second ring.
+//   * THE COUNTER'S CHIP at the bench: one for each person waiting at the counter to be heard, after the tickets' chips, the same
+//     160 x 44: on the skin's dark band with a gold rim (not a ticket's paper: no job is taken yet), their initial in a paper disc
+//     inside their patience ring (the tickets' grammar: green, gold, red as it empties clockwise), their name (22 px bold). It
+//     drops in with the chime and goes when they're heard (their ticket takes its place) or leave. Only in the close-up: in the
+//     café the counter is in sight.
+// The labs read CounterChimes, LastChimeFor, AtTheCounter and CounterChipShowing (StationsCheck: the chips in the close-up).
 public class TicketRailUI : MonoBehaviour
 {
     [SerializeField] private JobTicket ticketPrefab;
@@ -51,6 +67,62 @@ public class TicketRailUI : MonoBehaviour
 
     /// <summary>Where the rail must end on a canvas this wide (reference pixels): 16 px short of the window's left edge.</summary>
     public static float RailEnd(float canvasWidth) => canvasWidth * .5f - HudWindow.Width * .5f - WindowGap;
+
+    // ---- 7 Nov 2026 (Round 5, D4 A): the bench hears the counter (see the header) ----
+    /// <summary>The café's own bell, rung flat when somebody reaches the counter while Ace is away from the till.</summary>
+    public const string ChimeCue = "door.bell";
+    public const float ChimeVolume = .7f;
+    /// <summary>Ace is away from the till past this many metres from its stand point (flat), or at the bench, or in a close-up.</summary>
+    public const float AwayFromTill = 3f;
+    /// <summary>The counter's chip: its ring and disc (the tickets' chip's sizes), its name's size, its gold rim.</summary>
+    public const float CounterRingSize = 36f, CounterRingStroke = 4f, CounterDiscSize = 26f, CounterNameSize = 22f, CounterRim = 2f;
+    private readonly List<CustomerBrain> atCounter = new();
+    private readonly HashSet<CustomerBrain> chimed = new();
+    private readonly Dictionary<CustomerBrain, CounterChip> counterChips = new();
+    private sealed class CounterChip
+    {
+        public RectTransform rect;
+        public PatienceArc ring;
+        public TMPro.TextMeshProUGUI name;
+        public float born;
+    }
+
+    /// <summary>Who waits at the counter to be heard now, in the order they reached it (labs).</summary>
+    public IReadOnlyList<CustomerBrain> AtTheCounter => atCounter;
+    /// <summary>How many times the counter's bell has rung this session, when it last did (UiClock) and for whom.</summary>
+    public int CounterChimes { get; private set; }
+    public float LastChimeAt { get; private set; } = -10f;
+    public CustomerBrain LastChimeFor { get; private set; }
+
+    /// <summary>The counter's chip for <paramref name="who"/> is drawn now (at the bench), and where on the screen.</summary>
+    public bool CounterChipShowing(CustomerBrain who, out Rect onScreen)
+    {
+        onScreen = Rect.zero;
+        if (who == null) return false;
+        bool has = counterChips.TryGetValue(who, out CounterChip chip);
+        if (!has || chip.rect == null || !chip.rect.gameObject.activeInHierarchy) return false;
+        onScreen = HudCorners.ScreenRectOf(chip.rect);
+        return onScreen.width > 0f;
+    }
+
+    /// <summary>How many counter chips are drawn now.</summary>
+    public int CounterChipsShowing
+    {
+        get
+        {
+            int n = 0;
+            foreach (CounterChip chip in counterChips.Values) if (chip.rect != null && chip.rect.gameObject.activeInHierarchy) n++;
+            return n;
+        }
+    }
+
+    /// <summary>The patience the counter's chip draws for <paramref name="who"/> now (its ring's fill, 0-1), or -1 without a chip.</summary>
+    public float CounterChipPatience(CustomerBrain who)
+    {
+        if (who == null) return -1f;
+        bool has = counterChips.TryGetValue(who, out CounterChip chip);
+        return has && chip.ring != null ? chip.ring.Fill : -1f;
+    }
 
     /// <summary>
     /// How far down from the top of the screen the tabs reach (reference pixels: the rail's top inset and the dockets'
@@ -129,7 +201,41 @@ public class TicketRailUI : MonoBehaviour
             Sfx.Play2D("ticket.new");
         }
 
+        HearTheCounter(all);   // 7 Nov 2026 (Round 5, D4 A)
         PruneStale();
+    }
+
+    // 7 Nov 2026 (Round 5, D4 A): who waits at the counter to be heard, in the order they got there; the bell once for each, as they
+    // get there, while Ace is away from the till (see the header). Someone who reached it while he was there is heard as seen.
+    private void HearTheCounter(CustomerBrain[] all)
+    {
+        atCounter.RemoveAll(c => c == null || !c.isActiveAndEnabled || c.IsLeaving || !c.CanHearIntake);
+        chimed.RemoveWhere(c => c == null);
+        bool quiet = TitleScreen.Up || UiPins.DayIntroPlaying || NightWalk.Instance != null && NightWalk.Instance.Active;
+        foreach (CustomerBrain c in all)
+        {
+            if (c == null || !c.isActiveAndEnabled || c.IsLeaving || !c.CanHearIntake) continue;
+            if (!atCounter.Contains(c)) atCounter.Add(c);
+            if (!chimed.Add(c) || quiet || !AwayFromTheTill()) continue;
+            Sfx.Play2D(ChimeCue, ChimeVolume);
+            CounterChimes++;
+            LastChimeAt = UiClock.Now;
+            LastChimeFor = c;
+        }
+    }
+
+    private bool AwayFromTheTill()
+    {
+        if (ItemInspector.Working) return true;
+        PlayerCarry carry = PlayerCarry.Instance;
+        PlayerInteractor ace = carry != null ? carry.GetComponent<PlayerInteractor>() : null;
+        if (ace == null) return false;
+        if (ace.InCloseUp) return true;
+        Transform till = ace.CounterStation != null ? ace.CounterStation.StandPoint : null;
+        if (till == null) return false;
+        Vector3 d = ace.transform.position - till.position;
+        d.y = 0f;
+        return d.magnitude > AwayFromTill;
     }
 
     private int nextScanFrame;
@@ -175,6 +281,8 @@ public class TicketRailUI : MonoBehaviour
         float left = UiSkin.Margin;
         bool bench = ItemInspector.Working;
         int count = ordered.Count;
+        // 7 Nov 2026 (Round 5, D4 A): at the bench the counter's chips follow the tickets' in the same row (see the header).
+        int waiting = bench ? atCounter.Count : 0, slots = count + waiting;
         float available = bench ? Mathf.Max(CompactWidth, width - left - BenchRightReserve) : Mathf.Max(NarrowWidth, RailEnd(width) - left);
         JobTicket.Form form = bench ? JobTicket.Form.Chip : count <= WideUpTo ? JobTicket.Form.Wide : JobTicket.Form.Narrow;
         // Wide dockets too, if the canvas is narrow: the three would run past the window; then they go narrow.
@@ -184,7 +292,8 @@ public class TicketRailUI : MonoBehaviour
         float cardHeight = bench ? CompactHeight : TicketHeight;
         // The pitch: a gap of 8 while the row fits; past that the dockets overlap, the newest on top (later siblings draw later).
         float pitch = cardWidth + Gap;
-        if (count > 1 && count * cardWidth + (count - 1) * Gap > available) pitch = Mathf.Max(cardWidth * .55f, (available - cardWidth) / (count - 1));
+        if (slots > 1 && slots * cardWidth + (slots - 1) * Gap > available) pitch = Mathf.Max(cardWidth * .55f, (available - cardWidth) / (slots - 1));
+        PlaceCounterChips(bench, count, pitch, cardHeight);
         float railWidth = count == 0 ? 0f : (count - 1) * pitch + cardWidth;
         railRect.anchorMin = railRect.anchorMax = new Vector2(0, 1);
         railRect.pivot = new Vector2(0, 1);
@@ -273,6 +382,106 @@ public class TicketRailUI : MonoBehaviour
         return at + drop;
     }
 
+    // ---------- 7 Nov 2026 (Round 5, D4 A): the counter's chips at the bench (see the header) ----------
+
+    private readonly List<CustomerBrain> chipsGone = new();
+
+    // After the tickets' chips, one for each person waiting at the counter to be heard, dropping in as the tickets do; only at the
+    // bench. A chip goes when its person is heard (their ticket takes over), leaves, or is gone.
+    private void PlaceCounterChips(bool bench, int after, float pitch, float height)
+    {
+        chipsGone.Clear();
+        foreach (var kv in counterChips)
+            if (kv.Key == null || !atCounter.Contains(kv.Key)) chipsGone.Add(kv.Key);
+        foreach (CustomerBrain gone in chipsGone)
+        {
+            if (counterChips.TryGetValue(gone, out CounterChip old) && old.rect != null) Destroy(old.rect.gameObject);
+            counterChips.Remove(gone);
+        }
+        if (!bench)
+        {
+            foreach (CounterChip chip in counterChips.Values)
+                if (chip.rect != null && chip.rect.gameObject.activeSelf) chip.rect.gameObject.SetActive(false);
+            return;
+        }
+        for (int i = 0; i < atCounter.Count; i++)
+        {
+            CustomerBrain who = atCounter[i];
+            if (who == null) continue;
+            if (!counterChips.TryGetValue(who, out CounterChip chip) || chip.rect == null)
+            {
+                chip = MakeCounterChip(who);
+                counterChips[who] = chip;
+            }
+            if (!chip.rect.gameObject.activeSelf)
+            {
+                chip.rect.gameObject.SetActive(true);
+                chip.born = UiClock.Now;
+            }
+            chip.rect.sizeDelta = new Vector2(CompactWidth, height);
+            float t = Mathf.Clamp01((UiClock.Now - chip.born) / DropSeconds), u = t - 1f;
+            float spring = 1f + 2.4f * u * u * u + 1.4f * u * u;   // past the end and back, as a ticket drops onto the rail
+            chip.rect.anchoredPosition = new Vector2((after + i) * pitch, DropFrom * (1f - spring));
+            float s = Mathf.LerpUnclamped(.86f, 1f, spring);
+            chip.rect.localScale = new Vector3(s, s, 1f);
+            float patience = who.PatienceFraction;
+            chip.ring.Set(CounterRingSize * .5f - CounterRingStroke * .5f, CounterRingStroke, patience, PatienceColour(patience));
+        }
+    }
+
+    // The tickets' ring's colours: green with time to spare, gold from half, red under a quarter.
+    private static Color PatienceColour(float patience) => patience > .5f ? UiSkin.Brand : patience > .25f ? UiSkin.Gold : UiSkin.Red;
+
+    private CounterChip MakeCounterChip(CustomerBrain who)
+    {
+        var chip = new CounterChip { born = UiClock.Now };
+        chip.rect = Child("Counter chip: " + who.CustomerName, rail);
+        chip.rect.anchorMin = chip.rect.anchorMax = new Vector2(0f, 1f);
+        chip.rect.pivot = new Vector2(0f, 1f);
+        chip.rect.sizeDelta = new Vector2(CompactWidth, CompactHeight);
+        UiSkin.Paint(chip.rect, UiSkin.Gold, 12f);   // the rim: not a ticket's paper, no job taken yet
+        RectTransform plate = Child("Plate", chip.rect);
+        plate.anchorMin = Vector2.zero;
+        plate.anchorMax = Vector2.one;
+        plate.offsetMin = new Vector2(CounterRim, CounterRim);
+        plate.offsetMax = new Vector2(-CounterRim, -CounterRim);
+        UiSkin.Paint(plate, UiSkin.Band, 10f);
+        RectTransform ringRect = Child("Patience ring", chip.rect);
+        ringRect.anchorMin = ringRect.anchorMax = new Vector2(0f, .5f);
+        ringRect.pivot = new Vector2(.5f, .5f);
+        ringRect.anchoredPosition = new Vector2(6f + CounterRingSize * .5f, 0f);
+        ringRect.sizeDelta = new Vector2(CounterRingSize, CounterRingSize);
+        chip.ring = ringRect.gameObject.AddComponent<PatienceArc>();
+        chip.ring.raycastTarget = false;
+        RectTransform disc = Child("Disc", ringRect);
+        disc.anchorMin = disc.anchorMax = new Vector2(.5f, .5f);
+        disc.pivot = new Vector2(.5f, .5f);
+        disc.sizeDelta = new Vector2(CounterDiscSize, CounterDiscSize);
+        UiSkin.Paint(disc, UiSkin.Paper, CounterDiscSize * .5f);
+        TMPro.TextMeshProUGUI initial = UiSkin.Text("Initial", disc, CounterNameSize, UiSkin.Ink, TMPro.TextAlignmentOptions.Center, TMPro.FontStyles.Bold);
+        initial.rectTransform.anchorMin = Vector2.zero;
+        initial.rectTransform.anchorMax = Vector2.one;
+        initial.rectTransform.offsetMin = initial.rectTransform.offsetMax = Vector2.zero;
+        string called = who.CustomerName ?? "";
+        initial.text = called.Length > 0 ? char.ToUpperInvariant(called[0]).ToString() : "?";
+        chip.name = UiSkin.Text("Name", chip.rect, CounterNameSize, UiSkin.BandText, TMPro.TextAlignmentOptions.MidlineLeft, TMPro.FontStyles.Bold);
+        RectTransform n = chip.name.rectTransform;
+        n.anchorMin = Vector2.zero;
+        n.anchorMax = Vector2.one;
+        n.offsetMin = new Vector2(6f + CounterRingSize + 8f, 0f);
+        n.offsetMax = new Vector2(-8f, 0f);
+        chip.name.overflowMode = TMPro.TextOverflowModes.Ellipsis;
+        chip.name.text = called;
+        return chip;
+    }
+
+    private static RectTransform Child(string name, Transform parent)
+    {
+        var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+        rect.SetParent(parent, false);
+        return rect;
+    }
+
     // ---------- the labs ----------
 
     /// <summary>
@@ -298,6 +507,60 @@ public class TicketRailUI : MonoBehaviour
             if (t != null) Destroy(t.gameObject);
             tickets.Remove(b);
             inService.Remove(b);
+        }
+    }
+}
+
+/// <summary>
+/// 7 Nov 2026 (Round 5, D4 A): the counter chip's patience ring (TicketRailUI): a faint full track and, over it, the patience left as
+/// an arc clockwise from the top, in a stroke of a fixed width. Its mesh is built again only when its shape, fill or colour change.
+/// </summary>
+public sealed class PatienceArc : MaskableGraphic
+{
+    float radius = 16f, stroke = 4f, fill = 1f;
+    Color arc = Color.white;
+
+    /// <summary>The share of the ring drawn now (0-1): the patience it shows.</summary>
+    public float Fill => fill;
+
+    /// <summary>The ring's radius (to the middle of its stroke) and stroke, in canvas units, the share drawn, and its colour.</summary>
+    public void Set(float r, float s, float f, Color c)
+    {
+        r = Mathf.Max(1f, r);
+        s = Mathf.Max(.5f, s);
+        f = Mathf.Clamp01(f);
+        if (Mathf.Abs(r - radius) < .05f && Mathf.Abs(s - stroke) < .05f && Mathf.Abs(f - fill) < .002f && c == arc) return;
+        radius = r;
+        stroke = s;
+        fill = f;
+        arc = c;
+        SetVerticesDirty();
+    }
+
+    protected override void OnPopulateMesh(VertexHelper vh)
+    {
+        vh.Clear();
+        float inner = Mathf.Max(0f, radius - stroke * .5f), outer = radius + stroke * .5f;
+        Band(vh, inner, outer, 1f, new Color(1f, 1f, 1f, .2f * color.a));
+        if (fill > 0f) Band(vh, inner, outer, fill, new Color(arc.r, arc.g, arc.b, arc.a * color.a));
+    }
+
+    // From the top, clockwise, for share of the way round.
+    static void Band(VertexHelper vh, float inner, float outer, float share, Color32 c)
+    {
+        int segments = Mathf.Clamp(Mathf.CeilToInt(64f * share), 1, 64);
+        for (int i = 0; i < segments; i++)
+        {
+            float a = Mathf.PI * .5f - share * Mathf.PI * 2f * i / segments;
+            float b = Mathf.PI * .5f - share * Mathf.PI * 2f * (i + 1) / segments;
+            Vector2 da = new Vector2(Mathf.Cos(a), Mathf.Sin(a)), db = new Vector2(Mathf.Cos(b), Mathf.Sin(b));
+            int start = vh.currentVertCount;
+            vh.AddVert(da * inner, c, Vector2.zero);
+            vh.AddVert(da * outer, c, Vector2.zero);
+            vh.AddVert(db * outer, c, Vector2.zero);
+            vh.AddVert(db * inner, c, Vector2.zero);
+            vh.AddTriangle(start, start + 1, start + 2);
+            vh.AddTriangle(start, start + 2, start + 3);
         }
     }
 }

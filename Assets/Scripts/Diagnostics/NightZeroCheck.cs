@@ -67,6 +67,17 @@ using UnityEngine.UI;
 //   * His answer a2 (after the bins talk a zoom "lags or freezes for a moment"): the deal's reveal camera hands back to his view
 //     over CafeViewMode.HandBackBlend: the screen is half way back to his camera within 0.32 s (the old ease-in-out took
 //     0.375 s just to get half way, and showed a zoom at 5% 0.1 s in), and the brain has its own default blend back after.
+//
+// His playtest (6 Nov 2026), 3.1, the freeze at the bins (M41: "I had the notebook open, I just binned it... It came froze... I
+// couldn't do anything with the controller when I had the notebook open and I binned at the same time"). This lab opened the
+// page only after the deal and answered with keys or Barks.Choose, so it passed 142 of 142 on his Mac while the pad locked. Now
+// the bins and the deal are THE PAD LEG, driven by a virtual pad alone, as he played it: at the dumpster D-pad up opens the page
+// (it opens on tonight's task, N5, and the strip's Sneak hint is the pad's own stick press, 3.2), ✕ bins the bag with it open; in
+// the reveal ○ closes it and D-pad up opens it again; the deal closes it as it begins (within 0.5 s his first line is on screen),
+// over the chips D-pad up doesn't open it, between his lines D-pad up opens it (the deal waits behind it) and closes it again;
+// ✕ moves his lines on, D-pad down moves the highlight and ✕ says it (never Barks.Choose or Barks.Advance). A watchdog fails the
+// lab if his scene holds Ace behind the page for more than 1.5 s (the lab's own deliberate opening aside). The virtual pad goes
+// after the deal; the rest of the night is driven as before. Photos 04b (the page open at the bins), 06b (his first line).
 // ---------------------------------------------------------------------------
 public sealed class NightZeroCheck : MonoBehaviour
 {
@@ -103,6 +114,11 @@ public sealed class NightZeroCheck : MonoBehaviour
     // 1 Nov 2026 (a2): the reveal camera's hand-back: seconds from the hand-back to the screen half way to his camera (-1: not yet).
     float handBackHalfway = -1f;
     bool handBackWatched;
+    // 6 Nov 2026 (3.1): the pad leg's virtual pad, and the watchdog (a held scene behind the page: the longest stretch, in seconds;
+    // pageOnPurpose while the lab itself has opened the page over the scene).
+    Gamepad labPad;
+    bool watching, pageOnPurpose;
+    float heldBehindPage, longestBehindPage;
 
 #if UNITY_EDITOR
     // Asked for by the editor (NightZeroSteps) for this lab Play session: start once the scene is up.
@@ -318,11 +334,29 @@ public sealed class NightZeroCheck : MonoBehaviour
         yield return Until(() => interactor.CurrentPrompt == "Bin it", 3f, "at the dumpster the prompt reads \"Bin it\"");
         yield return Photo("04-bin-it");
 
+        // ---------- 6 Nov 2026 (3.1): the pad leg, as he played it: the page open at the bins ----------
+        NightNotebook page = NightWalk.Instance != null ? NightWalk.Instance.NotebookPage : null;
+        Check(page != null && !page.Open, "the night has its notebook page, closed");
+        if (page == null) yield break;
+        int closedForScenes = NightNotebook.ClosedForScenes;
+        // The notebook never opened yet this session: the Now line ends with its key and "notes" (playtest 7's nudge), until it is.
+        Check(!NightNotebook.EverOpened && NightCycle.NowLine.Contains(" · ") && NightCycle.NowLine.EndsWith(" notes", StringComparison.Ordinal),
+            $"the notebook never opened, the Now line ends with the notebook's icon and \"notes\" (\"{Short(NightCycle.NowLine)}\")");
+        PlugInPad();
+        yield return Frames(2);
+        yield return PadPress(GamepadButton.DpadUp);
+        Check(page.Open && PadInput.UsingPad, "the pad: D-pad up opened the notebook page at the dumpster, the bag in hand (as he did)");
+        CheckTask(page, "the page at the bins");   // N5
+        CheckSneakGlyph();                          // 3.2
+        yield return Photo("04b-the-page-open-at-the-bins-pad");
+
         // ---------- the bins ----------
         float nearMost = 0f, farMost = 0f;
-        bool sawCamera = false, sawHimRise = false, heldDuring = true, revealPhoto = false;
+        bool sawCamera = false, sawHimRise = false, heldDuring = true, revealPhoto = false, midReveal = false;
         float binned = Time.realtimeSinceStartup;
-        Press();
+        yield return PadPress(GamepadButton.South);   // "Bin it" on ✕, the page open
+        Check(zero.Now == NightZero.Step.Binning || zero.Now == NightZero.Step.Reveal || zero.Now == NightZero.Step.Deal,
+            $"the pad: ✕ binned the bag with the page open ({zero.Now})");
         while (zero.Now != NightZero.Step.Deal && zero.Now != NightZero.Step.Done && Time.realtimeSinceStartup - binned < 12f)
         {
             nearMost = Mathf.Max(nearMost, Angle(set.nearLid));
@@ -335,8 +369,22 @@ public sealed class NightZeroCheck : MonoBehaviour
                 revealPhoto = true;
                 yield return Photo("05-the-lid-lifts");
             }
+            // In the reveal (Ace held, not a talk): ○ closes the page and D-pad up opens it again, as a player could then.
+            if (!midReveal && zero.Now == NightZero.Step.Reveal && man.Up)
+            {
+                midReveal = true;
+                bool openBefore = page.Open;
+                int backs = page.ClosedByBack;
+                yield return PadPress(GamepadButton.East);
+                bool closedByBack = !page.Open && page.ClosedByBack == backs + 1;
+                yield return PadPress(GamepadButton.DpadUp);
+                Check(openBefore && closedByBack && page.Open && zero.Now == NightZero.Step.Reveal,
+                    $"in the reveal (Ace held) ○ closed the page and D-pad up opened it again ({(openBefore ? "open" : "CLOSED")} through the bag going in, " +
+                    $"○ {(closedByBack ? "closed it" : "DIDN'T close it")}, D-pad up {(page.Open ? "opened it" : "DIDN'T open it")}; still {zero.Now})");
+            }
             yield return null;
         }
+        Check(midReveal, "the page was tried in the reveal (○ to close, D-pad up to open)");
         Check(zero.Now == NightZero.Step.Deal || zero.Now == NightZero.Step.Done, $"the reveal ran its course ({zero.RevealSeconds:0.0} s from the bag to his first line)");
         Check(nearMost > 40f, $"the near lid lifted for the bag ({nearMost:0}°)");
         Check(NightCarry.Current == null || !NightCarry.Current.Holding, "the bag went in: Ace's hand is empty");
@@ -352,6 +400,14 @@ public sealed class NightZeroCheck : MonoBehaviour
 
         // ---------- the deal ----------
         yield return Until(() => Barks.ScenePlaying, 3f, "the deal began");
+        // 3.1: the deal holds Ace and opens on a line he answers ("choosing" from its first frame): it closes the page as it begins,
+        // so his line is drawn, its clock runs and the chips can come up. Within half a second his first line is on screen.
+        StartCoroutine(WatchTheHeldScene());
+        Barks.Shown first = default;
+        yield return Until(() => !page.Open && !Barks.Hidden && Barks.TryGetShown(man.Speaker, out first) && first.alpha > .05f, .5f,
+            "3.1: the deal closed the page as it began, and within 0.5 s his first line is on screen");
+        Check(NightNotebook.ClosedForScenes == closedForScenes + 1, $"...closed by the held scene itself ({NightNotebook.ClosedForScenes - closedForScenes} time(s)): \"{Short(first.text)}\"");
+        yield return Photo("06b-his-first-line-the-page-closed");
         yield return Seconds(.6f);
         Check(set.revealCamera != null && set.revealCamera.activeSelf, "the reveal camera stays on through the deal: he and his lines are framed");
         // 1 Nov 2026 (a2): watched from now, every frame, for the moment the reveal camera hands back to his view.
@@ -362,31 +418,64 @@ public sealed class NightZeroCheck : MonoBehaviour
         yield return Photo("06-the-deal-begins");
         int warmthBefore = ledger.Warmth;
         int choices = 0;
+        bool triedUpOverChips = false, triedPageBetween = false;
         float dealStart = Time.realtimeSinceStartup;
+        // 3.1: the deal on the pad alone (✕ reads on, D-pad down moves the highlight, ✕ says it; never Barks.Choose or Advance).
         while (Barks.ScenePlaying && Time.realtimeSinceStartup - dealStart < 90f)
         {
             if (Barks.Choosing)
             {
                 yield return Until(() => Barks.ChipsUp, 3f, $"reply {choices + 1}: the chips come up");
                 int pick = choices == 0 ? 0 : 1;
-                string first = lines.FindLine(choices == 0 ? "ace.night0.02" : "ace.night0.10a")?.text ?? "?";
-                Check(Barks.ReplyText(0) == first, $"reply {choices + 1}: the first chip is \"{Barks.ReplyText(0)}\", the second \"{Barks.ReplyText(1)}\"");
+                string firstReply = lines.FindLine(choices == 0 ? "ace.night0.02" : "ace.night0.10a")?.text ?? "?";
+                Check(Barks.ReplyText(0) == firstReply, $"reply {choices + 1}: the first chip is \"{Barks.ReplyText(0)}\", the second \"{Barks.ReplyText(1)}\"");
                 yield return Seconds(.4f);
                 ChipsClear($"reply {choices + 1}");
                 yield return Photo($"07-the-deal-reply-{choices + 1}");
+                if (!triedUpOverChips)
+                {
+                    // Over the chips the D-pad is the reply's (playtest 7's one way to choose): up doesn't open the page.
+                    triedUpOverChips = true;
+                    yield return PadPress(GamepadButton.DpadUp);
+                    Check(!page.Open && Barks.Choosing && Barks.Highlighted == 0,
+                        $"over the chips D-pad up doesn't open the page (it's the reply's: the highlight stays on reply {Barks.Highlighted + 1})");
+                }
                 int was = ledger.Warmth;
-                yield return Answer(pick);
-                Check(!Barks.Choosing, $"reply {choices + 1}: picked \"{(pick == 0 ? "1" : "2")}\"");
+                yield return AnswerOnPad(pick, choices + 1);
                 Note($"reply {choices + 1}: warmth {was} to {ledger.Warmth}");
                 choices++;
                 continue;
             }
+            if (choices == 1 && !triedPageBetween)
+            {
+                // Between his lines: D-pad up opens the page over the held deal; the deal waits behind it (nothing is missed) and
+                // D-pad up closes it again: closing never waits.
+                triedPageBetween = true;
+                pageOnPurpose = true;
+                int line = Barks.SceneLine;
+                yield return PadPress(GamepadButton.DpadUp);
+                bool pageOpened = page.Open;
+                yield return Seconds(1.2f);
+                bool waited = Barks.Hidden && Barks.SceneLine == line && Barks.ScenePlaying;
+                yield return PadPress(GamepadButton.DpadUp);
+                pageOnPurpose = false;
+                yield return null;
+                Check(pageOpened && waited && !page.Open && !Barks.Hidden,
+                    $"between his lines D-pad up opened the page ({(pageOpened ? "open" : "NOT OPEN")}), the deal waited behind it on line {line} " +
+                    $"({(waited ? "it did" : "it DIDN'T")}), and D-pad up closed it again ({(page.Open ? "STILL OPEN" : "closed")})");
+                continue;
+            }
             yield return Seconds(.85f);
-            if (!Barks.Choosing) Barks.Advance();   // E, as a player reads on
+            if (!Barks.Choosing && Barks.ScenePlaying) yield return PadPress(GamepadButton.South);   // ✕, as a player reads on
         }
+        watching = false;
+        Check(longestBehindPage <= 1.5f,
+            $"the watchdog: his scene never held Ace behind the page for more than 1.5 s (the lab's own opening aside; longest {longestBehindPage:0.00} s)");
         Check(choices == 2, $"Ace answered twice in the deal ({choices})");
         Check(ledger.Warmth == warmthBefore + 1, $"his warmth: +1 for the first reply, 0 for the second ({ledger.Warmth})");
         Check(zero.Replies == "01", $"the replies, as picked: {zero.Replies}");
+        // The pad leg is done: the virtual pad goes, and the night goes on as the rest of this lab has always driven it.
+        UnplugPad();
         // Playtest 4: his line about Grace fits her day, and the rest of the deal is the deal.
         {
             bool letDown = NightZero.GraceLetDownOn(saves.MemoryForId(Grace), DayClock.Instance != null ? DayClock.Instance.Day : 0);
@@ -421,9 +510,9 @@ public sealed class NightZeroCheck : MonoBehaviour
             $"his pages are in the notebook ({pages.Count}), in his hand; the parking page waits for the cones");
         foreach (NotebookFactData p in pages)
             Check(!WordBudget.Over(p.text, WordBudget.Page), $"\"{p.text}\" keeps to the budget ({WordBudget.Report(p.text, WordBudget.Page)})");
-        // The night's page (pictures first since 23 Oct 2026; NoteSubjects lays it out, read here without opening it, so the
-        // Now line's "notes" nudge below still shows): Barnaby on top, the man at the bins first of the people, his pages
-        // behind him.
+        // The night's page (pictures first since 23 Oct 2026; NoteSubjects lays it out, read here without opening it): Barnaby on
+        // top, the man at the bins first of the people, his pages behind him. (Since 6 Nov the pad leg opened the real page at the
+        // bins, so the Now line's "notes" nudge was checked there, before it went.)
         var onPage = NoteSubjects.Entries(saves.Notebook, ledger, NoteStage.ToTake, LodgerStory.Errand(ledger));
         NoteEntry him = onPage.FirstOrDefault(e => e.key == NoteSubjects.Lodger);
         Check(onPage.Count > 1 && onPage[0].key == NoteSubjects.Barnaby && onPage[0].now && him != null && him.group == NoteGroup.People
@@ -436,7 +525,9 @@ public sealed class NightZeroCheck : MonoBehaviour
         Check(NoteShowing().Contains("12 West Street") && NoteShowing().Contains("porch light") && !WordBudget.Over(NoteShowing(), WordBudget.Note),
             $"...with her number, her street and her porch light, within the budget (\"{Short(NoteShowing())}\": {WordBudget.Report(NoteShowing(), WordBudget.Note)})");
         yield return NowLine("Barnaby: Grace's step, 12 West Street", "the Now line says where Barnaby is", NoteIcons.Gnome);
-        Check(guide != null && guide.NowText.Contains("notes"), $"...and, the notebook never opened, ends with the notebook's icon and \"notes\" (\"{Short(guide != null ? guide.NowText : "")}\")");
+        // 6 Nov 2026: the page was opened at the bins (the pad leg; the nudge was seen before that), so the nudge has gone.
+        Check(guide != null && NightNotebook.EverOpened && !guide.NowText.Contains(" · "),
+            $"...and, the notebook opened at the bins, no \"notes\" nudge after it any more (\"{Short(guide != null ? guide.NowText : "")}\")");
         Check(man.Hidden && set.LidOpen(set.farLid) < .01f, $"his say done, he ducked back into the dumpster and the lid dropped ({man.Describe()})");
         Check(interactor.CurrentPrompt != "Call it a night",
             $"at the dumpster after the deal the back door isn't offered (it's two metres away; the prompt reads \"{interactor.CurrentPrompt}\")");
@@ -794,6 +885,116 @@ public sealed class NightZeroCheck : MonoBehaviour
         yield return Seconds(.3f);
     }
 
+    // ---------- 6 Nov 2026 (3.1): the pad leg ----------
+
+    // A virtual pad, plugged in for the bins and the deal (nothing to hold, nothing saved), and pressed the way a thumb does it.
+    void PlugInPad()
+    {
+        if (labPad == null || !labPad.added) labPad = InputSystem.AddDevice<Gamepad>("Night 0 check pad");
+    }
+
+    void UnplugPad()
+    {
+        PadInput.KindForChecks = null;
+        if (labPad != null && labPad.added) InputSystem.RemoveDevice(labPad);
+        labPad = null;
+    }
+
+    IEnumerator PadPress(GamepadButton button)
+    {
+        if (labPad == null || !labPad.added) { Check(false, $"the virtual pad is plugged in to press {button}"); yield break; }
+        InputSystem.QueueStateEvent(labPad, new GamepadState().WithButton(button));
+        yield return Frames(3);
+        InputSystem.QueueStateEvent(labPad, new GamepadState());
+        yield return Frames(3);
+    }
+
+    static IEnumerator Frames(int count)
+    {
+        int target = Time.frameCount + count;
+        while (Time.frameCount < target) yield return null;
+    }
+
+    // The watchdog, every frame while the deal plays: his scene holding Ace while the barks are hidden (behind the page) adds up; the
+    // lab's own deliberate opening (pageOnPurpose) is set aside. The longest stretch is checked after the deal.
+    IEnumerator WatchTheHeldScene()
+    {
+        watching = true;
+        heldBehindPage = longestBehindPage = 0f;
+        while (watching)
+        {
+            bool behind = Barks.ScenePlaying && PlayerMovement.Held && Barks.Hidden && !pageOnPurpose;
+            heldBehindPage = behind ? heldBehindPage + Time.unscaledDeltaTime : 0f;
+            longestBehindPage = Mathf.Max(longestBehindPage, heldBehindPage);
+            yield return null;
+        }
+    }
+
+    // A reply on the pad alone: D-pad down moves the highlight to it, ✕ says it (once the chips are older than Barks.PickGuard).
+    IEnumerator AnswerOnPad(int reply, int n)
+    {
+        Check(Barks.Highlighted == 0, $"reply {n}: the chips come up with the first reply highlighted ({Barks.Highlighted + 1})");
+        yield return Seconds(Barks.PickGuard + .05f);
+        for (int i = 0; i < reply; i++) yield return PadPress(GamepadButton.DpadDown);
+        if (reply > 0) Check(Barks.Highlighted == reply, $"reply {n}: D-pad down moved the highlight to reply {reply + 1} ({Barks.Highlighted + 1})");
+        string said = Barks.ReplyText(reply);
+        yield return PadPress(GamepadButton.South);
+        yield return Seconds(.3f);
+        Check(!Barks.Choosing, $"reply {n}: ✕ said \"{Short(said)}\" (the pad alone)");
+    }
+
+    // N5 (6 Nov 2026): the page opens on tonight's task, big, before the entries: the Now line's words for the stage (its nudge
+    // aside), with its chip first when the icon sheet is there.
+    void CheckTask(NightNotebook page, string when)
+    {
+        string now = NightCycle.NowLine.Split(new[] { " · " }, StringSplitOptions.None)[0];
+        string chip = NightCycle.NowIcon;
+        TMP_Text task = page.Task;
+        bool above = false;
+        if (task != null && page.Visible.Count > 0)
+        {
+            var mine = new Vector3[4];
+            var row = new Vector3[4];
+            task.rectTransform.GetWorldCorners(mine);
+            page.Visible[0].row.GetWorldCorners(row);
+            above = mine[0].y >= row[1].y - 1f;   // the task's bottom edge over the first entry's top
+        }
+        Check(page.TaskShowing && now.Length > 0 && page.TaskWords == now && task != null && task.fontSize >= NightNotebook.TaskSize - .01f
+              && (!PadInput.IconsAvailable || page.TaskChip == chip) && above,
+            $"N5, {when}: the page opens on tonight's task, big ({(task != null ? task.fontSize : 0f):0} px), first: \"{page.TaskWords}\" " +
+            $"(the Now line: \"{now}\"), its chip {(page.TaskChip.Length > 0 ? page.TaskChip : "none")} (the line's: {(chip.Length > 0 ? chip : "none")}), " +
+            $"{(above ? "above the entries" : "NOT above the entries")}");
+    }
+
+    // 3.2 (6 Nov 2026, M46: "we added a L logo for sneak, and it should be L3"): with a pad in hand the night strip's Sneak hint is the
+    // stick's press as that pad's family names it (press_l3_ps on a PlayStation pad, press_ls_xb on an Xbox pad, press_ls_sw on a
+    // Nintendo pad; its word until the sheet has the glyphs), never the old one-for-all ls_press. Each family through PadInput's
+    // KindForChecks; then the strip as drawn now, with the virtual pad (an Xbox-family pad) in hand.
+    void CheckSneakGlyph()
+    {
+        var families = new (PadInput.Family family, string icon, string word)[]
+        {
+            (PadInput.Family.PlayStation, "press_l3_ps", "L3"), (PadInput.Family.Xbox, "press_ls_xb", "LS"), (PadInput.Family.Nintendo, "press_ls_sw", "LS"),
+        };
+        var seen = new List<string>();
+        bool all = true;
+        foreach (var f in families)
+        {
+            PadInput.KindForChecks = f.family;
+            string sneak = ControlHints.Sneak;
+            bool drawn = PadInput.Icon(f.icon, "").Length > 0;
+            bool ok = ControlHints.SneakIconName == f.icon && sneak == (drawn ? PadInput.Icon(f.icon, f.word) : f.word) && !sneak.Contains("ls_press");
+            all &= ok;
+            seen.Add($"{f.family} {(drawn ? f.icon : "\"" + sneak + "\" (not on the sheet yet: its word)")}{(ok ? "" : " WRONG")}");
+        }
+        PadInput.KindForChecks = null;
+        Check(all, "3.2: the Sneak hint names the stick's press as each pad family does: " + string.Join(", ", seen));
+        TMP_Text strip = Field<TMP_Text>(FindAnyObjectByType<ShopUI>(), "viewHintText");
+        string text = strip != null ? strip.text ?? "" : "";
+        Check(strip != null && text.Contains("Sneak") && text.Contains(ControlHints.Sneak) && !text.Contains("ls_press"),
+            $"3.2: the night strip, the pad in hand, shows its own stick press for Sneak (\"{Short(text)}\")");
+    }
+
     // A key pressed and let go the way a player does it (the Game view has the keyboard).
     static IEnumerator PressKey(Key key)
     {
@@ -820,6 +1021,7 @@ public sealed class NightZeroCheck : MonoBehaviour
                 $"the notebook page, opened: tonight's entry ({top?.entry.key}) wears the Now line's chip, {icon} (the page: \"{page.TonightChip}\", the line: \"{NightCycle.NowIcon}\")");
         else
             Check(page.Open && top != null && top.entry.now && top.chip == "", "the notebook page, opened: no icon sheet, so tonight's entry is words alone");
+        CheckTask(page, "with Barnaby in hand");   // 6 Nov 2026 (N5): "Bring Barnaby to the man at the bins", first and big
         yield return Photo(photo);
         page.Show(false);
         yield return null;
@@ -990,6 +1192,8 @@ public sealed class NightZeroCheck : MonoBehaviour
     void Finish()
     {
         if (movement != null) movement.ScriptedInput = null;
+        watching = false;
+        UnplugPad();
         report.AppendLine();
         if (NightCycle.Instance != null) report.AppendLine(NightCycle.Instance.Describe());
         report.AppendLine($"{checks} checks, {failures} failed; {photos} photos; {Time.realtimeSinceStartup - started:0} s.");
@@ -1004,5 +1208,6 @@ public sealed class NightZeroCheck : MonoBehaviour
     void OnDestroy()
     {
         if (movement != null) movement.ScriptedInput = null;
+        UnplugPad();
     }
 }

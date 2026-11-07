@@ -92,6 +92,11 @@ public static class PlaceholderSounds
             case "watch.tick":   return Ticks(2.4f, 12, .5f);
             case "camera.wind":  return Ratchet(.45f, 7, 1700f, .4f);
             case "camera.shutter": return Mix(.1f, Noise(.004f, .9f), Sine(700f, .012f, .6f), Delay(.035f, Mix(.05f, Noise(.003f, .8f), Sine(1100f, .01f, .5f))));
+            // the till (7 Nov 2026, Round 3 fix 3.7: TillDisplay rings an order "with a tick" and "rings again when paid"): a key's
+            // short plastic tick a step as it counts up, and a small bright ding when a payment lands (high and short, so it is
+            // never the café's door bell, which means "someone's here"). Placeholders until the bank has files for them.
+            case "till.key":     return Mix(.03f, Noise(.0022f, .45f), Sine(1900f, .006f, .32f));
+            case "till.ring":    return Mix(.5f, Sine(2349f, .16f, .26f), Sine(4698f, .07f, .08f), Delay(.002f, Noise(.0015f, .2f)));
             // the day intro (12 Oct 2026, Cinematics; Mansoor: "coffee grinding and screws unwinding ... blended together"): named for
             // the real sounds to come (Audio's cue sheet is in SoundBank.Defaults), so the cuts are right before the sounds are.
             // The screw's own beats in the intro are the bench's own cues (screw.turn, screw.free, screw.drop); the pour is the

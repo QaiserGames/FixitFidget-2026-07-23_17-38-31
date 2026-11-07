@@ -34,11 +34,15 @@ using UnityEditor;
 //   where it passed; four strokes at most clean a spot; s follows the hand and the rub loop with it; the phone budges along the
 //   stroke and comes back; its last spot clean, the brush flies home by itself; "what's left" lights the smudge gold; the
 //   cloth by RB smears the grease, then wipes it clean, and flies home by itself as the phone wakes and ends once.
+//   7 Nov 2026 (D12 A; his M08 and M16): the dirty phone wears its grime layer whole (every mesh coated, none unreadable, its
+//   shader found) and its smudge is real prints on a finer mask; the first wipe begins the layer's sweep and it is gone within
+//   1.5 s, the spots keeping their dirt (photos 11, 12, 12a). The act plays Bench 4's authored places (draw 0): its strokes
+//   were planned on them. The draws and the pixels are Bench 5's; the clumsy hand plays the draws (Bench 8).
 //
 // PLAYTEST 4 (10 Oct; the two playtester agents' notes on this check's own photos), checked as they go:
 //   * ONE ENDING: the fresh screen's seat wakes the phone (its new screen lights) with no words and no "Fixed!" (the cover is
 //     still on the mat); when the last screw is home the phone, lying on its back, TURNS FACE UP by itself (12 Oct, §10.5:
-//     the words had landed on its back) and "Fixed! · Perfect" fires once, with the big sparkle, over its lit screen, on a
+//     the words had landed on its back) and "Fixed! · Perfect" fires once, as a stamp on the ticket (7 Nov 2026: no big sparkle), over its lit screen, on a
 //     dark plate that reads on any background (its contrast measured); then a finished phone offers nothing to undo: a screw
 //     under the cursor reads "Screw" with no verb, and the driver held on it doesn't turn it. Act two's phone, never opened,
 //     gets the same one ending at its last task, the smudge, a beat after it wakes; no "Back together".
@@ -127,6 +131,8 @@ public sealed class BenchLab : PlayLab
         bench = StationInteractable.All.FirstOrDefault(s => s != null && s.IsWorkSurface && s.StandPoint != null);
         Check(bench != null, "the repair bench has a stand point");
         if (bench == null) yield break;
+        // 7 Nov 2026 (fix 3.10): every mesh the outline draws round can be read, so its line closes.
+        ReadableOutlines();
 
         // ---------- the device: a phone with a cracked screen, by the check's hand ----------
         prefab = null;
@@ -240,6 +246,16 @@ public sealed class BenchLab : PlayLab
         float fovOut = cam.fieldOfView;
         Check(inspector.Zoom < .05f && fovOut > fovIn * 1.1f && Mathf.Abs(fovOut - ItemInspector.LayoutFov) < 1f,
             $"D-pad down zooms out again, back to the layout view (FOV {fovOut:0.0}°)");
+        // 7 Nov 2026 (fix 3.11): while the first step lies underneath, the box leads with the flip and names nothing else new
+        // (one thing at a time); the zoom's words come onto it once the work is face up (after the flip, below).
+        yield return Seconds(.35f);   // the cards refresh every 0.1 s
+        {
+            RepairChecklist.Step firstStep = BenchCards.CurrentStep;
+            bool underNow = firstStep != null && firstStep.under;
+            string boxNow = BenchCards.ControlsText ?? "";
+            Check(!underNow || !boxNow.Contains(BenchCards.ZoomVerb),
+                $"face up with the screws underneath, the box leads with the flip and leaves the zoom for later ({(underNow ? "the step is a flip" : "no flip")}): \"{Plain(boxNow)}\"");
+        }
 
         // ---------- the stick (12 Oct, his 1b): a push turns it one quarter; held, a quarter at a time; a diagonal push does nothing; a push up peeks ----------
         // The game's own layout first (the left stick turns), whatever the player's setting; it goes back at the end.
@@ -374,6 +390,38 @@ public sealed class BenchLab : PlayLab
         }
         yield return Photo("02-the-back");
 
+        // ---------- flip one-way (D15 A, 7 Nov 2026): the work is up now, so a second Y turns nothing over ----------
+        // 1 Nov (observer B, 31:15, 31:39, 34:12): an extra press flipped the device back and lost the step three times.
+        {
+            float faceNow = inspector.FaceUp;
+            int refusals = inspector.FlipRefusals, snaps = Sfx.Requested("device.snap");
+            Check(!inspector.FlipWanted, "back up with the screws in reach, the step doesn't want a flip (FlipWanted false)");
+            // The press by hand, the tilt read every frame of it (at 15 fps the nod is mostly over in a press's six frames).
+            float nodded = 0f;
+            PadHold(new GamepadState().WithButton(GamepadButton.North));
+            for (int f = 0; f < 3; f++) { yield return null; nodded = Mathf.Max(nodded, Mathf.Abs(inspector.Tilt)); }
+            PadRelease();
+            for (int f = 0; f < 3; f++) { yield return null; nodded = Mathf.Max(nodded, Mathf.Abs(inspector.Tilt)); }
+            yield return Seconds(.9f);
+            Check(inspector.FaceUp == faceNow && !inspector.Flipping && inspector.FlipRefusals == refusals + 1 && Vector3.Dot(Face(), Vector3.up) < -.99f,
+                $"a second Y does nothing to the face: the back stays up (flip is one-way until the step wants a flip; refusals {inspector.FlipRefusals - refusals})");
+            Check(nodded > 1f && Mathf.Abs(inspector.Tilt) < .5f && Sfx.Requested("device.snap") > snaps && LowestPoint(device.transform) - inspector.TableTop.y < .004f,
+                $"...it nods instead ({nodded:0.0}° then flat again, a soft click): \"not now\" in its own motion, no words");
+        }
+
+        // ---------- the zoom's words (fix 3.11, 7 Nov 2026), now the work is face up ----------
+        // His M14 ("I would like it for us to zoom in ... on the pocket watch too"): the close-up zoomed and nothing said so. The
+        // first repair's box names it with its keys, "(D-pad ↑↓) Hold to zoom" with the pad in hand, and the held card says the same.
+        yield return Seconds(.35f);   // the cards refresh every 0.1 s
+        {
+            string boxWords = BenchCards.ControlsText ?? "", heldWords = BenchCards.HeldControlsText ?? "";
+            Check(BenchCards.ControlsShowing && LineHas(boxWords, BenchCards.ZoomVerb, ControlHints.BenchZoom) && BenchCards.ZoomVerb == "Hold to zoom",
+                $"the first repair's box names the zoom with its keys: \"{Plain(boxWords)}\"");
+            Check(LineHas(heldWords, BenchCards.ZoomVerb, ControlHints.BenchZoom),
+                $"...and the held card says the same words (\"{BenchCards.ZoomVerb}\", not the bare \"Zoom\")");
+        }
+        yield return Photo("02a-the-zoom-words");
+
         // ---------- the screwdriver, and the screws (the forgiving bench, 14 Oct: each screw pops and flies to its own cup) ----------
         // 2 Nov 2026 (N087, N142: "the highlight needs to come out more"): before the driver is in hand, the driver on the rest
         // wears the beacon on the screen (never a ring round its whole length), and it stays until the tool is taken.
@@ -381,6 +429,8 @@ public sealed class BenchLab : PlayLab
             ToolPickup rest = FindObjectsByType<ToolPickup>(FindObjectsInactive.Exclude).FirstOrDefault(t => t.tool == ToolType.Screwdriver && !t.InHand && !t.IsStandIn);
             yield return Seconds(.4f);   // the glow waits 0.3 s after a tick
             yield return SteadyMark(rest, "the screwdriver on the rest", "02b-the-beacon-on-the-driver");
+            // 7 Nov 2026 (fix 3.10; M59 "on the screwdriver specifically does not look good"): its line closes, and is thin on the blade.
+            yield return OutlineInPixels(rest, "the screwdriver on the rest", "02d-the-driver-line", true);
         }
         yield return SelectTool(ToolType.Screwdriver);
         ToolPickup driver = ToolInHand(ToolType.Screwdriver);
@@ -459,6 +509,9 @@ public sealed class BenchLab : PlayLab
         }
 
         // ---------- the pry, and the cover (it pops where it was pried, then flies to the well by itself) ----------
+        // 7 Nov 2026 (fix 3.10; his "Or on the pry"): the pry is next, glowing on the rest: its line closes round it too.
+        yield return OutlineInPixels(FindObjectsByType<ToolPickup>(FindObjectsInactive.Exclude).FirstOrDefault(t => t.tool == ToolType.Pry && !t.InHand && !t.IsStandIn),
+            "the pry on the rest", "05a-the-pry-line", false);
         yield return SelectTool(ToolType.Pry);
         Vector3 edge = BenchInteractable.BoundsCentre(cover.transform) + cover.transform.forward * .05f;   // the end away from the screws
         yield return Hover(edge, cover.DisplayName, null, "the cover's far edge");
@@ -532,6 +585,7 @@ public sealed class BenchLab : PlayLab
         Check(fresh.Hovering && !part.IsReplaced, "and waits there, hovering, until it is held (no drop anywhere)");
         yield return Photo("07b-the-fresh-screen-hovering");
         int finishesBefore = Juice.Finishes, wakesBefore = Juice.Wakes;
+        int ringsBefore = Juice.BigSparkles;
         float wordsBefore = Juice.LastWordsAt;
         yield return Hover(BenchInteractable.BoundsCentre(fresh.transform), fresh.DisplayName, null, "the hovering screen");
         float holdAt = Time.realtimeSinceStartup;
@@ -594,8 +648,9 @@ public sealed class BenchLab : PlayLab
         float faceUpIn = Time.realtimeSinceStartup - finishedAt;
         Check(backUpAtTheEnd && turnedByItself && Vector3.Dot(Face(), Vector3.up) > .99f && faceUpIn < 1f && LowestPoint(device.transform) - inspector.TableTop.y < .004f,
             $"finished lying on its back, the phone turns face up by itself ({(backUpAtTheEnd ? "back up" : "FACE UP")} at the last screw; face up and flat {faceUpIn:0.00} s later)");
-        Check(lastWait && Juice.LastWords == "Fixed! · Perfect" && Juice.SparksUp >= 12,
-            $"the one ending: \"Fixed! · Perfect\" and the big sparkle, once it lies face up (words: \"{Juice.LastWords}\", {Juice.SparksUp} sparks, {faceUpIn:0.00} s after the last screw)");
+        // 7 Nov 2026 (Round 4, J; his D9 A): the ending is the device's wake and then a stamp on the ticket: no sparkle ring.
+        Check(lastWait && Juice.LastWords == "Fixed! · Perfect" && FixedStamp.Showing && FixedStamp.LastJob == job && Juice.BigSparkles == ringsBefore,
+            $"the one ending: the stamp \"{FixedStamp.LastWords}\" once it lies face up, no sparkle ring ({Juice.BigSparkles - ringsBefore} ring(s), {faceUpIn:0.00} s after the last screw)");
         {
             Vector3 middle = DeviceBounds.TryGet(device, out Bounds box) ? box.center : device.transform.position;
             float over = Juice.LastWordsPoint.y - middle.y;
@@ -613,9 +668,19 @@ public sealed class BenchLab : PlayLab
 
         // Playtest 4 (both playtesters: "Back together · Perfect" sat over "Screw: Hold to unscrew"): a finished phone offers
         // nothing to undo. Its screw can't be worked, and the driver held on it does nothing.
-        yield return PadPress(GamepadButton.North);
-        yield return Seconds(.9f);
-        Check(Vector3.Dot(Face(), Vector3.up) < -.99f, "Y turns the finished phone back over to look at its screws");
+        // 7 Nov 2026 (D15 A, flip one-way): Y no longer turns a finished phone over (no step wants it: the ending laid it face up
+        // itself); it nods. The check's own hand turns it over to look at its screws.
+        {
+            int refusals = inspector.FlipRefusals;
+            yield return PadPress(GamepadButton.North);
+            yield return Seconds(.9f);
+            Check(Vector3.Dot(Face(), Vector3.up) > .99f && inspector.FlipRefusals == refusals + 1,
+                "Y on the finished phone turns nothing over: it stays face up, as the ending laid it (flip one-way: no step wants it)");
+        }
+        inspector.FlipOver();
+        yield return Await(() => !inspector.Flipping, 2f);
+        yield return Seconds(.3f);
+        Check(Vector3.Dot(Face(), Vector3.up) < -.99f, "the check's hand turns the finished phone back over to look at its screws");
         ScrewTarget seated = screws.FirstOrDefault(t => OnPx(t.WorkPoint));
         Check(seated != null, "a screw of the finished phone is in view");
         if (seated != null)
@@ -681,7 +746,10 @@ public sealed class BenchLab : PlayLab
         Check(dirtyIndex >= 0, "the phone has a cleaning fault");
         if (dirtyIndex < 0) yield break;
         DeviceFault dirty = definition.GetFault(dirtyIndex);
-        definition.ApplyFault(dirtyIndex);
+        // 7 Nov 2026 (D12 A): a job's dirt lies at a fresh draw of the phone's places now; this act's strokes were planned on
+        // Bench 4's layout (the drag to the first spot crosses no other), so it plays the authored places (draw 0). Bench 5
+        // checks the draws, and Bench 8's clumsy hand plays them.
+        definition.ApplyFault(dirtyIndex, 0);
         job.Configure(new Job
         {
             kind = JobKind.Repair, devicePrefab = prefab, deviceName = definition.displayName, faultIndex = dirtyIndex,
@@ -713,7 +781,17 @@ public sealed class BenchLab : PlayLab
             Check(r != null && r.sharedMaterial != null && r.sharedMaterial.GetTexture("_BaseMap") != null && r.bounds.size.y < .003f,
                 $"{g.name} is a patch on the glass with its own dirt mask ({(r != null ? r.bounds.size.y * 1000f : 0f):0.0} mm thick)");
         }
+        // 7 Nov 2026 (D12 A; his M08, "I would prefer that the dust and the grime overall be entirely on the camera"): the dirty
+        // phone wears its coat of dust all over, whole, until the first wipe. (Bench 5 finds it in the pixels.)
+        DeviceGrime coat = DeviceGrime.Of(job);
+        yield return Await(() => coat != null && coat.Built && coat.Coats > 0, 3f);
+        Check(coat != null && coat.Whole && coat.Built && coat.Coats > 0 && coat.Unreadable == 0 && DeviceGrime.CanDraw,
+            $"the dirty phone wears its grime layer, whole: {(coat != null ? $"{coat.Coats} mesh(es) coated, {coat.Unreadable} unreadable" : "no coat")}, drawn with \"{DeviceGrime.ShaderName}\"");
+        // His M16 (6 Nov): "The fingerprint also doesn't look good. It looks fake." The smudge's grease is real prints now, finer.
+        Check(GrimeSpot.PrintsLoaded && smudge.MaskTexels >= GrimeSpot.SmudgeTexelsMin && smudge.MaskTexels > GrimeSpot.DirtTexels,
+            $"the smudge's grease is real prints (BT_Fingerprints {(GrimeSpot.PrintsLoaded ? "loaded" : "MISSING")}) on a finer mask ({smudge.MaskTexels} texels a side; dust keeps {GrimeSpot.DirtTexels})");
         yield return Photo("11-the-dirty-phone");
+        int sweepsBefore = DeviceGrime.Sweeps;
 
         // ---- the brush by direct grab: a press on it at rest, dragged onto a spot, let go over the phone ----
         ToolPickup brush = FindObjectsByType<ToolPickup>(FindObjectsInactive.Exclude).FirstOrDefault(t => t.tool == ToolType.Brush && !t.IsStandIn);
@@ -721,6 +799,16 @@ public sealed class BenchLab : PlayLab
         if (brush == null) yield break;
         Check(BenchGlow.GlowingTool == brush && BenchGlow.SeatRinged,
             $"the brush is next: it glows on the rest and its seat is ringed on the screen (19 Oct: a tray's walls hid the cloth's line; glowing {(BenchGlow.GlowingTool != null ? BenchGlow.GlowingTool.displayName : "no tool")}, seat ringed {BenchGlow.SeatRinged})");
+        // 7 Nov 2026 (a4; his "which tool, where the dirt was", the thrift watch on 6 Nov): with the brush still on the rest, the
+        // step's dirt is marked too (each spot its ring), not only once the brush is in the hand. Photographed.
+        {
+            RepairChecklist.Step brushStep = BenchCards.CurrentStep;
+            List<GrimeSpot> toBrush = brushStep != null && brushStep.targets != null ? brushStep.targets.OfType<GrimeSpot>().ToList() : new List<GrimeSpot>();
+            int ringedSpots = toBrush.Count(g => BenchGlow.TryGetRing(g, out _, out _));
+            Check(toBrush.Count > 0 && ringedSpots == toBrush.Count && !brush.InHand,
+                $"...and at the same time the step's dirt is marked: {ringedSpots} of {toBrush.Count} spot(s) wear their ring while the brush lies on the rest (which tool, and where)");
+            yield return Photo("11a-the-tool-and-the-dirt-together");
+        }
         Vector3 brushAt = brush.transform.position + brush.transform.rotation * brush.RestBox.center;
         int picksBefore = Sfx.Requested("tool.pick");
         yield return Hover(brushAt, brush.displayName, "", "the brush at rest (its name, nothing more)");
@@ -756,6 +844,17 @@ public sealed class BenchLab : PlayLab
         Check(other.Progress <= 0f && smudge.Progress <= 0f, "and none off the spots it didn't touch");
         Check(Juice.DustPuffs > puffsBefore, $"dust puffs up where the brush lifted some ({Juice.DustPuffs - puffsBefore} puffs)");
         yield return Photo("12-one-stroke");
+        // 7 Nov 2026 (D12 A: "a grime layer over the whole body that the first wipe sweeps off in one stroke's wake"): that first
+        // wipe (the brush dragged over the phone, then the stroke) began the coat's sweep; it is gone in the stroke's wake within
+        // a second and a half of beginning (BenchRules' wake: the phone's far end about 0.6 s), and the spots keep their dirt.
+        Check(DeviceGrime.Sweeps > sweepsBefore && coat != null && (coat.Sweeping || coat.Gone),
+            $"the first wipe began the grime layer's sweep ({DeviceGrime.Sweeps - sweepsBefore} sweep(s) since the brush was taken; the coat {(coat == null ? "missing" : coat.Gone ? "already gone" : "sweeping")})");
+        yield return Await(() => coat == null || coat.Gone, 2f);
+        float swept = coat != null && coat.StartedAt >= 0f && coat.GoneAt >= 0f ? coat.GoneAt - coat.StartedAt : -1f;
+        Check(coat != null && coat.Gone && swept >= 0f && swept <= 1.5f,
+            $"...and the coat is gone in the stroke's wake, {swept:0.00} s after its sweep began (at most 1.5 s): the whole body clean");
+        Check(other.Progress <= 0f && smudge.Progress <= 0f, "the sweep took no dirt off the spots: the work is still theirs");
+        yield return Photo("12a-the-coat-swept-the-spots-still-dirty");
 
         // The strokes after it, quickly, back and forth over the rest: four in all clean it (the 90 % finisher sees it done).
         float[] across = { .35f, 0f, -.15f };
@@ -1065,6 +1164,187 @@ public sealed class BenchLab : PlayLab
 
     static float HudScale() => Mathf.Sqrt(Screen.width / 1920f * (Screen.height / 1080f));
 
+    // ---------- the tool's line in the pixels (7 Nov 2026, fix 3.10) ----------
+
+    // His M59 (6 Nov): "The highlight on the tools, like on the screwdriver specifically does not look good. Or on the pry... on
+    // the cleaning brush, it looks really good." Found in the pixels, not in a flag: two frames of the same view, the glow drawn
+    // and nothing drawn (BenchGlow.LabHidden); what differs is the glow, whatever the post-processing does to its colour. At 24
+    // stations along the tool's length on screen (its tip to its far end), a line across it walks out from the tool's axis on
+    // each side to the first changed pixel and along the band to its end: a closed line has a band on both sides at nearly
+    // every station. A side the beacon's ring crosses isn't judged (its stroke lies over the band there). With `thin`, the band
+    // beside the driver's 3 mm blade must be thinner than beside its 16 mm handle (the band sized to the piece: an unread mesh
+    // has one band everywhere and fails here too). The diff is saved beside the photo for his eye.
+    IEnumerator OutlineInPixels(ToolPickup tool, string what, string photo, bool thin)
+    {
+        if (tool == null) { Check(false, $"{what}: there is such a tool on the rest"); yield break; }
+        Check(BenchGlow.GlowingTool == tool, $"{what}: it is the tool that glows, the step's ({(BenchGlow.GlowingTool != null ? BenchGlow.GlowingTool.displayName : "none")})");
+        // The hand away from the rest (the hover card stays where it is in both frames; nothing on the rest is hovered).
+        Pose home = tool.HomePose;
+        Bounds box = tool.RestBox;
+        Vector2 a = Px(home.position + home.rotation * new Vector3(box.center.x, box.min.y, box.center.z));
+        Vector2 b = Px(home.position + home.rotation * new Vector3(box.center.x, box.max.y, box.center.z));
+        PadCursor.GlideTo(new Vector2((a.x + b.x) * .5f < Screen.width * .5f ? Screen.width * .72f : Screen.width * .28f, Screen.height * .5f));
+        yield return Frames(2);
+        yield return Await(() => !PadCursor.Gliding, 1f);
+        yield return Seconds(.3f);
+        a = Px(home.position + home.rotation * new Vector3(box.center.x, box.min.y, box.center.z));
+        b = Px(home.position + home.rotation * new Vector3(box.center.x, box.max.y, box.center.z));
+        if ((b - a).magnitude < 60f) { Note($"{what}: {(b - a).magnitude:0} px long on screen, too short to walk along: left out"); yield break; }
+        bool ringed = BenchGlow.TryGetRing(tool, out Vector2 ringAt, out float ringR);
+        yield return Photo(photo);
+
+        yield return new WaitForEndOfFrame();
+        Texture2D on = ScreenCapture.CaptureScreenshotAsTexture();
+        BenchGlow.LabHidden = true;
+        yield return Frames(2);
+        yield return new WaitForEndOfFrame();
+        Texture2D off = ScreenCapture.CaptureScreenshotAsTexture();
+        BenchGlow.LabHidden = false;
+        yield return Frames(2);
+        if (on.width != off.width || on.height != off.height) { Check(false, $"{what}: the two frames are the same size"); Destroy(on); Destroy(off); yield break; }
+        Color32[] withGlow = on.GetPixels32(), without = off.GetPixels32();
+        OutlineScan scan = ScanOutline(withGlow, without, on.width, on.height, a, b, ringed, ringAt, ringR, HudScale());
+        SaveDiff(withGlow, without, on.width, on.height, Path.Combine(folder, photo + "-diff.png"));
+        Destroy(on);
+        Destroy(off);
+
+        float share = scan.judged > 0 ? scan.closed / (float)scan.judged : 0f;
+        Check(scan.judged >= 12 && share >= .8f,
+            $"{what}: its line closes round it: a band on both sides at {scan.closed} of {scan.judged} stations ({share:P0}; {scan.masked} under the beacon not judged" +
+            (scan.gaps.Count > 0 ? $"; no band at {string.Join(", ", scan.gaps)} (station, side)" : "") + ")");
+        if (thin)
+            Check(scan.bladeN >= 3 && scan.handleN >= 3 && scan.bladeBand >= 1.5f && scan.bladeBand < .8f * scan.handleBand,
+                $"{what}: the band is sized to the piece: {scan.bladeBand:0.0} px beside the 3 mm blade, {scan.handleBand:0.0} px beside the 16 mm handle " +
+                $"(1080p; {scan.bladeN} and {scan.handleN} sides measured; the blade's must be under 0.8 of the handle's and still drawn)");
+    }
+
+    struct OutlineScan
+    {
+        public int judged, closed, masked, bladeN, handleN;
+        public float bladeBand, handleBand;
+        public List<string> gaps;
+    }
+
+    static bool Differs(Color32[] a, Color32[] b, int i) =>
+        Mathf.Abs(a[i].r - b[i].r) + Mathf.Abs(a[i].g - b[i].g) + Mathf.Abs(a[i].b - b[i].b) > 24;
+
+    static OutlineScan ScanOutline(Color32[] withGlow, Color32[] without, int w, int h, Vector2 a, Vector2 b, bool ringed, Vector2 ringAt, float ringR, float sf)
+    {
+        var scan = new OutlineScan { gaps = new List<string>() };
+        float length = (b - a).magnitude;
+        Vector2 along = (b - a) / length, across = new Vector2(-along.y, along.x);
+        float reach = 60f * sf, ringBand = 12f * sf;
+        var blade = new List<float>();
+        var handle = new List<float>();
+        const int Stations = 24;
+        for (int k = 0; k < Stations; k++)
+        {
+            float t = .05f + .9f * k / (Stations - 1);
+            Vector2 at = a + (b - a) * t;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                bool masked = false;
+                int first = -1, run = 0, gap = 0;
+                for (int d = 1; d <= reach; d++)
+                {
+                    Vector2 q = at + across * (side * d);
+                    if (ringed && Mathf.Abs((q - ringAt).magnitude - ringR) < ringBand) { masked = true; break; }
+                    int x = Mathf.RoundToInt(q.x), y = Mathf.RoundToInt(q.y);
+                    if (x < 0 || y < 0 || x >= w || y >= h) break;
+                    bool changed = Differs(withGlow, without, y * w + x);
+                    if (first < 0) { if (changed) { first = d; run = 1; } continue; }
+                    if (changed) { run += gap + 1; gap = 0; }
+                    else if (++gap > 1) break;   // the band has ended (one stray pixel inside it is forgiven)
+                }
+                if (masked) { scan.masked++; continue; }
+                scan.judged++;
+                if (first > 0)
+                {
+                    scan.closed++;
+                    if (t < .28f) blade.Add(run / sf);
+                    else if (t > .45f && t < .92f) handle.Add(run / sf);
+                }
+                else if (scan.gaps.Count < 6) scan.gaps.Add($"{t:0.00} {(side < 0 ? "left" : "right")}");
+            }
+        }
+        scan.bladeN = blade.Count;
+        scan.handleN = handle.Count;
+        scan.bladeBand = Median(blade);
+        scan.handleBand = Median(handle);
+        return scan;
+    }
+
+    static float Median(List<float> values)
+    {
+        if (values.Count == 0) return 0f;
+        values.Sort();
+        return values[values.Count / 2];
+    }
+
+    // The two frames' difference as a picture: white where the glow drew, black elsewhere.
+    static void SaveDiff(Color32[] withGlow, Color32[] without, int w, int h, string path)
+    {
+        var diff = new Texture2D(w, h, TextureFormat.RGB24, false);
+        var pixels = new Color32[w * h];
+        for (int i = 0; i < pixels.Length; i++)
+            pixels[i] = Differs(withGlow, without, i) ? new Color32(255, 255, 255, 255) : new Color32(0, 0, 0, 255);
+        diff.SetPixels32(pixels);
+        diff.Apply(false);
+        try { File.WriteAllBytes(path, diff.EncodeToPNG()); }
+        catch (Exception e) { Debug.Log("[Bench check] couldn't save " + path + ": " + e.Message); }
+        Destroy(diff);
+    }
+
+    // ---------- every outlined mesh readable (7 Nov 2026, fix 3.10) ----------
+
+    // The outline closes only round a mesh it can read (BenchOutline smooths a copy of its normals; an unread one is outlined
+    // along its split normals, in slivers: the screwdriver, the pry and the screws he saw on 6 Nov, E1 B9 on 1 Nov). Every mesh it
+    // can draw round must be readable: the tools on the rest, the upgraded tools' models (Resources), the bench's devices.
+    static readonly string[] OutlinedDevices =
+    {
+        "Assets/AssetsPrefabs/PhoneRepair.prefab", "Assets/AssetsPrefabs/PocketWatch.prefab",
+        "Assets/GraceShowcase/GraceReunionCamera.prefab", "Assets/Data/Thrift/ThriftWatch.prefab",
+    };
+
+    void ReadableOutlines()
+    {
+        var unreadable = new List<string>();
+        var meshes = new List<Mesh>();
+        int counted = 0, things = 0;
+        foreach (ToolPickup t in FindObjectsByType<ToolPickup>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (t.IsStandIn) continue;
+            things++;
+            BenchOutline.OutlinedMeshes(t.gameObject, meshes);
+            foreach (Mesh m in meshes) { counted++; if (!m.isReadable) unreadable.Add($"{m.name} (the rest's {t.displayName})"); }
+        }
+#if UNITY_EDITOR
+        foreach (string path in OutlinedDevices)
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (prefab == null) { Note($"{path}: not in this project (left out of the readable check)"); continue; }
+            things++;
+            BenchOutline.OutlinedMeshes(prefab, meshes);
+            foreach (Mesh m in meshes) { counted++; if (!m.isReadable) unreadable.Add($"{m.name} ({Path.GetFileNameWithoutExtension(path)})"); }
+        }
+#endif
+        var seen = new HashSet<string>();
+        foreach (ToolType tool in new[] { ToolType.Screwdriver, ToolType.Brush })
+            for (int level = 1; level <= 3; level++)
+            {
+                string name = UpgradedToolLook.ModelName(tool, level);
+                if (name == null || !seen.Add(name)) continue;
+                bool there = UpgradedToolLook.TryLoad(name, out Mesh model, out _);   // computed before the test (CS0165, lesson 2)
+                if (!there || model == null) continue;
+                counted++;
+                if (!model.isReadable) unreadable.Add($"{model.name} (the upgraded {tool}, {name})");
+            }
+        Check(counted > 0 && unreadable.Count == 0,
+            $"every mesh the outline draws round is readable, so its line closes ({counted} meshes under {things} tools and devices, and the upgraded tools" +
+            (unreadable.Count > 0 ? $"; NOT readable: {string.Join(", ", unreadable.Take(12))}{(unreadable.Count > 12 ? $" and {unreadable.Count - 12} more" : "")}; " +
+                                    "run Fixit Fidget > Bench > Bench outline 1" : "") + ")");
+    }
+
     IEnumerator Glide(Vector3 world, float seconds)
     {
         PadCursor.GlideTo(Px(world));
@@ -1124,7 +1404,9 @@ public sealed class BenchLab : PlayLab
         yield return Await(() => cover.HeldBy.All(s => s.InCup), 4f);
         cover.Activate();
         yield return Until(() => cover.InWell, 3f, "(the check's hand: screws out, cover off, in its well)");
-        if (Vector3.Dot(Face(), Vector3.up) > 0f) { yield return PadPress(GamepadButton.North); yield return Seconds(.9f); }
+        // Its back up, by the check's hand: the step wants the screen (face up), so Y wouldn't turn it (flip one-way, D15 A); this
+        // stages the stray click on the cover over unfinished work.
+        if (Vector3.Dot(Face(), Vector3.up) > 0f) { inspector.FlipOver(); yield return Await(() => !inspector.Flipping, 2f); yield return Seconds(.3f); }
         Check(cover.WorkBeneathToDo, "its screen is still to replace: work is left under the cover");
         yield return Hover(BenchInteractable.BoundsCentre(cover.transform), cover.DisplayName, null, "the cover in its well, work left inside");
         PadHold(RT);

@@ -143,7 +143,8 @@ internal static class BarkSteps
         // Night 2's ask: Ace answers; warm, he says why before Ace asks.
         ("ace.night2.02a", "ace", "night2.ask", "One sleeve. Fine."),
         ("lodger.night2.03a", "lodger", "night2.ask", "Good. Don't wake her."),
-        ("lodger.night2.04", "lodger", "night2.ask", "Her kitchen. A box on the worktop."),
+        // Round 4 (7 Nov 2026; his n9 pick a): his clue is when she sleeps; where in her kitchen is her neighbour's (Retexts).
+        ("lodger.night2.04", "lodger", "night2.ask", "Her kitchen. She's out cold by quarter to two."),
         ("lodger.night2.w02", "lodger", "night2.ask", "Before you ask: old times. You'll see."),
         ("ace.night2.02w", "ace", "night2.ask", "Old times?"),
         ("lodger.night2.03w", "lodger", "night2.ask", "You'll see. Bring them back."),
@@ -256,6 +257,10 @@ internal static class BarkSteps
         ("lodger.night0.09", "A gnome on the corner step. Bring it here.", "Grace's gnome. It watches my alley. Bring it here."),
         ("lodger.night0.11", "Don't ask why. Ask how.", "It watches my alley. I want it watching the street."),
         ("lodger.waiting.02", "You're going the wrong way.", "Tick tock."),
+        // Round 4 (7 Nov 2026; his n9 pick a, "Clues from Grace, her neighbour and the man"; his n7, "The cups were right there"):
+        // the cups aren't on her worktop at night any more (GraceHouse: her kitchen cupboard, top shelf, which her neighbour
+        // knows), so his clue is when she's asleep (GraceNight: her lamp off at 1:40).
+        ("lodger.night2.04", "Her kitchen. A box on the worktop.", "Her kitchen. She's out cold by quarter to two."),
     };
 
     // A scene's lines changed once, only if they are still exactly as they were made (the choices stay).
@@ -381,7 +386,7 @@ internal static class BarkSteps
             EditorUtility.SetDirty(asset);
             AssetDatabase.SaveAssets();
             Selection.activeObject = asset;
-            Debug.Log(Tag + $"{(made ? "Made" : "Updated")} {AssetPath}: {speakers} speaker(s), {lines} line(s) and {scenes} scene(s) added " +
+            Debug.Log(Tag + $"PASS: {(made ? "made" : "updated")} {AssetPath}: {speakers} speaker(s), {lines} line(s) and {scenes} scene(s) added " +
                       $"({asset.speakers.Length} speakers, {asset.lines.Length} lines, {asset.scenes.Length} scenes in all; no line already there was changed).{dealNote} " +
                       "All placeholder copy. Next: Fixit Fidget > Checks > Bark rules, then Barks 2.");
         }

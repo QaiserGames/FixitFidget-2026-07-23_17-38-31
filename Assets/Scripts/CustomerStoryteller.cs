@@ -22,7 +22,8 @@ public sealed class CustomerStoryteller : MonoBehaviour
         owner = customer;
         lines.Clear();
         CustomerProfile profile = owner != null ? owner.Identity?.Profile : null;
-        if (profile == null || !profile.storyteller) { run = null; return; }
+        // Round 4 (7 Nov 2026; his D13 A, "no story"): the day after this regular caught Ace, they tell Ace none.
+        if (profile == null || !profile.storyteller || owner.Identity.ColdToday) { run = null; return; }
         foreach (string line in profile.storyLines ?? System.Array.Empty<string>())
             if (!string.IsNullOrWhiteSpace(line)) lines.Add(line);
         run = new StorytellerRun(profile.storyFirstDelay, profile.storyInterval,

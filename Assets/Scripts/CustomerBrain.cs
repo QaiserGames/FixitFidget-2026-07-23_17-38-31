@@ -8,7 +8,7 @@ public class CustomerBrain : MonoBehaviour
     // change is that the counter slot is released the instant a job is
     // accepted — the queue is now only ever the people who haven't been HEARD
     // yet, not everyone in the building.
-    public enum State { WalkingToCounter, WaitingInQueue, Settling, Waiting, Speaking, Leaving }
+    public enum State { WalkingToCounter, WaitingInQueue, Settling, Waiting, Speaking, Leaving, Lingering }
 
     // TUNING, 2026-08-27. Was 15s. Three logged days showed queued customers
     // surviving ~18s of queue patience while an accepted job kept the player
@@ -378,6 +378,37 @@ public class CustomerBrain : MonoBehaviour
     private float drinkAskAt;            // when they'll speak up. 0 = not scheduled
     private float drinkServedAt;         // when it reached their hands
 
+    // ---------- the drink before they go (Round 5, 7 Nov 2026) ----------
+    //
+    // The 1 Nov plan, Theme 12 (his "There needs to be more life", N094; "Why is their hands going through the table?", N125), from
+    // what observer B saw: a served guest left at once with the drink, Ingrid 1 s after it was handed over, Grace 2 s, through her
+    // table. Picked by his l3 / Theme 12 calls: "Guests sit and drink 20–40 s before leaving and a served customer looks at Ace".
+    // A drink takes Drink Seconds to drink, from the moment it reaches their hands. When their visit ends happily while they sit
+    // at a table with it (the drink was the whole visit, or their repair comes back before it's finished), they thank Ace looking
+    // round at him (the served look: NpcLookAt.TurnBodyFor), their visit's books are closed there and then (pay, the day's counts,
+    // their memory, their review: nothing waits on the drink), and then they stay on at their table as a guest (PatronBrain.
+    // StayOnFrom) for the rest of the drink: sipping (NpcCup), looking about, chatting to a neighbour, small talk if Ace stops by
+    // (GuestGossip), then their cup to the bins or left on the table, and out, as any patron. As a guest they no longer count
+    // against the day's cap of customers (CustomerSpawner counts CustomerBrains), and never hold the day open (DayClock waits for
+    // CustomerBrains only). Standing customers, a talk's panel, closing time and the night: they go as before.
+    [Header("The drink before they go (Round 5)")]
+    [Tooltip("How long a drink takes to drink, from the hand-over, seconds (rolled per drink between the two). A guest seated at a " +
+             "table when their visit ends stays for the rest of it. 0, 0: they leave at once, as before Round 5.")]
+    [SerializeField] private Vector2 drinkSeconds = new Vector2(20f, 40f);
+    [Tooltip("The thanks and the look round at Ace before they settle back to their drink, seconds (at least this, or the line's own time).")]
+    [SerializeField, Range(1f, 5f)] private float thanksSeconds = 2.5f;
+    private float drinkTakes = -1f;      // this drink's time, rolled at the hand-over
+    private float becomeGuestAt = -1f;   // Lingering: when the thanks is over and they stay on as a guest
+    private bool visitClosed;            // the books are closed (StayForTheDrink, or Depart)
+
+    /// <summary>How long their drink still takes (the labs; negative once finished or without one).</summary>
+    public float DrinkLeft => drinkTakes > 0f && drinkServedAt > 0f ? drinkServedAt + drinkTakes - Time.time : -1f;
+    /// <summary>The guests who stayed on with their drink this session (the labs).</summary>
+    public static int StayedForDrinks { get; private set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStayed() => StayedForDrinks = 0;
+
     public DrinkDefinition WantedDrink =>
         record != null && record.kind == JobKind.Drink ? record.drink : drinkWish;
 
@@ -409,6 +440,22 @@ public class CustomerBrain : MonoBehaviour
     public bool HasJob => activeJob != null || drinkOrdered;
     public string JobCardText => record != null ? record.Detail : "";
     public float PatienceFraction => Mathf.Clamp01(patienceLeft / CurrentMax);
+
+    /// <summary>
+    /// What their ticket on the rail reads (JobTicket's ring, its clock, its pulse and its face): the wait they are about to
+    /// start, from the ticket's first frame. 1 while the job is taken but the talk that took it is still open (the job taken,
+    /// still in the queue's state: BeginWaiting runs when the talk closes), otherwise PatienceFraction.
+    /// Playtest 6 Nov 2026 (M11): "We've added one thing and then 2 things and then one thing disappeared. It was a coffee and a
+    /// time clock. So, on the tab." / Priya: "a logo of a clock comes, but then it disappears. Is it trying to tell me that she's
+    /// in a rush?" The ticket is born at AcceptJob, inside the talk (InService), while their patience is still the queue's bar
+    /// (the Officer had about 40 % left after standing at the till through Grace's camera; Priya about 45 % behind Malcom's
+    /// Americano: E1 §2); the talk closes, BeginWaiting starts the seated wait full, and the clock went as fast as it came. It
+    /// never meant "in a rush". The seated wait is the one the ticket is about, so the ticket starts on it. Everything else that
+    /// reads their mood (the walk-out, the talk's portrait, the bar over their head, the reassure card) keeps PatienceFraction:
+    /// this is the ticket's reading only. A counter repair's wait starts at AcceptJob already (serviceMax), so it reads as it is,
+    /// and so does anyone storming out of the talk (their state is Speaking by then: the ticket shows the empty bar it has).
+    /// </summary>
+    public float TicketPatience => jobAccepted && state == State.WaitingInQueue && !IsCounterRepair ? 1f : PatienceFraction;
     /// <summary>
     /// Waiting on Ace with the patience bar showing (queueing, walking to a spot,
     /// waiting there), and not talking to him: when the body may show impatience (NpcBeats).
@@ -422,7 +469,12 @@ public class CustomerBrain : MonoBehaviour
 
     // Done with you — walking to the door or saying their last line. DayClock
     // uses this to tell "still serving people" apart from "nobody's leaving".
-    public bool IsLeaving => state == State.Leaving || state == State.Speaking;
+    // (Round 5: or thanking Ace with their drink before they stay on to drink it, StayForTheDrink: their visit is closed.)
+    public bool IsLeaving => state == State.Leaving || state == State.Speaking || state == State.Lingering;
+
+    /// <summary>Thanking Ace for the drink they're about to sit and drink (Round 5, StayForTheDrink): the visit is closed, and in a
+    /// moment they stay on as a guest at their table (PatronBrain.StayOnFrom).</summary>
+    public bool IsLingering => state == State.Lingering;
 
     // Kept for TicketRailUI, which asks whether there's live work for them.
     //
@@ -540,6 +592,27 @@ public class CustomerBrain : MonoBehaviour
             if (carry.GetItem(i) is DrinkJob cup && cup.Drink == WantedDrink && cup.CanHandBack)
                 return cup;
         return null;
+    }
+
+    // ROUND 3 (his 6 Nov playtest, his pick N1 a: "I want players to make mistakes so that they reuse or they have to get more cups").
+    // The hand-over above takes only their own drink; until now a wrong one couldn't even be offered (E had nothing for them, so
+    // the mistake never showed). Now it can be, and they refuse it (CustomerInteractable's Offer: "That's not my latte."; the cup
+    // stays in Ace's hand). The cost is the cup, the beans, the walk and their wait: no new rule. Read only: which hand E would use
+    // is never changed by asking (DeliveryCarry's rule). A cold cup is offered to nobody: it can only be poured away, as their own
+    // cold one is (HasColdDrinkForOrder).
+    /// <summary>Waiting for a drink, Ace holding none of theirs but another fit to serve: the cup E would offer (E's hand's first), else null.</summary>
+    public DrinkJob WrongDrinkOffered
+    {
+        get
+        {
+            if (!drinkOrdered || !IsWaiting || WantedDrink == null) return null;
+            PlayerCarry carry = DeliveryCarry;
+            if (carry == null || FindServeableDrink(carry) != null) return null;
+            if (carry.Carried is DrinkJob usual && usual.CanHandBack) return usual;
+            for (int i = 0; i < carry.Count; i++)
+                if (carry.GetItem(i) is DrinkJob cup && cup.CanHandBack) return cup;
+            return null;
+        }
     }
 
     private static bool SelectDeliveryItem(PlayerCarry carry, JobBase item)
@@ -1152,6 +1225,16 @@ public class CustomerBrain : MonoBehaviour
                 if (speakTimer <= 0f) Depart(departHappy);
                 break;
 
+            case State.Lingering:
+                // Round 5: the thanks for their drink, looking round at Ace; then a guest at their table for the rest of it. If
+                // the café closes (or the night comes) meanwhile, they go now, as anyone does at closing.
+                TendTheCup();
+                DayClock dayClock = DayClock.Instance;
+                if (dayClock == null || !dayClock.IsOpen || dayClock.DayOver || (NightWalk.Instance != null && NightWalk.Instance.Active))
+                    Depart(true);
+                else if (Time.time >= becomeGuestAt) BecomeAGuest();
+                break;
+
             case State.Leaving:
                 // Backstop first: if the door is unreachable this is the only
                 // thing that ever ends this state, and DayClock is waiting on it.
@@ -1285,6 +1368,12 @@ public class CustomerBrain : MonoBehaviour
                 else ClearAttention();
                 break;
 
+            case State.Lingering:
+                // Round 5: the served look, held while they thank him (HoldAttention), then their own life at the table.
+                if (Time.time < attentionUntil) Attend(ace.transform, eyes, 1f);
+                else ClearAttention();
+                break;
+
             default:
                 ClearAttention();
                 break;
@@ -1380,6 +1469,7 @@ public class CustomerBrain : MonoBehaviour
                 if (seating != null && seating.IsSeated) return NpcSocial.Situation.Seated;
                 if (seated) return NpcSocial.Situation.Walking;   // stepping to or from the chair
                 return hasPendingDestination || (locomotion != null && locomotion.HasGoal) ? NpcSocial.Situation.Walking : NpcSocial.Situation.StandingWait;
+            case State.Lingering: return seating != null && seating.IsSeated ? NpcSocial.Situation.Seated : NpcSocial.Situation.Leaving;
             case State.Speaking:
             case State.Leaving: return NpcSocial.Situation.Leaving;
             default: return NpcSocial.Situation.Walking;
@@ -1579,8 +1669,18 @@ public class CustomerBrain : MonoBehaviour
             }
         }
 
-        JobMarker itemMarker = spawned.GetComponentInChildren<JobMarker>(true);
-        if (itemMarker != null && !IsCounterRepair) itemMarker.Show(JobNumber, JobColor);
+        // EVERY DEVICE ON A TRAY WEARS ITS TICKET'S COLOUR (6 Nov 2026, Round 3's 3.5). His note (M55): "There's a blue dot on
+        // Valerie's, whereas Grace didn't have a blue dot. I wonder why that is." And in chat: "the blue dot however were on the
+        // item when customers would place on the intake tray, some were blue, some were green, some were purple, but some didn't
+        // have any, i just dont like inconsistency". Only a device whose prefab carried a JobMarker got its tag: the pocket
+        // watch and the phone did, Grace's reunion camera never had one (E1 §3). Now the tag is the device's whatever its prefab
+        // says: the prefab's own (Fixit Fidget › HUD › Tags 1 gives every device prefab one), else one made here (JobMarker.On),
+        // in the same colour as the ticket's tape and the dot by the bar over their head (JobColor, all three).
+        if (!IsCounterRepair)
+        {
+            JobMarker itemMarker = JobMarker.On(spawned);
+            if (itemMarker != null) itemMarker.Show(JobNumber, JobColor);
+        }
     }
 
     // Free the counter slot and go stand somewhere else. This is the whole
@@ -2083,6 +2183,8 @@ public class CustomerBrain : MonoBehaviour
         drinkOrdered = false;
         drinkStarted = false;
         drinkServedAt = Time.time;      // starts the calm-drain window
+        // Round 5: how long this drink takes them (the drink before they go), on dice of its own (the game's sequence untouched).
+        drinkTakes = Mathf.Lerp(drinkSeconds.x, Mathf.Max(drinkSeconds.x, drinkSeconds.y), Dice01(drinkServedAt));
 
         // The visible half of the reward. The drain multiplier is the half that
         // actually wins you the day, but a bar draining slightly slower is not
@@ -2091,6 +2193,7 @@ public class CustomerBrain : MonoBehaviour
 
         ReactOr(NpcBeats.Moment.Served);
         HoldAttention(2.5f);
+        ServedLook();
 
         // THE SPLIT THAT MAKES THE WHOLE PASS WORK.
         //
@@ -2103,6 +2206,8 @@ public class CustomerBrain : MonoBehaviour
         if (activeJob == null)
         {
             string bye = identity != null ? identity.SayDrinkCompleted() : "";
+            // Round 5: seated at a table with it, they thank Ace and stay on to drink it (StayForTheDrink); else as before.
+            if (CanStayForTheDrink()) { StayForTheDrink(bye); return bye; }
             FinishAndLeave(bye, true);
             return bye;
         }
@@ -2179,6 +2284,7 @@ public class CustomerBrain : MonoBehaviour
         // one, disappointment when it comes back unfixed.
         bool reacted = ReactOr(NpcBeats.Moment.Returned, PortraitExpression.Neutral, grade);
         HoldAttention(2.5f);
+        ServedLook();
 
         string line = physicalEnding ?? (identity != null ? identity.SayRepairCompleted(grade) : "");
 
@@ -2223,6 +2329,8 @@ public class CustomerBrain : MonoBehaviour
             return line;
         }
 
+        // Round 5: their repair back with a drink not yet finished, seated at a table: they stay on to finish it (the line is said).
+        if (CanStayForTheDrink()) { StayForTheDrink(null); return line; }
         FinishAndLeave(line, true);
         return line;
     }
@@ -2280,7 +2388,7 @@ public class CustomerBrain : MonoBehaviour
         if (conversation != null) conversation.End();
 
         string line = identity != null ? identity.Say(CustomerIdentity.Beat.StormedOut) : "";
-        Say(line, broadcast: true);   // shouting at the room, not talking to you
+        Say(line, broadcast: true, onPlate: false);   // shouting at the room, not talking to you (the Bible's lock: a world bubble)
         LeaveAfterSpeaking(line, false);
         // The first beat of the angry gesture standing, then they go while the line is still up (the bubble goes with
         // them, and the door waits for it): a storm-out does not stand and finish its sentence politely (12 Oct 2026).
@@ -2351,6 +2459,20 @@ public class CustomerBrain : MonoBehaviour
         if (state == State.Leaving) return;
         state = State.Leaving;
         leaveDeadline = Time.time + leaveTimeout;
+        // Round 5: a guest who stayed for their drink closed their visit when the drink was handed over (StayForTheDrink);
+        // closing time sends them out from here with the books as they were.
+        if (!visitClosed) CloseTheVisit(happy);
+        WalkOut(happy);
+    }
+
+    // The visit's end, in the books: whatever was owed is moot, the counter slot, the badge and the bar go, and the recap, the
+    // day's counts, a regular's memory, the day log and the review are written. Split from Depart in Round 5 so a guest who stays
+    // for their drink (StayForTheDrink) is counted the moment it's handed over, as before, while they sit on. Their seat stays
+    // theirs (WalkOut lets it go).
+    private void CloseTheVisit(bool happy)
+    {
+        if (visitClosed) return;
+        visitClosed = true;
 
         // Whatever was queued up, it's moot now.
         pendingHandoff = null;
@@ -2372,9 +2494,6 @@ public class CustomerBrain : MonoBehaviour
             queue.ReleaseSlot(this);
             slotIndex = -1;
         }
-
-        if (WaitingArea.Instance != null) WaitingArea.Instance.Release(this);
-        waitingSpot = null;
 
         if (waitingBadge != null) waitingBadge.Hide();
         if (patienceBar != null) patienceBar.gameObject.SetActive(false);
@@ -2429,6 +2548,14 @@ public class CustomerBrain : MonoBehaviour
 
         hasPendingDestination = false;
         if (social != null) social.Watching = null;   // nothing of theirs left to watch
+    }
+
+    // Off to the door: the seat (or standing spot) goes, then the walk. Depart's second half since Round 5.
+    private void WalkOut(bool happy)
+    {
+        if (WaitingArea.Instance != null) WaitingArea.Instance.Release(this);
+        waitingSpot = null;
+        hasPendingDestination = false;
         // How they go (12 Oct 2026): a storm-out briskly, at once; someone whose repair came back Perfect strolls out;
         // the rest at their own walk. Then the cup into the bins by the door, if they carry one.
         if (happy && repairReturned && lastGrade == JobGrade.Perfect) { leavingGait = NpcLocomotion.Gait.Relaxed; leavingPace = .92f; leavingHurried = false; }
@@ -2439,6 +2566,82 @@ public class CustomerBrain : MonoBehaviour
         LeaveTheCafe();
     }
 
+    // ---------- the drink before they go (Round 5; see the fields' notes above) ----------
+
+    // A served customer looks round at Ace (his N030: "He should look at me"): the head, and for these seconds the chest too
+    // when the head alone can't reach him (a stool facing the window, Ace behind it). What they look at is UpdateAttention's
+    // (HoldAttention keeps it on Ace for the same seconds).
+    private void ServedLook()
+    {
+        if (lookAt != null) lookAt.TurnBodyFor(Mathf.Max(2.5f, thanksSeconds));
+    }
+
+    // They stay for their drink when their visit ends happily with it in front of them: seated at a table, the drink theirs and not
+    // yet finished, no talk's panel up (the panel's own close sends them, as before), the café open (not closing, not the night).
+    private bool CanStayForTheDrink()
+    {
+        if (conversation != null || drinkSeconds.y <= 0f || drinkTakes <= 0f) return false;
+        DayClock clock = DayClock.Instance;
+        if (clock == null || !clock.IsOpen || clock.DayOver) return false;
+        if (NightWalk.Instance != null && NightWalk.Instance.Active) return false;
+        if (exitPoint == null || seating == null || !seating.IsSeated || !(waitingSpot is TableSeat)) return false;
+        NpcCup cup = NpcCup.Of(gameObject);
+        if (cup == null || !cup.Held) return false;
+        return DrinkLeft > thanksSeconds + 1f;
+    }
+
+    // Their thanks (said on the plate) with the served look, their visit closed in the books, then a moment later they stay on as
+    // a guest at their table (BecomeAGuest). No line: it was said already (a repair's hand-back).
+    private void StayForTheDrink(string line)
+    {
+        if (!string.IsNullOrEmpty(line)) Say(line);
+        HoldAttention(thanksSeconds);
+        ServedLook();
+        departHappy = true;
+        CloseTheVisit(true);
+        state = State.Lingering;
+        becomeGuestAt = Time.time + Mathf.Max(thanksSeconds, bubbleTimer);
+    }
+
+    // The thanks said: a guest at their table for the rest of the drink (PatronBrain.StayOnFrom: the same seat, the cup, their
+    // identity and look). This customer's brain, its E and its storyteller go; the body, the cup and who they are stay. If the seat
+    // can't be the guest's after all, they go now, as before.
+    private void BecomeAGuest()
+    {
+        TableSeat seat = waitingSpot as TableSeat;
+        float stay = Mathf.Max(3f, DrinkLeft);
+        if (WaitingArea.Instance != null) WaitingArea.Instance.Release(this);
+        waitingSpot = null;
+        PatronBrain guest = GetComponent<PatronBrain>();
+        bool added = guest == null;
+        if (added) guest = gameObject.AddComponent<PatronBrain>();
+        if (seat == null || guest == null || !guest.StayOnFrom(exitPoint, seat, stay, true))
+        {
+            if (added && guest != null) Destroy(guest);
+            Depart(true);   // the walk only: the books are closed already
+            return;
+        }
+        StayedForDrinks++;
+        CustomerInteractable talk = GetComponent<CustomerInteractable>();
+        if (talk != null) Destroy(talk);
+        if (storyteller != null) Destroy(storyteller);
+        HideBubble();
+        enabled = false;
+        Destroy(this);
+    }
+
+    // 0..1 from this person and a moment, on dice of their own (the game's random sequence untouched, as NpcCup.Dice).
+    private float Dice01(float salt)
+    {
+        unchecked
+        {
+            uint h = (uint)System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this) * 2654435761u;
+            h ^= (uint)Mathf.RoundToInt(salt * 1000f) * 2246822519u + 0x9E3779B9u;
+            h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; h *= 3266489917u; h ^= h >> 16;
+            return (h & 0xFFFFFF) / (float)0x1000000;
+        }
+    }
+
     // ---------- the cup, and the bins by the door (12 Oct 2026) ----------
 
     // Waiting with a cup: once the hand-over has landed and they are settled in a chair, the cup goes on the table;
@@ -2446,7 +2649,7 @@ public class CustomerBrain : MonoBehaviour
     private void TendTheCup()
     {
         NpcCup cup = NpcCup.Of(gameObject);
-        if (cup == null || !cup.InHand) return;
+        if (cup == null || !cup.InHand || cup.Sipping) return;   // Round 5: mid-sip it's in the hand on purpose
         if (seating == null || seating.Current != NpcSeating.Phase.Seated || !(waitingSpot is TableSeat seat)) return;
         if (Time.time - drinkServedAt < 2.5f) return;
         cup.PutOnTable(seat);
@@ -2539,18 +2742,33 @@ public class CustomerBrain : MonoBehaviour
     // none of them can get your attention.
     //
     // Broadcast is deliberately rare. If everything shouts, nothing does.
-    private void Say(string line, bool broadcast = false)
+    //
+    // ON THE ORDER'S PLATE (7 Nov 2026, Round 5; his D8 A of 1 Nov: "no tilted world text: every thank-you and reply goes through
+    // the same plate as the order"). Grace's Day 2 thank-you was a tilted gold line running off the screen behind the clock
+    // (F1156-1157), Priya's "Of course, take your time" tilted yellow text by a lamp (F2120). So a line said here goes onto the
+    // bark plate their order is called on (CallOrder: the same speaker id, pinned over their head, flat to the screen, clear of
+    // the HUD, whole up to 150 characters), and the world bubble stays off while it is up (lineOnPlate: focusing them never draws
+    // it twice). The bubble is only for a storm-out (onPlate false: the Bible's lock, "StormOut uses world-space bubbles") and for
+    // a line Ace is too far away to hear (the plate is only for what he hears, as the order's is). The timing is the bubble's as
+    // before (bubbleTimer: SpeechBusy, the storyteller's pace, LeaveAfterSpeaking), so nothing about when people talk changes.
+    private void Say(string line, bool broadcast = false, bool onPlate = true)
     {
         if (string.IsNullOrEmpty(line)) return;
 
         currentLine = line;
         bubbleTimer = RevealTime(line) + lineHoldTime;
+        lineOnPlate = onPlate && Barks.Say(transform, identity != null ? identity.DisplayName : name, line, bubbleTimer);
+        if (lineOnPlate) { HideNow(); return; }
         ForceShow(broadcast);
     }
+
+    // 7 Nov 2026: the line now up went onto the bark plate (Say), so the world bubble isn't drawn for it.
+    private bool lineOnPlate;
 
     public void ShowBubble(bool on)
     {
         if (speechBubble == null) return;
+        if (lineOnPlate && bubbleTimer > 0f) return;   // 7 Nov 2026: its words are on the plate already
 
         if (!on && bubbleTimer > 0f) return;
         if (on && bubbleTimer > 0f && revealRoutine != null) return;
@@ -2612,6 +2830,7 @@ public class CustomerBrain : MonoBehaviour
     {
         currentLine = "";
         bubbleTimer = 0f;
+        lineOnPlate = false;
         HideNow();
     }
 

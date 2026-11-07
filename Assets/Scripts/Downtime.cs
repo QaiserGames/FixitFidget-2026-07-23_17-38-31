@@ -31,6 +31,19 @@ using UnityEngine;
 //     in the middle of a waiting job (the find in the close-up, a crate in hand, a chat just said).
 // CustomerSpawner asks it for the cap's retry and the quiet nudge (§3.1); the Now line for its quiet line (§6.4); DowntimeMeter
 // samples it at 10 Hz into the day's counters, which the Day labs judge (§6.8; DayShapeCheck).
+//
+// 7 NOV 2026 (Round 5; his D4 A of 1 Nov, "End the day when the work ends; make the waiting jobs visible, not written").
+//   * THE WORK IS DONE (WorkDone), the same reading the clock ends the day by (DayClock): walk-ins' last orders called, no named
+//     visit still to come, nobody inside who isn't on their way out (served, every one: no ticket on the rail, nobody at the
+//     counter or walking in), and Ace not in the middle of a waiting job, nor with a thrift find left half done (his own work: it
+//     is finished before the day closes, as it is finished before a cup). The tables, the gossip and a find not begun don't hold
+//     the day: the café is tidied at closing and the find waits for tomorrow.
+//   * THE WAITING JOBS, MARKED (WaitingNow): every one there is, for WaitingMarks to put G's ring on each while nobody needs Ace
+//     (the find on offer, each table with cups on it, each guest with gossip). His words: "I wouldn't know that now we can now
+//     work on other things" (N100); the plan's: "He skipped jobs he couldn't see."
+//   * THE COUNTERS split what comes after last orders: before closing (nothingAfterLastOrders, and of it with the café empty and
+//     nobody on the way, emptyAfterLastOrders: the dead minute end-when-done takes away) and after it, the last guests on their way
+//     out (nothingAfterClosing).
 // ---------------------------------------------------------------------------
 public static class Downtime
 {
@@ -184,6 +197,29 @@ public static class Downtime
         }
     }
 
+    // 7 Nov 2026 (Round 3, fix 3.12; his playtest of 6 Nov, M15: "I accidentally grabbed the thrifted item and instead of actually
+    // cleaning the prop[er] item, which I should not have been done."). His log has the thrift watch's close-up running start to
+    // finish while Deshawn's accepted phone waited on the tray: from the bench E offered the find whenever nobody stood at the
+    // counter, and the Now line (which hides the find while anybody needs Ace) and E disagreed. Now they read the room the same
+    // way: the find waits for the same people the Now line does (NeedsAce), and this says who, so its words can name them.
+    /// <summary>
+    /// Whom the thrift find waits for now (ThriftShelf.CustomerWaiting): someone at the counter to be heard first (his p6), else the
+    /// customer who needs Ace and was taken on earliest (the lowest job number: a repair on the tray, on the bench or finished, a
+    /// drink owed, a call to dial or answer, the sweat drop); null while nobody needs Ace.
+    /// </summary>
+    public static CustomerBrain WaitingFor
+    {
+        get
+        {
+            CustomerBrain counter = AtTheCounter;
+            if (counter != null) return counter;
+            CustomerBrain pick = null;
+            foreach (CustomerBrain c in Customers)
+                if (NeedsAce(c) && (pick == null || c.JobNumber < pick.JobNumber)) pick = c;
+            return pick;
+        }
+    }
+
     // ------------------------------------------------------------------ the day's teaching
 
     private static int heardDay = -1;
@@ -248,14 +284,18 @@ public static class Downtime
         }
     }
 
-    /// <summary>The used cup nearest <paramref name="from"/> on any table (the man's mess or a guest's), or null.</summary>
+    /// <summary>A table's used cups are in Ace's hands, on their way to the return tray (Round 4, his n8 a: J's TableCups).</summary>
+    public static bool CarryingCups => TableCups.InHand(PlayerCarry.Current) != null;
+
+    /// <summary>The used cup nearest <paramref name="from"/> on any table (the man's mess or a guest's), or null. Round 4: never
+    /// one already gathered into Ace's hands (it still keeps its seat until the tray, but it isn't on the table to clear).</summary>
     public static DirtyCup NearestDirtyCup(Vector3 from)
     {
         DirtyCup best = null;
         float nearest = float.PositiveInfinity;
         foreach (DirtyCup cup in DirtyCup.Live)
         {
-            if (cup == null || !cup.OnTheTable) continue;
+            if (cup == null || !cup.OnTheTable || cup.Gathered) continue;
             Vector3 d = cup.transform.position - from;
             d.y = 0f;
             float m = d.sqrMagnitude;
@@ -296,6 +336,17 @@ public static class Downtime
     public static Job Next(Vector3 from, out Component target)
     {
         target = null;
+        // Round 4 (his n8 a, "Carry the cups to the tray, then wipe"; J): a table's cups in Ace's hands go to the return tray
+        // first (his hand is full of the job already): the target is the tray.
+        if (CarryingCups)
+        {
+            CupReturn tray = CupReturn.Ensure();
+            if (tray != null)
+            {
+                target = tray;
+                return Job.Table;
+            }
+        }
         if (RefillWanted)
         {
             target = BackShelf.Instance;
@@ -307,6 +358,14 @@ public static class Downtime
         {
             target = ThriftShelf.Instance.Find;
             return Job.Find;
+        }
+        // Round 4 (J): a table whose cups are at the tray waits for its wipe; the target is the table's wipe (TableWipe). Before
+        // the next table's cups: "he comes back and wipes" (n8 a), so one table is finished before another is begun.
+        MessTable toWipe = MessTable.NearestToWipe(from);
+        if (toWipe != null && toWipe.WipeSpot != null)
+        {
+            target = toWipe.WipeSpot;
+            return Job.Table;
         }
         DirtyCup cup = NearestDirtyCup(from);
         if (cup != null)
@@ -330,6 +389,122 @@ public static class Downtime
     /// <summary>Whether anything at all can be done while waiting now.</summary>
     public static bool SomethingToDo(Vector3 from) => Next(from, out _) != Job.None;
 
+    // ------------------------------------------------------------------ 7 Nov 2026 (Round 5, D4 A): the day's work is done
+
+    /// <summary>
+    /// The day's work is done (his D4 A: "once the last guest inside has been served and the pads are empty"), so the clock may run
+    /// to closing (DayClock): the café open, walk-ins' last orders called (none sets off any more), no named visit still to come
+    /// today, no customer inside who isn't on their way out (that one test covers the counter, the tickets on the rail, a support
+    /// call on hold, a drink owed and anybody walking in from the street), Ace not in a waiting job (the find in its close-up, a
+    /// crate in hand, a chat being said) and no thrift find left half done on the bench's corner.
+    /// </summary>
+    public static bool WorkDone
+    {
+        get
+        {
+            DayClock clock = DayClock.Instance;
+            if (clock == null || !clock.IsOpen || clock.DayOver) return false;
+            CustomerSpawner s = Spawner;
+            if (s == null || !s.LastOrdersForWalkIns || s.NamedVisitsToCome) return false;
+            if (AnyoneInside) return false;
+            if (InActivity != Job.None) return false;
+            ThriftShelf shelf = ThriftShelf.Instance;
+            return shelf == null || !shelf.Begun;
+        }
+    }
+
+    // ------------------------------------------------------------------ 7 Nov 2026 (Round 5, D4 A): the waiting jobs, marked
+
+    /// <summary>Cups on tables this near each other (metres, flat) are one table's (MessTable's own reach).</summary>
+    public const float TableReach = 1f;
+
+    /// <summary>One waiting job as the world shows it (WaitingMarks): a guest's head, a thing to follow, or a table's cups' middle.</summary>
+    public struct Spot
+    {
+        public Job job;
+        /// <summary>A guest with gossip: the ring sits round their head.</summary>
+        public Transform person;
+        /// <summary>The find: the ring follows its drawn middle.</summary>
+        public Transform thing;
+        /// <summary>A table's cups: their middle, and how far they spread from it (metres).</summary>
+        public Vector3 point;
+        public float radius;
+    }
+
+    private static readonly List<Vector3> cupPoints = new List<Vector3>();
+    private static readonly List<int> cupTable = new List<int>();
+
+    /// <summary>
+    /// Every waiting job there is now, into <paramref name="into"/> (cleared first), whoever needs Ace: the find on offer (on its
+    /// shelf, or begun on the bench's corner), each table with cups on it (cups within TableReach of another are one table), each
+    /// seated guest with gossip. The refill is left out: when it is wanted it is first in the Now line's order (Next), so the Now
+    /// line names it (its ring on the shelf, its disc in front).
+    /// </summary>
+    public static void WaitingNow(List<Spot> into)
+    {
+        if (into == null) return;
+        into.Clear();
+        ThriftShelf shelf = ThriftShelf.Instance;
+        if (FindWanted && shelf.Find != null) into.Add(new Spot { job = Job.Find, thing = shelf.Find.transform, radius = .06f });
+
+        cupPoints.Clear();
+        // Fix round 4 (J, 7 Nov 2026): never a cup gathered into Ace's hands. It keeps its seat until the tray (OnTheTable, his n8 a),
+        // so it was read as a table with cups, and its quiet ring rode in his hand while the Now line named the return tray. The
+        // cups in hand are a job in hand, not a table.
+        foreach (DirtyCup cup in DirtyCup.Live)
+            if (cup != null && cup.OnTheTable && !cup.Gathered) cupPoints.Add(DeviceBounds.Centre(cup.gameObject));
+        int n = cupPoints.Count, tables = 0;
+        cupTable.Clear();
+        for (int i = 0; i < n; i++) cupTable.Add(-1);
+        for (int first = 0; first < n; first++)
+        {
+            if (cupTable[first] >= 0) continue;
+            cupTable[first] = tables;
+            // Single linkage, as MessTable groups them: anything near a cup of this table is on it.
+            for (bool grew = true; grew;)
+            {
+                grew = false;
+                for (int a = 0; a < n; a++)
+                {
+                    if (cupTable[a] != tables) continue;
+                    for (int b = 0; b < n; b++)
+                    {
+                        if (cupTable[b] >= 0) continue;
+                        Vector3 d = cupPoints[a] - cupPoints[b];
+                        d.y = 0f;
+                        if (d.sqrMagnitude > TableReach * TableReach) continue;
+                        cupTable[b] = tables;
+                        grew = true;
+                    }
+                }
+            }
+            tables++;
+        }
+        for (int t = 0; t < tables; t++)
+        {
+            Vector3 sum = Vector3.zero;
+            int k = 0;
+            for (int i = 0; i < n; i++) if (cupTable[i] == t) { sum += cupPoints[i]; k++; }
+            if (k == 0) continue;
+            Vector3 middle = sum / k;
+            float spread = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                if (cupTable[i] != t) continue;
+                Vector3 d = cupPoints[i] - middle;
+                d.y = 0f;
+                spread = Mathf.Max(spread, d.magnitude);
+            }
+            into.Add(new Spot { job = Job.Table, point = middle, radius = spread + .08f });
+        }
+
+        GuestGossip gossip = GuestGossip.Instance;
+        if (gossip != null && gossip.Holding > 0)
+            foreach (PatronBrain p in Object.FindObjectsByType<PatronBrain>(FindObjectsInactive.Exclude))
+                if (p != null && p.isActiveAndEnabled && !p.IsLeaving && gossip.Holds(p))
+                    into.Add(new Spot { job = Job.Gossip, person = p.transform });
+    }
+
     /// <summary>The waiting job Ace is in the middle of now: the find in the close-up, a crate in hand, a chat just said; else None.</summary>
     public static Job InActivity
     {
@@ -338,6 +513,7 @@ public static class Downtime
             ItemInspector bench = ItemInspector.Instance;
             if (bench != null && SideProject.IsSideProject(bench.FocusedItem)) return Job.Find;
             if (CarryingCrate) return Job.Refill;
+            if (CarryingCups) return Job.Table;   // Round 4 (J): a table's cups in hand, on their way to the tray
             if (GuestGossip.Instance != null && UiClock.Now < GuestGossip.Instance.ChattingUntil) return Job.Gossip;
             return Job.None;
         }
@@ -368,7 +544,9 @@ public static class Downtime
         float seconds = clock.SecondsIntoDay;
         bool opening = seconds < OpeningSeconds;
         CustomerSpawner s = Spawner;
-        bool afterLastOrders = s != null && s.LastOrdersForWalkIns || !clock.IsOpen;
+        // 7 Nov 2026 (Round 5, D4 A): after last orders, before closing apart from after it (the last guests on their way out).
+        bool afterClosing = !clock.IsOpen;
+        bool afterLastOrders = !afterClosing && s != null && s.LastOrdersForWalkIns;
 
         bool nobody = NobodyNeedsAce;
         Vector3 ace = PlayerCarry.Current != null ? PlayerCarry.Current.transform.position : Vector3.zero;
@@ -395,7 +573,13 @@ public static class Downtime
         {
             d.nothingToDo += step;
             if (opening) d.nothingFirst15 += step;
-            else if (afterLastOrders) d.nothingAfterLastOrders += step;
+            else if (afterClosing) d.nothingAfterClosing += step;
+            else if (afterLastOrders)
+            {
+                d.nothingAfterLastOrders += step;
+                // The café empty and nobody on the way: the minute the day used to wait out for 8 PM (D4 A takes it away).
+                if (!inside) d.emptyAfterLastOrders += step;
+            }
             else d.nothingRest += step;
             stretch += step;
             d.longestNothing = Mathf.Max(d.longestNothing, stretch);
@@ -413,8 +597,14 @@ public sealed class DowntimeDay
     public float sampled;
     /// <summary>Nothing to do: nobody needs Ace, nothing to do while waiting, Ace not in a waiting job.</summary>
     public float nothingToDo;
-    /// <summary>...of it in the first 15 s (the opener's walk), after last orders, and the rest.</summary>
+    /// <summary>...of it in the first 15 s (the opener's walk), after last orders (before closing since 7 Nov 2026), and the rest.</summary>
     public float nothingFirst15, nothingAfterLastOrders, nothingRest;
+    /// <summary>
+    /// 7 Nov 2026 (Round 5, D4 A): nothing to do once closing came, the last guests on their way out; and, of the time after last
+    /// orders before closing, the seconds the café stood empty with nobody on the way (what the day ending when the work ends takes
+    /// away: at most its settle and its run to closing, about 5 s).
+    /// </summary>
+    public float nothingAfterClosing, emptyAfterLastOrders;
     /// <summary>Nobody needs Ace (whatever there is to do), and of that, with someone walking in.</summary>
     public float nobodyNeedsAce, nobodyNeedsAceWalkingIn;
     /// <summary>Seconds in each waiting job (clearing a table is one press: it has no seconds of its own).</summary>
@@ -432,7 +622,8 @@ public sealed class DowntimeDay
     public float NothingAfterOpening => nothingToDo - nothingFirst15;
 
     public override string ToString() =>
-        $"nothing to do {nothingToDo:0} s (first 15 s {nothingFirst15:0}, after last orders {nothingAfterLastOrders:0}, the rest {nothingRest:0}); " +
+        $"nothing to do {nothingToDo:0} s (first 15 s {nothingFirst15:0}, after last orders {nothingAfterLastOrders:0} of which the café empty " +
+        $"{emptyAfterLastOrders:0}, after closing {nothingAfterClosing:0}, the rest {nothingRest:0}); " +
         $"longest stretch {longestNothing:0} s ({longestNothingAfter15:0} after the first 15 s); nobody needs Ace {nobodyNeedsAce:0} s " +
         $"({nobodyNeedsAceWalkingIn:0} with someone walking in); on the find {onFind:0} s, refills {onRefill:0} s, chats {onGossip:0} s; " +
         $"{tablesCleared} table(s) cleared, {chats} chat(s), {refills} refill(s), {findsFinished} find(s) finished; " +

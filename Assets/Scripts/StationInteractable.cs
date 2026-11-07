@@ -183,8 +183,9 @@ public class StationInteractable : Interactable
         }
     }
 
-    // Dropping just drops. Work starts when the player chooses it (E on the device from above, click or RT on it in
-    // first person): we don't guess, because "still ferrying" and "ready to work" are both valid.
+    // Dropping puts it on the mat; the frame it lands, the bench opens itself on it when a press could (BenchOpensItself,
+    // 7 Nov 2026, his N4 a: "the bench opens itself"). ○ steps back at once, and a press still opens it (E on the device from
+    // above, click or RT on it in first person).
     public override void Interact(PlayerInteractor player)
     {
         PlayerCarry c = player.GetComponent<PlayerCarry>();

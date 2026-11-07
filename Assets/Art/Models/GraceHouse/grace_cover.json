@@ -1,15 +1,15 @@
 {
- "version": 1,
+ "version": 2,
  "pieces": [
   {
    "name": "GH_KitchenIsland",
    "room": "Kitchen",
-   "what": "bar-height island, 1.12 m to the worktop: cover along its whole length",
-   "tris": 348,
+   "what": "her breakfast bar, 1.12 m to the worktop: a 0.30 m overhang over two stools on the street side, her mugs and a bowl of fruit on top, the doors on the kitchen side; cover along its whole length",
+   "tris": 2548,
    "size": [
     1.1,
-    1.12,
-    0.628
+    1.213,
+    0.629
    ],
    "bottom": 0.0,
    "back": 0.314,
@@ -17,9 +17,16 @@
     "CC_Dark_Kick",
     "GH_Kitchen_Cream",
     "CC_Wood_Counter",
-    "DC_Steel"
+    "DC_Steel",
+    "GH_Velvet_Teal",
+    "CC_Wood_Espresso",
+    "GH_Delft_Blue",
+    "DC_Ceramic",
+    "GH_Enamel_Red",
+    "GH_Pillow_Mustard",
+    "DC_Leaf"
    ],
-   "islands": 19
+   "islands": 68
   },
   {
    "name": "GH_BoxStack",

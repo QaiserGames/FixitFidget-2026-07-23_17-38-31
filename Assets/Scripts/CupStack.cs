@@ -4,6 +4,11 @@ using UnityEngine;
 // ROUND 1 (1 Nov 2026, his D16): putting a cup back or pouring a drink away here takes a HOLD of E / A (NeedsHold, FinishHold;
 // the ring fills on the stack), a tap does nothing: at 29:55 one press on "Put the cup back" sent his cup back while he was lining
 // up the Latte nozzle ("I accidentally threw it away because the aim helper is thinking that I'm doing that").
+// ROUND 3 (6 Nov 2026, his N1 a: "I can't press another cup and get something else... I want players to make mistakes so that they
+// reuse or they have to get more cups"): this legacy stack (off in the café scene, where the dispenser's BeverageCupSupply is the
+// stack) follows the same rule as that one, so no scene that still uses it plays by the old: a free hand takes a cup, a second one
+// too; with no hand free a hold puts one back, the spare first (BeverageCupSupply.CupBackOnTheStack). Until now a cup in hand
+// meant this stack only took it back, so a second cup could never be had here.
 public class CupStack : Interactable
 {
     [SerializeField] private GameObject cupPrefab;
@@ -23,19 +28,20 @@ public class CupStack : Interactable
 
             // 24 Oct 2026 (Days): a crate from the back shelf fills the machine (restock by hand).
             if (StockCrate.InHand(carry) != null) return true;
-            if (carry.IsCarrying) return HeldCup(carry) != null;
+            // Round 3 (N1 a): no hand free, a cup to put back; a hand free, a cup to take (a second one too).
+            if (!carry.HasSpace) return BeverageCupSupply.CupBackOnTheStack(carry) != null;
 
             return ShopInventory.Instance != null && ShopInventory.Instance.MachineCups > 0;
         }
     }
 
-    /// <summary>A cup in hand goes back here on a hold, never a tap (Round 1, D16).</summary>
+    /// <summary>A cup goes back here on a hold, never a tap (Round 1, D16); since Round 3 only with no hand free (a free hand takes one).</summary>
     public override bool NeedsHold
     {
         get
         {
             PlayerCarry carry = PlayerCarry.Current;
-            return carry != null && StockCrate.InHand(carry) == null && carry.IsCarrying && HeldCup(carry) != null;
+            return carry != null && StockCrate.InHand(carry) == null && BeverageCupSupply.CupBackOnTheStack(carry) != null;
         }
     }
 
@@ -63,21 +69,18 @@ public class CupStack : Interactable
             PlayerCarry carry = PlayerCarry.Current;
 
             if (StockCrate.InHand(carry) != null) return BeverageCupSupply.RefillWords;
-            if (carry != null && carry.IsCarrying)
-            {
-                DrinkJob cup = HeldCup(carry);
-                if (cup == null) return "Hands full";
-
-                // Round 1 (D16): a hold, and the words say so.
-                return cup.IsEmpty
+            // Round 1 (D16): a hold, and the words say so. Round 3 (N1 a): only with no hand free, the spare first.
+            DrinkJob back = BeverageCupSupply.CupBackOnTheStack(carry);
+            if (back != null)
+                return back.IsEmpty
                     ? BeverageStation.HoldPutBackWords
-                    : BeverageStation.HoldPourAwayWords(cup.Drink.drinkName);
-            }
+                    : BeverageStation.HoldPourAwayWords(back.Drink.drinkName);
+            if (carry != null && !carry.HasSpace) return "Hands full";
 
             if (ShopInventory.Instance != null && ShopInventory.Instance.MachineCups <= 0)
                 return BeverageCupSupply.NoCupsWords(ShopInventory.Instance);
 
-            return "Take a cup";
+            return carry != null && HeldCup(carry) != null ? "Take another cup" : "Take a cup";
         }
     }
 
@@ -99,33 +102,29 @@ public class CupStack : Interactable
             return;
         }
 
-        // Putting an unwanted one back, or pouring one away: a hold, never a tap (Round 1, D16: FinishHold).
-        if (HeldCup(carry) != null) return;
+        // Putting one back (no hand free), or pouring one away: a hold, never a tap (Round 1, D16; Round 3: FinishHold).
+        if (BeverageCupSupply.CupBackOnTheStack(carry) != null) return;
 
-        // Taking one.
+        // Taking one: a second one too (Round 3, N1 a).
         if (!carry.HasSpace || cupPrefab == null || cupPrefab.GetComponent<DrinkJob>() == null) return;
         if (ShopInventory.Instance == null || !ShopInventory.Instance.TakeCup()) return;
 
         GameObject cup = Instantiate(cupPrefab, transform.position, transform.rotation);
         DrinkJob job = cup.GetComponent<DrinkJob>();
-        if (job != null) carry.PickUp(job);
+        // A hand that can't take it (L1 / R1 naming a full hand, now that a cup in hand no longer stops the press): the cup isn't
+        // left on the counter and the stock keeps it, as the dispenser's stack does.
+        if (job == null || !carry.TryPickUp(job)) { Destroy(cup); ShopInventory.Instance.ReturnCup(); }
     }
 
     /// <summary>
-    /// The hold, held long enough (Round 1, D16): the held cup goes back. Either way the cup itself returns to stock; it's the
-    /// beans that are gone when a drink is poured away.
+    /// The hold, held long enough (Round 1, D16; since Round 3 with no hand free): a cup goes back, the spare first
+    /// (BeverageCupSupply.CupBackOnTheStack). An empty one returns to stock; a drink is poured away, the cup and the beans gone.
     /// </summary>
     public override bool FinishHold(PlayerInteractor player)
     {
         PlayerCarry carry = player != null ? player.GetComponent<PlayerCarry>() : null;
         if (carry == null || StockCrate.InHand(carry) != null || Time.timeScale <= 0 || DayClock.Instance != null && DayClock.Instance.DayOver) return false;
-        DrinkJob held = HeldCup(carry);
-        if (held == null) return false;
-        bool returnStock = held.IsEmpty;
-        carry.Consume();
-        Sfx.Play("cup.return", transform.position);
-        if (returnStock && ShopInventory.Instance != null) ShopInventory.Instance.ReturnCup();
-        return true;
+        return BeverageCupSupply.PutBack(carry, ShopInventory.Instance, BeverageCupSupply.CupBackOnTheStack(carry), transform.position);
     }
 
     // ------------------------------------------------------------------ the glow (19 Oct 2026, playtest 7)

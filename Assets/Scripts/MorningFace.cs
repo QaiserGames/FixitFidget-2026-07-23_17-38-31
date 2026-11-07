@@ -27,6 +27,16 @@ using UnityEngine.InputSystem;
 // step more suspicious, a line in the notebook). Either way his description goes in the notebook, and the question
 // is asked once (NightLedger.Questioned). It comes after the order (AfterTheOrder), so when it's done the conversation
 // closes (AfterOrder), instead of going on to the request.
+//
+// NERVE ON THE BAR (Round 4, 7 Nov 2026; his 6 Nov words on "Learned: Nerve": "it doesn't feel like I was given this cool
+// feature... There should be that wow moment", and on the meter, "the green should be very, very small"; his n7 pick a, the
+// 1 Nov plan's D13 A: "a small green that Nerve visibly widens"). The green is small now (NightThings) and Nerve more than
+// doubles it (LodgerStory.NerveWidens). The first meter after Nerve is learned (the brief: "the green visibly grows when Nerve
+// is learned (on the lesson card and the next morning's meter)"; once a save, NightLedger.NerveGrown) opens on a short beat
+// (GrowSeconds): the needle waits at the left end while the green grows from its width without Nerve to its width with it,
+// "Nerve" lit in the title; then the needle runs as before (the patience counts only from then, and a press during the beat is
+// nobody's: it isn't the needle's time yet). On every meter with Nerve, thin ticks stay on the bar where the green would end
+// without it. The bands are colours only (StraightFaceMeter.Band).
 // ---------------------------------------------------------------------------
 public sealed class MorningFace
 {
@@ -45,12 +55,21 @@ public sealed class MorningFace
     StraightFaceMeter meter;
     float meterAt = -1f;
     float resultSince = -1f;
-    string stopHint = "";   // made once when the meter starts (not every frame)
+    string stopHint = "", growingHint = "";   // made once when the meter starts (not every frame)
+    float growUntil = -1f;
     /// <summary>Ace has Nerve (the man's lesson): the green was wider this time.</summary>
     public bool Nerve { get; private set; }
+    /// <summary>The green's width without Nerve (the thing's or the question's own): where the ticks stand on the bar.</summary>
+    public float BaseGreen { get; private set; }
+    /// <summary>The Nerve beat is on: the green growing, the needle waiting at the left end (checks).</summary>
+    public bool Growing => Now == Step.Meter && growUntil > 0f && Time.time < growUntil;
+    /// <summary>The Nerve beat has played this time (checks: the green visibly grew; the first meter after the lesson only).</summary>
+    public bool Grew { get; private set; }
 
     // A beat to take in what they said before the needle starts (E starts it at once).
     const float MeterBeat = .6f;
+    /// <summary>With Nerve, the green grows over this long before the needle runs (7 Nov 2026).</summary>
+    public const float GrowSeconds = .7f;
 
     public Step Now { get; private set; } = Step.Complaint;
     public StraightFaceMeter Meter => meter;
@@ -145,13 +164,20 @@ public sealed class MorningFace
                 return;
 
             case Step.Meter:
+                // With Nerve, the beat first: the green grows, the needle waits (no press, no patience) until it has.
+                if (growUntil > 0f && Time.time < growUntil)
+                {
+                    float grown = 1f - (growUntil - Time.time) / GrowSeconds;
+                    StraightFaceUI.Grow(meter, growingHint, grown * grown * (3f - 2f * grown), BaseGreen);
+                    return;
+                }
                 // A press stops the needle where the player saw it (last frame's drawing), before this
                 // frame moves it on.
                 bool stop = inputReady && (keys != null && keys.spaceKey.wasPressedThisFrame || PadInput.Pressed(PadButton.West));
                 if (stop) meter.Stop();
                 else meter.Tick(deltaTime);
                 if (meter.Stopped) Finish();
-                else StraightFaceUI.Draw(meter, stopHint);
+                else StraightFaceUI.Draw(meter, stopHint, Nerve ? BaseGreen : -1f);
                 return;
 
             case Step.Result:
@@ -199,13 +225,22 @@ public sealed class MorningFace
         float near = question != null ? question.near : thing.near;
         float patience = question != null ? question.patience : thing.patience;
         meter = StraightFaceMeter.Rolled(sweep, LodgerStory.Green(green, Nerve), LodgerStory.Near(near, Nerve), patience, Rng);
+        BaseGreen = Mathf.Min(green, meter.Green);
         string what = question != null && !string.IsNullOrWhiteSpace(question.title) ? question.title : "Keep a straight face";
         stopHint = $"{StopKey}  {what}" + (Nerve ? "   <color=#A6A6A6>Nerve</color>" : "");
+        // 7 Nov 2026: while the green grows, "Nerve" in the green's own colour, so the word and the growing are one thing.
+        growingHint = $"{StopKey}  {what}   <color=#{ColorUtility.ToHtmlStringRGB(StraightFaceUI.GreenInk)}>Nerve</color>";
         Now = Step.Meter;
+        // The green grows once, on the first meter after the lesson (NightLedger.NerveGrown); after that the ticks say it.
+        bool grow = Nerve && night != null && !night.NerveGrown;
+        if (grow) night.SawNerveGrow();
+        growUntil = grow ? Time.time + GrowSeconds : -1f;
+        Grew = grow;
         // The meter takes the place of Ace's replies (since 12 Oct the column right of the person's face) and gives its key
         // itself (StraightFaceUI), so it sits clear of the person's line and their face.
         ui.SetOptions("");
-        StraightFaceUI.Draw(meter, stopHint);
+        if (grow) StraightFaceUI.Grow(meter, growingHint, 0f, BaseGreen);
+        else StraightFaceUI.Draw(meter, stopHint, Nerve ? BaseGreen : -1f);
     }
 
     void Finish()
@@ -236,6 +271,7 @@ public sealed class MorningFace
     public string Describe() =>
         $"Morning scene with {who?.CustomerName ?? "nobody"} " +
         (question != null ? $"(his question {question.id})" : $"about {thing?.name ?? "?"}") + $": {Now}{(Nerve ? " (Nerve)" : "")}" +
-        (meter == null ? "" : $"; needle {meter.Needle:0.00}, green {meter.GreenLeft:0.00}-{meter.GreenRight:0.00}, " +
-         $"{(meter.Stopped ? (meter.Held ? "held" : meter.TimedOut ? "cracked (never stopped)" : "cracked") : "running")} after {meter.Elapsed:0.0} s");
+        (meter == null ? "" : $"; needle {meter.Needle:0.00}, green {meter.GreenLeft:0.00}-{meter.GreenRight:0.00} " +
+         $"(holds in {meter.HoldsIn:0.000} of the bar{(Nerve ? $"; {BaseGreen:0.000} green without Nerve" : "")}), " +
+         $"{(meter.Stopped ? (meter.Held ? (meter.Nervous ? "held, just (the yellow)" : "held") : meter.TimedOut ? "cracked (never stopped)" : $"cracked ({meter.StoppedIn})") : Growing ? "the green growing" : "running")} after {meter.Elapsed:0.0} s");
 }

@@ -32,6 +32,10 @@ public class ShopUI : MonoBehaviour
     private bool shownOpen, shownCafeTime, shownNightClock;
     private string shownHint, shownHintBase, shownNightPrompt, shownPromptLine, shownInteract, shownAction, shownToolName;
     private bool shownHintNight, shownPromptPad, shownPromptHolding, shownPromptDebug, shownPromptHand, shownHintPad;
+    // 7 Nov 2026 (builder N's request P2; his M46 on the sneak glyph, "it should be L3 or honestly any click"): the pad family the
+    // strip was last built for, so a pad of another family taken up mid-session (an Xbox pad, then a DualSense) builds it again
+    // with that pad's own buttons (L3 or LS); until now it was built again only when the pad came or went.
+    private PadInput.Family shownHintFamily;
 
     /// <summary>The controls strip at the bottom middle, as it reads now (labs).</summary>
     public string ViewHint => shownHint ?? "";
@@ -205,9 +209,10 @@ public class ShopUI : MonoBehaviour
                 bool firstPerson = viewMode.FirstPersonSelected;
                 bool padNow = PadInput.UsingPad;
                 string hintBase = firstPerson ? "first person" : "overhead";   // the state, for the memory below
-                if (hintBase != shownHintBase || atNight != shownHintNight || padNow != shownHintPad)
+                if (hintBase != shownHintBase || atNight != shownHintNight || padNow != shownHintPad
+                    || padNow && PadInput.Kind != shownHintFamily)
                 {
-                    shownHintBase = hintBase; shownHintNight = atNight; shownHintPad = padNow;
+                    shownHintBase = hintBase; shownHintNight = atNight; shownHintPad = padNow; shownHintFamily = PadInput.Kind;
                     shownHint = StripWords(atNight, firstPerson);
                     Strip(shownHint);
                 }

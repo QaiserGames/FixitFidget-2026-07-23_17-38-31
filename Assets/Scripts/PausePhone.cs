@@ -22,6 +22,14 @@ using UnityEngine.UI;
 // Not while the recap has the screen, during the night's fades and blinks, while a scene holds Ace (the bins' reveal),
 // or while anything else has already paused the game. Quit (Settings, pressed twice) says plainly what isn't kept: the
 // game saves at Open Tomorrow, by design. Made by ShopUI while playing; nothing in the scene changes.
+//
+// 7 NOV 2026 (Round 3; his 6 Nov playtest). START IS THE TASK (his N5 on Night 1: "Every game, just so you don't feel lost,
+// gives you an objective... I'm gonna press start to see on the objective what my current task is"; his pick a, by day and at
+// night): the phone's first card is the Now line's task, big, with its icon. The line hides while the phone is up, so it is read
+// here the moment Start (or Esc) is pressed, before the phone comes up: its words and its chip as the HUD drew them that frame
+// (DayOneGuideUI.NowText and NowChip), by day and at night alike; at night, if the line wasn't drawn that frame, the night's own
+// (NightCycle.NowLine and NowIcon). Nothing when the line said nothing. And the phone has the night phone's bar of app tiles now
+// (Today, Notes, Settings; at night Notes, Settings) in place of its tab bar (RecapPhone, ONE BAR ON EVERY PAGE).
 // ---------------------------------------------------------------------------
 [DefaultExecutionOrder(-450)]
 [DisallowMultipleComponent]
@@ -46,6 +54,11 @@ public sealed class PausePhone : MonoBehaviour
     int busyFrame = -10;
     readonly List<CinemachineInputAxisController> heldInputs = new List<CinemachineInputAxisController>();
     PlayerInteractor player;
+    DayOneGuideUI guide;   // 7 Nov 2026 (N5): the Now line, read as Start is pressed
+
+    /// <summary>7 Nov 2026 (N5): the Now line's words and chip as last read when the phone came up (checks).</summary>
+    public string TaskRead { get; private set; } = "";
+    public string TaskIconRead { get; private set; } = "";
 
     void Awake()
     {
@@ -82,9 +95,10 @@ public sealed class PausePhone : MonoBehaviour
             return;
         }
         if (!esc && !start) return;
-        // Esc steps back out of things first: the night's notebook page closes before anything comes up.
+        // Esc steps back out of things first: the night's notebook page closes before anything comes up. 7 Nov 2026 (builder N's
+        // request P3): Start (Options, Plus) too, so a pad's press does what the key's does (one press closes what is open).
         NightNotebook page = NightWalk.Instance != null && NightWalk.Instance.Active ? NightWalk.Instance.NotebookPage : null;
-        if (esc && page != null && page.Open) { page.Show(false); return; }
+        if ((esc || start) && page != null && page.Open) { page.Show(false); return; }
         // Something had the screen this frame or the last (its own Esc may have just closed it): not this press.
         if (Busy() || busyFrame >= Time.frameCount - 1) return;
         Open();
@@ -132,7 +146,11 @@ public sealed class PausePhone : MonoBehaviour
         foreach (HoverTooltipUI tooltip in FindObjectsByType<HoverTooltipUI>(FindObjectsInactive.Exclude)) tooltip.HideImmediately();
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = !PadInput.UsingPad;
-        phone.OpenPause(night);
+        // N5: the task, as the Now line says it now (it hides once the phone is up).
+        ReadTheNowLine(night, out string task, out string icon);
+        TaskRead = task;
+        TaskIconRead = icon;
+        phone.OpenPause(night, task, icon);
         open = true;
         Opened++;
         Sfx.Play2D("phone.open");
@@ -167,6 +185,23 @@ public sealed class PausePhone : MonoBehaviour
 #else
         Application.Quit();
 #endif
+    }
+
+    // 7 Nov 2026 (N5): what the Now line says this frame, before the phone covers it: the HUD's line as drawn (its words, then its
+    // chip: a sheet icon name, "" for none). This runs early in the frame (order -450), so the line read is the one the player
+    // saw when they pressed Start. At night, if the line wasn't up (a page or a card had the screen), the night's own state says it.
+    void ReadTheNowLine(bool night, out string words, out string icon)
+    {
+        if (guide == null) guide = FindAnyObjectByType<DayOneGuideUI>();
+        words = guide != null ? guide.NowText : "";
+        icon = guide != null ? guide.NowChip : "";
+        if (night && string.IsNullOrEmpty(words))
+        {
+            words = NightCycle.NowLine;
+            icon = NightCycle.NowIcon;
+        }
+        words = words ?? "";
+        icon = icon ?? "";
     }
 
     // The cameras stop reading the mouse and the stick while it's up (only the ones on, so authored states survive).

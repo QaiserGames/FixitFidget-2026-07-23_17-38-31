@@ -64,6 +64,28 @@ using UnityEngine.UI;
 // plate that would cover one of the HUD's pieces across the top (the window, the column with the sign and the jar, the
 // toast, the tickets: HudCorners.TopPieces) moves down under it, its arrow pointing to the speaker.
 //
+// A HELD SCENE OWNS THE SCREEN (his playtest of 6 Nov 2026, M41: "I had the notebook open, I just binned it... It came froze...
+// I couldn't do anything with the controller"; his fix 3.1). The night's page hides the barks (above: nothing is missed), and
+// the deal opens on a line Ace answers, so with the page open it was "choosing" from its first frame with its words hidden, its
+// chips never up and its clock stopped, while the page wouldn't close over a choice: the pad was dead. Each rule was sound alone;
+// together they locked. Now a scene that holds Ace closes the night's page as it begins (NightNotebook.CloseForScene), the way a
+// talk by day has the screen, and the page closes on its key or ○ whatever plays behind it (NightNotebook). The press that closes
+// the page is the page's: no reply moves or is taken on that frame. A pad's presses answer whether or not the window has the
+// focus (as they already moved a line on: MoveOnPressed); only the keys and the mouse wait for it.
+//
+// EVERY THANK-YOU ON THE ORDER'S PLATE (7 Nov 2026, Round 5; his D8 A of 1 Nov: "no tilted world text: every thank-you and reply
+// goes through the same plate as the order"). Grace's Day 2 thank-you was a tilted gold line running off the screen behind the
+// clock (F1156-1157) and Priya's "Of course, take your time" tilted yellow text by a ceiling lamp (F2120): a customer's own lines
+// were world text over their head (CustomerBrain's speech bubble). They come here now, onto the plate her order was called on,
+// flat to the screen and clear of the HUD, at any zoom; only a storm-out keeps its world bubble (the Bible's lock: "StormOut uses
+// world-space bubbles"). A thank-you can be a full sentence (dialogue aims for 90 characters, never over 150), so a line that
+// would take more than two lines on the 560 px plate takes the wider plate (AskMaxWidth, as an ask with a picture does), and
+// as many lines there as its words need, up to MostLines (five), before it would ever end in an ellipsis: the words are read
+// whole. (On his Mac a 148-character line is four lines in the skin's lettering there, five in the reading set, whose letters
+// and words stand further apart; the plate takes only what its words need.)
+// READING (the same day; his D8 A's dyslexia-friendly text): the plates' and the replies' words take the reading set when
+// Settings' toggle is on (UiSkin.Reading: Open Sans, the BDA guide's spacing); every size is measured in the font in use.
+//
 // Built in code on a screen canvas of its own (nothing in the scene changes). One object per Play session.
 // The pinning (head point, edge clamp, arrow) is what chunk C's mark ("?" over Grace) will use too.
 // ---------------------------------------------------------------------------
@@ -371,6 +393,7 @@ public sealed class Barks : MonoBehaviour
                 tip = new Vector2(v.placed.center.x, v.placed.y - (v.tailShown ? TailHeight : 0f)) * s,
                 drawn = v.text != null ? v.text.text : "", richText = v.text != null && v.text.richText,
                 truncated = v.text != null && v.text.isTextTruncated,
+                lines = v.text != null ? v.text.maxVisibleLines : 0, font = v.text != null && v.text.font != null ? v.text.font.name : "",
                 words = ScreenRect(v.textRect), picture = v.iconShown ? ScreenRect(v.iconRect) : Rect.zero,
             };
             return true;
@@ -396,6 +419,10 @@ public sealed class Barks : MonoBehaviour
         public bool richText;
         /// <summary>The words ran past the plate's two lines and end in an ellipsis ("Life p…").</summary>
         public bool truncated;
+        /// <summary>7 Nov 2026: the most lines the plate shows (2, or as many as a long line needs on the wide plate, up to
+        /// MostLines), and the font drawing it (the reading set's while Settings' dyslexia-friendly text is on).</summary>
+        public int lines;
+        public string font;
         /// <summary>The words' box and the picture's (screen pixels; the picture's is empty without one): side by side, never over each other.</summary>
         public Rect words, picture;
     }
@@ -611,7 +638,12 @@ public sealed class Barks : MonoBehaviour
         if (play.texts.Count == 0) return false;
         scene = play;
         play.startedAt = clock;
-        if (play.hold) PlayerMovement.Hold(play);
+        if (play.hold)
+        {
+            PlayerMovement.Hold(play);
+            // 6 Nov 2026 (3.1): a scene holding Ace has the screen; an open notebook page would hide it and stop its clock (the header).
+            NightNotebook.CloseForScene();
+        }
         NextLine();
         return true;
     }
@@ -652,11 +684,14 @@ public sealed class Barks : MonoBehaviour
             play.choiceFrom = clock;
             return;
         }
-        if (!Application.isFocused) return;
-        int move = Move();
+        // 6 Nov 2026 (3.1): the press that closed the night's page this frame was the page's (its D-pad up mustn't also move the
+        // highlight). And the keys and the mouse count only with the game in front; a pad's presses always count (the header).
+        if (NightNotebook.ClosedAtFrame == Time.frameCount) return;
+        bool focused = Application.isFocused;
+        int move = Move(focused);
         if (move != 0) Highlight(play.highlighted + move);
         if (clock - play.choiceFrom < PickGuard) return;
-        Keyboard keys = Keyboard.current;
+        Keyboard keys = focused ? Keyboard.current : null;
         int pick = -1;
         if (keys != null && (keys.digit1Key.wasPressedThisFrame || keys.numpad1Key.wasPressedThisFrame)) pick = 0;
         else if (keys != null && (keys.digit2Key.wasPressedThisFrame || keys.numpad2Key.wasPressedThisFrame)) pick = 1;
@@ -666,17 +701,17 @@ public sealed class Barks : MonoBehaviour
 
     // Up is -1, down is +1: W / S, the arrow keys, the wheel, the D-pad, or the left stick (one step each push). The day's
     // (ConversationController.Move). The wheel also zooms the overhead view at night: CafeViewMode skips its zoom while
-    // Barks.Choosing, so one wheel does one thing.
-    int Move()
+    // Barks.Choosing, so one wheel does one thing. The keys and the wheel only with the game in front (keysToo).
+    int Move(bool keysToo)
     {
         int move = 0;
-        Keyboard kb = Keyboard.current;
+        Keyboard kb = keysToo ? Keyboard.current : null;
         if (kb != null)
         {
             if (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame) move--;
             if (kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame) move++;
         }
-        Mouse mouse = Mouse.current;
+        Mouse mouse = keysToo ? Mouse.current : null;
         if (mouse != null)
         {
             float wheel = mouse.scroll.ReadValue().y;
@@ -793,6 +828,10 @@ public sealed class Barks : MonoBehaviour
 
     const float TailHeight = 10f, TailGap = 6f, PadLeft = 25f, PadRight = 18f, PadY = 7f, ChipGap = 14f;
     const float AskMaxWidth = 820f;   // the widest plate an ask may take to keep its chip (26 Oct 2026, Readability; see Dress)
+    // The most lines a plate takes on the wide plate (7 Nov 2026; the header). Four held the plain font's longest line (150
+    // characters); the reading set's wider letters and spacing need a fifth for the same words (run 2 on his Mac: a 148-character
+    // thank-you ended in an ellipsis with dyslexia-friendly text on). The plain font still takes only what its words need.
+    public const int MostLines = 5;
     // 1 Nov 2026 (N069, N081): a line's picture in the plate's left margin: about one and a half times the words' height, so a
     // cup or a gnome reads at a glance without standing over the line under it; the words start this far to its right.
     public const float IconSide = 46f, IconGap = 10f;
@@ -1080,6 +1119,7 @@ public sealed class Barks : MonoBehaviour
         {
             NightLines.Line line = lines.FindLine(i == 0 ? choice.first.line : choice.second.line);
             chips[i].line = line != null ? line.text : "";
+            UiSkin.Reading(chips[i].text, false, true);   // 7 Nov 2026: the reading set when Settings' toggle is on (the header)
         }
         chipFooter.text = Footer();
         DressChips();
@@ -1097,7 +1137,7 @@ public sealed class Barks : MonoBehaviour
         Color colour = ColourOf(AceId);
         string litHex = UiSkin.HexOf(UiSkin.BrandBright), keyHex = "#CFC27D";
         float textMax = maxWidth - PadLeft - PadRight;
-        float lineHeight = fontSize * 1.32f;
+        float lineHeight = Mathf.Max(fontSize * 1.32f, OneLine(chips[0].text));   // 7 Nov 2026: the reading set's lines are taller
         float width = 0f, height = 0f;
         for (int i = 0; i < chips.Length; i++)
         {
@@ -1229,6 +1269,19 @@ public sealed class Barks : MonoBehaviour
         // line under it nor be drawn as letters. The words are always plain.
         v.text.richText = false;
         v.text.text = v.line;
+        UiSkin.Reading(v.text, false, true);   // 7 Nov 2026: the reading set when Settings' toggle is on (the header)
+        float lineHeight = Mathf.Max(fontSize * 1.32f, OneLine(v.text));
+        float wider = AskMaxWidth - PadLeft - PadRight;
+        // 7 Nov 2026 (every thank-you on this plate; the header): a line that takes more than two lines on the 560 px plate takes
+        // the wider one, and the lines its words need there (up to MostLines), so it is read whole (until now the third line was
+        // cut to an ellipsis).
+        int lines = 2;
+        if (AskMaxWidth > maxWidth && LinesAt(v.text, v.line, textMax, lineHeight) > 2)
+        {
+            textMax = wider;
+            lines = Mathf.Clamp(LinesAt(v.text, v.line, textMax, lineHeight), 2, MostLines);
+        }
+        v.text.maxVisibleLines = lines;
         Sprite picture = string.IsNullOrEmpty(v.icon) ? null : NoteIcons.SpriteOf(v.icon);
         const float indent = IconSide + IconGap;
         // A picture never costs the words a line (26 Oct 2026, Icons on notes): worn only when the words beside it wrap no
@@ -1236,9 +1289,8 @@ public sealed class Barks : MonoBehaviour
         // box of cups. Get me a sleeve.': '')"): failing that on the 560 px plate, a line with a picture may take a wider
         // plate, AskMaxWidth, if that is what lets the picture on; every other line keeps the 560 px plate.
         bool wear = picture != null && NoLineLost(v.text, v.line, textMax, indent);
-        if (picture != null && !wear && AskMaxWidth > maxWidth)
+        if (picture != null && !wear && textMax < wider)
         {
-            float wider = AskMaxWidth - PadLeft - PadRight;
             if (NoLineLost(v.text, v.line, wider, indent)) { wear = true; textMax = wider; }
         }
         v.iconShown = wear;
@@ -1248,14 +1300,42 @@ public sealed class Barks : MonoBehaviour
         float wordsMax = textMax - shift;
         v.textRect.offsetMin = new Vector2(PadLeft + shift, PadY);
         Vector2 preferred = v.text.GetPreferredValues(v.line, wordsMax, 0f);
-        float lineHeight = fontSize * 1.32f;
-        float width = Mathf.Min(wordsMax, Mathf.Ceil(preferred.x) + 2f) + shift;
-        float height = Mathf.Min(lineHeight * 2f, Mathf.Max(lineHeight, Mathf.Ceil(preferred.y)));
+        // 7 Nov 2026 (run 3 on his Mac: the reading set's 148 characters still ended in an ellipsis): a plate that wraps keeps the
+        // whole width its lines were counted at. Trimmed to its longest line, the words re-wrapped in the narrower box and
+        // needed a line more than the height allowed. A one-line plate still hugs its words.
+        int need = LinesAt(v.text, v.line, wordsMax, lineHeight);
+        bool wraps = need >= 2;
+        float width = wraps ? textMax : Mathf.Min(wordsMax, Mathf.Ceil(preferred.x) + 2f) + shift;
+        // The plate as tall as its words need (and a pixel over: run 4 on his Mac, the reading set's four lines cut to three and an
+        // ellipsis when the lines' nominal height fell a fraction short of TMP's own), capped at MostLines' height only when the
+        // words need more than that.
+        float height = need <= lines ? Mathf.Max(lineHeight, Mathf.Ceil(preferred.y) + 1f)
+                                     : Mathf.Min(LinesHeight(v.text, lines, lineHeight), Mathf.Max(lineHeight, Mathf.Ceil(preferred.y)));
         if (wear) height = Mathf.Max(height, IconSide);   // a one-line plate grows a few pixels round its picture
         v.size = new Vector2(width + PadLeft + PadRight, height + 2f * PadY);
         v.bandRect.sizeDelta = v.size;
         v.bandRect.anchoredPosition = Vector2.zero;
         v.root.sizeDelta = v.size;
+    }
+
+    // 7 Nov 2026: one line's height in the text's font and spacing as they are now (the reading set's lines are 1.5 em apart).
+    static float OneLine(TMP_Text text) => text != null ? Mathf.Ceil(text.GetPreferredValues("Ag", 10000f, 0f).y) : 0f;
+
+    // How tall <paramref name="lines"/> lines are in the text's font and spacing now (the first line, then each one under it).
+    static float LinesHeight(TMP_Text text, int lines, float oneLine)
+    {
+        if (text == null || lines <= 1) return oneLine;
+        float two = Mathf.Ceil(text.GetPreferredValues("Ag\nAg", 10000f, 0f).y);
+        return oneLine + Mathf.Max(0f, two - oneLine) * (lines - 1);
+    }
+
+    // How many lines <paramref name="words"/> take in <paramref name="width"/>, in the text's font and spacing now.
+    static int LinesAt(TMP_Text text, string words, float width, float oneLine)
+    {
+        if (text == null || string.IsNullOrEmpty(words)) return 1;
+        float height = text.GetPreferredValues(words, width, 0f).y;
+        float step = Mathf.Max(1f, LinesHeight(text, 2, oneLine) - oneLine);
+        return 1 + Mathf.Max(0, Mathf.CeilToInt((height - oneLine - 1f) / step));
     }
 
     // The words wrap no more beside a picture (in width - indent) than alone (in width).

@@ -54,6 +54,29 @@ THE LOOK. The game's cozy, chunky, flat style (UiSkin's palette: Ink #1f1b17, Pa
                  The badges stay the phone's own drawing (a count changes every evening; one look for the star, the "!" and the
                  numbers). cafe_ace sits at the free end of the note chips' first row and the rest after the word pills,
                  so every older icon keeps its place.
+  Round 3        7 Nov 2026 (his 6 Nov playtest). The sheet grows to 2048 x 2560 (SHEET_H): the new rows go under the old ones,
+                 so every older icon keeps its x and y.
+                   press_l3_ps, press_r3_ps, press_ls_xb, press_rs_xb, press_ls_sw, press_rs_sw  a stick clicked in, for
+                     builder N's sneak hint ("We added a L logo for sneak, and it should be L3 or honestly any click"): one
+                     glyph per pad family, 176 x 128 (a disc's height, a shoulder pill's width, so "L3" stands LETTER_CAP
+                     tall), a gold ring for the press; "L3"/"R3" on a PlayStation pad, "LS"/"RS" on an Xbox one, and the
+                     Switch's letter with a gold arrow pressing down (its pad prints no name for the click).
+                   pack_cups, pack_beans, upg_driver, upg_machine, upg_bench, upg_shelf, upg_brush, upg_restock  the Shop's
+                     tiles ("I would prefer it to look like an actual shopping screen with apps, with icons"): the two packs
+                     and one picture per upgrade, by what it does (NoteIcons.ForUpgrade reads UpgradeType). Plain 128 px
+                     pictures, the design mock's drawings (/root/pt27/mock-phone, the picture he chose N3 a on).
+                   stat_work, stat_guests, stat_finds, stat_reviews, stat_reputation  the money card's tiles on Reviews
+                     (Details, "Just a bunch of words"): your work's tools, a guest at a table, a thrift price tag, the
+                     Reviews bubble, the café's star.
+                   app_today, app_settings  the pause phone's tiles on its bar (it has the night phone's bar now): a sun
+                     for Today, a gear for Settings (its Notes is app_notes).
+                 The note chips are drawn as before; the sprite asset draws them at the kind chips' size now (ButtonIconSteps:
+                 his "Grace's icons were enormous").
+                   furn_rug, furn_plantstand, furn_lamp, furn_bookshelf  Round 4 F's four looks-only décor pieces (his l4 a,
+                     "3-4 looks-only pieces"; f5 "seats count, décor is looks"), F's own drawings from
+                     Tools/Furniture/draw_furniture_cards.py, pasted as they are (only STEEL_DARK renamed DECOR_STEEL_DARK: this
+                     script's STEEL_DARK is the Shop's lighter steel). In FURNITURE_ICONS with the seven, but packed at the end of
+                     the Round 3 row (DECOR_ICONS), so every other cell keeps its rect.
 Letters are set in Baloo 2 Bold (Assets/Fonts/Baloo2, the UI font) when it is there, else Inter Bold (Tools/Blender/fonts).
 
 Every icon is drawn at 4x and shrunk (Lanczos) so the edges are smooth at any size. Requires Pillow.
@@ -87,7 +110,11 @@ REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 OUT_DIR = os.path.join(REPO, "Assets", "Data", "Resources", "UI", "ButtonIcons")
 PNG_NAME, JSON_NAME = "button_icons.png", "button_icons.json"
 
-SHEET = 2048
+# 7 Nov 2026 (Round 3): 2048 wide, 2560 tall (was 2048 x 2048, full since 2 Nov). The new rows go under the old ones, so every
+# icon keeps its x and y on the sheet (its rect in the JSON, origin top left); ButtonIconSteps imports the sheet at up to 4096
+# now, and its Make step must run again after this sheet is pulled (as after every new sheet: the asset's rects are flipped by
+# the sheet's height). Two rows to spare at the bottom.
+SHEET_W, SHEET_H = 2048, 2560
 SS = 4                     # supersampling
 GUTTER = 16                # pixels between icons on the sheet (the sprite rects are tight; this keeps bilinear bleed away)
 
@@ -462,9 +489,11 @@ def drink(kind):
 # the player to understand what to do ... only on times when we must." Designer I's ten pictures (review24/designs/I/
 # note_icons.py), copied here as drawn, each on its chip: a round paper disc with a gold rim (never an ink disc or a keycap,
 # so it can't be read as a button to press). He picked A on 26 Oct: the chip before the line, and the same chip on the
-# world pin. NoteIcons.cs says which line wears which. The chip is drawn NOTE_CHIP px on the sheet (1.625 x a disc), so
-# with ButtonIconSteps' metrics it draws ~42 px beside the Now line's 26 px words and ~48 px beside his 30 px speech,
-# centred on the cap band like every icon. (The designer's torch is left out: every torch line already has the F key.)
+# world pin. NoteIcons.cs says which line wears which. The chip is drawn NOTE_CHIP px on the sheet (1.625 x a disc). Until
+# 7 Nov 2026 it drew at that size in a line, ~46 px beside the Now line's 26 px words (2.6 x the capitals), poking ~9 px into
+# the lines above and below; his 6 Nov playtest: "Grace's icons were enormous". ButtonIconSteps draws every note chip at the
+# kind chips' size now (KIND_CHIP, a glyph scale of 144/208): ~32 px beside 26 px words, centred on the cap band. The sheet's
+# pixels stay 208 (the phone's Images cut them sharp). (The designer's torch is left out: every torch line has the F key.)
 NOTE_CHIP = 208
 NOTE_INNER = round(NOTE_CHIP * 92 / 128)   # the picture inside the rim, as the design drew it (92 of 128)
 BRAND = (0x2e, 0x7d, 0x5b, 255)
@@ -615,6 +644,12 @@ def icon_house():
 
 def icon_machine():
     img, d = canvas(128, 128)
+    machine_drawing(d)
+    return note_finish(img)
+
+
+def machine_drawing(d):
+    """The coffee machine on the 128 grid (note_machine's picture; 7 Nov 2026: shared with Faster Machine's, upg_machine)."""
     d.rounded_rectangle([s(14), s(10), s(114), s(44)], radius=s(8), fill=(0xd9, 0xd4, 0xcc, 255), **O)
     d.rounded_rectangle([s(14), s(40), s(34), s(120)], radius=s(5), fill=(0xd9, 0xd4, 0xcc, 255), **O)
     d.rounded_rectangle([s(14), s(108), s(114), s(122)], radius=s(4), fill=(0x6b, 0x64, 0x5c, 255), **O)
@@ -622,7 +657,6 @@ def icon_machine():
     d.ellipse([s(84), s(18), s(100), s(34)], fill=BRAND, **O)
     paper_cup(d, 56, 84, 74, 108)
     d.line([(s(70), s(58)), (s(70), s(70))], fill=COFFEE, width=s(5))
-    return note_finish(img)
 
 
 NOTE_ICONS = (
@@ -784,11 +818,143 @@ def icon_furn_communal():
     return finish(img, 128, 128), 128, 128
 
 
+# ---------------------------------------------------------------- 7 Nov 2026 (Round 4 F): the four looks-only décor pieces
+#
+# Builder F's card pictures (Tools/Furniture/draw_furniture_cards.py on r4-F, his l4 a: "3-4 looks-only pieces"; N160 "What's a
+# banquette bay?": a picture on every card), pasted as F wrote them for this sheet: this script's canvas, poly, O and palette.
+# Only STEEL_DARK is renamed (DECOR_STEEL_DARK): the Round 3 section's STEEL_DARK is the Shop's lighter steel, and a module-level
+# name drawn twice would repaint those cells. Until the sheet carries them, Arrange's cards wear F's own PNGs
+# (FurnitureDefinition.picture); with them, the sheet's picture wins (NoteIcons.Furniture).
+
+RUST = (0x9e, 0x4f, 0x2e, 255)          # cafe_decor.py CF_RugRust
+OAT = (0xd9, 0xcb, 0xaa, 255)           # CF_RugOat
+CHARCOAL = (0x38, 0x32, 0x2e, 255)      # CF_RugInk
+LINEN = (0xef, 0xe5, 0xcf, 255)         # CF_ShadeLinen
+GLOW = (0xff, 0xd8, 0x7a, 255)          # the lit bottom edge (warmer than CF_ShadeGlow, so it reads at 60 px)
+BRASS = (0xb8, 0x93, 0x3f, 255)         # T2_Brass
+DECOR_STEEL_DARK = (0x4e, 0x4b, 0x47, 255)    # DC_SteelDark (F's STEEL_DARK)
+CREAM_POT = (0xed, 0xe4, 0xd3, 255)     # CF_PotCream
+BOOKS = [(0x93, 0x46, 0x2b, 255), (0x4b, 0x5b, 0x6b, 255), (0x6e, 0x77, 0x46, 255), (0xc4, 0x96, 0x2f, 255)]
+
+OL = dict(outline=INK, width=s(4))      # leaves and small parts: the sheet's outline a step lighter, so they don't drown in ink
+SHELF_IN = (0x3a, 0x2a, 0x1e, 255)      # the bookcase's open back (CF_Soil's dark brown: the room behind in shadow)
+
+
+def leaf(d, cx, cy, rx, ry, fill=BRAND):
+    d.ellipse([s(cx - rx), s(cy - ry), s(cx + rx), s(cy + ry)], fill=fill, **OL)
+
+
+def pot(d, cx, top, w, h, fill):
+    """A pot from the front: a tapered body under a rim, as the sheet's furn_plant (smaller)."""
+    poly(d, [(cx - w / 2 + 2, top + 4), (cx + w / 2 - 2, top + 4), (cx + w / 2 - 5, top + h), (cx - w / 2 + 5, top + h)], fill)
+    d.rounded_rectangle([s(cx - w / 2), s(top), s(cx + w / 2), s(top + 7)], radius=s(2), fill=fill, **O)
+
+
+def icon_furn_rug():
+    img, d = canvas(128, 128)
+    # The rug from a little above (its near edge wider): a rust field, an oat border with a charcoal line inside it, three
+    # oat lozenges down its middle (the model's), its fringe on the two short ends.
+    for i in range(8):
+        t = i / 7
+        y0, y1 = 40 + t * 52, 41 + t * 54
+        d.line([(s(6 - 4 * t), s(y1)), (s(16 - 4 * t), s(y1))], fill=INK, width=s(3))
+        d.line([(s(112 + 4 * t), s(y1)), (s(122 + 4 * t), s(y1))], fill=INK, width=s(3))
+    poly(d, [(18, 36), (110, 36), (118, 98), (10, 98)], RUST)
+    poly(d, [(25, 42), (103, 42), (109, 92), (19, 92)], OAT)
+    d.polygon([(s(30), s(47)), (s(98), s(47)), (s(103), s(87)), (s(25), s(87))], fill=CHARCOAL)
+    d.polygon([(s(33), s(50)), (s(95), s(50)), (s(100), s(84)), (s(28), s(84))], fill=RUST)
+    for cx in (40, 64, 88):
+        d.polygon([(s(cx), s(55)), (s(cx + 11), s(67)), (s(cx), s(79)), (s(cx - 11), s(67))], fill=OAT)
+        d.polygon([(s(cx), s(62)), (s(cx + 5), s(67)), (s(cx), s(72)), (s(cx - 5), s(67))], fill=CHARCOAL)
+    return finish(img, 128, 128), 128, 128
+
+
+def icon_furn_plantstand():
+    img, d = canvas(128, 128)
+    # Three steps rising to the back (seen a little from the side, so they climb to the right): each an open frame, as the
+    # sheet's chair backs are (a dark frame, paper inside), under its wooden tread.
+    for (x0, x1, top) in ((8, 46, 98), (46, 84, 76), (84, 120, 54)):
+        d.rounded_rectangle([s(x0), s(top), s(x1), s(122)], radius=s(3), fill=WOOD_DARK, **O)
+        d.rectangle([s(x0 + 7), s(top + 8), s(x1 - 7), s(116)], fill=PAPER)
+    for (x0, x1, top) in ((5, 49, 92), (43, 87, 70), (81, 123, 48)):
+        d.rounded_rectangle([s(x0), s(top), s(x1), s(top + 9)], radius=s(3), fill=WOOD, **O)
+    # The front pot: a snake plant's upright blades.
+    for (x, h, lean) in ((19, 40, -4), (28, 50, 0), (37, 36, 4)):
+        poly(d, [(x - 5, 80), (x + 5, 80), (x + 2 + lean, 80 - h), (x - 2 + lean, 80 - h)], BRAND)
+    pot(d, 28, 74, 26, 18, TERRACOTTA)
+    # The middle one: a pothos, its heart leaves trailing over the step's front.
+    for (cx, cy) in ((54, 50), (66, 42), (77, 50)):
+        leaf(d, cx, cy, 9, 8)
+    pot(d, 65, 52, 26, 18, CREAM_POT)
+    for (cx, cy) in ((52, 76), (49, 88)):
+        leaf(d, cx, cy, 7, 6)
+    # The back one: a pilea's round coins on their stems.
+    for (cx, cy) in ((90, 16), (103, 10), (115, 18), (96, 27), (110, 28)):
+        d.line([(s(102), s(32)), (s(cx), s(cy))], fill=BRAND_DEEP, width=s(3))
+    for (cx, cy) in ((90, 16), (103, 10), (115, 18), (96, 27), (110, 28)):
+        leaf(d, cx, cy, 7, 7, (0x6e, 0x9a, 0x55, 255))
+    pot(d, 102, 30, 24, 18, TERRACOTTA)
+    return finish(img, 128, 128), 128, 128
+
+
+def icon_furn_lamp():
+    img, d = canvas(128, 128)
+    # The floor lamp: a dark weighted base, the brass pole with its switch, the linen drum with its warm lit edge, a finial.
+    d.ellipse([s(40), s(110), s(88), s(122)], fill=DECOR_STEEL_DARK, **O)
+    d.rounded_rectangle([s(61), s(46), s(67), s(114)], radius=s(2), fill=BRASS, **O)
+    d.rounded_rectangle([s(57), s(78), s(71), s(86)], radius=s(2), fill=DECOR_STEEL_DARK, **O)
+    poly(d, [(40, 14), (88, 14), (98, 52), (30, 52)], LINEN)
+    d.line([(s(33), s(48)), (s(95), s(48))], fill=GLOW, width=s(6))
+    d.ellipse([s(60), s(6), s(68), s(14)], fill=BRASS, **O)
+    return finish(img, 128, 128), 128, 128
+
+
+def icon_furn_bookshelf():
+    img, d = canvas(128, 128)
+    # The low bookcase from the front: its chestnut frame, three shelves of books in the café's cloth colours (the books
+    # are flat fills, the dark back between them their outline), one leaning, a short stack lying down; a small plant on top.
+    d.rounded_rectangle([s(12), s(40), s(116), s(122)], radius=s(4), fill=WOOD, **O)
+    rows = ((46, 66), (72, 92), (98, 116))
+    for (y0, y1) in rows:
+        d.rectangle([s(20), s(y0), s(108), s(y1)], fill=SHELF_IN)
+    rng = ((12, 18, 0), (10, 15, 1), (13, 17, 2), (11, 19, 3), (12, 14, 0), (10, 18, 2), (12, 16, 1))
+    for row, (y0, y1) in enumerate(rows):
+        x = 22
+        for k, (w, h, c) in enumerate(rng[row:] + rng[:row]):
+            colour = BOOKS[(c + row) % 4]
+            if row == 1 and k == 4:              # the lying stack on the middle shelf, as the model's
+                for j in range(3):
+                    d.rounded_rectangle([s(x), s(y1 - 5 * (j + 1)), s(x + 22 - 3 * j), s(y1 - 5 * j - 1)], radius=s(1), fill=BOOKS[(j + 1) % 4])
+                x += 25
+                continue
+            if row == 2 and k == 5:              # a gap and a book leaning on its neighbour
+                d.polygon([(s(x + 2), s(y1)), (s(x + 12), s(y1)), (s(x + 19), s(y1 - h + 2)), (s(x + 9), s(y1 - h - 1))], fill=colour)
+                x += 22
+                continue
+            top = max(y0 + 2, y1 - h)
+            if x + w > 106:
+                break
+            d.rounded_rectangle([s(x), s(top), s(x + w), s(y1)], radius=s(1), fill=colour)
+            x += w + 2
+    for (y0, y1) in rows:
+        d.line([(s(16), s(y1 + 2)), (s(112), s(y1 + 2))], fill=INK, width=s(3))
+    # The plant on top: a cream pot, heart leaves trailing a little over the top's edge.
+    for (cx, cy) in ((50, 22), (64, 14), (78, 22), (44, 36), (86, 34)):
+        leaf(d, cx, cy, 9, 8)
+    pot(d, 64, 24, 24, 17, CREAM_POT)
+    return finish(img, 128, 128), 128, 128
+
+
 FURNITURE_ICONS = (
     ("furn_bistro", icon_furn_bistro), ("furn_square", icon_furn_square), ("furn_plant", icon_furn_plant),
     ("furn_banquette", icon_furn_banquette), ("furn_counter", icon_furn_counter), ("furn_lounge", icon_furn_lounge),
     ("furn_communal", icon_furn_communal),
+    # 7 Nov 2026 (Round 4 F): the four looks-only décor pieces, packed at the sheet's end (DECOR_ICONS, all_icons).
+    ("furn_rug", icon_furn_rug), ("furn_plantstand", icon_furn_plantstand), ("furn_lamp", icon_furn_lamp),
+    ("furn_bookshelf", icon_furn_bookshelf),
 )
+# The décor's cells go after the Round 3 row's (all_icons), so the seven before them and every icon after them keep their rects.
+DECOR_ICONS = ("furn_rug", "furn_plantstand", "furn_lamp", "furn_bookshelf")
 
 
 def icon_item_phone():
@@ -1095,6 +1261,261 @@ APP_ICONS = (
 )
 
 
+# ---------------------------------------------------------------- 7 Nov 2026 (Round 3): the clicks, the Shop, Details, the pause phone
+# His 6 Nov playtest. "We added a L logo for sneak, and it should be L3 or honestly any click." "Shop... I would prefer it to look
+# like an actual shopping screen with apps, with icons... less words and more pictures." "Details... It looks very, very ugly.
+# Just a bunch of words." And the pause phone gets the night phone's bar of app tiles. In the sheet's style (ink outlines, flat
+# fills, chunky); the Shop's and Details' pictures are the design mock's (/root/pt27/mock-phone, the picture he chose N3 a on),
+# drawn here with this script's own helpers so the sheet makes them.
+PRESS_W = 176
+STEEL, STEEL_DARK = (0xc9, 0xcd, 0xd2, 255), (0x8a, 0x90, 0x98, 255)
+BAG_DARK = (0x4e, 0x2c, 0x14, 255)
+SLEEVE = (0xdc, 0xe8, 0xf0, 255)           # a cup sleeve's clear plastic
+SLEEVE_LINE = (0xa9, 0xbb, 0xc8, 255)      # ...and the rims of the cups seen through it
+TILE_SETTINGS = (0xe6, 0xed, 0xf0, 255)    # RecapPhone's Settings header box
+SETTINGS_INK = (0x4f, 0x6a, 0x7a, 255)     # ...and its tint
+
+
+def press_stick(label, arrow=False):
+    """A stick pressed in (a click of the left or right stick): one family for the three pads, a stadium as tall as a disc
+    (128) and as wide as a shoulder pill (PRESS_W), so two letters stand LETTER_CAP tall (12.8 px beside 22 px words, over the
+    labs' 12): a paper rim, an ink face, a gold ring inside it (the gold of a pressed stick, as ls_press wears it), the label in
+    paper. PlayStation and Xbox print the button's own name ("L3", "LS"); the Switch's pad has none for it, so its glyph is the
+    stick's letter with a gold arrow pressing down on it."""
+    w, h = PRESS_W, 128
+    img, draw = canvas(w, h)
+    r = h / 2
+    draw.rounded_rectangle([0, 0, s(w), s(h)], radius=s(r), fill=PAPER)
+    draw.rounded_rectangle([s(6), s(6), s(w - 6), s(h - 6)], radius=s(r - 6), fill=INK)
+    draw.rounded_rectangle([s(13), s(13), s(w - 13), s(h - 13)], radius=s(r - 13), fill=GOLD)
+    draw.rounded_rectangle([s(19), s(19), s(w - 19), s(h - 19)], radius=s(r - 19), fill=INK)
+    soft_lip(img, lambda dd, dy: dd.rounded_rectangle([s(19), s(19) + dy, s(w - 19), s(h - 19) + dy], radius=s(r - 19), fill=255), w, h)
+    draw = ImageDraw.Draw(img)
+    if arrow:
+        ax, top, tip = 48, 32, 96
+        draw.rounded_rectangle([s(ax - 7), s(top), s(ax + 7), s(tip - 20)], radius=s(3), fill=GOLD)
+        draw.polygon([(s(ax - 20), s(tip - 26)), (s(ax + 20), s(tip - 26)), (s(ax), s(tip))], fill=GOLD)
+        size = fitted(label, LETTER_CAP, 68)
+        text_on_caps(draw, label, size, PAPER, s(w * .625), s(h / 2) + s(1))
+    else:
+        size = fitted(label, LETTER_CAP, w - 50)
+        text_on_caps(draw, label, size, PAPER, s(w / 2), s(h / 2) + s(1))
+    return finish(img, w, h), w, h, caps_height(label, size)
+
+
+# The names builder N's hint uses (PadInput / ControlHints): one press glyph per pad family, left and right.
+PRESS_GLYPHS = (
+    ("press_l3_ps", "L3", False), ("press_r3_ps", "R3", False), ("press_ls_xb", "LS", False), ("press_rs_xb", "RS", False),
+    ("press_ls_sw", "L", True), ("press_rs_sw", "R", True),
+)
+
+
+def plain_picture(draw_fn):
+    """A plain 128 px picture, like the furniture's and the items' (the phone draws it as an Image, ~48-66 units)."""
+    img, d = canvas(128, 128)
+    draw_fn(img, d)
+    return finish(img, 128, 128), 128, 128
+
+
+def rot_rect(cx, cy, w, h, deg):
+    import math
+    a = math.radians(deg)
+    ca, sa = math.cos(a), math.sin(a)
+    return [(cx + dx * ca - dy * sa, cy + dx * sa + dy * ca) for dx, dy in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2))]
+
+
+def pic_pack_cups(img, d):
+    # A sleeve of the café's paper cups (the back shelf's, with their coffee band): the top cup standing out of a clear sleeve,
+    # the rims of the ones under it showing through, a kraft band round its middle.
+    paper_cup(d, 32, 96, 12, 58)
+    d.rounded_rectangle([s(30), s(48), s(98), s(122)], radius=s(7), fill=SLEEVE, **O)
+    for y in (62, 106):
+        d.line([(s(38), s(y)), (s(90), s(y))], fill=SLEEVE_LINE, width=s(4))
+    d.rounded_rectangle([s(24), s(74), s(104), s(96)], radius=s(4), fill=KRAFT, **O)
+
+
+def pic_pack_beans(img, d):
+    # A 1 kg bag of beans: a coffee-brown bag, its rolled top with a gold tin tie, a cream label with a bean.
+    poly(d, [(30, 36), (98, 36), (106, 120), (22, 120)], COFFEE)
+    d.rounded_rectangle([s(32), s(14), s(96), s(38)], radius=s(4), fill=BAG_DARK, **O)
+    d.rounded_rectangle([s(22), s(22), s(106), s(30)], radius=s(3), fill=GOLD, **O)
+    d.rounded_rectangle([s(40), s(56), s(88), s(106)], radius=s(8), fill=CREAM, **O)
+    d.ellipse([s(52), s(63), s(76), s(99)], fill=COFFEE, **O)
+    d.line([(s(65), s(67)), (s(61), s(81)), (s(66), s(95))], fill=CREAM, width=s(4), joint="curve")
+
+
+def pic_upg_driver(img, d):
+    # Magnetic Driver: a red-handled screwdriver, standing, a screw held at its tip, the pull drawn as two gold arcs.
+    d.rounded_rectangle([s(44), s(74), s(84), s(124)], radius=s(12), fill=HAT_RED, **O)
+    for x in (56, 64, 72):
+        d.line([(s(x), s(86)), (s(x), s(112))], fill=(0x8f, 0x2e, 0x1f, 255), width=s(4))
+    d.rounded_rectangle([s(52), s(64), s(76), s(78)], radius=s(3), fill=STEEL, **O)
+    d.rounded_rectangle([s(59), s(32), s(69), s(66)], radius=s(2), fill=STEEL, **O)
+    poly(d, [(59, 34), (69, 34), (66, 26), (62, 26)], STEEL_DARK)
+    d.rounded_rectangle([s(50), s(18), s(78), s(26)], radius=s(3), fill=STEEL, **O)          # the screw's head on the tip
+    poly(d, [(57, 18), (71, 18), (68, 6), (64, 1), (60, 6)], STEEL)                         # its thread, point up
+    for y in (9, 13):
+        d.line([(s(59), s(y + 1)), (s(69), s(y - 1))], fill=INK, width=s(3))
+    for r in (24, 34):
+        d.arc([s(64 - r), s(22 - r), s(64 + r), s(22 + r)], 300, 345, fill=GOLD, width=s(5))
+        d.arc([s(64 - r), s(22 - r), s(64 + r), s(22 + r)], 195, 240, fill=GOLD, width=s(5))
+
+
+def pic_upg_machine(img, d):
+    # Faster Machine: the café's coffee machine (note_machine's picture, here at full size) with a gold bolt.
+    machine_drawing(d)
+    poly(d, [(98, 50), (122, 50), (110, 74), (124, 74), (96, 112), (104, 84), (90, 84)], GOLD)
+
+
+def pic_upg_bench(img, d):
+    # Bigger Bench: the workbench with two devices on it at once (the phone and the camera, as on the tickets).
+    d.rounded_rectangle([s(18), s(72), s(30), s(122)], radius=s(3), fill=WOOD_DARK, **O)
+    d.rounded_rectangle([s(98), s(72), s(110), s(122)], radius=s(3), fill=WOOD_DARK, **O)
+    d.rounded_rectangle([s(26), s(100), s(102), s(108)], radius=s(2), fill=WOOD_DARK, **O)
+    d.rounded_rectangle([s(26), s(18), s(52), s(64)], radius=s(6), fill=INK, **O)
+    d.rounded_rectangle([s(30), s(24), s(48), s(58)], radius=s(3), fill=SCREEN)
+    d.rounded_rectangle([s(76), s(30), s(96), s(42)], radius=s(3), fill=CAMERA, **O)
+    d.rounded_rectangle([s(58), s(38), s(120), s(66)], radius=s(5), fill=CAMERA, **O)
+    d.ellipse([s(76), s(34), s(104), s(62)], fill=INK, **O)
+    d.ellipse([s(82), s(40), s(98), s(56)], fill=(0x2d, 0x4d, 0x6e, 255))
+    d.rounded_rectangle([s(6), s(62), s(122), s(76)], radius=s(4), fill=WOOD, **O)
+
+
+def pic_upg_shelf(img, d):
+    # Shelf Space: the intake trays at the till, stacked; the third is the new one (green, with a plus).
+    for i, top in enumerate((10, 46, 82)):
+        new = i == 2
+        poly(d, [(10, top + 8), (118, top + 8), (112, top + 34), (16, top + 34)], BRAND if new else PAPER)
+        if not new:
+            if i == 0:
+                d.rounded_rectangle([s(40), s(top - 2), s(62), s(top + 20)], radius=s(4), fill=INK, **O)   # a phone in it
+            else:
+                d.ellipse([s(60), s(top - 4), s(86), s(top + 22)], fill=GOLD, **O)                    # a watch in it
+            poly(d, [(10, top + 14), (118, top + 14), (112, top + 34), (16, top + 34)], PAPER)
+        else:
+            d.line([(s(64), s(top + 13)), (s(64), s(top + 30))], fill=PAPER, width=s(7))
+            d.line([(s(55), s(top + 21)), (s(73), s(top + 21))], fill=PAPER, width=s(7))
+
+
+def pic_upg_brush(img, d):
+    # Wide Brush: a wide scrubbing brush, its wooden back and handle, its bristles, and the shine it leaves.
+    d.rounded_rectangle([s(40), s(14), s(88), s(54)], radius=s(16), fill=WOOD, **O)
+    d.rounded_rectangle([s(52), s(26), s(76), s(44)], radius=s(8), fill=(0, 0, 0, 0), outline=INK, width=s(5))
+    d.rounded_rectangle([s(8), s(46), s(120), s(72)], radius=s(8), fill=WOOD, **O)
+    d.rounded_rectangle([s(12), s(72), s(116), s(98)], radius=s(3), fill=CREAM, **O)
+    for x in range(22, 112, 10):
+        d.line([(s(x), s(76)), (s(x), s(96))], fill=(0xb6, 0xa9, 0x92, 255), width=s(3))
+
+    def sparkle(cx, cy, r):
+        pts = [(cx, cy - r), (cx + r * .3, cy - r * .3), (cx + r, cy), (cx + r * .3, cy + r * .3), (cx, cy + r),
+               (cx - r * .3, cy + r * .3), (cx - r, cy), (cx - r * .3, cy - r * .3)]
+        poly(d, pts, GOLD)
+    sparkle(24, 112, 10)
+    sparkle(64, 114, 8)
+    sparkle(104, 110, 11)
+
+
+def pic_upg_restock(img, d):
+    # Bulk Restock: a big kraft box, open, more cups and a bigger bag in it.
+    paper_cup(d, 24, 50, 20, 62)
+    paper_cup(d, 46, 72, 12, 58)
+    poly(d, [(78, 30), (106, 30), (110, 64), (74, 64)], COFFEE)
+    d.rounded_rectangle([s(74), s(26), s(110), s(34)], radius=s(3), fill=GOLD, **O)
+    poly(d, [(14, 58), (2, 44), (44, 40), (52, 58)], KRAFT)
+    poly(d, [(114, 58), (126, 44), (84, 40), (76, 58)], KRAFT)
+    d.rounded_rectangle([s(14), s(56), s(114), s(122)], radius=s(4), fill=KRAFT, **O)
+    d.rectangle([s(16), s(78), s(112), s(90)], fill=(0xb0, 0x82, 0x4c, 255))
+    d.line([(s(14), s(78)), (s(114), s(78))], fill=INK, width=s(3))
+    d.line([(s(14), s(90)), (s(114), s(90))], fill=INK, width=s(3))
+
+
+# The Shop's eight pictures (his 6 Nov: "less words and more pictures"): the two packs (ShopInventory.Pack) and one for each
+# upgrade, by what it does (UpgradeType, never renamed: NoteIcons.ForUpgrade).
+SHOP_PICTURES = (
+    ("pack_cups", pic_pack_cups), ("pack_beans", pic_pack_beans),
+    ("upg_driver", pic_upg_driver), ("upg_machine", pic_upg_machine), ("upg_bench", pic_upg_bench),
+    ("upg_shelf", pic_upg_shelf), ("upg_brush", pic_upg_brush), ("upg_restock", pic_upg_restock),
+)
+
+
+def pic_stat_work(img, d):
+    # Your work: a wrench and a screwdriver, crossed.
+    poly(d, rot_rect(70, 70, 74, 15, 45), STEEL)                          # the wrench's handle
+    d.ellipse([s(10), s(10), s(50), s(50)], fill=STEEL, **O)              # its head
+    poly(d, rot_rect(24, 24, 16, 26, 45), (0, 0, 0, 0))                   # its open jaw
+    d.ellipse([s(92), s(92), s(116), s(116)], fill=STEEL, **O)
+    d.ellipse([s(98), s(98), s(110), s(110)], fill=(0, 0, 0, 0), outline=INK, width=s(4))
+    poly(d, rot_rect(76, 52, 66, 9, -45), STEEL)                          # the screwdriver's shaft
+    poly(d, rot_rect(34, 94, 46, 22, -45), HAT_RED)                       # its handle
+
+
+def pic_stat_guests(img, d):
+    # The café's guests: someone sitting in with a cup at a round table (they pay at the table, without a pop).
+    d.ellipse([s(30), s(10), s(70), s(50)], fill=SKIN, **O)                                  # the head
+    d.rounded_rectangle([s(14), s(46), s(86), s(100)], radius=s(24), fill=GNOME_BLUE, **O)  # the shoulders
+    d.rounded_rectangle([s(58), s(98), s(70), s(124)], radius=s(3), fill=WOOD_DARK, **O)    # the table's stem
+    d.ellipse([s(6), s(80), s(122), s(106)], fill=WOOD, **O)                                 # its top
+    paper_cup(d, 80, 106, 54, 90)                                                            # the cup on it
+
+
+def pic_stat_reviews(img, d):
+    # The reviews: the Reviews app's own picture, a speech bubble with a heart (never a star: stars are the café's).
+    pic_reviews(img, d)
+
+
+def pic_stat_reputation(img, d):
+    # Reputation: a gold star, the café's (what reputation adds up to).
+    import math
+    pts = []
+    for i in range(10):
+        a = math.radians(-90 + i * 36)
+        r = 58 if i % 2 == 0 else 25
+        pts.append((64 + r * math.cos(a), 70 + r * math.sin(a)))
+    poly(d, pts, GOLD)
+
+
+def pic_stat_finds(img, d):
+    # Your finds: a thrift price tag on its string (note_thrift's tag, big), a dollar on it.
+    d.line([(s(14), s(18)), (s(46), s(46))], fill=INK, width=s(5))
+    poly(d, [(40, 44), (60, 24), (118, 82), (98, 102), (40, 102)], GOLD_SOFT)
+    d.ellipse([s(48), s(52), s(62), s(66)], fill=PAPER, outline=INK, width=s(4))
+    text_centred(d, None, "$", 46, COFFEE, s(78), s(76))
+
+
+# Details' pictures (his 6 Nov: "Just a bunch of words"): the money card's tiles on Reviews, each a picture, a number and a word.
+STAT_PICTURES = (
+    ("stat_work", pic_stat_work), ("stat_guests", pic_stat_guests), ("stat_finds", pic_stat_finds),
+    ("stat_reviews", pic_stat_reviews), ("stat_reputation", pic_stat_reputation),
+)
+
+
+def pic_today(img, d):
+    # Today (the pause phone by day: the day so far): the sun.
+    import math
+    cx, cy = 64, 64
+    for i in range(8):
+        a = math.radians(i * 45 + 22.5)
+        x0, y0 = cx + 31 * math.cos(a), cy + 31 * math.sin(a)
+        x1, y1 = cx + 47 * math.cos(a), cy + 47 * math.sin(a)
+        d.line([(s(x0), s(y0)), (s(x1), s(y1))], fill=INK, width=s(14))
+        d.line([(s(x0), s(y0)), (s(x1), s(y1))], fill=GOLD, width=s(6))
+    d.ellipse([s(cx - 27), s(cy - 27), s(cx + 27), s(cy + 27)], fill=GOLD, **O)
+
+
+def pic_settings(img, d):
+    # Settings: a gear (eight teeth round a ring, a hole in the middle), in the Settings header's slate.
+    import math
+    cx, cy = 64, 64
+    pts = []
+    for t in range(8):
+        for dd in (-15, -9, 9, 15):
+            r = 48 if abs(dd) < 10 else 37
+            a = math.radians(t * 45 + dd)
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    poly(d, pts, SETTINGS_INK)
+    d.ellipse([s(cx - 15), s(cy - 15), s(cx + 15), s(cy + 15)], fill=TILE_SETTINGS, **O)
+
+
 # ---------------------------------------------------------------- the list
 
 def all_icons():
@@ -1170,7 +1591,8 @@ def all_icons():
             add("cafe_ace", cafe_picture())
     # 26 Oct 2026 (Icons 2): the furniture, the tickets' items and the facts' kinds, after them for the same reason.
     for name, picture in FURNITURE_ICONS:
-        add(name, picture())
+        if name not in DECOR_ICONS:   # 7 Nov 2026: the décor goes at the end (below)
+            add(name, picture())
     for name, picture in ITEM_ICONS:
         add(name, picture())
     for name, picture in KIND_ICONS:
@@ -1183,9 +1605,21 @@ def all_icons():
     # 2 Nov 2026 (Round 2): the second café as a chip, the phone's app tiles and the greyed second café, after the word pills
     # on their row (the sheet's last free space), so every older icon keeps its place.
     add("note_second_cafe", note_chip(second_cafe_inner))
-    for name, tile, picture in APP_ICONS:
-        add(name, app_tile(tile, picture))
+    for name, tile, drawing in APP_ICONS:
+        add(name, app_tile(tile, drawing))
     add("cafe_second", cafe_picture(two=True))
+    # 7 Nov 2026 (Round 3): the sticks' clicks (builder N's hint), the Shop's eight pictures, Details' five and the pause phone's
+    # two tiles, on new rows under the old ones (SHEET_H), so every older icon keeps its place.
+    for name, label, arrow in PRESS_GLYPHS:
+        add(name, press_stick(label, arrow))
+    for name, drawing in SHOP_PICTURES + STAT_PICTURES:
+        add(name, plain_picture(drawing))
+    add("app_today", app_tile(TILE_REVIEWS, pic_today))
+    add("app_settings", app_tile(TILE_SETTINGS, pic_settings))
+    # 7 Nov 2026 (Round 4 F): the four looks-only décor pieces, after the pause phone's tiles on the same row, so no other cell moves.
+    for name, picture in FURNITURE_ICONS:
+        if name in DECOR_ICONS:
+            add(name, picture())
     return icons
 
 
@@ -1194,16 +1628,16 @@ def all_icons():
 def pack(icons):
     """Rows, left to right, top to bottom, a gutter between; the rects are tight to each icon. An icon with no name keeps
     its place on the sheet (its old picture) but isn't listed."""
-    sheet = Image.new("RGBA", (SHEET, SHEET), (0, 0, 0, 0))
+    sheet = Image.new("RGBA", (SHEET_W, SHEET_H), (0, 0, 0, 0))
     entries = []
     x, y, row_h = GUTTER, GUTTER, 0
     for name, img, w, h, label_h in icons:
-        if x + w + GUTTER > SHEET:
+        if x + w + GUTTER > SHEET_W:
             x = GUTTER
             y += row_h + GUTTER
             row_h = 0
-        if y + h + GUTTER > SHEET:
-            sys.exit("The icons don't fit on a %d px sheet." % SHEET)
+        if y + h + GUTTER > SHEET_H:
+            sys.exit("The icons don't fit on a %d x %d px sheet." % (SHEET_W, SHEET_H))
         sheet.paste(img, (x, y), img)
         if name is not None:
             entry = {"name": name, "x": x, "y": y, "w": w, "h": h}
@@ -1225,8 +1659,8 @@ def main():
     sheet.save(png_path, optimize=True)
     data = {
         "png": PNG_NAME,
-        "width": SHEET,
-        "height": SHEET,
+        "width": SHEET_W,
+        "height": SHEET_H,
         "origin": "top-left",
         "font": os.path.relpath(FONT_PATH, REPO) if FONT_PATH.startswith(REPO) else FONT_PATH,
         "icons": entries,

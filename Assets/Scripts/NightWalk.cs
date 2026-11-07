@@ -59,7 +59,8 @@ using UnityEngine.Rendering;
 //       lights (NightNeighbours);
 //     * a few things are a little broken (NightFlicker): a failing bulb, a
 //       stuttering street lamp, a sign cutting out;
-//     * Ace's pocket torch on F (NightTorch) and the notebook on N (NightNotebook).
+//     * Ace's pocket torch on F (NightTorch) and the notebook on N (NightNotebook); since 6 Nov 2026 (his pick n6 a) the
+//       notebook's key also shows the night's pointer for three seconds (NightPointer), and nothing else points.
 //     House numbers and street-name signs are part of the scene, by day too
 //     (HouseNumber, StreetNameSign).
 //
@@ -243,6 +244,8 @@ public sealed class NightWalk : MonoBehaviour
     public NightNeighbours NeighbourWalks => neighbourWalks;
     public NightTorch Torch => torch;
     public NightNotebook NotebookPage => notebook;
+    /// <summary>6 Nov 2026 (N6): the way, for three seconds, on the notebook's key (null by day).</summary>
+    public NightPointer Pointer => pointer;
     /// <summary>The noise rings (playtest 4; null by day).</summary>
     public NoiseRings Rings => rings;
     /// <summary>The see-through for buildings in the way (null by day).</summary>
@@ -291,6 +294,7 @@ public sealed class NightWalk : MonoBehaviour
     NightNeighbours neighbourWalks;
     NightTorch torch;
     NightNotebook notebook;
+    NightPointer pointer;
     NoiseRings rings;
     readonly List<NightFlicker> flickers = new();
     readonly List<GameObject> brokenParts = new();
@@ -373,6 +377,9 @@ public sealed class NightWalk : MonoBehaviour
         torch.Begin();
         notebook = GetOrAdd<NightNotebook>();
         notebook.Begin();
+        // 6 Nov 2026 (N6, his M69 "an arrow that tells where the player should go at night if he wants to"): on the notebook's key only.
+        pointer = GetOrAdd<NightPointer>();
+        pointer.Begin();
         // Playtest 4: sounds someone could hear, drawn as rings on the floor (NoiseRings).
         rings = GetOrAdd<NoiseRings>();
         rings.Begin();
@@ -402,6 +409,7 @@ public sealed class NightWalk : MonoBehaviour
         if (homes != null) { homes.Clear(); Destroy(homes); homes = null; }
         if (torch != null) { torch.End(); Destroy(torch); torch = null; }
         if (notebook != null) { notebook.End(); Destroy(notebook); notebook = null; }
+        if (pointer != null) { pointer.End(); Destroy(pointer); pointer = null; }
         if (rings != null) { rings.End(); Destroy(rings); rings = null; }
         MendThings();
         if (viewMode != null) viewMode.FollowAce(false);

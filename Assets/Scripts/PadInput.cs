@@ -36,6 +36,14 @@ using UnityEngine.InputSystem.Controls;
 /// drawn from the icon sheet (Tools/UI/draw_button_icons.py; Fixit Fidget › UI › Button icons makes it TMP's default
 /// sprite asset). Word(button) is the old word, for logs and labs. If the sheet isn't there, or lacks a name, Label
 /// gives the word, so a raw tag never shows (Icon, checked once per name).
+///
+/// A STICK'S PRESS, BY PAD FAMILY (his playtest of 6 Nov 2026, M46: "we added a L logo for sneak, and it should be L3 or
+/// honestly any click"; his fix 3.2). The night's Sneak hint drew the sheet's one stick-press picture for every pad: a stick
+/// cap with a gold "L" and a ring (ls_press), which reads as "L", the shoulder. A stick's press is named the way the pad in
+/// hand prints it: L3 / R3 on a PlayStation pad (press_l3_ps, press_r3_ps), LS / RS on an Xbox pad (press_ls_xb, press_rs_xb),
+/// a stick with a press arrow on a Nintendo pad (press_ls_sw, press_rs_sw), drawn on the icon sheet under those names
+/// (Tools/UI/draw_button_icons.py). Until the sheet carries them the hint is the pad's own word (L3, LS), never a raw tag
+/// and never the old "L". A glyph that follows his own binding would need a sneak setting (rebinding): not built, by the lock.
 /// </summary>
 /// <summary>Controller buttons by position (South = A on Xbox, Cross on PlayStation).</summary>
 public enum PadButton
@@ -84,6 +92,8 @@ public static class PadInput
         rumbling = null;
         iconTags.Clear();
         iconsCheckedAgainst = null;
+        KindForChecks = null;
+        kindPad = null;
     }
 
     // One small helper object per play session drives the tracking and the
@@ -277,10 +287,18 @@ public static class PadInput
     private static Family kindCache = Family.Xbox;
     private static bool dualSenseCache;
 
+    /// <summary>
+    /// For the labs: name every button for this pad family instead of the pad in hand (6 Nov 2026, 3.2: the night strip's sneak
+    /// glyph is checked for a PlayStation, an Xbox and a Nintendo pad with one virtual pad). Null: the pad in hand. Back to null
+    /// at the start of each Play session; a lab sets it back when it's done.
+    /// </summary>
+    public static Family? KindForChecks { get; set; }
+
     public static Family Kind
     {
         get
         {
+            if (KindForChecks.HasValue) return KindForChecks.Value;
             Gamepad pad = Pad;
             if (pad == null) return Family.Xbox;
             if (!ReferenceEquals(pad, kindPad))
@@ -304,7 +322,7 @@ public static class PadInput
 
     /// <summary>
     /// The icon sheet's name for <paramref name="button"/> on the pad in hand: ps_cross / xb_a / sw_b, ps_l1 / xb_lb / sw_l,
-    /// ps_options / xb_menu / sw_plus, ls_press, dpad_up... (Tools/UI/draw_button_icons.py draws them).
+    /// ps_options / xb_menu / sw_plus, press_l3_ps / press_ls_xb / press_ls_sw, dpad_up... (Tools/UI/draw_button_icons.py draws them).
     /// </summary>
     public static string IconName(PadButton button)
     {
@@ -324,8 +342,9 @@ public static class PadInput
             case PadButton.Select:
                 return family == Family.PlayStation ? (DualSense ? "ps_create" : "ps_share") : family == Family.Nintendo ? "sw_minus" : "xb_view";
             case PadButton.Start: return family == Family.PlayStation ? "ps_options" : family == Family.Nintendo ? "sw_plus" : "xb_menu";
-            case PadButton.LeftStickPress: return "ls_press";
-            case PadButton.RightStickPress: return "rs_press";
+            // 6 Nov 2026 (3.2, M46): a stick's press as the pad in hand names it (the header), not the one "L" stick for all.
+            case PadButton.LeftStickPress: return StickPressIcon(family, left: true);
+            case PadButton.RightStickPress: return StickPressIcon(family, left: false);
             case PadButton.DpadUp: return "dpad_up";
             case PadButton.DpadDown: return "dpad_down";
             case PadButton.DpadLeft: return "dpad_left";
@@ -333,6 +352,25 @@ public static class PadInput
             default: return prefix + button.ToString().ToLowerInvariant();
         }
     }
+
+    /// <summary>
+    /// 6 Nov 2026 (3.2): the sheet's name for a stick's press on <paramref name="family"/>: press_l3_ps / press_r3_ps (PlayStation:
+    /// L3, R3), press_ls_xb / press_rs_xb (Xbox: LS, RS), press_ls_sw / press_rs_sw (Nintendo: a stick with a press arrow). The
+    /// names are the icon sheet's contract with Tools/UI/draw_button_icons.py: never rename one without the other.
+    /// </summary>
+    public static string StickPressIcon(Family family, bool left)
+    {
+        switch (family)
+        {
+            case Family.PlayStation: return left ? "press_l3_ps" : "press_r3_ps";
+            case Family.Nintendo: return left ? "press_ls_sw" : "press_rs_sw";
+            default: return left ? "press_ls_xb" : "press_rs_xb";
+        }
+    }
+
+    /// <summary>The six stick-press names the sheet should carry (labs: which are drawn yet).</summary>
+    public static readonly string[] StickPressIcons =
+        { "press_l3_ps", "press_r3_ps", "press_ls_xb", "press_rs_xb", "press_ls_sw", "press_rs_sw" };
 
     // ---------- the icons (19 Oct 2026) ----------
 
@@ -383,8 +421,10 @@ public static class PadInput
             case PadButton.RightTrigger: return family == Family.PlayStation ? "R2" : family == Family.Nintendo ? "ZR" : "RT";
             case PadButton.Select: return family == Family.PlayStation ? (dualSense ? "Create" : "Share") : family == Family.Nintendo ? "Minus" : "View";
             case PadButton.Start: return family == Family.PlayStation ? "Options" : family == Family.Nintendo ? "Plus" : "Menu";
-            case PadButton.LeftStickPress: return family == Family.Xbox ? "LS" : "L3";
-            case PadButton.RightStickPress: return family == Family.Xbox ? "RS" : "R3";
+            // 6 Nov 2026 (3.2): what shows until the sheet has the press glyphs. L3 / R3 is PlayStation's own name; Xbox and
+            // Nintendo pads print nothing on the stick, and both call its press LS / RS (L3 is PlayStation's word, not theirs).
+            case PadButton.LeftStickPress: return family == Family.PlayStation ? "L3" : "LS";
+            case PadButton.RightStickPress: return family == Family.PlayStation ? "R3" : "RS";
             case PadButton.DpadUp: return "D-pad up";
             case PadButton.DpadDown: return "D-pad down";
             case PadButton.DpadLeft: return "D-pad left";

@@ -206,7 +206,8 @@ internal static class GraceHouseCheck
     {
         report.Insert(0, (problems == 0 ? "All clear." : problems + " problem(s).") + "\n");
         File.WriteAllText(Path.Combine(folder, "report.txt"), report.ToString());
-        string line = Tag + "Grace's house check: " + (problems == 0 ? "all clear. " : problems + " problem(s). ") + folder + "\n" + report;
+        // 7 Nov 2026 (Round 3, Builder H): PASS / FAILED in the line, which the lab queue reads (Grace's breakfast bar is re-checked by it).
+        string line = Tag + "Grace's house check: " + (problems == 0 ? "PASS, all clear. " : problems + " problem(s), FAILED. ") + folder + "\n" + report;
         if (problems == 0) Debug.Log(line); else Debug.LogError(line);
     }
 

@@ -1,0 +1,285 @@
+{
+ "version": 1,
+ "kit": "cafe_decor",
+ "note": "Unity (x, y, z) = Blender (-x, z, -y); the front of each piece faces Unity +Z as built. Looks only: no seats.",
+ "pieces": [
+  {
+   "name": "CK_Rug",
+   "group": "Decor",
+   "what": "flatweave rug 2.00 x 1.40 with its fringe, 12 mm: rust field, oat border, three lozenges",
+   "stretch": false,
+   "tris": 932,
+   "size": [
+    2.0,
+    0.009,
+    1.4
+   ],
+   "solidTop": 0.0095,
+   "solid": [
+    2.0,
+    0.009,
+    1.4
+   ],
+   "leavesOverhang": 0.0,
+   "box": [
+    2.0,
+    0.012,
+    1.4
+   ],
+   "bottom": 0.0,
+   "back": 0.7,
+   "materials": [
+    "CF_RugRust",
+    "CF_RugOat",
+    "CF_RugInk"
+   ],
+   "islands": 75,
+   "origin": "bottom centre",
+   "collider": "a box 2.00 x 0.012 x 1.40 (flat: walked over)",
+   "references": [
+    "https://www.ikea.com/us/en/p/tiphede-rug-flatwoven-natural-black-50457133/ (flatwoven 140 x 200 cm)"
+   ]
+  },
+  {
+   "name": "CK_PlantStand",
+   "group": "Decor",
+   "what": "stepped plant stand 0.72 x 0.38: three chestnut shelves, a snake plant, a pothos, a pilea",
+   "stretch": false,
+   "tris": 2514,
+   "size": [
+    0.72,
+    1.053,
+    0.466
+   ],
+   "solidTop": 0.94,
+   "solid": [
+    0.72,
+    0.94,
+    0.38
+   ],
+   "leavesOverhang": 0.043,
+   "box": [
+    0.72,
+    0.96,
+    0.38
+   ],
+   "bottom": 0.0,
+   "back": 0.276,
+   "materials": [
+    "CC_Wood_Counter",
+    "DC_Terracotta",
+    "CF_Soil",
+    "CF_LeafDark",
+    "DC_Leaf",
+    "CF_PotCream",
+    "CF_LeafLight"
+   ],
+   "islands": 62,
+   "origin": "bottom centre",
+   "collider": "a box 0.72 x 0.96 x 0.38 (to the back pot's rim; foliage none)",
+   "references": [
+    "three-tier wooden ladder plant stands, about 70 x 35 x 90 cm"
+   ]
+  },
+  {
+   "name": "CK_FloorLamp",
+   "group": "Decor",
+   "what": "drum-shade floor lamp 1.56 m: steel base, brass pole and switch, open linen drum lit inside",
+   "stretch": false,
+   "tris": 968,
+   "size": [
+    0.4,
+    1.56,
+    0.4
+   ],
+   "solidTop": 1.56,
+   "solid": [
+    0.4,
+    1.56,
+    0.4
+   ],
+   "leavesOverhang": 0.0,
+   "box": [
+    0.42,
+    1.56,
+    0.42
+   ],
+   "bottom": 0.0,
+   "back": 0.2,
+   "materials": [
+    "DC_SteelDark",
+    "T2_Brass",
+    "CF_ShadeLinen",
+    "CF_ShadeGlow"
+   ],
+   "islands": 14,
+   "origin": "bottom centre of the base",
+   "collider": "a capsule r 0.21, h 1.56 (the shade's round)",
+   "references": [
+    "linen drum-shade floor lamps: 150-160 cm, 30 cm weighted base, 38-45 cm drum"
+   ]
+  },
+  {
+   "name": "CK_Bookshelf",
+   "group": "Decor",
+   "what": "low open bookcase 0.80 x 0.32 x 0.92, chestnut, three shelves of books, a small plant on top",
+   "stretch": false,
+   "tris": 2608,
+   "size": [
+    0.8,
+    1.014,
+    0.32
+   ],
+   "solidTop": 1.014,
+   "solid": [
+    0.8,
+    1.014,
+    0.32
+   ],
+   "leavesOverhang": 0.0,
+   "box": [
+    0.8,
+    1.05,
+    0.32
+   ],
+   "bottom": 0.0,
+   "back": 0.16,
+   "materials": [
+    "CC_Wood_Counter",
+    "CF_BookRust",
+    "CF_Pages",
+    "CF_BookMustard",
+    "CF_BookSlate",
+    "CF_BookOlive",
+    "CF_PotCream",
+    "CF_Soil",
+    "DC_Leaf",
+    "CF_LeafLight"
+   ],
+   "islands": 61,
+   "origin": "bottom centre",
+   "collider": "a box 0.80 x 1.05 x 0.32 (to the pot's rim; foliage none)",
+   "references": [
+    "open-backed 80 cm bookcases used as room dividers (about 80 x 30 x 90 cm)"
+   ]
+  }
+ ],
+ "materials": {
+  "CF_RugRust": {
+   "hex": "9E4F2E",
+   "smoothness": 0.1,
+   "metallic": 0.0,
+   "why": "NEW: the rug's field, a madder rust: warm against the smoked-oak floor (#7D7266) and the green plants"
+  },
+  "CF_RugOat": {
+   "hex": "D9CBAA",
+   "smoothness": 0.1,
+   "metallic": 0.0,
+   "why": "NEW: the rug's border, lozenges and fringe: undyed wool"
+  },
+  "CF_RugInk": {
+   "hex": "38322E",
+   "smoothness": 0.1,
+   "metallic": 0.0,
+   "why": "NEW: the rug's inner line and the lozenges' hearts: a charcoal wool"
+  },
+  "CF_ShadeLinen": {
+   "hex": "EFE5CF",
+   "smoothness": 0.15,
+   "metallic": 0.0,
+   "why": "NEW: the lamp's drum shade, natural linen"
+  },
+  "CF_ShadeGlow": {
+   "hex": "FFF1CC",
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "why": "NEW: the shade's inside and the bulb: where the warm light is (a flat warm cream; no emission keyword)"
+  },
+  "CF_BookRust": {
+   "hex": "93462B",
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "why": "NEW: cloth book covers"
+  },
+  "CF_BookSlate": {
+   "hex": "4B5B6B",
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "why": "NEW: cloth book covers"
+  },
+  "CF_BookOlive": {
+   "hex": "6E7746",
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "why": "NEW: cloth book covers"
+  },
+  "CF_BookMustard": {
+   "hex": "C4962F",
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "why": "NEW: cloth book covers"
+  },
+  "CF_Pages": {
+   "hex": "EDE6D3",
+   "smoothness": 0.1,
+   "metallic": 0.0,
+   "why": "NEW: the books' page edges, seen from above"
+  }
+ },
+ "existing_materials": {
+  "CC_Wood_Counter": {
+   "hex": "8F5B32",
+   "smoothness": 0.71,
+   "metallic": 0.0,
+   "use": "chestnut, the room's one wood: the plant stand, the bookshelf (Cafe grain in Unity)"
+  },
+  "DC_SteelDark": {
+   "hex": "4E4B47",
+   "smoothness": 0.5,
+   "metallic": 0.0,
+   "use": "dark warm steel: the lamp's weighted base, its switch"
+  },
+  "T2_Brass": {
+   "hex": "B8933F",
+   "smoothness": 0.6,
+   "metallic": 0.0,
+   "use": "brass: the lamp's pole, collar, harp, spokes and finial"
+  },
+  "DC_Terracotta": {
+   "hex": "B4633C",
+   "smoothness": 0.15,
+   "metallic": 0.0,
+   "use": "terracotta pots and saucers"
+  },
+  "DC_Leaf": {
+   "hex": "4C7A3F",
+   "smoothness": 0.3,
+   "metallic": 0.0,
+   "use": "leaves"
+  },
+  "CF_PotCream": {
+   "hex": "EDE4D3",
+   "smoothness": 0.6,
+   "metallic": 0.0,
+   "use": "cream-glazed pots (the caf\u00e9 kit)"
+  },
+  "CF_Soil": {
+   "hex": "3B2A1E",
+   "smoothness": 0.05,
+   "metallic": 0.0,
+   "use": "potting soil (the caf\u00e9 kit)"
+  },
+  "CF_LeafLight": {
+   "hex": "6E9A55",
+   "smoothness": 0.3,
+   "metallic": 0.0,
+   "use": "new growth (the caf\u00e9 kit)"
+  },
+  "CF_LeafDark": {
+   "hex": "2F4A2D",
+   "smoothness": 0.55,
+   "metallic": 0.0,
+   "use": "dark, shiny leaves (the caf\u00e9 kit)"
+  }
+ }
+}
