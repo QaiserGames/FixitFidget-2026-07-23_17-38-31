@@ -190,7 +190,7 @@ public sealed class HudWindow
             }
         }
         sunGlow = Picture("Sun glow", glass, HudArt.Glow(), Vector2.zero, new Vector2(54f, 54f));
-        sun = Picture("Sun", glass, HudArt.Disc(64), Vector2.zero, new Vector2(15f, 15f));
+        sun = Picture("Sun", glass, HudArt.Sun(), Vector2.zero, new Vector2(15f, 15f));   // 8 Nov 2026: a file first (Icons/hud/hud-window-sun), Disc(64) its painter
         // The city: one swappable layer, drawn in its own box so a swap replaces only it.
         cityRoot = Box("City", glass, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(GlassW, GlassH));
         cityRoot.anchorMin = Vector2.zero; cityRoot.anchorMax = Vector2.one; cityRoot.offsetMin = cityRoot.offsetMax = Vector2.zero;

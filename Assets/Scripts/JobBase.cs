@@ -50,6 +50,20 @@ public abstract class JobBase : MonoBehaviour
     {
         get
         {
+            JobGrade byFaults = FaultGrade;
+            // Call 3, his decision (8 Nov 2026, "Perfect needs it off"): a repair whose faults are all fixed is Perfect only with its
+            // dust coat mostly off (RepairJob: DeviceGrime.HoldsPerfectBack); with it still on, the same finish is one step lower,
+            // Good (a little less pay). Never a gate: "Fixed!" and the hand-back go by the faults (IsFinished, IsComplete), as before.
+            return byFaults == JobGrade.Perfect && PerfectHeldBack ? JobGrade.Good : byFaults;
+        }
+    }
+
+    /// <summary>The grade by the faults alone (what Grade was before call 3): the clumsy hand's bar, the words that say a fault
+    /// was missed.</summary>
+    public JobGrade FaultGrade
+    {
+        get
+        {
             float q = Quality;
             if (q >= 0.999f) return JobGrade.Perfect;
             if (q >= 0.66f)  return JobGrade.Good;
@@ -57,6 +71,9 @@ public abstract class JobBase : MonoBehaviour
             return JobGrade.Rejected;
         }
     }
+
+    /// <summary>Call 3 (8 Nov 2026): something beyond the faults holds Perfect back (a repair's dust coat: RepairJob). Never a gate.</summary>
+    protected virtual bool PerfectHeldBack => false;
 
     public static float PayMultiplier(JobGrade grade) => grade switch
     {

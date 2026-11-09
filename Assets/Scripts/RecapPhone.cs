@@ -423,6 +423,10 @@ public sealed class RecapPhone : MonoBehaviour
     public bool TonightSplitShown => tonightSplit != null && tonightSplit.gameObject.activeInHierarchy && tonightSplit.alpha >= .99f;
     /// <summary>Today's takings are still counting up (or about to, a quarter of a second after the evening's phone opens).</summary>
     public bool TakingsCounting => countSince >= 0f;
+    /// <summary>9 Nov 2026 (the director's run 3: the day's-end phone read "$0 earned today" after a "today +$145" HUD), for the labs:
+    /// the takings' figure as it reads now ("$0" while the count is about to start), and the day's total it counts up to.</summary>
+    public string TakingsText => todayMoney != null ? todayMoney.text : "";
+    public int TakingsTotal => todayEarned;
 
     /// <summary>Nothing on the phone is moving: no rise or drop, slide, rows arriving, tab pill, squish, shake, ring glide, scroll
     /// glide or easing, slider or switch knob (23 Oct). The labs wait for it before they read a position, a size or a colour, or
@@ -1049,7 +1053,16 @@ public sealed class RecapPhone : MonoBehaviour
     // today pops as the money lands.
     void CountUp()
     {
-        if (countSince < 0f || todayMoney == null) return;
+        if (countSince < 0f) return;
+        if (todayMoney == null)
+        {
+            // 9 Nov 2026 (looked into for the director's run 3, dayshape/07: "$0 earned today"; the lab had photographed the wrong of two
+            // recap phones before its count began, so the game was right): a count whose figure is gone (the page built again without
+            // one) has nothing to count into, so it lands at once rather than waiting for ever ("$0" on every later build, the split
+            // out of sight, the first evening's hop never coming, Settled never true). A guard; nothing seen has needed it.
+            countSince = -1f;
+            return;
+        }
         float t = (Time.unscaledTime - countSince) / CountSeconds;
         if (t < 0f) return;
         t = Mathf.Clamp01(t);
@@ -4017,38 +4030,117 @@ public sealed class RecapPhone : MonoBehaviour
         ring = MakeSprite(RoundedTexture("Ring", 7f), RoundRadius);
         focusRingSprite = MakeSprite(FocusRingTexture(), RoundRadius);
         circle = MakeSprite(CircleTexture(128), 0f);
-        star = MakeSprite(Drawn("Star", 96, new[]
-        {
-            V(12f, 2f), V(14.9f, 8.6f), V(22f, 9.2f), V(16.6f, 13.9f), V(18.2f, 20.9f),
-            V(12f, 17.3f), V(5.8f, 20.9f), V(7.4f, 13.9f), V(2f, 9.2f), V(9.1f, 8.6f)
-        }), 0f);
-        house = MakeSprite(Drawn("House", 64, new[]
-        {
-            V(4f, 21f), V(4f, 8f), V(12f, 3f), V(20f, 8f), V(20f, 21f), V(15f, 21f), V(15f, 15f), V(9f, 15f), V(9f, 21f)
-        }), 0f);
+        // 8 Nov 2026 (Round 6; his "the icons of the apps" among the placeholders he will redraw; his call 7, icons as files):
+        // the phone's own glyphs are files first in the icons' folder (app/app-glyph-*.png), found by name through IconLibrary,
+        // and drawn here when there is no file (GlyphPictures' painters, exactly as before). The registry keeps them for the
+        // session, so they are no longer the phone's to destroy (made holds only the plates and rings above).
+        star = IconLibrary.Get(GlyphStar);
+        house = IconLibrary.Get(GlyphHouse);
+        bag = IconLibrary.Get(GlyphBag);
+        note = IconLibrary.Get(GlyphNote);
+        tick = IconLibrary.Get(GlyphTick);
+        cupBody = IconLibrary.Get(GlyphCup);
+        cupLid = IconLibrary.Get(GlyphCupLid);
+        bean = IconLibrary.Get(GlyphBean);
+        beanCrease = IconLibrary.Get(GlyphBeanCrease);
+        moon = IconLibrary.Get(GlyphMoon);
+        gear = IconLibrary.Get(GlyphGear);
+        sun = IconLibrary.Get(GlyphSun);
+        bubble = IconLibrary.Get(GlyphBubble);
+        chair = IconLibrary.Get(GlyphChair);
+    }
+
+    // ---------- 8 Nov 2026 (Round 6): the glyphs as files, each painter as it was in MakeSprites ----------
+
+    static IconLibrary.Entry Glyph(string name, int size, Func<Texture2D> draw) =>
+        new IconLibrary.Entry(name, size, size, () => Unowned(draw()));
+
+    public static readonly IconLibrary.Entry GlyphStar = Glyph("app-glyph-star", 96, PaintStar);
+    public static readonly IconLibrary.Entry GlyphHouse = Glyph("app-glyph-house", 64, PaintHouse);
+    public static readonly IconLibrary.Entry GlyphBag = Glyph("app-glyph-bag", 64, PaintBag);
+    public static readonly IconLibrary.Entry GlyphNote = Glyph("app-glyph-note", 64, PaintNote);
+    public static readonly IconLibrary.Entry GlyphTick = Glyph("app-glyph-tick", 64, PaintTick);
+    public static readonly IconLibrary.Entry GlyphCup = Glyph("app-glyph-cup", 64, PaintCup);
+    public static readonly IconLibrary.Entry GlyphCupLid = Glyph("app-glyph-cup-lid", 64, PaintCupLid);
+    public static readonly IconLibrary.Entry GlyphBean = Glyph("app-glyph-bean", 64, PaintBean);
+    public static readonly IconLibrary.Entry GlyphBeanCrease = Glyph("app-glyph-bean-crease", 64, PaintBeanCrease);
+    public static readonly IconLibrary.Entry GlyphMoon = Glyph("app-glyph-moon", 64, PaintMoon);
+    public static readonly IconLibrary.Entry GlyphGear = Glyph("app-glyph-gear", 64, PaintGear);
+    public static readonly IconLibrary.Entry GlyphSun = Glyph("app-glyph-sun", 64, PaintSun);
+    public static readonly IconLibrary.Entry GlyphBubble = Glyph("app-glyph-bubble", 64, PaintBubble);
+    public static readonly IconLibrary.Entry GlyphChair = Glyph("app-glyph-chair", 64, PaintChair);
+
+    /// <summary>The phone's own glyphs (the icons' registry; the plates and rings stay drawn: they are its skin, not pictures).</summary>
+    public static IconLibrary.Entry[] Pictures => new[]
+    {
+        GlyphStar, GlyphHouse, GlyphBag, GlyphNote, GlyphTick, GlyphCup, GlyphCupLid, GlyphBean, GlyphBeanCrease, GlyphMoon,
+        GlyphGear, GlyphSun, GlyphBubble, GlyphChair,
+    };
+
+    // A glyph's sprite, as MakeSprite made it (the whole texture, its middle the pivot, 100 pixels a unit, no border), but the
+    // registry's: kept for the session, never in made.
+    static Sprite Unowned(Texture2D texture)
+    {
+        Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(.5f, .5f), 100f, 0,
+            SpriteMeshType.FullRect, Vector4.zero);
+        sprite.name = texture.name;
+        sprite.hideFlags = HideFlags.DontSave;
+        return sprite;
+    }
+
+    static Texture2D PaintStar() => Drawn("Star", 96, new[]
+    {
+        V(12f, 2f), V(14.9f, 8.6f), V(22f, 9.2f), V(16.6f, 13.9f), V(18.2f, 20.9f),
+        V(12f, 17.3f), V(5.8f, 20.9f), V(7.4f, 13.9f), V(2f, 9.2f), V(9.1f, 8.6f)
+    });
+
+    static Texture2D PaintHouse() => Drawn("House", 64, new[]
+    {
+        V(4f, 21f), V(4f, 8f), V(12f, 3f), V(20f, 8f), V(20f, 21f), V(15f, 21f), V(15f, 15f), V(9f, 15f), V(9f, 21f)
+    });
+
+    static Texture2D PaintBag()
+    {
         var bagOutside = new List<Vector2> { V(6f, 7f), V(6f, 6f) };
         bagOutside.AddRange(Arc(12f, 6f, 6f, 180f, 360f, 16));
         bagOutside.AddRange(new[] { V(18f, 7f), V(21f, 7f), V(19.5f, 21f), V(4.5f, 21f), V(3f, 7f) });
         var bagHandle = new List<Vector2> { V(8f, 7f), V(16f, 7f), V(16f, 6f) };
         bagHandle.AddRange(Arc(12f, 6f, 4f, 360f, 180f, 16));
-        bag = MakeSprite(Drawn("Bag", 64, bagOutside.ToArray(), bagHandle.ToArray()), 0f);
+        return Drawn("Bag", 64, bagOutside.ToArray(), bagHandle.ToArray());
+    }
+
+    static Texture2D PaintNote()
+    {
         var page = new List<Vector2> { V(5f, 2f), V(17f, 2f) };
         page.AddRange(Arc(17f, 4f, 2f, 270f, 360f, 6));
         page.Add(V(19f, 20f));
         page.AddRange(Arc(17f, 20f, 2f, 0f, 90f, 6));
         page.Add(V(5f, 22f));
-        note = MakeSprite(Drawn("Note", 64, page.ToArray(), Rectangle(8f, 7f, 16f, 9f), Rectangle(8f, 11f, 16f, 13f), Rectangle(8f, 15f, 13f, 17f)), 0f);
-        tick = MakeSprite(Drawn("Tick", 64, new[] { V(3.4f, 12.8f), V(5.6f, 10.6f), V(10f, 15f), V(18.4f, 6.6f), V(20.6f, 8.8f), V(10f, 19.4f) }), 0f);
-        cupBody = MakeSprite(Drawn("Cup", 64, new[] { V(5f, 6f), V(19f, 6f), V(17f, 21f), V(7f, 21f) }), 0f);
-        cupLid = MakeSprite(Drawn("Cup lid", 64, Rectangle(4f, 3f, 20f, 6.2f)), 0f);
-        bean = MakeSprite(Drawn("Bean", 64, Ellipse(12f, 12f, 7f, 9.5f, 30f)), 0f);
-        beanCrease = MakeSprite(Drawn("Bean crease", 64, Band(V(8f, 17f), V(11f, 14f), V(13f, 10f), V(15f, 6f), .9f)), 0f);
-        // A crescent (Tonight): the night side of a disc, its inner edge another disc's.
+        return Drawn("Note", 64, page.ToArray(), Rectangle(8f, 7f, 16f, 9f), Rectangle(8f, 11f, 16f, 13f), Rectangle(8f, 15f, 13f, 17f));
+    }
+
+    static Texture2D PaintTick() => Drawn("Tick", 64, new[] { V(3.4f, 12.8f), V(5.6f, 10.6f), V(10f, 15f), V(18.4f, 6.6f), V(20.6f, 8.8f), V(10f, 19.4f) });
+
+    static Texture2D PaintCup() => Drawn("Cup", 64, new[] { V(5f, 6f), V(19f, 6f), V(17f, 21f), V(7f, 21f) });
+
+    static Texture2D PaintCupLid() => Drawn("Cup lid", 64, Rectangle(4f, 3f, 20f, 6.2f));
+
+    static Texture2D PaintBean() => Drawn("Bean", 64, Ellipse(12f, 12f, 7f, 9.5f, 30f));
+
+    static Texture2D PaintBeanCrease() => Drawn("Bean crease", 64, Band(V(8f, 17f), V(11f, 14f), V(13f, 10f), V(15f, 6f), .9f));
+
+    // A crescent (Tonight): the night side of a disc, its inner edge another disc's.
+    static Texture2D PaintMoon()
+    {
         var crescent = new List<Vector2>();
         crescent.AddRange(Arc(11f, 12f, 9f, 62.34f, 297.66f, 28));
         crescent.AddRange(Arc(14.5f, 12f, 8f, 274.87f, 85.13f, 24));
-        moon = MakeSprite(Drawn("Moon", 64, crescent.ToArray()), 0f);
-        // A gear (Settings): eight teeth round a ring, a hole in the middle (even-odd).
+        return Drawn("Moon", 64, crescent.ToArray());
+    }
+
+    // A gear (Settings): eight teeth round a ring, a hole in the middle (even-odd).
+    static Texture2D PaintGear()
+    {
         var teeth = new List<Vector2>();
         for (int t = 0; t < 8; t++)
         {
@@ -4061,8 +4153,12 @@ public sealed class RecapPhone : MonoBehaviour
             }
         }
         var hole = new List<Vector2>(Arc(12f, 12f, 3.6f, 0f, 360f, 28));
-        gear = MakeSprite(Drawn("Gear", 64, teeth.ToArray(), hole.ToArray()), 0f);
-        // 7 Nov 2026: a sun (the pause phone's Today tile, before the sheet has its app_today): a disc and eight short rays.
+        return Drawn("Gear", 64, teeth.ToArray(), hole.ToArray());
+    }
+
+    // 7 Nov 2026: a sun (the pause phone's Today tile, before the sheet has its app_today): a disc and eight short rays.
+    static Texture2D PaintSun()
+    {
         var sunShapes = new List<Vector2[]> { new List<Vector2>(Arc(12f, 12f, 5.2f, 0f, 360f, 28)).ToArray() };
         for (int r = 0; r < 8; r++)
         {
@@ -4071,18 +4167,23 @@ public sealed class RecapPhone : MonoBehaviour
             Vector2 near = V(12f, 12f) + along * 7.2f, far = V(12f, 12f) + along * 10.6f;
             sunShapes.Add(new[] { near + across, far + across, far - across, near - across });
         }
-        sun = MakeSprite(Drawn("Sun", 64, sunShapes.ToArray()), 0f);
-        // 2 Nov 2026: a speech bubble (Reviews: what people said; stars are the café's), its tail at the bottom left; and the
-        // Café's chair (made here with the rest now; YOUR CAFÉ's card drew it first).
+        return Drawn("Sun", 64, sunShapes.ToArray());
+    }
+
+    // 2 Nov 2026: a speech bubble (Reviews: what people said; stars are the café's), its tail at the bottom left.
+    static Texture2D PaintBubble()
+    {
         var speech = new List<Vector2>();
         speech.AddRange(Arc(7f, 7.5f, 4f, 180f, 270f, 6));
         speech.AddRange(Arc(17f, 7.5f, 4f, 270f, 360f, 6));
         speech.AddRange(Arc(17f, 13.5f, 4f, 0f, 90f, 6));
         speech.AddRange(new[] { V(11.5f, 17.5f), V(6.5f, 21.5f), V(7.8f, 17.5f) });
         speech.AddRange(Arc(7f, 13.5f, 4f, 90f, 180f, 6));
-        bubble = MakeSprite(Drawn("Bubble", 64, speech.ToArray()), 0f);
-        chair = MakeSprite(Drawn("Chair", 64, Rectangle(6f, 3f, 9.5f, 21f), Rectangle(6f, 11.5f, 18f, 14.5f), Rectangle(14.5f, 14.5f, 18f, 21f)), 0f);
+        return Drawn("Bubble", 64, speech.ToArray());
     }
+
+    // The Café's chair (made with the phone's other glyphs; YOUR CAFÉ's card drew it first).
+    static Texture2D PaintChair() => Drawn("Chair", 64, Rectangle(6f, 3f, 9.5f, 21f), Rectangle(6f, 11.5f, 18f, 14.5f), Rectangle(14.5f, 14.5f, 18f, 21f));
 
     Sprite MakeSprite(Texture2D texture, float border)
     {

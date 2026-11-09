@@ -27,20 +27,23 @@ using UnityEditor;
 //
 //   S1 THE FIRST REPAIR: a fresh Day 1, Grace's own visit (she comes in, Ace takes her camera, picks it up from the intake
 //      tray: the tray doesn't offer it back on the carry step, sets it on the bench, works on it), the cloth not taken:
-//      at most 25 words (T7), the glow on the cloth in its stand; the cursor moved onto the lens when the Game view has the
-//      mouse (otherwise the hover is counted as its one word, and the report says so);
+//      at most 25 words (T7), the one outline on the cloth in its stand; the cursor moved onto the lens when the Game view has
+//      the mouse (otherwise the hover is counted as its one word, and the report says so);
 //   S2 STEADY: the pocket watch's seized movement (a lab device; Grace stands in as its owner for the card's line), its back
 //      up, the first repair's card off: at most 24 (the aim is 15); again at last orders;
-//   S3 HIDDEN: the phone face up (its screws are on its back): "[R] Flip it over", the whole device breathing; then Grace's
-//      camera's swap (fault 1), any target out of sight drawn dashed;
-//   S4 FINISHED: the camera's clean done ("Fixed!" up, the card folded to "[E] Pick it up for ...", the box "[E] Pick it up"): at most 24;
-//   S5 HELD: Tab held (with Unity in front): the full controls card, every control, no budget; the press lit the step's things;
+//   S3 HIDDEN: the phone face up (its screws are on its back): "[R] Flip it over", the whole device wearing the outline; then
+//      Grace's camera's swap (fault 1): whatever lies out of sight, nothing dashed and no "Underneath" words (8 Nov 2026);
+//   S4 FINISHED: the camera's clean done ("Fixed!" up, the card folded to its check alone since 8 Nov 2026, the box "[E] Pick it
+//      up", said once): at most 24;
+//   S5 HELD: Tab held (with Unity in front): the full controls card, every control, no budget; the press draws no ring;
 //   S6 AN ALERT: Grace frustrated while Ace works: the bench's impatience card alone at most 12, in the stage's zone U6.
 //
 // 2 NOV 2026 (his decision D5; N037, N086 "What's left? ... What is the help button? ... Why did it just move?"): the help key
-// has ONE NAME, "Help", on the corner pill, the first repair's box and the held card (S1, S5); a target drawn dashed is only
-// ever one that lies underneath, and then "Underneath: flip it" stands beside it (S3b); the press lights the current step's
-// things, not every spot (S5).
+// has ONE NAME, "Help", on the corner pill, the first repair's box and the held card (S1, S5).
+//
+// 8 NOV 2026 (Round 6, his call 4: outline only, nothing drawn on parts, "no words"): no target is drawn dashed and the words
+// "Underneath: flip it" are gone (S3b reads the screen's own words for them); the one outline is on the cloth in its stand
+// (S1), on the whole phone at the flip (S3a), on nothing at "Fixed!" (S4); a Help press brings no ring (S5).
 //
 // In each state, at every quarter turn and turned over (as Bench 5 does): no text or card over the device's projected box,
 // the mat's compartments (BenchStage's cups, pads, wells and scrap slots) or the tools in their stand; the cards in their
@@ -212,8 +215,9 @@ public sealed class BenchWordsCheck : PlayLab
         yield return Seconds(1.2f);   // the card slides in (0.25 s), the corners go quiet (0.2 s), the tabs become chips
         Check(BenchCards.FirstRepairNow, "S1: it is the first repair (Day 1, nothing handed back yet)");
         Check(guide == null || !guide.CardShowing, "S1: no Day 1 card at the bench (the bench's card and the glow are the guide)");
-        Check(BenchGlow.GlowingTool != null && BenchGlow.GlowingTool.tool == ToolType.Cloth,
-            $"S1: the cloth glows in its stand (glowing: {(BenchGlow.GlowingTool != null ? BenchGlow.GlowingTool.displayName : "no tool")}; the card's icon \"{BenchCards.CurrentIcon}\", verb \"{BenchCards.CurrentVerb}\")");
+        // 8 Nov 2026 (Round 6, his call 4): the cloth wears the one outline in its stand, and nothing else is drawn (no beacon).
+        Check(BenchGlow.GlowingTool != null && BenchGlow.GlowingTool.tool == ToolType.Cloth && BenchGlow.Count == 1 && !RingUp(),
+            $"S1: the cloth wears the outline in its stand, and nothing else is drawn (outlined: {(BenchGlow.GlowingTool != null ? BenchGlow.GlowingTool.displayName : BenchGlow.DeviceGlowing ? "the camera" : "nothing")}; ring graphics: {(RingUp() ? "UP" : "none")}; the card's icon \"{BenchCards.CurrentIcon}\", verb \"{BenchCards.CurrentVerb}\")");
         bool hovered = HoverOnLens(camera);
         yield return Frames(6);
         string mouseCard = "";
@@ -342,7 +346,7 @@ public sealed class BenchWordsCheck : PlayLab
                 RepairChecklist.Step step = BenchCards.CurrentStep;
                 Check(step != null && step.under && BenchCards.CurrentVerb.Contains("Flip it over"),
                     $"S3a: the phone face up, its screws on its back: the card says \"{BenchCards.CurrentVerb}\" (\"{fault}\")");
-                Check(BenchGlow.DeviceGlowing, "S3a: the whole device breathes (the work is on the face turned down)");
+                Check(BenchGlow.DeviceGlowing && BenchGlow.Count == 1, "S3a: the whole device wears the one outline (the work is on the face turned down)");
                 Measure("S3a the phone face up, mouse", WordBudget.BenchSteady, phone, true);
                 yield return Photo("S3a-flip-it-over");
                 yield return Overlaps("S3a", phone);
@@ -350,7 +354,8 @@ public sealed class BenchWordsCheck : PlayLab
             }
         }
 
-        // Grace's swap (fault 1 once the camera has two faults): anything the step wants that is out of sight is drawn dashed.
+        // Grace's swap (fault 1 once the camera has two faults): until 7 Nov anything the step wanted out of sight was drawn
+        // dashed; since 8 Nov nothing is (his call 4).
         JobBase camera = Make(Camera_, 1, out string swap);
         if (camera == null) yield break;
         if (grace != null) camera.SetOwner(grace);
@@ -365,19 +370,17 @@ public sealed class BenchWordsCheck : PlayLab
             {
                 if (t == null || inspector.IsSeen(t.transform)) continue;
                 hidden++;
-                // 2 Nov 2026: underneath is past the device's middle, away from the camera (BenchGlow's own rule).
+                // 2 Nov 2026: underneath is past the device's middle, away from the camera (the old glow's own rule).
                 Vector3 at = DeviceBounds.TryGet(t.gameObject, out Bounds tb) ? tb.center : BenchInteractable.BoundsCentre(t.transform);
                 if (Camera.main != null && Vector3.Dot(at - middle, Camera.main.transform.forward) > .004f) underneath++;
             }
         Note($"S3b: \"{swap}\", the step \"{BenchCards.CurrentVerb}\", {(now != null && now.targets != null ? now.targets.Count : 0)} targets, {hidden} out of sight, {underneath} underneath");
-        // 2 Nov 2026 (N132-N133: dotted lines on the glass that meant nothing): dashed only underneath, and then with the words.
-        if (underneath > 0)
-            Check(BenchGlow.DashedCount > 0 && BenchGlow.UnderneathShowing, $"S3b: a target underneath glows dashed, with \"{BenchGlow.UnderneathWords}\" beside it ({BenchGlow.DashedCount} dashed, the words {(BenchGlow.UnderneathShowing ? "up" : "MISSING")})");
-        else
-        {
-            Check(BenchGlow.DashedCount == 0 && !BenchGlow.UnderneathShowing, $"S3b: nothing underneath, so nothing is dashed and no \"Underneath\" words ({BenchGlow.DashedCount} dashed{(hidden > 0 ? $"; {hidden} behind the tool or a wall, drawn whole" : "")})");
-            if (hidden == 0) Note("S3b: nothing the step wants is out of sight from this framing: the dashed glow isn't seen here (the hand in Bench 8 meets it)");
-        }
+        // 8 Nov 2026 (Round 6, his call 4: no dashed "underneath" rings, no words; 2 Nov's N132-N133 "these dotted lines" before
+        // it): whatever lies out of sight, nothing is drawn dashed and no "Underneath" words are up. The screen's own words are
+        // read for them (Count: what the player sees), and no ring graphic may be up.
+        bool underneathWords = Count().Any(s => s.text.IndexOf("Underneath", StringComparison.OrdinalIgnoreCase) >= 0);
+        Check(!underneathWords && !RingUp() && BenchGlow.Count <= 1,
+            $"S3b: whatever lies out of sight ({hidden} out of sight, {underneath} underneath), nothing is dashed and no \"Underneath\" words (the words: {(underneathWords ? "UP" : "none")}; ring graphics: {(RingUp() ? "UP" : "none")}; outlined: {BenchGlow.Count})");
         Measure("S3b Grace's swap, mouse", WordBudget.BenchSteady, camera, true);
         yield return Photo("S3b-swap");
         yield return Close(camera);
@@ -395,7 +398,9 @@ public sealed class BenchWordsCheck : PlayLab
         yield return OpenOnBench(camera);
         if (!inspector.IsHoldingItem) yield break;
         yield return Seconds(.5f);
-        // The labs' hand: each spot cleaned at once (GrimeSpot's whole-spot scrub).
+        // The labs' hand: each spot cleaned at once (GrimeSpot's whole-spot scrub), and (call 3, 8 Nov 2026: "Perfect needs it off")
+        // the dust coat too, so the card's row folds into its check: with the coat on, the row stays open to show its dust row (run 3).
+        DeviceGrime.WipeAll(camera);
         foreach (GrimeSpot spot in camera.GetComponentsInChildren<GrimeSpot>()) if (spot != null && !spot.IsClean) spot.Scrub(1000f);
         yield return Await(() => camera.IsFinished, 6f);
         if (!camera.IsFinished)
@@ -405,12 +410,19 @@ public sealed class BenchWordsCheck : PlayLab
             yield break;
         }
         yield return Seconds(1.2f);   // the checks hold 0.6 s, then the row folds
-        // 1 Nov 2026: the row says what the key does ("Pick it up for Grace"; it read "Take it to", the walk after), and the
-        // controls box says the key too while the job is done (it shrank to "Help": he left a finished camera on the bench).
-        Check(BenchCards.FinishedShowing && BenchCards.FinishedRich.Contains(ControlHints.TakeFromBench) && BenchCards.FinishedText.Contains(BenchCards.FinishedVerb + " for"),
-            $"S4: the card folds into its way out, its key an icon: \"{BenchCards.FinishedText}\"");
+        // 9 Nov 2026 (runs 4 and 5: "Good" stamped and the row open after the lab's WipeAll): the coat's state, said, and the dust given
+        // 2 s to be judged off (the lab's whole-coat hand is over before the coat is built; DeviceGrime.WipeAll remembers it).
+        yield return Await(() => !DeviceGrime.HoldsPerfectBack(camera), 2f);
+        DeviceGrime coat = DeviceGrime.Of(camera);
+        Note($"S4: the camera graded {camera.Grade} ({camera.FaultGrade} by its faults); its coat: {(coat == null ? "none" : coat.Gone ? "gone" : $"built {coat.Built}, {coat.ShownDustLeft:P0} of what it shows left over {coat.ShownPoints} point(s), holds Perfect back {coat.HoldsPerfect}")}");
+        // 1 Nov 2026: the controls box says what the key does while the job is done (it shrank to "Help": he left a finished camera
+        // on the bench). 8 Nov 2026 (Round 6 fix C3; the director's review of run 2, §7 item 7: '"Pick it up" on the card and on the
+        // box (bench3/14, dirt/08, 09)'; "nothing said twice on one screen"): the box says it once, and the card's row folds into its
+        // check alone (it read "Pick it up for Grace", its key an icon, over the box's "Pick it up").
+        Check(BenchCards.FinishedShowing && BenchCards.FinishedRich.Length == 0 && !BenchCards.ChecklistText.Contains(BenchCards.FinishedVerb),
+            $"S4: the card folds into its check alone, no words beside it: \"{BenchCards.FinishedRich}\"");
         Check(BenchCards.ControlsShowing && BenchCards.ControlsText.Contains(ControlHints.TakeFromBench) && BenchCards.Plain(BenchCards.ControlsText).Contains(BenchCards.FinishedVerb),
-            $"S4: the controls box says what the pick-up key does: \"{BenchCards.Plain(BenchCards.ControlsText)}\"");
+            $"S4: the controls box says what the pick-up key does, the one place it's said: \"{BenchCards.Plain(BenchCards.ControlsText)}\"");
         Check(BenchGlow.Count == 0, $"S4: nothing glows at \"Fixed!\" ({BenchGlow.Count})");
         Measure("S4 finished, mouse", WordBudget.BenchSteady, camera, true);
         yield return Photo("S4-finished");
@@ -435,16 +447,13 @@ public sealed class BenchWordsCheck : PlayLab
         if (!inspector.IsHoldingItem) yield break;
         yield return Seconds(.5f);
         SetPad(false);
-        int popsBefore = BenchGlow.RingsShowing;
+        int flashesBefore = BenchWork.Flashes, outlinedBefore = BenchGlow.Count;
         InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(Key.Tab));
         yield return Frames(2);
-        Check(BenchGlow.Flashing, "S5: the press lights the step's things at once (before the hold)");
-        // 2 Nov 2026: the press lights the current step's things only, and pulses the step's mark (HelpPulseAt).
-        RepairChecklist.Step pressed = BenchCards.CurrentStep;
-        int stepThings = pressed != null && pressed.targets != null ? pressed.targets.Count : 0;
-        Check(pressed == null || BenchGlow.FlashCount <= stepThings, $"S5: it lights the current step's things, {BenchGlow.FlashCount} of its {stepThings}, never every spot of every step");
-        Check(UiClock.Now - BenchCards.HelpPulseAt < .5f, "S5: ...and the step's mark pulses on the press (BenchCards.HelpPulseAt)");
-        Note($"S5: {popsBefore} rings before the press, {BenchGlow.RingsShowing} with it");
+        Check(BenchWork.Flashes > flashesBefore, "S5: the press shows what's left at once (before the hold)");
+        // 8 Nov 2026 (Round 6, his call 4): the press draws nothing of the bench's (until 7 Nov a flash of rings and outlines and
+        // a pulse of the step's mark): no ring comes, and the one outline stays as it was.
+        Check(!RingUp() && BenchGlow.Count == outlinedBefore, $"S5: ...and draws no ring; the outline stays as it was ({outlinedBefore} outlined before, {BenchGlow.Count} with it)");
         yield return Seconds(.6f);
         Check(BenchCards.ControlsHeld, $"S5: held 0.35 s, the full controls card: \"{BenchCards.Plain(BenchCards.ControlsText)}\"");
         Measure("S5 help held (no budget)", int.MaxValue, watch, true);
@@ -551,6 +560,11 @@ public sealed class BenchWordsCheck : PlayLab
         }
         return list;
     }
+
+    // A ring graphic up anywhere (8 Nov 2026: the old glow's, the guide mark's and the waiting marks' rings were all BenchRings;
+    // none is drawn at the bench now, his call 4).
+    static bool RingUp() =>
+        FindObjectsByType<BenchRing>(FindObjectsSortMode.None).Any(r => r != null && r.isActiveAndEnabled && r.color.a > .05f);
 
     static float GroupAlpha(Transform t)
     {

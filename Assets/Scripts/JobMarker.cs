@@ -14,7 +14,8 @@ using TMPro;
 //
 // Never over the work: hidden while the bench's close-up is up (whatever is on the mat), and while a conversation has the
 // screen (the intake tray sits between Ace and the customer). Kept off the cup's freshness ring (it sits beside it). In
-// first person the thing in Ace's own hands has none.
+// first person the thing in Ace's own hands has none. 9 Nov 2026: and while Day 1's floor marker points at this job's place
+// (FloorMarker.PointsAtJob), so nothing of the HUD sits in the ring from the roof.
 //
 // Show(number, colour) keeps its callers (CustomerBrain, EspressoMachine): the number is simply not shown any more.
 // The tag is made in code while playing, with no collider, so it never takes E or the crosshair.
@@ -51,7 +52,6 @@ public class JobMarker : MonoBehaviour
     /// <summary>The name of the tag Fixit Fidget › HUD › Tags 1 gives a device prefab that had none (DeviceTagSteps).</summary>
     public const string AddedByTheStep = "JobMarker (device tag)";
 
-    static Sprite disc, priceMark;
     static Material material;
     static ItemInspector inspector;
     static PlayerCarry carry;
@@ -64,8 +64,6 @@ public class JobMarker : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
-        disc = null;
-        priceMark = null;
         material = null;
         inspector = null;
         carry = null;
@@ -88,6 +86,8 @@ public class JobMarker : MonoBehaviour
     public Color TagColour { get; private set; } = Color.white;
     /// <summary>The tag is drawn now.</summary>
     public bool TagShowing => tagRoot != null && gameObject.activeInHierarchy && tagRoot.gameObject.activeSelf;
+    /// <summary>The job this tag belongs to (labs; null for a tag hung on something that isn't a job).</summary>
+    public JobBase Job => job;
     /// <summary>Where the tag is now (the world).</summary>
     public Vector3 TagPosition => tagRoot != null ? tagRoot.position : transform.position;
     /// <summary>What the old label says (always nothing now: the digit is gone).</summary>
@@ -219,6 +219,9 @@ public class JobMarker : MonoBehaviour
     {
         if (ConversationController.AnyOpen || RecapUI.Showing) return true;
         if (TitleScreen.Up || UiPins.DayIntroPlaying || NightWalk.Instance != null && NightWalk.Instance.Active) return true;
+        // 9 Nov 2026 (the director's run 3: from the roof the camera's tag sat inside the tray's ring): while Day 1's floor marker
+        // points at this job's place, the ring is the pointer and the tag stands aside; it is back as the ring goes.
+        if (job != null && FloorMarker.PointsAtJob(job)) return true;
         if (Time.unscaledTime - lookedAt > 2f && (inspector == null || carry == null))
         {
             lookedAt = Time.unscaledTime;
@@ -318,74 +321,80 @@ public class JobMarker : MonoBehaviour
 
     // ------------------------------------------------------------------ the disc and the price mark, drawn in code once
 
+    // 8 Nov 2026 (Round 6; his call 7, icons as files): the disc and the price mark are files first in the icons' folder
+    // (mark/mark-job-tag-disc.png, mark/mark-job-tag-price.png), found by name through IconLibrary, each one unit across like
+    // the painter's (64 pixels a unit at 64 px; a file drawn larger is still one unit) and the "$" with its mipmaps; drawn here
+    // when there is no file, exactly as before. Fixit Fidget › Art › Icons 1 writes each painter's picture as its file.
+    public static readonly IconLibrary.Entry DiscPicture = new IconLibrary.Entry("mark-job-tag-disc", 64, 64, PaintDisc, pixelsPerUnit: 64f);
+    public static readonly IconLibrary.Entry PriceMarkPicture = new IconLibrary.Entry("mark-job-tag-price", 64, 64, PaintPriceMark,
+        pixelsPerUnit: 64f, mipmaps: true, trilinear: true);
+
+    /// <summary>JobMarker's pictures (the icons' registry).</summary>
+    public static IconLibrary.Entry[] Pictures => new[] { DiscPicture, PriceMarkPicture };
+
+    static Sprite Disc => IconLibrary.Get(DiscPicture);
+    static Sprite PriceMark => IconLibrary.Get(PriceMarkPicture);
+
     // A white disc one unit across, its edge smoothed (the renderer tints it).
-    static Sprite Disc
+    static Sprite PaintDisc()
     {
-        get
+        const int size = 64;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
         {
-            if (disc != null) return disc;
-            const int size = 64;
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            name = "Job tag - disc", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave,
+        };
+        var pixels = new Color32[size * size];
+        float centre = size / 2f, radius = size / 2f - 1f;
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
             {
-                name = "Job tag - disc", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave,
-            };
-            var pixels = new Color32[size * size];
-            float centre = size / 2f, radius = size / 2f - 1f;
-            for (int y = 0; y < size; y++)
-                for (int x = 0; x < size; x++)
-                {
-                    float d = Vector2.Distance(new Vector2(x + .5f, y + .5f), new Vector2(centre, centre));
-                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(radius - d + .5f) * 255f));
-                }
-            texture.SetPixels32(pixels);
-            texture.Apply(false, true);
-            disc = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(.5f, .5f), size, 0, SpriteMeshType.FullRect);
-            disc.name = texture.name;
-            disc.hideFlags = HideFlags.DontSave;
-            return disc;
-        }
+                float d = Vector2.Distance(new Vector2(x + .5f, y + .5f), new Vector2(centre, centre));
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(radius - d + .5f) * 255f));
+            }
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        Sprite disc = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(.5f, .5f), size, 0, SpriteMeshType.FullRect);
+        disc.name = texture.name;
+        disc.hideFlags = HideFlags.DontSave;
+        return disc;
     }
 
     // The price mark, a white "$" one unit across (the renderer tints it ink): an S of two arcs with a bar through it, drawn
     // as distances to its strokes so its edges are smooth, with mipmaps (it is drawn about 9 px tall on a 1080p tag, where a
     // texture without them sparkles).
-    static Sprite PriceMark
+    static Sprite PaintPriceMark()
     {
-        get
+        const int size = 64;
+        const float sStroke = 6.5f, barStroke = 5f;
+        // The S: the upper bowl from its upper right round the top and down the left to the middle, then the lower bowl from
+        // the middle round the right and down to its lower left (y up, the texture's own 64 px).
+        var curve = new System.Collections.Generic.List<Vector2>();
+        for (float upper = 25f; upper <= 270f; upper += 7f)
+            curve.Add(new Vector2(32f, 41f) + 9f * new Vector2(Mathf.Cos(upper * Mathf.Deg2Rad), Mathf.Sin(upper * Mathf.Deg2Rad)));
+        for (float lower = 90f; lower >= -155f; lower -= 7f)
+            curve.Add(new Vector2(32f, 23f) + 9f * new Vector2(Mathf.Cos(lower * Mathf.Deg2Rad), Mathf.Sin(lower * Mathf.Deg2Rad)));
+        Vector2 barTop = new Vector2(32f, 57f), barFoot = new Vector2(32f, 7f);
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, true)
         {
-            if (priceMark != null) return priceMark;
-            const int size = 64;
-            const float sStroke = 6.5f, barStroke = 5f;
-            // The S: the upper bowl from its upper right round the top and down the left to the middle, then the lower bowl from
-            // the middle round the right and down to its lower left (y up, the texture's own 64 px).
-            var curve = new System.Collections.Generic.List<Vector2>();
-            for (float upper = 25f; upper <= 270f; upper += 7f)
-                curve.Add(new Vector2(32f, 41f) + 9f * new Vector2(Mathf.Cos(upper * Mathf.Deg2Rad), Mathf.Sin(upper * Mathf.Deg2Rad)));
-            for (float lower = 90f; lower >= -155f; lower -= 7f)
-                curve.Add(new Vector2(32f, 23f) + 9f * new Vector2(Mathf.Cos(lower * Mathf.Deg2Rad), Mathf.Sin(lower * Mathf.Deg2Rad)));
-            Vector2 barTop = new Vector2(32f, 57f), barFoot = new Vector2(32f, 7f);
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, true)
+            name = "Job tag - price mark", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, hideFlags = HideFlags.DontSave,
+        };
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
             {
-                name = "Job tag - price mark", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, hideFlags = HideFlags.DontSave,
-            };
-            var pixels = new Color32[size * size];
-            for (int y = 0; y < size; y++)
-                for (int x = 0; x < size; x++)
-                {
-                    var p = new Vector2(x + .5f, y + .5f);
-                    float toS = float.MaxValue;
-                    for (int i = 1; i < curve.Count; i++) toS = Mathf.Min(toS, ToSegment(p, curve[i - 1], curve[i]));
-                    float toBar = ToSegment(p, barTop, barFoot);
-                    float alpha = Mathf.Max(Mathf.Clamp01(sStroke * .5f - toS + .5f), Mathf.Clamp01(barStroke * .5f - toBar + .5f));
-                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
-                }
-            texture.SetPixels32(pixels);
-            texture.Apply(true, true);
-            priceMark = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(.5f, .5f), size, 0, SpriteMeshType.FullRect);
-            priceMark.name = texture.name;
-            priceMark.hideFlags = HideFlags.DontSave;
-            return priceMark;
-        }
+                var p = new Vector2(x + .5f, y + .5f);
+                float toS = float.MaxValue;
+                for (int i = 1; i < curve.Count; i++) toS = Mathf.Min(toS, ToSegment(p, curve[i - 1], curve[i]));
+                float toBar = ToSegment(p, barTop, barFoot);
+                float alpha = Mathf.Max(Mathf.Clamp01(sStroke * .5f - toS + .5f), Mathf.Clamp01(barStroke * .5f - toBar + .5f));
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+            }
+        texture.SetPixels32(pixels);
+        texture.Apply(true, true);
+        Sprite priceMark = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(.5f, .5f), size, 0, SpriteMeshType.FullRect);
+        priceMark.name = texture.name;
+        priceMark.hideFlags = HideFlags.DontSave;
+        return priceMark;
     }
 
     static float ToSegment(Vector2 p, Vector2 a, Vector2 b)

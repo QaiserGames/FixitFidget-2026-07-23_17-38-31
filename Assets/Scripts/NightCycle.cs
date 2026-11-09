@@ -59,8 +59,8 @@ using UnityEngine.UI;
 //     (a queue) instead of replacing it mid-read. ClearNote(text) takes a stale one down ("Last job: the bins. Out the back."
 //     goes the moment the back door is used).
 //   * The "Caught." card holds until a button is pressed (or 8 s), with the button's icon under its words.
-//   * The "You" pin over Ace for the night's first seconds (UiPins is otherwise off at night): "the first frame of the night
-//     and you cannot find yourself" (the reviewers; the back door is unlit and Ace a 25 px figure in it).
+//   * (The "You" pin over Ace for the night's first seconds, playtest 7's answer to "the first frame of the night and you cannot
+//     find yourself", went on 8 Nov 2026 (Round 6) with every pin; the night's first view on Ace at the back door (N065) finds him.)
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public sealed class NightCycle : MonoBehaviour
@@ -458,15 +458,10 @@ public sealed class NightCycle : MonoBehaviour
         beenOut = false;
         NightsThisSession++;
         MakeTheDoorway();
-        // "You" over Ace for the night's first seconds, as on Day 1 (playtest 7: the reviewers couldn't find Ace in the unlit
-        // back doorway on the night's first frame). The only pin the night allows (UiPins).
-        PlayerMovement ace = FindAnyObjectByType<PlayerMovement>();
-        UiPins pins = ace != null ? UiPins.Ensure() : null;
-        if (pins != null) pins.ShowSelfAtNight(DayOneGuideUI.SelfWords, ace.transform, SelfPinSeconds);
+        // (Playtest 7's "You" over Ace for the night's first seconds went on 8 Nov 2026, Round 6, with every pin: his verdict of 7 Nov,
+        // "a highlighted circle on everything". The night's first view is set on Ace at the back door since Round 0 (N065,
+        // CafeViewMode.OpenNightAt), which is what the pin was for.)
     }
-
-    /// <summary>How long "You" stays over Ace from nightfall (the fade in takes the first second of it).</summary>
-    public const float SelfPinSeconds = 7f;
 
     void Update()
     {

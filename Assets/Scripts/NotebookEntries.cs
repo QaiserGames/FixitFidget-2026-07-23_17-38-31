@@ -70,7 +70,8 @@ public static class NotebookEntries
     /// one from the roster"): Walter, from the café's walk-in names (CustomerSpawner's First Names, on his Mac's scene and in the
     /// code's own list), who lives next door to her at 14 West Street. His is the one name the walk-ins never take
     /// (CustomerSpawner.ResetRoster keeps it), so Walter is only ever him. He says where she keeps her good cups (the gossip
-    /// below); he has no look or visits of his own yet (a regular's profile is his sister's to write: Later, L3). PLACEHOLDER.
+    /// below). Round 6 (8 Nov 2026): he visits in person on Day 2 (NeighbourSteps makes Regular_Walter.asset with this id and his
+    /// Day 2 visit) and says it himself, seated, when Ace talks to him (GuestGossip). PLACEHOLDER.
     /// </summary>
     public const string GraceNeighbourId = "walter", GraceNeighbourName = "Walter";
     /// <summary>His house, the street as its token: next door to hers (12).</summary>
@@ -168,9 +169,15 @@ public static class NotebookEntries
     // Like, are we in the thieves guild?... They should not know anything about grace. Every customer should be different";
     // his n9 pick a). A clue now comes from someone who'd know: her neighbour (by: Walter, next door), Grace herself (her
     // evening: GraceEvening) or the man (his word on the cups: NightThings). A line a stranger said about the night's people is
-    // retired: kept in the table (a notebook that learned it keeps it; the days' data still names its id), never dealt again;
-    // in its place the guest makes small talk about themselves (SmallTalk below: no notebook fact). So Day 2 deals Walter's line
-    // and one guest's small talk, Day 3 two guests' small talk. Walk-ins stay random (persistent walk-ins are Later, L3).
+    // retired: kept in the table (a notebook that learned it keeps it; the days' data still names its id), never dealt again.
+    //
+    // ONLY THE PERSON WHO'D KNOW SAYS IT (Round 6, 8 Nov 2026; his 7 Nov words: "i have no idea why i can talk to certain customers
+    // and they all just tell me about grace"). Until Round 6 the guest dealt Walter's line said it AS him ("Walter, Grace's
+    // neighbour. Her good cups?..."), and a retired line's slot went to a stranger's small talk with a "…" over them, so the only
+    // people who looked talkable told him about Grace. Now a line is dealt only when it has a "by" and that person is seated
+    // (IsDealt; GuestGossip: Walter visits in person on Day 2, NeighbourSteps), he says it in his own words with no introduction (the
+    // pin over his head says who), and a retired line deals nothing: everyone else talks about themselves (Regulars' cards). The
+    // small talk below (SmallTalk) stays as the last resort for a guest without a card or a kind.
     //
     // The guest's line is at most GossipLineWords (10; the bark's budget); the fact at most WordBudget.Page (12) and, so it
     // reads whole as its subject's line on the night's page with "(likely)" after it, at most GossipFactWords (7). The checks:
@@ -192,12 +199,19 @@ public static class NotebookEntries
         /// <summary>2 Nov 2026: the id of the fact this gossip says again in other words (the owner's, or his page's), or "":
         /// the phone's Notes shows the two once (Twin).</summary>
         public string sameAs = "";
-        /// <summary>7 Nov 2026: who says it, when it isn't any guest (GraceNeighbourId: the guest dealt it says it as Walter).</summary>
+        /// <summary>7 Nov 2026: who says it, by their regular id (GraceNeighbourId: Walter). Round 6: dealt only to that person,
+        /// seated, and said by them; a line with no "by" is never dealt (IsDealt).</summary>
         public string by = "";
-        /// <summary>7 Nov 2026: a stranger's word about the night's people (the thieves' guild): never dealt again; small talk in
-        /// its slot (GuestGossip). Kept so its id still reads.</summary>
+        /// <summary>7 Nov 2026: a stranger's word about the night's people (the thieves' guild): never dealt again (Round 6: and nothing
+        /// in its slot). Kept so its id still reads (a notebook that learned it, the days' data).</summary>
         public bool retired;
     }
+
+    /// <summary>
+    /// Round 6 (8 Nov 2026): whether <paramref name="g"/> can be dealt at all: it has someone who says it (a "by") and isn't retired.
+    /// GuestGossip deals such a line only to the seated guest who IS that person; nobody else ever says a clue.
+    /// </summary>
+    public static bool IsDealt(Gossip g) => g != null && !g.retired && !string.IsNullOrEmpty(g.by);
 
     public const string GossipGraceCups = "gossip.grace.cups", GossipGraceFilm = "gossip.grace.film",
                         GossipOfficerAsking = "gossip.officer.asking", GossipLodgerBefore = "gossip.lodger.before";
@@ -218,9 +232,11 @@ public static class NotebookEntries
         // Day 2: where her good cups are, from her neighbour (Round 4: they're in her kitchen cupboard, top shelf, at night:
         // GraceHouse; the night's page names the spot once Ace knows this, NoteSubjects). The man's own word on the cups is when
         // she's asleep, not where (NightThings). Until 7 Nov a stranger said "Grace bought fancy cups for the reunion." and the
-        // fact was "Reunion cups: a box on her worktop." (a notebook that learned it keeps it). 10 words; the fact 7.
+        // fact was "Reunion cups: a box on her worktop." (a notebook that learned it keeps it). Round 6 (8 Nov 2026): Walter says
+        // it himself, seated at his table, so the line no longer opens "Walter, Grace's neighbour." (the pin over him says who; the
+        // notebook's fact still names him). 10 words; the fact 7.
         new Gossip { id = GossipGraceCups, who = GraceId, name = GraceName, kind = Notebook.Kinds.Possession, by = GraceNeighbourId,
-                     line = "Walter, Grace's neighbour. Her good cups? Kitchen cupboard, top shelf.",
+                     line = "Grace's good cups live in the kitchen cupboard. Top shelf.",
                      fact = "Walter: good cups, kitchen cupboard, top shelf." },
                      // (2 Nov 2026 twinned this with the night's thing, NightThings.GraceCups, so the cups said twice showed once;
                      // 7 Nov 2026, Round 4 E: the two say different things now, where and when, so both show: no twin.)
@@ -239,10 +255,13 @@ public static class NotebookEntries
 
     // ---------- small talk: what everyone else at a table says, about themselves (Round 4, 7 Nov 2026) ----------
     //
-    // His n9 words: "every NPC should have like their own backstory. So it feels authentic." The seated guest who would have
-    // said a retired line says one of these instead (GuestGossip): about themselves, never about Grace, the Officer or the man,
-    // and the notebook learns nothing. Ids start "talk." (never a fact's). At most GossipLineWords. PLACEHOLDER COPY: his
-    // sister writes them (and, later, who says which: L3's persistent walk-ins).
+    // His n9 words: "every NPC should have like their own backstory. So it feels authentic." Eight lines about the speaker, never
+    // about Grace, the Officer or the man, and the notebook learns nothing. Ids start "talk." (never a fact's). At most
+    // GossipLineWords. Round 6: a guest's own card (Regulars) and their kind's lines come first; these are the last resort for a
+    // guest with neither (GuestGossip.TalkFor), and nothing is dealt in a retired line's slot any more (SmallTalkOn is kept for
+    // the rules check only). Since run 1 (8 Nov 2026, Round 6 fix C2: a shy stranger said his one line three times) these are also
+    // the shared ones behind every stranger's kind and any regular's pool of fewer than three (GuestGossip.Pool), so they keep the
+    // small talk's rules: no "...", at most 10 words (People's lines checks them). PLACEHOLDER COPY: his sister writes them.
 
     /// <summary>One line of small talk: its id and what the guest says. No fact.</summary>
     public sealed class Talk
@@ -274,7 +293,8 @@ public static class NotebookEntries
     }
 
     /// <summary>The small talk for the <paramref name="slot"/>th retired line of day <paramref name="day"/>: the same each time
-    /// that day is played, different from one day and slot to the next.</summary>
+    /// that day is played, different from one day and slot to the next. (Round 6: no longer dealt; the Night rules check still
+    /// reads it, so it stays pure and stable.)</summary>
     public static Talk SmallTalkOn(int day, int slot)
     {
         int n = smallTalk.Length;

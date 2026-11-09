@@ -11,7 +11,7 @@ using UnityEngine;
 //   * a state with no action of its own gets no prompt at all (their fixed device waiting on the mat; a cold drink in hand for
 //     them): the Now line and the bench's card carry those words, and from above the device itself wins E
 //     (PlayerInteractor.FrustratedAcrossTheBench);
-//   * "Let me focus" is a HOLD (PlayerInteractor.TrackHold, FocusHoldSeconds; the ring beside their head, HoldRing): a tap does
+//   * "Let me focus" is a HOLD (PlayerInteractor.TrackHold, FocusHoldSeconds; since 8 Nov 2026 the ring round the prompt's button, HoldRing): a tap does
 //     nothing here. An accidental ✕ at 03:47 on Day 1, while he carried her camera, had silenced Grace's stories into Day 2's
 //     "You need quiet" (verify q1). Its words say so: "Hold to ask Grace for quiet";
 //   * Reassure and Let me focus are SOFT words (SoftWord): with anything in Ace's hands, Set down and Hand back within reach
@@ -30,13 +30,22 @@ using UnityEngine;
 //     his option c, not picked). Handbacks stay quick transactions and a refusal is a world bubble, never the panel (Bible §2);
 //   * from above an offer loses to someone in reach who wants what Ace holds (PlayerInteractor.FindFloorTargetAmong); in first
 //     person the crosshair says who.
+//
+// NOBODY IN THE ROOM IS MUTE (Round 6, 8 Nov 2026; his 7 Nov words: "remember this should feel real and natural, where every npc
+// actually is someone, and has a routine or a certain set of dialogue"; his call 6: talk to anyone, RPG style). A customer seated at
+// a table waiting on Ace, with nothing else for ✕ to do for them (no drink in hand for them, no device to hand back, no reassurance
+// due: Reassure keeps its place above this, since it IS the word to someone going under), gets SmallTalk (last in Decide): "Talk to
+// Priya", and they say a line of their own (GuestGossip.TalkTo: their card's, their kind's, the shared eight; a long wait's line
+// under the sweat drop), look round at Ace, and nothing about their job changes (no tip, no patience: it isn't Reassure). It ranks
+// under every chore (-1: Priority) and is a soft word (SoftWord), so a cup to clear or a place to set a device down still comes
+// first; the person Ace faces from above wins it anyway (PlayerInteractor.FacedTalk).
 // ---------------------------------------------------------------------------
 public class CustomerInteractable : Interactable
 {
     private CustomerBrain brain;
 
     /// <summary>What ✕ would do for them right now (Decide): the words, the press and the availability all read this.</summary>
-    public enum Verb { None, Serve, Apologise, Talk, CounterFix, HandBack, Focus, Reassure, Offer }
+    public enum Verb { None, Serve, Apologise, Talk, CounterFix, HandBack, Focus, Reassure, Offer, SmallTalk }
 
     private void Awake()
     {
@@ -63,10 +72,15 @@ public class CustomerInteractable : Interactable
         if (brain.WrongDrinkOffered != null) return Verb.Offer;
         if (brain.CanRequestFocus) return Verb.Focus;
         if (brain.CanReassure && !brain.JobNeedsAttention) return Verb.Reassure;
+        // Round 6: seated at a table, waiting, with nothing else to offer: a talk (see the header).
+        if (brain.CanSmallTalk && GuestGossip.Instance != null && GuestGossip.Instance.CanTalk(brain.transform)) return Verb.SmallTalk;
         return Verb.None;
     }
 
     public override bool IsAvailable => Decide() != Verb.None;
+
+    /// <summary>Round 6: small talk ranks under every chore in reach (GossipChat.SmallTalkPriority); every other verb keeps the authored rank.</summary>
+    public override int Priority => Decide() == Verb.SmallTalk ? GossipChat.SmallTalkPriority : base.Priority;
 
     // What only happens across the counter: hearing them, their decision, and the counter phone. Since playtest 3
     // (stations as reach) nothing is stepped up to: from behind the counter (PlayerInteractor.BehindCounter) E talks,
@@ -89,6 +103,7 @@ public class CustomerInteractable : Interactable
                 case Verb.Offer:
                 case Verb.Focus:
                 case Verb.Reassure:
+                case Verb.SmallTalk:
                     return true;
                 default:
                     return false;
@@ -96,14 +111,15 @@ public class CustomerInteractable : Interactable
         }
     }
 
-    /// <summary>A word, not a hand-over (1 Nov 2026): Reassure, or the hold for quiet. With anything in Ace's hands these lose
-    /// to Set down and Hand back within reach (N015: "Reassure, Set down, like, what I'm trying to do both, and I can't").</summary>
+    /// <summary>A word, not a hand-over (1 Nov 2026): Reassure, the hold for quiet, or (Round 6) small talk. With anything in Ace's
+    /// hands these lose to Set down and Hand back within reach (N015: "Reassure, Set down, like, what I'm trying to do both, and I
+    /// can't").</summary>
     public bool SoftWord
     {
         get
         {
             Verb verb = Decide();
-            return verb == Verb.Reassure || verb == Verb.Focus;
+            return verb == Verb.Reassure || verb == Verb.Focus || verb == Verb.SmallTalk;
         }
     }
 
@@ -181,6 +197,8 @@ public class CustomerInteractable : Interactable
                 }
                 case Verb.Focus: return FocusWords(DayOneGuideUI.Called(brain));
                 case Verb.Reassure: return "Reassure";
+                // Round 6: the same words as a guest's talk ("Talk to Priya"), the same press (no panel, no camera).
+                case Verb.SmallTalk: return GossipChat.PromptFor(brain.CustomerName);
                 // Round 3 (N1 a): the drink in hand, by its own name ("Offer the Coffee"); "Serve the Hot Chocolate" names theirs.
                 case Verb.Offer:
                 {
@@ -228,6 +246,10 @@ public class CustomerInteractable : Interactable
                 return;
             case Verb.Offer:
                 RefuseTheDrink();
+                return;
+            case Verb.SmallTalk:
+                // Round 6: a line of their own in the bubble, said as their name; nothing about their job changes.
+                if (GuestGossip.Instance != null) GuestGossip.Instance.TalkTo(brain);
                 return;
             default:
                 return;

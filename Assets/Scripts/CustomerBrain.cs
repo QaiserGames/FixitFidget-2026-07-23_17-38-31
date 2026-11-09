@@ -721,6 +721,23 @@ public class CustomerBrain : MonoBehaviour
         && reassureUses < reassureMaxUses
         && patienceLeft < CurrentMax * 0.9f;
 
+    /// <summary>
+    /// Round 6 (8 Nov 2026; his call 6: talk to anyone): seated at a table, waiting on Ace, not in a talk's panel, the café open: ✕ can
+    /// be a word of their own (CustomerInteractable's SmallTalk, last in Decide, so it never takes a hand-over's or Reassure's place).
+    /// </summary>
+    public bool CanSmallTalk =>
+        state == State.Waiting && !InConversation && seating != null && seating.IsSeated && waitingSpot is TableSeat
+        && Time.timeScale > 0f && !(DayClock.Instance != null && DayClock.Instance.DayOver);
+
+    /// <summary>Round 6: spoken to at their table (GuestGossip.TalkTo): they look round at Ace for <paramref name="seconds"/>, the chest
+    /// with the head (the served look), as they do when something changes hands.</summary>
+    public void TalkedTo(float seconds)
+    {
+        HoldAttention(Mathf.Max(1f, seconds));
+        if (lookAt != null) lookAt.TurnBodyFor(Mathf.Max(1f, seconds));
+        if (lookAt != null) lookAt.Nod();
+    }
+
     // THE DEAD END THIS FIXES, found in play 2026-08-28.
     //
     // The repair was done and handed back. They stayed for the coffee they'd
@@ -2185,6 +2202,10 @@ public class CustomerBrain : MonoBehaviour
         drinkServedAt = Time.time;      // starts the calm-drain window
         // Round 5: how long this drink takes them (the drink before they go), on dice of its own (the game's sequence untouched).
         drinkTakes = Mathf.Lerp(drinkSeconds.x, Mathf.Max(drinkSeconds.x, drinkSeconds.y), Dice01(drinkServedAt));
+        // Round 6 (8 Nov 2026): a regular whose card says how long they sit over it (Regulars.drinkSeconds: Walter, about a minute, so
+        // he can be found and talked to twice; everyone else's card says 0 and keeps the roll).
+        Regulars.Regular card = GuestGossip.RegularOf(identity);
+        if (card != null && card.drinkSeconds > 0f) drinkTakes = card.drinkSeconds;
 
         // The visible half of the reward. The drain multiplier is the half that
         // actually wins you the day, but a bar draining slightly slower is not

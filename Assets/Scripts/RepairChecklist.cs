@@ -26,7 +26,7 @@ using UnityEngine;
 // over instead of "hold on each one", and the aim help's "next part" (ItemInspector) follows the same order as this list.
 //
 // CHECKLIST V2 AND THE FORGIVING BENCH (14 Oct 2026; uiux-checklist-v2.md §5.2, §5.10 item 2; systems-forgiving-bench.md §4.5;
-// contracts §5). Each step also carries its verb ("Unscrew") and icon key (a name under Resources/UI/BenchIcons/), its TARGETS
+// contracts §5). Each step also carries its verb ("Unscrew") and icon key (a tool icon's key: Icons/tool/, IconLibrary.ToolName), its TARGETS
 // (the pieces still to do in it, in the state they are in now: the glow lights them, the bench's picker puts them first, the
 // D-pad goes to them even when something hides them), and left / total for the card's pips. Built from the parts' own states
 // every time, so it stays true while pieces fly home by themselves; a piece in flight is never a target.
@@ -60,7 +60,7 @@ public static class RepairChecklist
         public bool current;
         /// <summary>The step in one or two words, under its icon on the card ("Unscrew", "Press in").</summary>
         public string verb;
-        /// <summary>Its icon: a Resources name under UI/BenchIcons/ (screwdriver, pry, tweezers, brush, cloth, screw, newpart,
+        /// <summary>Its icon: a tool icon's key, its file Icons/tool/tool-&lt;key&gt;.png (screwdriver, pry, tweezers, brush, cloth, screw, newpart,
         /// cover, circuit, or a device's own part_* / cover_* when that icon exists).</summary>
         public string icon;
         /// <summary>What is still to do in it, as it is now (screws still in, the cover, spots not clean and not under a cover, the
@@ -324,7 +324,8 @@ public static class RepairChecklist
         string key = prefix + device;
         if (!iconExists.TryGetValue(key, out bool exists))
         {
-            exists = Resources.Load<Sprite>("UI/BenchIcons/" + key) != null || Resources.Load<Texture2D>("UI/BenchIcons/" + key) != null;
+            // 8 Nov 2026 (Round 6): the bench's icons are the icons' folder's tool family now (Icons/tool/tool-<key>.png).
+            exists = IconLibrary.HasFile(IconLibrary.ToolName(key));
             iconExists[key] = exists;
         }
         return exists ? key : generic;

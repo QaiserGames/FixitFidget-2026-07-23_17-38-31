@@ -805,6 +805,9 @@ public sealed class JuiceCheck : MonoBehaviour
     // then close it up; each piece is waited for until it lands in its place (or back on the device) before the next.
     IEnumerator ByHand(JobBase job)
     {
+        // Call 3 (8 Nov 2026, Fix E3's request): the lab's whole-job hand takes the dust coat too (the coat's own passes are the
+        // dirt lab's), so Grace's camera still ends "Fixed! · Perfect" here.
+        DeviceGrime.WipeAll(job);
         for (int step = 0; step < 60 && job != null && !job.IsComplete; step++)
         {
             var parts = new List<Component>(job.GetComponentsInChildren<Component>());

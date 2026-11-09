@@ -18,13 +18,16 @@ using UnityEngine.UI;
 //                        pops up from the head point and a bark sits over it, so neither ever covers the bar. Once their
 //                        job is taken, a dot in the job's colour at its left end: the tape on their ticket and the tag on
 //                        their device are that colour too (the HUD spec §4). The bar it replaces was a 0.6 x 0.08 m strip
-//                        in the world: 23-26 x 3 px from the default camera.
+//                        in the world: 23-26 x 3 px from the default camera. Never on the Now card (8 Nov 2026): a bar
+//                        whose head is behind the card is drawn just under it.
 //   The name             of whoever or whatever E acts on, over them, in the overhead view (FocusNameUI). It used to be a
 //                        label fixed under the middle of the screen: "Grace" over the empty floor while she stood at the
 //                        counter. It sits above a badge, a bark or a speech bubble over the same head, never on them.
-//   Day 1's pins         a green pin over the thing the guide's card names (Grace, the intake tray, the repair bench, the
-//                        drinks machine), and "You" over Ace for the first seconds of his first day (DayOneGuideUI). When
-//                        the name is pinned over that same thing, the name alone shows: one pin, not two stacked.
+//   (Day 1's pins        a green pin over the thing the guide's card named, and "You" over Ace for his first seconds, by day
+//                        and at night, were here from 10 Oct to 8 Nov 2026. They went in Round 6 with every other mark: his
+//                        verdict of 7 Nov, "we literally are doing a highlighted circle on everything and it looks so sooo
+//                        ugly ... the same instruction said three ways". The floor marker (FloorMarker) says where now, in
+//                        the room; the name and the button prompt say what. Nothing else is pinned.)
 //
 // Sorting order 30: over the HUD (0) and its corners (2), under the night's notebook (40), the recap phone (60), the
 // juice (75) and the barks (80). Everything is hidden while the recap has the screen, at night, while a conversation is
@@ -43,24 +46,22 @@ using UnityEngine.UI;
 // on 13 Oct (Logs/UI/day1-guide-2026-10-13_070451), 72 x 9 read as a thin dash and 84 x 10 as a bar, so 1.5 (84 x 10, the
 // dot 14, the name 22). His to overrule: this one number.
 //
-// Playtest 7 (19 Oct 2026): the night allows one pin, "You" over Ace for the night's first seconds (ShowSelfAtNight, asked
-// for by NightCycle as the night begins): the reviewers could not find Ace, a 25 px figure in an unlit doorway, on the
-// night's first frame. The bars, the name and the guide's pin stay off all night, as before.
+// The bars and the name stay off all night (the night has its own marks).
 //
-// His own playtest (22 Oct 2026): in first person at night that "You" bobbed at the screen's edge ("it's looking for it in
-// the isometric view"): nothing asked which view was on the screen, so a pin meant for finding Ace from above was clamped
-// to the edge with Ace's head behind the camera. "You" now shows only while the overhead view is on the screen
-// (CafeViewMode.OverheadShown), by night as by day (Day 1's has only ever been asked for then: DayOneGuideUI). The night's
-// seconds still run meanwhile: back to the overhead view inside them, it's there again.
+// 2 Nov 2026 (his decision D5: "nothing else bounces"; N014: "not filled with just word vomit"): the name is a label, an icon
+// and one word ("Grace", a camera's picture and "Tray"), never a sentence, and it never bobs.
 //
-// 2 Nov 2026 (his decision D5: "one mark on the thing it names; nothing else bounces"; N014: "not filled with just word
-// vomit"). The pins are labels now: an icon and one word ("Bench", "Tray", the machine's chip and "Drinks", a camera's picture
-// and "Grace"), never a sentence, and none of them bobs: the one thing that moves in the café is the mark (GuideMark), the
-// ring on the thing the Now line names. A pin over the marked thing sits above the ring, never on it.
+// 6 Nov 2026 (Round 3's 3.5): the job's dot is read by colour too (TryGetDotColour): the Day 2 tags lab holds it to the
+// ticket's tape and the device's tag.
 //
-// 6 Nov 2026 (his playtest; Round 3's N4 a, "rings on things, discs on the floor at places"): a pin over a place sits above the
-// floor disc there (GuideMark's disc: "Counter" over the till's stand), its point on the disc's top edge. And the job's dot is
-// read by colour too (TryGetDotColour): the Day 2 tags lab holds it to the ticket's tape and the device's tag (3.5).
+// 8 Nov 2026, after run 1 (Round 6 fix C2; the director's §3a: "The name sits on the person, not above them"; the Day 1 guide's log,
+// lines 47 and 51: Grace's name on her patience bar). The name over a head is over the head now, always: its foot HeadGap over the
+// head point and over their patience bar and its job dot too (ClearAbove), wherever the bar is drawn. FocusNameUI no longer hangs it
+// on the person's chest to clear Ace's head; it may slide it sideways instead (SlideFocus), still over them. From above it names a
+// person only (FocusNameUI's header).
+// 8 Nov 2026, after run 2 (Round 6 fix C3; the director: "From the roof the guest's name lands on Ace when he stands behind them ...
+// The plate must clear both heads"): where the slide can't clear Ace's head, FocusNameUI lowers the name beside the person's head,
+// level with it, on the side away from him (DropFocus: how far under its place over the head it is drawn).
 // ---------------------------------------------------------------------------
 public sealed class UiPins : MonoBehaviour
 {
@@ -69,19 +70,18 @@ public sealed class UiPins : MonoBehaviour
     // ---- sizes (reference pixels, 1920 x 1080) ----
     //
     // THE BAR'S FAMILY: one number. What each scale gives at 1080p:
-    //   1.0   bar 56 x 7    dot 10   name 18   Day 1's pins 17   (10 Oct)
-    //   1.3   bar 72 x 9    dot 12   name 20   Day 1's pins 19   (the findings' pick)
-    //   1.5   bar 84 x 10   dot 14   name 22   Day 1's pins 21
+    //   1.0   bar 56 x 7    dot 10   name 18   (10 Oct)
+    //   1.3   bar 72 x 9    dot 12   name 20   (the findings' pick)
+    //   1.5   bar 84 x 10   dot 14   name 22
     // The bar is its 10 Oct size times the scale, rounded down to whole pixels (72.8 is 72, so at 1.3 it keeps its 8:1
     // shape). The job's dot and the words over heads grow by as many pixels as the bar grew in height, rounded up to an
     // even number: they keep with the bar, but slower, so the bar is what got bigger and every name over every head doesn't
     // get loud (a name at 1.3 times 18 would be 23 px, bigger than the Day 1 card's own words, 21, and the controls strip's,
-    // 19; at 20 it sits with the HUD's reading sizes, beside the payment pop's 20). Day 1's green pin and "You" grow
-    // with the name, so when the green pin hands a person over to their name (the same place, the same moment) the words
-    // don't jump in size. The gaps the bar is laid out with (under the head point, between the dot and the bar) scale like
+    // 19; at 20 it sits with the HUD's reading sizes, beside the payment pop's 20). The gaps the bar is laid out with (under
+    // the head point, between the dot and the bar) scale like
     // the bar; the strokes stay hairlines (the dark track's 1 px edge round the fill, the dot's 1.5 px paper rim).
     public const float BarScale = 1.5f;
-    const int BaseBarWidth = 56, BaseBarHeight = 7, BaseTagDot = 10, BaseNameSize = 18, BasePinTextSize = 17, BaseGap = 3;
+    const int BaseBarWidth = 56, BaseBarHeight = 7, BaseTagDot = 10, BaseNameSize = 18, BaseGap = 3;
     // How much the dot and the words grow: the bar's growth in height, rounded up to an even number (2 at 1.3, 4 at 1.5).
     const int Grown = ((int)(BaseBarHeight * BarScale) - BaseBarHeight + 1) / 2 * 2;
 
@@ -90,21 +90,20 @@ public sealed class UiPins : MonoBehaviour
     /// <summary>The job colour's dot beside the bar, its paper rim included.</summary>
     public const float TagDot = BaseTagDot + Grown;
     // 26 Oct 2026 (Readability; her ask: "your text needs to be bolder"; the gather: "Drinks", "Dirty table", "Repair bench" at
-    // 21 px, a name over a head at 22). The words no longer keep with the bar's family: the name and Day 1's pins are 24, the
-    // house's floor for words a player reads, still the same as each other so the hand-over doesn't jump. The bar and dot keep
-    // the family above.
+    // 21 px, a name over a head at 22). The words no longer keep with the bar's family: the name is 24, the house's floor for
+    // words a player reads. The bar and dot keep the family above.
     /// <summary>The name over whoever or whatever E acts on.</summary>
     public const float NameSize = 24f;
-    /// <summary>Day 1's green pin and "You".</summary>
-    public const float PinTextSize = 24f;
     const float BarGap = (int)(BaseGap * BarScale);   // from the head point down to the bar's top
     const float DotGap = (int)(BaseGap * BarScale);   // from the dot's right edge to the bar's left end
     const float TrackEdge = 1f;      // the dark track showing round the fill
     const float DotRim = 1.5f;       // the paper round the job's colour
-    const float PinGap = 4f;          // from what's under a pin to the pin's point
+    const float PinGap = 4f;          // from what's under the name to its chip's foot
+    // 8 Nov 2026 (Round 6 fix C2): from the head point (Barks: the head bone and the barks' clearance, just over the hair) to the
+    // name's foot. Run 1's director asked for its bottom edge to clear the head "by a few px".
+    const float HeadGap = 6f;
     // A badge over a head: Juice's icon, with room (2 Nov 2026: bigger from above, so it asks Juice: PopHeight()).
     static float PopHeight => Juice.EmoteSizeNow + 4f;
-    const float PointerHeight = 8f;
     const float EdgeMargin = 18f, TopReserve = 150f;   // clear of the tabs and today's takings at the top
     const float FadeRate = 8f;
 
@@ -117,7 +116,6 @@ public sealed class UiPins : MonoBehaviour
     {
         Instance = null;
         bars.Clear();
-        pointer = null;
         introPlaying = null;
         introLookedUp = false;
     }
@@ -145,11 +143,11 @@ public sealed class UiPins : MonoBehaviour
 
     sealed class Pin
     {
-        public RectTransform root, chip, pointerRect;
-        public Image face, pointerImage, shadow;
+        public RectTransform root, chip;
+        public Image face, shadow;
         public TextMeshProUGUI label;
         public CanvasGroup group;
-        public bool wanted, bob, placed;
+        public bool wanted, placed;
         public Transform who;          // over this person's head, or
         public Vector3 point;          // over this point in the world
         // What the pin names, wherever it is drawn: the same as who and point, but for the name when it hangs below its
@@ -161,6 +159,8 @@ public sealed class UiPins : MonoBehaviour
         public bool relabel;           // the label still shows the words before text (they change where it's drawn next)
         public string drawn = "";      // 7 Nov 2026: the word the label shows now (text, once Relabel has put it up)
         public Rect onScreen;          // where it was last drawn (screen pixels from the bottom left)
+        public float slide;            // 8 Nov 2026: sideways off its head point, clear of Ace's head (screen pixels; FocusNameUI)
+        public float drop;             // 8 Nov 2026 (fix C3): down from its place over the head, beside it, clear of Ace's (screen pixels)
     }
 
     sealed class BarView
@@ -175,7 +175,7 @@ public sealed class UiPins : MonoBehaviour
     RectTransform canvasRect;
     CanvasGroup all;
     Camera cam;
-    Pin focus, guide, self;
+    Pin focus;
     readonly List<BarView> views = new List<BarView>();
     readonly Dictionary<Transform, Renderer> bubbles = new Dictionary<Transform, Renderer>();
     PlayerInteractor player;
@@ -200,61 +200,32 @@ public sealed class UiPins : MonoBehaviour
         focus.aboutWho = aboutWho;
         focus.aboutPoint = aboutPoint;
     }
-    public void HideFocus() { if (focus != null) focus.wanted = false; }
+    public void HideFocus() { if (focus != null) { focus.wanted = false; focus.slide = 0f; focus.drop = 0f; } }
     /// <summary>2 Nov 2026 (D5): the chip the name wears (a sheet icon name), or "". FocusText stays the word.</summary>
     public string FocusIcon => focus != null && focus.wanted ? focus.icon : "";
-
-    /// <summary>Day 1's pin over the thing the guide's card names.</summary>
-    public void ShowGuide(string text, Transform who, Vector3 point) => Want(guide, text, who, point);
-    /// <summary>26 Oct 2026 (Icons on notes): the same, wearing the Now line's chip (a NoteIcons name; "" for none) before its word.</summary>
-    public void ShowGuide(string text, Transform who, Vector3 point, string icon) => Want(guide, text, who, point, icon);
-    /// <summary>26 Oct 2026 (Icons on notes): the chip the guide pin wears (a NoteIcons name), or "". GuideText stays the word.</summary>
-    public string GuideIcon => guide != null && guide.wanted ? guide.icon : "";
-    public void HideGuide() { if (guide != null) guide.wanted = false; }
-
-    /// <summary>"You" over Ace, for the first seconds of his first day.</summary>
-    public void ShowSelf(string text, Transform ace) => Want(self, text, ace, Vector3.zero);
-    /// <summary>The day's "You" goes (the night's own, for its first seconds, stays until its time is up).</summary>
-    public void HideSelf() { if (self != null && !SelfAtNight) self.wanted = false; }
-
-    /// <summary>
-    /// "You" over Ace for <paramref name="seconds"/> at night, the one pin the night shows (NightCycle, as the night begins):
-    /// it goes by itself, and nothing else is pinned meanwhile.
-    /// </summary>
-    public void ShowSelfAtNight(string text, Transform ace, float seconds)
-    {
-        selfAtNightUntil = Time.unscaledTime + Mathf.Max(0f, seconds);
-        Want(self, text, ace, Vector3.zero);
-    }
-    float selfAtNightUntil = -1f;
-    /// <summary>The night's "You" is still allowed (its seconds aren't up).</summary>
-    public bool SelfAtNight => Time.unscaledTime < selfAtNightUntil;
+    /// <summary>8 Nov 2026 (Round 6 fix C2): the name over a head drawn this far sideways from it (screen pixels, + right), so it
+    /// clears Ace's head; FocusNameUI keeps it small enough that their own head stays under it.</summary>
+    public void SlideFocus(float screenPixels) { if (focus != null) focus.slide = screenPixels; }
+    /// <summary>How far the name over a head is slid now (screen pixels; 0 over the head point).</summary>
+    public float FocusSlide => focus != null ? focus.slide : 0f;
+    /// <summary>8 Nov 2026 (Round 6 fix C3; the director's review of run 2: "the plate must clear both heads"): the name over a head drawn
+    /// this far down from its place over it (screen pixels), beside the head, where sliding couldn't clear Ace's (FocusNameUI).</summary>
+    public void DropFocus(float screenPixels) { if (focus != null) focus.drop = Mathf.Max(0f, screenPixels); }
+    /// <summary>How far down the name over a head is drawn now (screen pixels; 0 over it).</summary>
+    public float FocusDrop => focus != null ? focus.drop : 0f;
 
     // ------------------------------------------------------------------ what checks read
 
     public bool FocusShowing => Showing(focus);
-    public bool GuideShowing => Showing(guide);
-    public bool SelfShowing => Showing(self);
-    /// <summary>How much of "You" is drawn now: 0 when it's off or has faded out, 1 when it's all there.</summary>
-    public float SelfAlpha => self != null && self.root.gameObject.activeSelf ? self.group.alpha : 0f;
     public string FocusText => focus != null ? focus.text : "";
-    public string GuideText => guide != null ? guide.text : "";
-    public string SelfText => self != null ? self.text : "";
-    /// <summary>7 Nov 2026 (Days 1-3 at human speed, "Grace" doubled for one look): the word each pin DRAWS now. Text is the word
+    /// <summary>7 Nov 2026 (Days 1-3 at human speed, "Grace" doubled for one look): the word the name DRAWS now. Text is the word
     /// wanted (set the moment the name changes, in Update); the label takes it where the pin is placed next (Relabel), after a lab's
-    /// coroutine has looked. A lab judging "one name per person" by the drawn words sees what the player sees.</summary>
+    /// coroutine has looked. A lab judging the drawn words sees what the player sees.</summary>
     public string FocusDrawnText => focus != null ? focus.drawn : "";
-    public string GuideDrawnText => guide != null ? guide.drawn : "";
-    /// <summary>The size the name's words are drawn at (NameSize), and Day 1's pins' (PinTextSize).</summary>
+    /// <summary>The size the name's words are drawn at (NameSize).</summary>
     public float FocusTextSize => focus != null ? focus.label.fontSize : 0f;
-    public float GuideTextSize => guide != null ? guide.label.fontSize : 0f;
-    /// <summary>Where each was last drawn, in screen pixels from the bottom left.</summary>
+    /// <summary>Where it was last drawn, in screen pixels from the bottom left.</summary>
     public Rect FocusOnScreen => focus != null ? focus.onScreen : default;
-    public Rect GuideOnScreen => guide != null ? guide.onScreen : default;
-    public Rect SelfOnScreen => self != null ? self.onScreen : default;
-    /// <summary>Who or where the guide's pin points at now.</summary>
-    public Transform GuideWho => guide != null && guide.wanted ? guide.who : null;
-    public Vector3 GuidePoint => guide != null ? guide.point : Vector3.zero;
     /// <summary>How many patience bars are drawn now, and how many are up.</summary>
     public int BarsShowing { get; private set; }
     public static int BarsUp => bars.Count;
@@ -314,9 +285,9 @@ public sealed class UiPins : MonoBehaviour
         return patience < .5f ? Color.Lerp(low, mid, patience * 2f) : Color.Lerp(mid, high, (patience - .5f) * 2f);
     }
 
-    /// <summary>The family as it stands, for reports: "bar 72 x 9, dot 12, name 20, Day 1's pins 19 (BarScale 1.3)".</summary>
+    /// <summary>The family as it stands, for reports: "bar 72 x 9, dot 12, name 20 (BarScale 1.3)".</summary>
     public static string Family() =>
-        $"bar {BarWidth:0} x {BarHeight:0}, dot {TagDot:0}, name {NameSize:0}, Day 1's pins {PinTextSize:0} (BarScale {BarScale:0.0#})";
+        $"bar {BarWidth:0} x {BarHeight:0}, dot {TagDot:0}, name {NameSize:0} (BarScale {BarScale:0.0#})";
 
     // ------------------------------------------------------------------ making it
 
@@ -329,13 +300,8 @@ public sealed class UiPins : MonoBehaviour
         all = canvas.gameObject.AddComponent<CanvasGroup>();
         all.blocksRaycasts = false;
         all.interactable = false;
-        // The bars first, so the names and pins draw over them.
-        focus = MakePin("Name (what E acts on)", UiSkin.Band, UiSkin.BandText, NameSize, false);
-        // 26 Oct 2026 (Readability): the deep green (paper on it 7.6:1; on the brand green it was 4.5, the gather's typical "Drinks").
-        guide = MakePin("Day 1's pin", UiSkin.BrandDeep, UiSkin.Paper, PinTextSize, true);
-        self = MakePin("You", UiSkin.Gold, UiSkin.Ink, PinTextSize, true);
-        // 2 Nov 2026 (D5): nothing bounces but the mark (the pins bobbed 3 px since 10 Oct).
-        guide.bob = self.bob = false;
+        // The bars first, so the name draws over them.
+        focus = MakePin("Name (what E acts on)", UiSkin.Band, UiSkin.BandText, NameSize);
     }
 
     void OnEnable() => Canvas.willRenderCanvases += Place;
@@ -357,7 +323,7 @@ public sealed class UiPins : MonoBehaviour
         return rect;
     }
 
-    Pin MakePin(string name, Color faceColour, Color ink, float size, bool withPointer)
+    Pin MakePin(string name, Color faceColour, Color ink, float size)
     {
         var pin = new Pin();
         pin.root = Box(name, canvasRect);
@@ -367,7 +333,7 @@ public sealed class UiPins : MonoBehaviour
         pin.group.alpha = 0f;
         pin.chip = Box("Chip", pin.root);
         pin.chip.anchorMin = pin.chip.anchorMax = new Vector2(.5f, 0f);   // hangs from the pin's bottom middle
-        pin.chip.anchoredPosition = new Vector2(0f, withPointer ? PointerHeight - 1f : 0f);
+        pin.chip.anchoredPosition = Vector2.zero;
         pin.shadow = UiSkin.DropShadow(pin.chip, 6f, 2f, .3f);
         pin.face = UiSkin.Paint(pin.chip, faceColour, 9f);
         pin.label = UiSkin.Text("Words", pin.chip, size, ink, TextAlignmentOptions.Center, FontStyles.Bold);
@@ -375,17 +341,6 @@ public sealed class UiPins : MonoBehaviour
         words.anchorMin = Vector2.zero;
         words.anchorMax = Vector2.one;
         words.offsetMin = words.offsetMax = Vector2.zero;
-        if (withPointer)
-        {
-            pin.pointerRect = Box("Pointer", pin.root);
-            pin.pointerRect.anchorMin = pin.pointerRect.anchorMax = new Vector2(.5f, 0f);   // its tip on the pinned point
-            pin.pointerRect.anchoredPosition = Vector2.zero;
-            pin.pointerRect.sizeDelta = new Vector2(14f, PointerHeight);
-            pin.pointerImage = pin.pointerRect.gameObject.AddComponent<Image>();
-            pin.pointerImage.sprite = Pointer;
-            pin.pointerImage.color = faceColour;
-            pin.pointerImage.raycastTarget = false;
-        }
         pin.root.gameObject.SetActive(false);
         return pin;
     }
@@ -456,8 +411,7 @@ public sealed class UiPins : MonoBehaviour
         pin.label.text = shown;
         Vector2 words = pin.label.GetPreferredValues(shown, 999f, 999f);
         pin.chip.sizeDelta = new Vector2(Mathf.Ceil(words.x) + 18f, tag.Length > 0 ? Mathf.Max(pin.label.fontSize + 10f, Mathf.Ceil(words.y) + 4f) : pin.label.fontSize + 10f);
-        float height = pin.chip.sizeDelta.y + (pin.pointerRect != null ? PointerHeight - 1f : 0f);
-        pin.root.sizeDelta = new Vector2(pin.chip.sizeDelta.x, height);
+        pin.root.sizeDelta = new Vector2(pin.chip.sizeDelta.x, pin.chip.sizeDelta.y);
         UiSkin.Follow(pin.shadow.rectTransform, pin.chip, 6f, 2f);
     }
 
@@ -468,7 +422,7 @@ public sealed class UiPins : MonoBehaviour
     // Whether everything is put away: the recap, a conversation, a close-up, the morning's intro (the night: Night()).
     bool Hidden()
     {
-        if (TitleScreen.Up) return true;   // 26 Oct 2026 (his Mac): no "You" or guide pin over the start screen (Place runs after its hider)
+        if (TitleScreen.Up) return true;   // 26 Oct 2026 (his Mac): nothing pinned over the start screen (Place runs after its hider)
         if (IntroPlaying()) return true;
         if (RecapUI.Showing) return true;
         if (ConversationController.AnyOpen) return true;
@@ -485,42 +439,20 @@ public sealed class UiPins : MonoBehaviour
     void Place()
     {
         if (canvas == null) return;
-        // At night everything is off but the night's own "You" for its first seconds (playtest 7).
+        // At night everything is off (the night has its own marks).
         bool night = Night();
-        bool selfOnly = night && SelfAtNight && !Hidden();
-        hidden = Hidden() || night && !selfOnly;
+        hidden = Hidden() || night;
         all.alpha = hidden ? 0f : 1f;
         if (cam == null || !cam.isActiveAndEnabled) cam = Camera.main;
         float scale = canvas.scaleFactor > 0f ? canvas.scaleFactor : 1f;
         float dt = UiClock.Delta;
         PlaceBars(scale, night);
         PlacePin(focus, scale, dt, night);
-        PlacePin(guide, scale, dt, night || SameAsFocus() || OnFocusOnScreen(scale));
-        PlacePin(self, scale, dt, !OverheadOnScreen());
-    }
-
-    // "You" is for finding Ace from above. In first person (or anywhere the overhead view isn't the one on the screen) Ace's
-    // head is at or behind the camera and the pin would sit clamped at the screen's edge, bobbing (his note, 22 Oct 2026).
-    // No view found (a scene without one): as before, nothing covers it.
-    CafeViewMode view;
-    bool OverheadOnScreen()
-    {
-        if (view == null)
-        {
-            if (player == null)
-            {
-                PlayerCarry carry = PlayerCarry.Instance;
-                if (carry != null) player = carry.GetComponent<PlayerInteractor>();
-            }
-            if (player != null) view = player.GetComponent<CafeViewMode>();
-        }
-        return view == null || view.OverheadShown;
     }
 
     // The morning's intro (12-13 Oct, the Cinematics lead's DayIntro, whose static Playing says it has the screen): nothing is
-    // pinned over its shots. On Day 1 "You" is up from the first frame, and a pin whose thing is off the screen waits at its
-    // edge, so without this they'd sit on the grinder's close-up. Read by name, so this file compiles and runs the same with or
-    // without DayIntro (no intro: never playing); looked up once a Play session. A property is read through a delegate (no
+    // pinned over its shots (a name over something in reach would sit on the grinder's close-up). Read by name, so this file
+    // compiles and runs the same with or without DayIntro (no intro: never playing); looked up once a Play session. A property is read through a delegate (no
     // garbage a frame); a plain field, if that's what it is, through its FieldInfo.
     static Func<bool> introPlaying;
     static bool introLookedUp;
@@ -548,43 +480,10 @@ public sealed class UiPins : MonoBehaviour
         return introPlaying != null && introPlaying();
     }
 
-    // Day 1's pin over the very thing the name is pinned over would say it twice, one pin on the other: the name is enough.
-    // The thing the name is about counts, not only where it is drawn: when the name hangs below a customer at the till to
-    // keep clear of Ace's head, it is still her name (20 Oct, the Day 1 lab's photo: "Valerie" in green over her head and
-    // "Valerie" again under it, the commonest moment of the day, talking to whoever is at the till).
-    // 26 Oct 2026 (integration, his Mac's Day 3 lab: "Thrift phone" pinned twice): the same words over the same thing told two
-    // ways also count. The Now line points at the thrift find itself while E acts on its shelf or on its item, so the two pins
-    // name one thing from objects a parent apart or a hand apart: the name is enough there too.
-    bool SameAsFocus()
-    {
-        if (focus == null || guide == null || !focus.wanted || !guide.wanted || !focus.placed) return false;
-        if (guide.who != null && focus.who != null && guide.text == focus.text
-            && (guide.who.IsChildOf(focus.who) || focus.who.IsChildOf(guide.who) || (guide.who.position - focus.who.position).sqrMagnitude < 2.25f))
-            return true;
-        if (guide.who != null) return guide.who == focus.who || guide.who == focus.aboutWho;
-        if (focus.who != null || focus.aboutWho != null) return false;
-        return (focus.point - guide.point).sqrMagnitude < .36f || (focus.aboutPoint - guide.point).sqrMagnitude < .36f;
-    }
-
-    // ...or where it would be drawn on the name, whatever the two are over (15 Oct, the Day 1 guide's photo: the camera set down
-    // on the bench, its name and the green "Repair bench" lay on each other from above and read "Grace's Repair bench camera";
-    // the bench's point and the camera's are further apart than SameAsFocus's 0.6 m, mostly in height). The name says what E
-    // acts on there, and the card says where: the green pin gives way.
-    bool OnFocusOnScreen(float scale)
-    {
-        if (focus == null || guide == null || !focus.wanted || !guide.wanted || !focus.placed || cam == null) return false;
-        Vector3 s = cam.WorldToScreenPoint(guide.who != null ? Barks.HeadPointOf(guide.who) : guide.point);
-        if (s.z <= 0f) return false;
-        Vector2 size = guide.root.sizeDelta * scale;
-        var mine = new Rect(s.x - size.x * .5f, s.y + PinGap * scale, size.x, size.y);
-        Rect theirs = focus.onScreen;
-        float m = 6f * scale;
-        return mine.xMin < theirs.xMax + m && mine.xMax > theirs.xMin - m && mine.yMin < theirs.yMax + m && mine.yMax > theirs.yMin - m;
-    }
-
     void PlaceBars(float scale, bool night)
     {
         int shown = 0;
+        Rect card = NowCardOnScreen();   // 8 Nov 2026 (Fix A2): no bar on the Now card
         for (int i = bars.Count - 1; i >= 0; i--)
             if (bars[i] == null) bars.RemoveAt(i);
         while (views.Count < bars.Count) MakeBar();
@@ -622,10 +521,40 @@ public sealed class UiPins : MonoBehaviour
             // Where the bar and the dot are drawn, as drawn (on an overlay canvas a corner's world position is its screen pixel),
             // so a check measures what's on the screen rather than the sizes it was given.
             v.onScreen = DrawnRect(v.root);
+            // 8 Nov 2026 (Fix A2; the director's review of run 1, §6: "Grace's patience bar is drawn across the Now line's words in
+            // first person: 'Camera to the be▬nch.'", 03b): a bar never lies on the Now card. One that would (her head behind the
+            // card's corner of the screen) is drawn just under the card instead, at the same x, its dot with it.
+            if (card.width > 0f)
+            {
+                Rect drawn = dot ? Union(v.onScreen, DrawnRect(v.rim)) : v.onScreen;
+                if (drawn.Overlaps(card))
+                {
+                    v.root.anchoredPosition -= new Vector2(0f, (drawn.yMax - card.yMin) / scale + CardClear);
+                    v.onScreen = DrawnRect(v.root);
+                }
+            }
             v.dotOnScreen = DrawnRect(v.rim);
         }
         BarsShowing = shown;
     }
+
+    // 8 Nov 2026 (Fix A2): the Now card on the screen (DayOneGuideUI.CardOnScreen, screen pixels from the bottom left, as DrawnRect),
+    // or an empty rect while none shows; the guide is found once, and looked for again every 2 s while there is none.
+    const float CardClear = 6f;   // reference pixels between the card's bottom and a bar pushed under it
+    DayOneGuideUI nowCard;
+    float nowCardLookedAt = -10f;
+
+    Rect NowCardOnScreen()
+    {
+        if (nowCard == null && Time.unscaledTime - nowCardLookedAt > 2f)
+        {
+            nowCardLookedAt = Time.unscaledTime;
+            nowCard = FindAnyObjectByType<DayOneGuideUI>();
+        }
+        return nowCard != null && nowCard.CardShowing ? nowCard.CardOnScreen : default;
+    }
+
+    static Rect Union(Rect a, Rect b) => Rect.MinMaxRect(Mathf.Min(a.xMin, b.xMin), Mathf.Min(a.yMin, b.yMin), Mathf.Max(a.xMax, b.xMax), Mathf.Max(a.yMax, b.yMax));
 
     void PlacePin(Pin pin, float scale, float dt, bool covered)
     {
@@ -636,9 +565,6 @@ public sealed class UiPins : MonoBehaviour
             Vector3 world = pin.who != null ? Barks.HeadPointOf(pin.who) : pin.point;
             s = cam.WorldToScreenPoint(world);
             want = s.z > 0f;
-            // "You" points at Ace: off the screen it waits rather than sitting at the edge (23 Oct 2026, the review of the night's
-            // first-person fix: coming back from first person, the camera's blend still has Ace's head off the screen for a moment).
-            if (pin == self) want &= s.x >= 0f && s.x <= Screen.width && s.y >= 0f && s.y <= Screen.height;
         }
         // New words go up where the pin is placed now, or once it has faded out: never on a pin fading out where it was.
         if (pin.relabel && (want || pin.group.alpha <= .01f)) Relabel(pin);
@@ -647,21 +573,10 @@ public sealed class UiPins : MonoBehaviour
         if (pin.root.gameObject.activeSelf != on) pin.root.gameObject.SetActive(on);
         pin.placed = want;
         if (!want) return;
-        float bottom = pin.who != null ? ClearAbove(pin.who, s.y, scale) : s.y + PinGap * scale;
-        // 2 Nov 2026 (D5): above the mark's ring when the pin and the ring are on the same thing (the name over Grace sits
-        // over the ring round her head, never across it). FIX 2: above the ring's STEADY top (its widest breath, no pop): the
-        // pin rode the breathing ring up and down (the Day 1 guide lab: 460 samples moved), and nothing bounces but the mark.
-        GuideMark mark = pin != self ? GuideMark.Instance : null;
-        if (mark != null && mark.Showing && Mathf.Abs(s.x - mark.ScreenCentre.x) < mark.ScreenRadiusSteady + pin.root.sizeDelta.x * scale * .5f
-            && bottom < mark.ScreenTopSteady + PinGap * scale && s.y > mark.ScreenCentre.y - mark.ScreenRadiusSteady - PinGap * scale)
-            bottom = mark.ScreenTopSteady + PinGap * scale;
-        // 6 Nov 2026 (Round 3's N4 a): a pin over a place ("Counter" over the till's stand) sits above the floor disc there, its
-        // point on the disc's top edge, never across it; its STEADY top, so the pin stands still while the disc breathes.
-        if (mark != null && mark.DiscShowing && Mathf.Abs(s.x - mark.DiscScreenCentre.x) < mark.DiscHalfWidthSteady + pin.root.sizeDelta.x * scale * .5f
-            && bottom < mark.DiscTopSteady + PinGap * scale && s.y > mark.DiscScreenCentre.y - mark.DiscHalfHeightSteady - PinGap * scale)
-            bottom = mark.DiscTopSteady + PinGap * scale;
-        Vector2 at = new Vector2(s.x / scale, bottom / scale);
-        if (pin.bob) at.y += 3f * (.5f + .5f * Mathf.Sin(UiClock.Now * Mathf.PI * 2f / 1.6f));
+        // Over a head it may be slid sideways, clear of Ace's head (8 Nov 2026: FocusNameUI), or (after run 2, fix C3) lowered beside
+        // the head where sliding can't clear his; over a point it never is.
+        float bottom = pin.who != null ? ClearAbove(pin.who, s.y, scale) - pin.drop : s.y + PinGap * scale;
+        Vector2 at = new Vector2((s.x + (pin.who != null ? pin.slide : 0f)) / scale, bottom / scale);
         // Kept on the screen (a pinned thing orbited out of view still has its pin at the edge), clear of the top corners.
         // The bigger words of 12 Oct make a pin a few pixels taller and wider: both clamps measure the pin as it is now.
         Vector2 size = pin.root.sizeDelta;
@@ -679,10 +594,18 @@ public sealed class UiPins : MonoBehaviour
     }
 
     // The lowest a pin over this head can sit, in screen pixels: above the head point, and above a badge, a bark or a
-    // speech bubble that is over the same head now.
+    // speech bubble that is over the same head now. 8 Nov 2026 (Round 6 fix C2): HeadGap over the head point, and over their
+    // patience bar and its job dot as drawn this frame (PlaceBars runs first), so the name is never on the bar, wherever it is.
     float ClearAbove(Transform who, float headY, float scale)
     {
-        float bottom = headY + PinGap * scale;
+        float bottom = headY + HeadGap * scale;
+        BarView bar = ViewOf(who);
+        if (bar != null)
+        {
+            float barTop = bar.onScreen.yMax;
+            if (bar.rim.gameObject.activeSelf) barTop = Mathf.Max(barTop, bar.dotOnScreen.yMax);
+            bottom = Mathf.Max(bottom, barTop + PinGap * scale);
+        }
         if (Juice.ShowingOver(who, out Vector2 pop, out _)) bottom = Mathf.Max(bottom, pop.y + (PopHeight + PinGap) * scale);
         if (Barks.TryGetShown(who, out Barks.Shown line) && line.alpha > .05f) bottom = Mathf.Max(bottom, line.band.yMax + PinGap * scale);
         Renderer bubble = BubbleOf(who);
@@ -704,39 +627,5 @@ public sealed class UiPins : MonoBehaviour
         found = child != null ? child.GetComponent<Renderer>() : null;
         bubbles[who] = found;
         return found;
-    }
-
-    // ------------------------------------------------------------------ the pointer, drawn in code once
-
-    static Sprite pointer;
-
-    // A triangle pointing down, white (the Image tints it), its edges smoothed.
-    static Sprite Pointer
-    {
-        get
-        {
-            if (pointer != null) return pointer;
-            const int w = 32, h = 18;
-            var texture = new Texture2D(w, h, TextureFormat.RGBA32, false)
-            {
-                name = "Pins - pointer", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave,
-            };
-            var pixels = new Color32[w * h];
-            for (int y = 0; y < h; y++)
-                for (int x = 0; x < w; x++)
-                {
-                    float cx = x + .5f, cy = y + .5f;
-                    float half = w * .5f * (cy / h);              // the triangle's half width at this height (0 at the tip)
-                    float d = Mathf.Abs(cx - w * .5f) - half;       // under 0: inside
-                    float a = Mathf.Clamp01(.5f - d) * Mathf.Clamp01(h - cy + .5f);
-                    pixels[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
-                }
-            texture.SetPixels32(pixels);
-            texture.Apply(false, true);
-            pointer = Sprite.Create(texture, new Rect(0f, 0f, w, h), new Vector2(.5f, 0f), 100f, 0, SpriteMeshType.FullRect);
-            pointer.name = texture.name;
-            pointer.hideFlags = HideFlags.DontSave;
-            return pointer;
-        }
     }
 }

@@ -38,9 +38,9 @@ using UnityEngine;
 //     counter or walking in), and Ace not in the middle of a waiting job, nor with a thrift find left half done (his own work: it
 //     is finished before the day closes, as it is finished before a cup). The tables, the gossip and a find not begun don't hold
 //     the day: the café is tidied at closing and the find waits for tomorrow.
-//   * THE WAITING JOBS, MARKED (WaitingNow): every one there is, for WaitingMarks to put G's ring on each while nobody needs Ace
-//     (the find on offer, each table with cups on it, each guest with gossip). His words: "I wouldn't know that now we can now
-//     work on other things" (N100); the plan's: "He skipped jobs he couldn't see."
+//   * (The waiting jobs' marks, WaitingNow and the quiet rings of Round 5, went on 8 Nov 2026, Round 6: his verdict of 7 Nov, "we
+//     literally are doing a highlighted circle on everything and it looks so sooo ugly". The jobs are visible by their own
+//     objects: the find's lamp on its shelf (ThriftShelf), the mess badge over a table, the cups.)
 //   * THE COUNTERS split what comes after last orders: before closing (nothingAfterLastOrders, and of it with the café empty and
 //     nobody on the way, emptyAfterLastOrders: the dead minute end-when-done takes away) and after it, the last guests on their way
 //     out (nothingAfterClosing).
@@ -373,11 +373,7 @@ public static class Downtime
             target = cup;
             return Job.Table;
         }
-        if (GuestGossip.Instance != null && GuestGossip.Instance.TryNext(from, out Component guest))
-        {
-            target = guest;
-            return Job.Gossip;
-        }
+        // 8 Nov 2026 (Round 6, C): the Now line never offers a chat; a talk is a thing Ace does by looking at a person, not a chore.
         if (FindWanted)
         {
             target = ThriftShelf.Instance.Find;
@@ -411,98 +407,6 @@ public static class Downtime
             ThriftShelf shelf = ThriftShelf.Instance;
             return shelf == null || !shelf.Begun;
         }
-    }
-
-    // ------------------------------------------------------------------ 7 Nov 2026 (Round 5, D4 A): the waiting jobs, marked
-
-    /// <summary>Cups on tables this near each other (metres, flat) are one table's (MessTable's own reach).</summary>
-    public const float TableReach = 1f;
-
-    /// <summary>One waiting job as the world shows it (WaitingMarks): a guest's head, a thing to follow, or a table's cups' middle.</summary>
-    public struct Spot
-    {
-        public Job job;
-        /// <summary>A guest with gossip: the ring sits round their head.</summary>
-        public Transform person;
-        /// <summary>The find: the ring follows its drawn middle.</summary>
-        public Transform thing;
-        /// <summary>A table's cups: their middle, and how far they spread from it (metres).</summary>
-        public Vector3 point;
-        public float radius;
-    }
-
-    private static readonly List<Vector3> cupPoints = new List<Vector3>();
-    private static readonly List<int> cupTable = new List<int>();
-
-    /// <summary>
-    /// Every waiting job there is now, into <paramref name="into"/> (cleared first), whoever needs Ace: the find on offer (on its
-    /// shelf, or begun on the bench's corner), each table with cups on it (cups within TableReach of another are one table), each
-    /// seated guest with gossip. The refill is left out: when it is wanted it is first in the Now line's order (Next), so the Now
-    /// line names it (its ring on the shelf, its disc in front).
-    /// </summary>
-    public static void WaitingNow(List<Spot> into)
-    {
-        if (into == null) return;
-        into.Clear();
-        ThriftShelf shelf = ThriftShelf.Instance;
-        if (FindWanted && shelf.Find != null) into.Add(new Spot { job = Job.Find, thing = shelf.Find.transform, radius = .06f });
-
-        cupPoints.Clear();
-        // Fix round 4 (J, 7 Nov 2026): never a cup gathered into Ace's hands. It keeps its seat until the tray (OnTheTable, his n8 a),
-        // so it was read as a table with cups, and its quiet ring rode in his hand while the Now line named the return tray. The
-        // cups in hand are a job in hand, not a table.
-        foreach (DirtyCup cup in DirtyCup.Live)
-            if (cup != null && cup.OnTheTable && !cup.Gathered) cupPoints.Add(DeviceBounds.Centre(cup.gameObject));
-        int n = cupPoints.Count, tables = 0;
-        cupTable.Clear();
-        for (int i = 0; i < n; i++) cupTable.Add(-1);
-        for (int first = 0; first < n; first++)
-        {
-            if (cupTable[first] >= 0) continue;
-            cupTable[first] = tables;
-            // Single linkage, as MessTable groups them: anything near a cup of this table is on it.
-            for (bool grew = true; grew;)
-            {
-                grew = false;
-                for (int a = 0; a < n; a++)
-                {
-                    if (cupTable[a] != tables) continue;
-                    for (int b = 0; b < n; b++)
-                    {
-                        if (cupTable[b] >= 0) continue;
-                        Vector3 d = cupPoints[a] - cupPoints[b];
-                        d.y = 0f;
-                        if (d.sqrMagnitude > TableReach * TableReach) continue;
-                        cupTable[b] = tables;
-                        grew = true;
-                    }
-                }
-            }
-            tables++;
-        }
-        for (int t = 0; t < tables; t++)
-        {
-            Vector3 sum = Vector3.zero;
-            int k = 0;
-            for (int i = 0; i < n; i++) if (cupTable[i] == t) { sum += cupPoints[i]; k++; }
-            if (k == 0) continue;
-            Vector3 middle = sum / k;
-            float spread = 0f;
-            for (int i = 0; i < n; i++)
-            {
-                if (cupTable[i] != t) continue;
-                Vector3 d = cupPoints[i] - middle;
-                d.y = 0f;
-                spread = Mathf.Max(spread, d.magnitude);
-            }
-            into.Add(new Spot { job = Job.Table, point = middle, radius = spread + .08f });
-        }
-
-        GuestGossip gossip = GuestGossip.Instance;
-        if (gossip != null && gossip.Holding > 0)
-            foreach (PatronBrain p in Object.FindObjectsByType<PatronBrain>(FindObjectsInactive.Exclude))
-                if (p != null && p.isActiveAndEnabled && !p.IsLeaving && gossip.Holds(p))
-                    into.Add(new Spot { job = Job.Gossip, person = p.transform });
     }
 
     /// <summary>The waiting job Ace is in the middle of now: the find in the close-up, a crate in hand, a chat just said; else None.</summary>

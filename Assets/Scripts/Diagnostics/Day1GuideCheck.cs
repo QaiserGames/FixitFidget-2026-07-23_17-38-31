@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -14,23 +15,25 @@ using UnityEngine.InputSystem.LowLevel;
 //
 // A fresh Day 1 in the lab (the lab's own save; the playtest save is never used), the overhead view, the keyboard's words.
 // It drives Grace's visit with the game's own calls (as the conversation check does) up to her camera on the bench, and
-// photographs the cards and the pins at each step, at 1920 x 1080:
-//   1. the first screen: "You're Ace. ..." on the card, "You" over Ace, "WASD Move · E Use" in the strip;
-//   2. a step along the counter on Ace's own legs (a scripted stick, as the café lab walks him): "You" goes; the strip
-//      stays until he has walked a few metres and used E;
+// photographs the cards, the names and the floor marker at each step, at 1920 x 1080:
+//   1. the first screen: the goal on the card, "WASD Move · E Use" in the strip;
+//   2. a step along the counter on Ace's own legs (a scripted stick, as the café lab walks him): the strip stays until he
+//      has walked a few metres and used E; off the staff's side, "Go behind the counter." with THE FLOOR MARKER at the till's
+//      stand (Day 1's first moment: below);
 //   3. Grace at the counter: the talk card, her name pinned over her head (E's target), her patience bar over her at the
 //      bar's size (UiPins.BarWidth x BarHeight: 72 x 9 px at BarScale 1.3), coloured by her patience; the card settles to
 //      one line after ~6 s and comes back in full after ~10 s more;
 //   4. in first person nothing is pinned (the crosshair has the name); a few metres more on foot; E for real (when the
 //      Game view has the keyboard): the conversation, no card and no pins over it, the strip's movement words go; she's
 //      heard and the camera taken;
-//   5. the intake tray: the card says so ("✕ Pick up Grace's camera." since 2 Nov), and Day 1's pin says "Tray" over the camera;
-//   6. picked up: "✕ Set the camera on the bench.", the pin over the bench;
+//   5. the intake tray: the card says so, with the camera's picture and no button while the marker points ("Pick up Grace's
+//      camera."), the marker across from her tray (the second moment);
+//   6. picked up: "Camera to the bench." with the marker at the bench's stand (the third moment);
 //   7. set down on the bench; 8. worked on: the card over the bottom prompt near the work, no pins, no job number, the
 //      mouse's tools line; stepped back;
-//   9. Grace frustrated (her patience set low): the impatience card once, with her pin; reassured, it goes;
+//   9. Grace frustrated (her patience set low): the impatience card once, her name over her; reassured, it goes;
 //  10. the Officer, if he comes in within the check's time: his talk card ("Day 1 · The Officer"), his coffee's first
-//      steps (the drinks machine on the back bar, "Drinks" pinned over it, the cup stack in its close-up).
+//      steps ("Make the coffee." with the marker at the drinks machine's stand, the fourth moment; the cup stack in its close-up).
 // Playtest 4 run 2 (11 Oct): right after the pickup at the till, E won't give the camera straight back unfixed; a walk-in
 // sent in at the door as the Officer sets off reaches the counter first, and the card names whoever E talks to (that
 // walk-in, "The Officer is waiting too."); at the drinks machine the card stays on his coffee, not Grace's latte.
@@ -43,36 +46,81 @@ using UnityEngine.InputSystem.LowLevel;
 // button as the icon contract's helper (ControlHints.Interact), never a spelled-out key; the line is 26 px and at most
 // WordBudget.NowLine words once the card has settled; "Go behind the counter" follows the staff's side (the till, the bench,
 // the back bar), never Ace standing there.
-// 2 NOV 2026 (his decision D5 after the 1 Nov playtest: "One Now line (an icon and up to six words) plus one mark on the thing
-// it names; nothing else bounces"; his answer a4: the overhead marks are hard to see). The check now holds, all through and at
-// each step: every Now line at most six words (WordBudget.DayNowLine); every pin an icon and one word (a drink's own name
-// excepted); the one mark (GuideMark) on the thing the line names, measured in pixels in both views (the camera on the tray,
-// Grace's head, the mat while the camera is carried, the machine), only one at a time, hidden at the bench; the destination lit
-// while carrying (the mat's mark in the world and the ring over it; Grace while her fixed camera would be in hand is the
-// Stations lab's); the pins still; and from above the sweat drop, the burst and the tick over Grace at Juice's overhead size
-// (80 px) for its overhead life (2.4 s), photographed close.
-// 6 NOV 2026 (his pick N4 a: "Rings on things, discs on the floor at places, and the bench opens itself"; M07: "just highlight on
-// the floor where the player should have to go so that when the player is there, they just know automatically, hey, you're at
-// the right location"). The check now also holds the FLOOR DISC (GuideMark): off the staff's side, "Go behind the counter." puts
-// it at the till's stand with no ring (02c); her camera on the tray puts it on the staff's side across from her tray (05e);
-// carried, at the bench's stand, with the ring on the mat, the two landing on one sound (06c); at the bench it brightens and
-// goes; set down, the bench opens itself (Builder B's lines in step 7, as he wrote them: the Day 1 card stands aside, ○ steps
-// back, then "E Work on the camera") and in no frame of that close-up, the landing frame included, does the guide's disc or
-// ring show, and the mark hears it open (ItemInspector.CloseUpOpened: so this lab needs B's branch merged); the
-// Officer's coffee puts it at the machine's stand (11c), gone when Ace is there and in the machine's close-up; and, by the lab's
-// hand, every place's disc (the back shelf and the thrift shelf too) sits on walkable floor (13-...). Each from above and in
-// first person (the view turned onto it), on its spot, at screen size, and in the photo's pixels (its amber rim at four points);
-// all through, the disc is only ever at the place the line names and never over a close-up. And (Builder D's N1 a: the selection
-// starts where Ace looks now) with a cup in hand in the machine's close-up the line names the goal, "Pour Coffee for the Officer.",
-// never "✕ Place the cup under ..." beside the machine's own "✕ Pour ...", and the ring is on his drink's cap there (12b).
-// The repair itself is the bench's (Bench 3). Photos and report.txt go to Logs/UI/day1-guide-<time>/. Nothing is saved in
-// the scene; the lab's save is the only file the game writes. Play mode ends by itself when it reports.
+// 2 NOV 2026 (his decision D5 after the 1 Nov playtest: "One Now line (an icon and up to six words)"): the check holds, all
+// through and at each step, every Now line at most six words (WordBudget.DayNowLine); and from above the sweat drop and the
+// burst over Grace at Juice's overhead size (80 px) for its overhead life (2.4 s), photographed close (the reassured tick went on
+// 8 Nov 2026, Round 6 fix C3: her line says it). (The ring on the thing the line named, the floor disc of 6 Nov and the pins,
+// and every check of them, went on 8 Nov 2026: below.)
+// 7 NOV 2026 (with Builder B's bench opening itself): set down, the bench opens itself (B's lines in step 7, as he wrote them: the
+// Day 1 card stands aside, ○ steps back, then "E Work on the camera"). And (Builder D's N1 a: the selection starts where Ace looks
+// now) with a cup in hand in the machine's close-up the line names his drink's button ("Look at the Coffee button.") while
+// another nozzle is chosen and steps aside once his is (8 Nov 2026, fix C3: said once), never "✕ Place the cup under ..." beside
+// the machine's own "✕ Pour ..." (12b).
+//
+// 8 NOV 2026 (Round 6; his verdict of 7 Nov after playing 195d12f: "god we went backwards ... we literally are doing a highlighted
+// circle on everything and it looks so sooo ugly, all i wanted was that gta highlight ... only in the tutorial aspect of the game
+// ... everything i say must LOOK exceptional on both first person and isometric"; his calls 1-3). Every mark is gone (GuideMark's
+// ring and disc, the pins, the quiet rings) and this lab's checks of them with it. In their place THE FLOOR MARKER (FloorMarker), a
+// gold ring on the floor under a column of light, a thing in the room, at Day 1's four moments and nowhere else. The targets
+// (/root/r6/targets/marker-overhead.jpg, marker-first-person.jpg): a gold ring on the floor, a faint column with its top rim
+// showing from the roof; a gold rim and a translucent column brighter at its edges, fading to nothing at the top, from the
+// bench. At each moment, from above AND in first person (the view turned onto it; his law), the lab holds that the marker:
+//   * stands at the right floor point (the till's stand; the staff side across from her tray; the bench's stand; the machine's
+//     stand), the place's roof scale from above (FloorMarker.RoofScale, since Fix A3) and 1x in first person (the breath inside 0.97-1.03);
+//   * is in the photo's pixels: inside its projected ellipse at least MarkerRimPixels (12 at 1080p) pixels of the ring's gold,
+//     and a column above it, each gone with its own part undrawn (FloorMarker.LabHideDisc, LabHidden);
+//   * is the one thing drawn: no ring of any kind on the screen (BenchRing is active only in the bench's close-up), no mark
+//     canvas, and the Now line a picture and at most four words with no button while the marker points (DayOneGuideUI);
+//   * goes as Ace arrives on it (his feet within 0.45 m): it pops out within 0.3 s with the one soft sound, the place is taught,
+//     and it does not come back for the step, nor ever again for that place (named again off the staff's side: no marker);
+//   * at the bench, goes the frame the close-up opens by itself (ItemInspector.CloseUpOpened) and shows in no frame of it;
+//   * at the machine, is gone in the machine's close-up, where the line names the goal, "Pour Coffee for the Officer.";
+//   * and by the lab's hand (FloorMarker.LabShow), the back shelf's and the thrift shelf's markers stand on walkable floor and
+//     read in both views too (13-...: the first time each is named after Day 1).
+// 8 NOV 2026 (Fix A2, after run 1's photos and the director's review of them): the ring is looked for as its own colour after the
+// café's post chain (#F2C14E comes out about #D3B746), with the disc alone undrawn for a frame (FloorMarker.LabHideDisc), so the
+// column's gold can't pass for it; the column is measured on its own (and how much it lifts what's behind it is noted: the
+// director's "about 20 levels, not 80"); from above it draws through the counter (ZTest Always) and its ring is about 97 x 66 px;
+// in first person 0.75 m off the bench's marker nothing of it is drawn (03c: never a wall across his view); the four-word rule
+// counts the step's own words (not the day's goal, said once, nor a lead like "Grace's coming."); the arrival's 0.3 s pop-out is
+// not "a marker elsewhere"; the goal is said once on the first screen (the HUD's plate, or the card); and Grace is framed for 03b.
+// 8 NOV 2026 (Fix A3, after run 2's photos and the director's review of them, /root/r6/reports/director-run2.md §1; his call 2:
+// "never on a person ... or a place already visited"; his approved size, "Radius 0.6 m, height 1.3 m"). The marker now stands
+// back from where Ace stands to use the place onto floor the roof camera sees (FloorMarker.WhereItStands: its Stand is the line's
+// floor point, its Point where it is drawn), at 1x and 1.3 m in both views, depth tested in both (ZTest LEqual: never drawn over a
+// person), in the target's pale gold. So the lab holds, at each moment and view:
+//   * its stand point is the line's; it stands back at most the place's MaxShift, where the roof's home pose sees at least 10 of
+//     16 points of its rim (the tray 8: the device stays in reach, so its near arc may lie behind the counter);
+//   * from the roof at its place's own scale (FloorMarker.RoofScale: the largest up to the target's 2.33x that keeps it whole on
+//     floor the roof sees), its foot within 15 % of the model's size for that place (RoofModelPx: 40-42 px in this aisle; the
+//     target's 97 px needs a ring 2.7 m across), 1.3 m tall in first person and the same factor taller from the roof;
+//   * THE RING'S COLOUR AGAINST THE TARGET'S: the rim's pixels (the most ring-like on each radial where the ring shows) have a
+//     median within RimTolerance (20 levels) of the target's, (228,201,123) from the roof and (224,199,126) in first person, and
+//     the floor just inside the rim rises at least InsideLiftFromAbove (+35) in red from the roof (the target: +50 to +70), at
+//     least InsideLiftFirstPerson (+18) in first person;
+//   * THE SCREEN SHARE: in first person 0.75 m and 1.75 m off its middle (dirt/02's distance) nothing of it is drawn; and all
+//     through, whenever it is drawn, the box round its rim and mouth on the screen is at most 15 % of it (measured here, not read);
+//   * NO CHARACTER INSIDE THE RING: all through, whenever it is drawn (and not popping out as Ace arrives), nobody's feet (the
+//     café's people, and Ace unless he is walking into it) stand inside its rim for three samples running (0.2 s) with it still
+//     more than a third drawn (its fade for feet takes 0.25 s);
+//   * ONCE, EVER, BY THE STEP (the production audit of run 2's Day 1: the tray's marker came back at 4:25 PM for a second
+//     device): the camera taken from a step away teaches the tray with no arrival and no sound, and named again the tray gets no
+//     marker; and at the end the marker came out at most once at each of Day 1's places (FloorMarker.CameOutAt). Fix A4 (run 3's
+//     "the intake tray 2"): a coming-out is once a step; the lab's own "Hands full" (two cups) names no place, and the tray's step
+//     that comes back after it is FloorMarker.ReturnsAt's, checked where it happens (HandsFullOnlyWithNoFreeHand);
+//   * the thrift shelf's point and its marker at least 1.5 m from every station's stand point (bench3/00, dirt/05: it rang Ace
+//     at the bench).
+// Fix C3's requests (R1-R9, its report: the Now line steps aside while the prompt says its step; no reassured tick) are applied
+// here as C3 wrote them; its R2 (the tray's words) is kept a step from the tray's point instead of on it (above).
+// Eight photos, 01a-counter-overhead ... 04b-machine-first-person, each with a close zoom (-zoom.png, 3x) for the director's
+// review against the targets. The repair itself is the bench's (Bench 3). Photos and report.txt go to Logs/UI/day1-guide-<time>/.
+// Nothing is saved in the scene; the lab's save is the only file the game writes. Play mode ends by itself when it reports.
 // ---------------------------------------------------------------------------
 public sealed class Day1GuideCheck : PlayLab
 {
     public const string PendingKey = "FixitFidget.Playtest4.Day1GuideCheck";
 
-    protected override string Title => "Day 1's guide: the cards, the pins, the names and the bars - play check";
+    protected override string Title => "Day 1's guide: the cards, the floor marker, the names and the bars - play check";
     protected override string Tag => "[Day 1 guide check]";
 
 #if UNITY_EDITOR
@@ -121,7 +169,7 @@ public sealed class Day1GuideCheck : PlayLab
         conversation = movement != null ? movement.GetComponent<ConversationController>() : null;
         guide = FindAnyObjectByType<DayOneGuideUI>();
         shop = FindAnyObjectByType<ShopUI>();
-        pins = UiPins.Instance;
+        pins = UiPins.Ensure();   // 8 Nov 2026: made on first use (the "You" pin used to make it on Day 1's first frame; it is gone)
         Check(movement != null && interactor != null && view != null && carry != null && inspector != null && conversation != null,
             "Ace is in the scene, with his interactor, view, hands, bench and conversation");
         Check(guide != null && shop != null && pins != null, "the HUD has its guide, its controls strip and the pins over the café");
@@ -144,54 +192,61 @@ public sealed class Day1GuideCheck : PlayLab
         // ---------- 1. the first screen ----------
         // 2 Nov 2026 (Round 2, his D11 "the goal as a picture"; N054 "What is franchising ... 12 or 13 or 14?"): the goal is a
         // second Ace's, its chip first (TheGoal; the words alone until the sheet carries the chip), no "franchise".
-        yield return Until(() => guide.CardShowing && guide.CardText.Contains(TheGoal.Words), 15f,
-            $"the first card says the goal (\"{TheGoal.Words}.\")");
+        // 8 Nov 2026 (Fix A2; the director's review of run 1, §6: "The goal said twice on one screen", the card and the HUD's plate
+        // in 01a and 01b): the goal is said once on the first screen. While the HUD's plate says it (HudCorners.FranchiseLine), the
+        // card says where to stand or who is on the way instead (DayOneGuideUI.HudSaysTheGoal); with no plate up, the card says it.
+        yield return Until(() => guide.CardShowing && (guide.CardText.Contains(TheGoal.Words) || HudSaysTheGoal()), 15f,
+            "the first card is up, and the goal is said");
+        yield return Seconds(1.6f);   // the plate comes 0.6 s after the day opens; the card waits for it (DayOneGuideUI.HudGoalWait)
         string first = guide.CardText;
-        Check(first.Contains("Day 1 · Grace") && (first.Contains(DayOneGuideUI.FirstCard("Grace", true)) || first.Contains(DayOneGuideUI.FirstCard("Grace", false)))
-              && (first.Contains(DayOneGuideUI.FirstAlso("Grace", true)) || first.Contains(DayOneGuideUI.FirstAlso("Grace", false))),
-            $"...and who is on the way, in the guide's words: \"{Plain(first)}\"");
+        // 8 Nov 2026 (integrator, run 2's one failure: the card read " Grace is on her way. " with no "Day 1 · Grace"): by the
+        // time the HUD's plate is up the first card has been on screen past its 3 s in full (it came with the day, before the
+        // lab's camera waits) and has settled to its one compact line, which never carries the title (DayOneGuideUI.Draw). The
+        // title is asked of the full card only; the compact line is asked for its words.
+        bool firstCompact = guide.CardCompact;
+        bool hudGoal = HudSaysTheGoal();
+        bool behindAtFirst = interactor.OnStaffSide || interactor.NearDrinks || interactor.IsAtBeverageStation;
+        Check(hudGoal != first.Contains(TheGoal.Words),
+            hudGoal ? $"the goal is said once on the first screen: by the HUD's plate (\"{HudCorners.Instance.FranchiseLine}\"), not again by the card (\"{Plain(first)}\")"
+                    : $"the first card says the goal (\"{TheGoal.Words}.\"): the HUD's plate isn't up");
+        Check((first.Contains("Day 1 · Grace") || firstCompact) && (hudGoal
+                ? first.Contains(DayOneGuideUI.FirstNow("Grace", behindAtFirst)) && (behindAtFirst || first.Contains("Grace's coming"))
+                : (first.Contains(DayOneGuideUI.FirstCard("Grace", true)) || first.Contains(DayOneGuideUI.FirstCard("Grace", false)))
+                  && (first.Contains(DayOneGuideUI.FirstAlso("Grace", true)) || first.Contains(DayOneGuideUI.FirstAlso("Grace", false)))),
+            $"...and who is on the way, in the guide's words: \"{Plain(first)}\"{(firstCompact ? " (the card settled to its compact line: no title by design)" : "")}");
         string goalChip = NoteIcons.Tag(TheGoal.Chip);
-        Check(!first.ToLowerInvariant().Contains("franchise") && (goalChip.Length > 0 ? first.Contains(goalChip) : !first.Contains(TheGoal.Chip)),
-            goalChip.Length > 0 ? $"...the second café's picture before the goal ({TheGoal.Chip}), and no \"franchise\""
+        bool chipWhereSaid = goalChip.Length == 0 || (hudGoal ? HudCorners.Instance.GoalChipShowing : first.Contains(goalChip));
+        Check(!first.ToLowerInvariant().Contains("franchise") && chipWhereSaid && (goalChip.Length > 0 || !first.Contains(TheGoal.Chip)),
+            goalChip.Length > 0 ? $"...the second café's picture before the goal ({TheGoal.Chip}, on the {(hudGoal ? "HUD's plate" : "card")}), and no \"franchise\""
                                 : $"...no \"franchise\"; the sheet has no {TheGoal.Chip} yet, so the goal is words alone (no tag drawn as letters)");
         bool staffSide = interactor.OnStaffSide || interactor.NearDrinks || interactor.IsAtBeverageStation;
         Check(staffSide != first.Contains("behind the counter"),
             $"\"behind the counter\" only when Ace isn't on the staff's side already (he is{(staffSide ? "" : "n't")})");
         Check(Mathf.Abs(guide.LineSize - DayOneGuideUI.FullSize) < .01f && DayOneGuideUI.FullSize >= 24f && DayOneGuideUI.TitleSize >= 20f,
             $"the step is drawn at {guide.LineSize:0} px (the rule: at least 24; the title {DayOneGuideUI.TitleSize:0}, at least 20)");
-        // 2 Nov 2026 (the merged run): at 0.7 s "You" was still fading in (alpha 0.00) and up a moment later ("You" goes once
-        // Ace moves passed, so it had been up before the walk); 26 Oct's afternoon run missed it the same way. A fade isn't a
-        // fault: the check gives it a second to come up, as a player's first look would.
-        yield return Until(() => pins.SelfShowing && pins.SelfText == DayOneGuideUI.SelfWords, 1f, "\"You\" is pinned over Ace");
-        // 26 Oct 2026 (integration): why not, when it isn't (his Mac's afternoon run missed it once; the morning's passed).
-        if (!(pins.SelfShowing && pins.SelfText == DayOneGuideUI.SelfWords))
-        {
-            CafeViewMode overheadView = interactor != null ? interactor.GetComponent<CafeViewMode>() : null;
-            bool overhead = overheadView != null && overheadView.OverheadShown;
-            Note($"...why not: its words \"{pins.SelfText}\", its alpha {pins.SelfAlpha:0.00}, the intro playing {UiPins.DayIntroPlaying}, " +
-                 $"the overhead shown {overhead}, Ace at {(interactor != null ? interactor.transform.position : Vector3.zero)}");
-        }
+        // 8 Nov 2026 (Round 6): no "You" over Ace, no pin of any kind on the first screen (his verdict of 7 Nov); the name alone, when
+        // something is in reach.
+        yield return Seconds(.5f);
+        Check(NothingButTheName(out string drawnFirst), $"nothing is pinned or ringed on the first screen but the name of what's in reach ({drawnFirst})");
         // 20 Oct (builder T's strip): the walk key is an icon now, so the check compares against the same helper the strip uses.
         Check(DayOneGuideUI.MovementHintWanted && shop.ViewHint.Contains(ControlHints.Walk) && shop.ViewHint.Contains("Move") && shop.ViewHint.Contains("Use"),
             $"Day 1's controls strip says how to walk and use: \"{Plain(shop.ViewHint)}\"");
         yield return Photo1080("01-the-first-screen");
 
-        // ---------- 2. a step along the counter (his own legs): "You" goes ----------
+        // ---------- 2. a step along the counter (his own legs) ----------
         Transform till = interactor.CounterStation != null ? interactor.CounterStation.StandPoint : null;
         StationInteractable bench = StationInteractable.All.FirstOrDefault(s => s != null && s.IsWorkSurface && s.StandPoint != null);
         Check(till != null && bench != null, "the counter and the repair bench have stand points");
         if (till == null || bench == null) yield break;
-        bool youWasUp = pins.SelfShowing;
         Vector3 along = bench.StandPoint.position - till.position;
         along.y = 0f;
         yield return WalkTo(till.position + along.normalized * 1.2f, 6f);
         yield return WalkTo(till.position, 6f);
         yield return Frames(3);
-        if (youWasUp) Check(!pins.SelfShowing, $"\"You\" goes once Ace moves (he walked {guide.WalkedOnDayOne:0.0} m)");
         Check(DayOneGuideUI.MovementHintWanted, "the strip's \"WASD Move · E Use\" stays until he has walked a few metres and used E");
 
-        // ---------- 2b. 6 Nov 2026 (N4 a): off the staff's side, "Go behind the counter." with the disc at the till's stand ----------
-        yield return TheCounterDisc(till);
+        // ---------- 2b. Day 1's first moment: off the staff's side, "Go behind the counter." with the floor marker at the till's stand ----------
+        yield return TheCounterMarker(till);
 
         // ---------- 3. Grace at the counter ----------
         CustomerBrain grace = null;
@@ -203,8 +258,8 @@ public sealed class Day1GuideCheck : PlayLab
         {
             // 20 Oct: the first card says the goal now (2 Nov: "Five stars for a second Ace's." over "Grace is on her way."), and
             // settles to its one line ("Grace is on her way."); either way it hasn't jumped ahead while she walks in.
-            Check((guide.CardText.Contains("is on her way") || guide.CardText.Contains("Grace's coming")) && (guide.PinWho == grace.transform || !interactor.OnStaffSide),
-                $"while she walks in, the card still says she's on her way, with the pin over her (or on the counter, away from it) (\"{Plain(guide.CardText)}\")");
+            Check(guide.CardText.Contains("is on her way") || guide.CardText.Contains("Grace's coming"),
+                $"while she walks in, the card still says she's on her way (\"{Plain(guide.CardText)}\")");
             // 2 Nov 2026 (Round 2): the goal's picture is the full card's; the settled line is a step, and wears none.
             if (guide.CardCompact)
                 Check(guide.NowChip != TheGoal.Chip && !guide.CardText.Contains(TheGoal.Chip),
@@ -214,13 +269,19 @@ public sealed class Day1GuideCheck : PlayLab
         if (!lastWait || grace == null) yield break;
         if (!interactor.BehindCounter) PutAce(till.position, till.eulerAngles.y);
         string talk = DayOneGuideUI.TalkWords("Grace", false, false);
-        yield return Until(() => guide.CardText.Contains(talk), 5f, $"the card: \"{talk}\"");
-        Check(guide.PinLabel == "Grace" && guide.PinWho == grace.transform, "Day 1's pin is on Grace");
-        // The name fades in as the guide's pin fades out (an eighth of a second each): judged once they have, not mid-way
-        // (11 Oct: one run of three judged it 4 frames in, both pins still crossing).
-        yield return Await(() => pins.FocusShowing && pins.FocusText == "Grace" && !pins.GuideShowing, 1.5f);
-        Check(pins.FocusShowing && pins.FocusText == "Grace" && !pins.GuideShowing,
-            "her name is pinned over her head (what E talks to), one pin: the guide's own stands aside for the name");
+        // 8 Nov 2026 (Round 6 fix C3, SAID ONCE; the director's review of run 2, §7 item 7): from above behind the counter E talks to
+        // her, so the prompt at the bottom says the step ("E Talk to Grace") and the card steps aside with those words.
+        yield return Until(() => guide.SteppedAside && guide.AsideText.Contains(talk), 5f,
+            $"the prompt says the step, and the card steps aside with \"{talk}\" (said once)");
+        Check(!guide.CardShowing && (interactor.CurrentPrompt ?? "") == "Talk to Grace",
+            $"...the prompt alone: \"{interactor.CurrentPrompt}\", no card");
+        // 8 Nov 2026 (Round 6): a person is never a place: no marker for her, and nothing drawn on the screen but her name.
+        Check(guide.PlaceKind == FloorMarker.Place.None && (FloorMarker.Instance == null || !FloorMarker.Instance.Showing),
+            $"no floor marker for a person (the line's place: {guide.PlaceKind})");
+        // The name fades in over an eighth of a second: judged once it has.
+        yield return Await(() => pins.FocusShowing && pins.FocusText == "Grace", 1.5f);
+        Check(pins.FocusShowing && pins.FocusText == "Grace", "her name is pinned over her head (what E talks to), one pin");
+        Check(NothingButTheName(out string drawnAtTheCounter), $"...and nothing else is drawn round her: no ring, no pin ({drawnAtTheCounter})");
         Rect name = pins.FocusOnScreen;
         Vector3 head = Camera.main.WorldToScreenPoint(Barks.HeadPointOf(grace.transform));
         Check(name.yMin >= head.y - 1f && Mathf.Abs(name.center.x - head.x) < name.width, $"...above her head ({name.yMin:0} px up; her head point {head.y:0})");
@@ -244,7 +305,18 @@ public sealed class Day1GuideCheck : PlayLab
         // Close on her head the moment her bar shows: her name over it, the bar under it (the Producer judges the size by eye).
         if (barUp) yield return CloseOnHead("02b-patience-bar-close", grace.transform);
 
-        // The card stays: settled to one line after ~6 s, back in full after ~10 s more with no progress.
+        // In first person the name is the crosshair's (as it always was): nothing pinned, and (8 Nov 2026) no ring round her head.
+        view.SetFirstPerson(true);
+        yield return Seconds(1.6f);
+        Check(!pins.FocusShowing, "in first person no name is pinned (the crosshair has it)");
+        Check(NothingButTheName(out string drawnFirstPerson), $"...and nothing is drawn round her head in first person ({drawnFirstPerson})");
+        // The card stays: settled to one line after ~6 s, back in full after ~10 s more with no progress. 8 Nov 2026 (Round 6 fix C3,
+        // SAID ONCE): judged where the card is the step's, in first person with the view off her ("Look at Grace. [E] Talk."); from
+        // above at the till the prompt says it and the card steps aside (above).
+        LookAtPoint(movement.transform.position - movement.transform.forward * 4f + Vector3.up * 1.4f);
+        string talkLookFirst = DayOneGuideUI.TalkWords("Grace", true, false);
+        yield return Until(() => guide.CardShowing && guide.CardText.Contains(talkLookFirst), 3f,
+            $"the view off her, the card says the step: \"{talkLookFirst}\"");
         yield return Until(() => guide.CardCompact, 9f, "after about six seconds the card settles to one line, still on screen");
         if (lastWait)
         {
@@ -256,12 +328,19 @@ public sealed class Day1GuideCheck : PlayLab
         }
         yield return Until(() => !guide.CardCompact && guide.CardReminding, 13f, "ten seconds more with no progress: back in full, once (a pulse, no sound)");
         if (lastWait) yield return Photo1080("04-the-card-back-in-full");
-
-        // In first person the name is the crosshair's (as it always was): nothing pinned; the mark is on her in both views (2 Nov).
-        yield return MarkOn("Grace at the counter", grace.transform, null, null, "03b-the-mark-on-grace");
-        view.SetFirstPerson(true);
-        yield return Seconds(1.6f);
-        Check(!pins.FocusShowing, "in first person no name is pinned (the crosshair has it)");
+        // 8 Nov 2026 (Fix A2; the director's review of run 1, §6: "03b-grace-in-first-person-no-ring.jpg has no Grace in it, so it
+        // proves nothing"): the view turned onto her first, her head a little over the middle of the frame, then judged and taken.
+        LookAtPoint(Barks.HeadPointOf(grace.transform) - Vector3.up * .3f);
+        yield return Seconds(.6f);
+        Vector3 herHead = Camera.main != null ? Camera.main.WorldToScreenPoint(Barks.HeadPointOf(grace.transform)) : new Vector3(0f, 0f, -1f);
+        Check(herHead.z > 0f && herHead.x > Screen.width * .25f && herHead.x < Screen.width * .75f && herHead.y > Screen.height * .3f && herHead.y < Screen.height * .9f,
+            $"...turned onto her, she is in the frame (her head at {herHead.x:0}, {herHead.y:0} of {Screen.width} x {Screen.height})");
+        Check(NothingButTheName(out string drawnOnHer), $"...and looking at her, nothing is drawn round her but her name ({drawnOnHer})");
+        // 8 Nov 2026 (Round 6 fix C3, SAID ONCE; run 2's 03b: "Look at Grace. [E] Talk." over "E Talk to Grace"): looking at her, the
+        // prompt says the step and the card steps aside.
+        yield return Until(() => guide.SteppedAside && !guide.CardShowing && (interactor.CurrentPrompt ?? "") == "Talk to Grace", 1f,
+            "looking at her, the prompt says the step, and the card steps aside (said once)");
+        yield return Photo1080("03b-grace-in-first-person-no-ring");
         view.SetFirstPerson(false);
         yield return Seconds(1.6f);
 
@@ -307,24 +386,25 @@ public sealed class Day1GuideCheck : PlayLab
         yield return Until(() => !conversation.InConversation, 12f, "the conversation closes");
         if (grace == null) yield break;
 
-        // ---------- 5. the intake tray ----------
+        // ---------- 5. the intake tray: Day 1's second moment ----------
+        // Ace a step away from the counter BEFORE the camera comes out: standing on the tray's point already, the marker has nothing
+        // to point at (the rule), and the moment couldn't be photographed.
+        PutAce(bench.StandPoint.position, bench.StandPoint.eulerAngles.y);
         yield return Until(() => grace.ActiveJob != null, 10f, "her camera comes out on the intake tray");
         JobBase camera = grace != null ? grace.ActiveJob : null;
         if (camera == null) yield break;
-        yield return Until(() => guide.CardText.Contains($"{ControlHints.Interact} Pick up Grace's camera"), 6f, "the card: pick her camera up (2 Nov 2026: six words, the device by one word)");
+        yield return Until(() => guide.CardText.Contains("Pick up Grace's camera"), 6f, "the card: pick her camera up (2 Nov 2026: six words, the device by one word)");
         Check(!guide.CardText.Contains("shelf") && !guide.CardText.Contains("Press ") && !guide.CardText.Contains("intake tray"),
-            $"...in those words, the button as its icon: \"{Plain(guide.CardText)}\"");
-        // 26 Oct 2026 (Icons on notes): a guided step with its button's icon wears no note chip (never two icons in one line).
-        Check(guide.NowChip == "", $"...and no note chip (\"{guide.NowChip}\")");
-        Check(guide.PinLabel == FocusNameUI.TrayName && guide.PinWho == null
-              && (guide.PinPoint - FocusNameUI.TopOf(camera.gameObject)).magnitude < .6f, $"Day 1's pin says \"{FocusNameUI.TrayName}\", over the camera on it");
+            $"...in those words: \"{Plain(guide.CardText)}\"");
+        Check(guide.PlaceKind == FloorMarker.Place.Tray, $"the Now line's place is the intake tray ({guide.PlaceKind})");
+        // 8 Nov 2026 (Round 6): while the marker points, the line is the camera's picture and at most four words, no button (the
+        // camera's own prompt says the button once Ace is there: one screen says a thing at most twice).
+        Check(guide.MarkerWords && !guide.CardText.Contains(ControlHints.Interact) && WordBudget.Words(LineNow()) <= 4,
+            $"...the marker's form: a picture and at most four words, no button (\"{Plain(LineNow())}\", {WordBudget.Words(LineNow())} words)");
         if (PadInput.IconsAvailable)
-            Check(guide.PinIcon == NoteIcons.ItemCamera, $"...wearing the camera's picture (\"{guide.PinIcon}\"): an icon and one word");
-        PutAce(bench.StandPoint.position, bench.StandPoint.eulerAngles.y);   // a step away: nothing in reach, so the pin shows alone
-        yield return Seconds(.6f);
-        Check(pins.GuideShowing && pins.GuideText == FocusNameUI.TrayName, "...on screen, from across the café");
-        // 2 Nov 2026 (D5): the one mark sits on the camera, from above and in first person.
-        yield return MarkOn("the camera on the tray", null, camera.transform, null, "05d-the-mark-on-the-camera");
+            Check(guide.NowChip == NoteIcons.ItemCamera, $"...wearing the camera's picture (\"{guide.NowChip}\")");
+        Vector3 trayFloor = guide.FloorOf(FloorMarker.Place.Tray, camera);
+        yield return MarkerAt("her camera on the tray: the tray", FloorMarker.Place.Tray, trayFloor, "02a-tray-overhead", "02b-tray-first-person");
         yield return HandsFullOnlyWithNoFreeHand(camera);
         bool tagged = false;
         if (pins.TryGetBar(grace.transform, out Rect waiting, out _, out tagged))
@@ -337,62 +417,87 @@ public sealed class Day1GuideCheck : PlayLab
         }
         yield return Photo1080("05-the-intake-tray");
         if (tagged) yield return CloseOnHead("05b-patience-bar-close-her-job-colour", grace.transform);
-        // 6 Nov 2026 (N4 a): the tray as a place: the disc on the counter's staff side, across from her camera's tray.
-        Check(guide.PlaceKind == GuideMark.Place.Tray, $"the Now line's place is the intake tray (\"{Plain(guide.NowText)}\": {guide.PlaceKind})");
-        yield return DiscAt("her camera on the tray: the tray", GuideMark.Place.Tray, guide.FloorOf(GuideMark.Place.Tray, camera), "05e-the-disc-at-the-tray");
+        // 8 Nov 2026 (Fix A3; the production audit of run 2's Day 1, the autopilot at human speed: the tray's marker came back at
+        // 4:25 PM for Malcom's phone after Grace's camera had used it at 10:22, since a place was taught only by Ace's feet on its
+        // point, and the autopilot, or a player, takes the device from a step away). Ace a step from the tray's point, off the
+        // marker's walk-in and its ring, the camera still in E's reach: the marker keeps pointing, and the line keeps its form (the
+        // same words, no reword, no second tick) until the step moves on. (The arrival's pop is held at the counter, the bench and
+        // the machine.) Fix C3's R2, kept here a step from the point (it stood on it): with the camera in E's reach its prompt says
+        // the step and the line steps aside with the same words.
+        string trayLine = Squeezed(LineNow());
+        FloorMarker trayMarker = FloorMarker.Instance;
+        Vector3 aStepAway = trayMarker != null && trayMarker.StepPlace == FloorMarker.Place.Tray ? AStepFromTheTray(trayMarker, camera) : Vector3.zero;
+        Check(aStepAway != Vector3.zero,
+            $"a step from the tray's point there is staff-side floor off the marker's walk-in and ring with the camera in E's reach ({(aStepAway != Vector3.zero ? $"{aStepAway.x:0.00}, {aStepAway.z:0.00}" : "none found")})");
+        if (aStepAway != Vector3.zero) PutAce(aStepAway, YawTo(aStepAway, camera.transform.position));
+        yield return Seconds(.4f);
+        Check(trayMarker != null && trayMarker.StepPlace == FloorMarker.Place.Tray && !trayMarker.Arrived,
+            $"...a step from it, the tray's marker still points (no arrival: {(trayMarker != null ? trayMarker.Arrivals : 0)} arrivals so far)");
+        // 8 Nov 2026 (Round 6 fix C3, SAID ONCE): standing there with the camera in E's reach, its prompt says the step and the line
+        // steps aside with the same words (they come back as they were, no reword, no tick, once the prompt leaves it).
+        string trayNow = Squeezed(guide.SteppedAside ? guide.AsideText : LineNow());
+        Check(guide.MarkerWords && trayNow == trayLine,
+            $"...standing there, the line keeps its words until the step moves on (\"{trayNow}\"{(guide.SteppedAside ? $", aside for the prompt \"{interactor.CurrentPrompt}\"" : "")})");
 
-        // ---------- 6. picked up ----------
-        PutAce(till.position, till.eulerAngles.y);
-        yield return Frames(3);
+        // ---------- 6. picked up, from a step away: Day 1's third moment ----------
         ItemInteractable item = camera.GetComponentInChildren<ItemInteractable>();
         Check(item != null, "the camera can be picked up");
         if (item == null) yield break;
-        // 6 Nov 2026 (N4 a): the mark's sounds before the pickup (the ring to the mat and the disc to the bench land together).
-        GuideMark before = GuideMark.Instance;
-        int soundsBefore = before != null ? before.Sounds : 0, popsBefore = before != null ? before.Pops : 0, discsBefore = before != null ? before.DiscPops : 0;
+        FloorMarker before = FloorMarker.Instance;
+        int popsBefore = before != null ? before.Pops : 0;
+        int arrivalsBefore = before != null ? before.Arrivals : 0, soundsBefore = before != null ? before.Sounds : 0, doneBefore = before != null ? before.StepsDone : 0;
         item.Interact(interactor);
-        yield return Until(() => carry.Contains(camera), 3f, "Ace picks the camera up (as E on it does)");
+        yield return Until(() => carry.Contains(camera), 3f, "Ace picks the camera up from a step away (as E on it does)");
+        yield return Frames(3);
+        // 8 Nov 2026 (Fix A3): its step done (the device off the tray), the tray is taught wherever Ace stood: no arrival, no sound.
+        FloorMarker taken = FloorMarker.Instance;
+        Check(FloorMarker.Taught(FloorMarker.Place.Tray) && taken != null && taken.StepsDone > doneBefore && taken.Arrivals == arrivalsBefore && taken.Sounds == soundsBefore,
+            $"taken from a step away, the tray is taught by its step done, not by Ace's feet on its point: no arrival, no sound ({(taken != null ? taken.StepsDone - doneBefore : 0)} step(s) done, {(taken != null ? taken.Arrivals - arrivalsBefore : 0)} arrival(s), {(taken != null ? taken.Sounds - soundsBefore : 0)} sound(s))");
+        Check(!FloorMarker.PointsAt(FloorMarker.Place.Tray, trayFloor),
+            "...and named again (the audit's second device, Malcom's phone at 4:25 PM), the tray gets no marker: once, ever");
+        // Back at the till, by her: E's checks there.
+        PutAce(till.position, till.eulerAngles.y);
         // Grace is still within E's reach on her way to a seat: E must not give her the camera straight back unfixed (playtest
         // 4 run 2, the first hour's #2: "[E] Hand it back (Rejected)" under this very card, one press from "Never again").
         yield return Frames(3);
         string prompt = interactor.CurrentPrompt ?? "";
         Check(!grace.JobReady && !prompt.Contains("Hand it back") && !prompt.Contains("unfixed"),
             $"...and E won't give it straight back to her unfixed (the bottom line: \"{(prompt.Length > 0 ? prompt : "nothing")}\")");
-        // Checklist v2 §5.7: on the carry step the intake tray doesn't offer it back either; the line shows only "In hand".
+        // Checklist v2 §5.7: on the carry step the intake tray doesn't offer it back either; the line shows only what's in hand.
+        string bottom = shop.PromptLine;
         Check(!prompt.Contains(DropInteractable.IntakeTrayWords) && !prompt.Contains(DropInteractable.PutBackWords)
-              && Plain(shop.PromptLine).Contains("In hand"),
-            $"...nor does the intake tray (the line: \"{Plain(shop.PromptLine)}\")");
-        yield return Until(() => guide.CardText.Contains($"{ControlHints.Interact} Set the camera on the bench"), 4f, "the card: set it on the bench (2 Nov 2026: six words)");
-        Check(guide.PinLabel == FocusNameUI.BenchName, $"Day 1's pin: \"{FocusNameUI.BenchName}\"");
-        yield return Seconds(.6f);
-        Check(pins.GuideShowing && pins.GuideText == FocusNameUI.BenchName, "...over the bench, where it is from the counter");
-        // 2 Nov 2026 (D5; N034 "we need to know where exactly to put it down"): the destination lights while carrying: the
-        // camera's own place on the mat is marked in the world (BenchGlow) and the one ring on the screen sits on it.
-        Check(BenchGlow.PutDownShowing, "carried, the camera's place on the mat is marked in the world (BenchGlow's put-down mark)");
-        // 6 Nov 2026 (N4 a; M07 "So we then know where the bench is rather than just saying bench"): a disc on the floor where Ace
-        // stands at the bench, the ring on the mat; the two came out on the same change, with one sound.
-        GuideMark after = GuideMark.Instance;
-        if (after != null)
-            Check(after.DiscPops == discsBefore + 1 && after.Sounds - soundsBefore == after.Pops - popsBefore,
-                $"picked up, the disc came out at the bench with the ring's landing: {after.Sounds - soundsBefore} sound(s) for {after.Pops - popsBefore} ring landing(s) and {after.DiscPops - discsBefore} disc (one change, one sound)");
-        Check(guide.PlaceKind == GuideMark.Place.Bench, $"...the Now line's place is the bench ({guide.PlaceKind})");
-        yield return DiscAt("the camera in hand: the bench", GuideMark.Place.Bench, bench.StandPoint.position, "06c-the-disc-at-the-bench");
-        yield return MarkOn("the camera's place on the mat", null, null, BenchGlow.PutDownPoint, "06b-the-mark-on-the-mat");
+              && Plain(bottom).Contains("Grace's camera"),
+            $"...nor does the intake tray (the line: \"{Plain(bottom)}\")");
+        // 8 Nov 2026 (Round 6 fix C2; the director's §6: "In hand reunion film camera · Dirty Lens and Film Path", eight words): the
+        // caption is the camera's picture and whose it is; no "In hand", no fault (the ticket carries it).
+        Check(!Plain(bottom).Contains("In hand") && !Plain(bottom).Contains("Dirty") && (!PadInput.IconsAvailable || bottom.Contains("item_camera")),
+            $"...the caption over the prompt is the camera's picture and \"Grace's camera\", no fault (\"{Plain(bottom)}\")");
+        yield return Until(() => guide.CardText.Contains("to the bench"), 4f, "the card: take it to the bench");
+        Check(guide.PlaceKind == FloorMarker.Place.Bench, $"...the Now line's place is the bench ({guide.PlaceKind})");
+        // 8 Nov 2026 (Round 6): while the marker points at the bench, "Camera to the bench." with the camera's picture, no button.
+        Check(guide.MarkerWords && guide.CardText.Contains("Camera to the bench.") && !guide.CardText.Contains(ControlHints.Interact),
+            $"...the marker's form: \"{Plain(LineNow())}\" (a picture and four words, no button)");
+        // (The mat's put-down mark, BenchGlow's, is Builder B's this round: his call 4, outline only. Nothing of it is read here.)
+        FloorMarker after = FloorMarker.Instance;
+        // 8 Nov 2026 (the integrator, run 1's photos): the real look needs the marker's own shader and the ring file; a fallback
+        // draws a flat tube and a square, and the pixel checks below would blame the wrong thing.
+        Check(FloorMarker.ShaderReport == "own/file", $"the marker draws with its own shader and the ring file (got \"{FloorMarker.ShaderReport}\")");
+        Check(after != null && after.Pops == popsBefore + 1 && after.StepPlace == FloorMarker.Place.Bench,
+            $"picked up, the marker came out at the bench ({(after != null ? after.Pops - popsBefore : 0)} time(s); at the {(after != null ? after.StepPlace.ToString() : "nothing")})");
+        yield return MarkerAt("the camera in hand: the bench", FloorMarker.Place.Bench, bench.StandPoint.position, "03a-bench-overhead", "03b-bench-first-person");
+        yield return NeverAcrossTheView(FloorMarker.Place.Bench);
         yield return Photo1080("06-carry-it-to-the-bench");
 
         // ---------- 7. on the bench ----------
+        // "when the player is there, they just know automatically, hey, you're at the right location": on the marker, it pops out
+        // with its one sound and stays gone while he's there.
+        yield return Arrives("the bench", FloorMarker.Place.Bench, bench.StandPoint.position);
         PutAce(bench.StandPoint.position, bench.StandPoint.eulerAngles.y);
         yield return Frames(3);
-        // 6 Nov 2026 (N4 a): "when the player is there, they just know automatically, hey, you're at the right location": on the
-        // disc, it brightens once and goes, and stays gone while he's there.
-        GuideMark there = GuideMark.Instance;
-        yield return Await(() => there != null && there.DiscArrived && !there.DiscShowing, 1.5f);
-        Check(there != null && there.DiscArrived && !there.DiscShowing && there.DiscArrivals > 0,
-            $"standing at the bench, the disc has done its job: it brightened and went ({(there != null ? there.DiscArrivals : 0)} arrival(s))");
         // 7 Nov 2026 (N4 a, with Builder B's bench opening itself). The nine lines from bench.Interact on are B's, from his report
         // (5.1), as he wrote them. Around them: every frame that close-up is up is read once it is drawn (WatchTheBenchOpen), for
-        // the guide's disc and ring, from the landing frame on; and the mark must have heard it open (B's ItemInspector.CloseUpOpened).
-        GuideMark heard = GuideMark.Instance;
+        // the marker, from the landing frame on; and the marker must have heard it open (B's ItemInspector.CloseUpOpened).
+        FloorMarker heard = FloorMarker.Instance;
         int heardBefore = heard != null ? heard.CloseUpsHeard : 0;
         benchFrames = benchFramesMarked = 0;
         watchingTheBench = true;
@@ -405,36 +510,44 @@ public sealed class Day1GuideCheck : PlayLab
         // ○ steps back at once: the camera on the mat, and the card says the press that opens it again (a press still works).
         inspector.StepBack();
         yield return Until(() => !inspector.IsHoldingItem && StationInteractable.BenchHolds(camera), 1f, "○ steps back at once, the camera left on the mat");
-        yield return Until(() => guide.CardText.Contains($"{ControlHints.Interact} Work on the camera"), 4f, "the card: E at the bench works on it (2 Nov 2026: four words)");
+        // 8 Nov 2026 (Round 6 fix C3, SAID ONCE): with the camera's own prompt up ("E Work on the reunion film camera") the card steps
+        // aside with its step; with E on something else, the card says it.
+        string workWords = $"{ControlHints.Interact} Work on the camera";
+        yield return Until(() => guide.CardText.Contains(workWords) || guide.SteppedAside && guide.AsideText.Contains(workWords), 4f,
+            "the step: E at the bench works on it (2 Nov 2026: four words)");
+        bool cameraPrompt = interactor.Focused != null && interactor.Focused.GetComponentInParent<JobBase>() == camera;
+        Check(cameraPrompt ? guide.SteppedAside && !guide.CardShowing : guide.CardShowing,
+            $"...said once: {(cameraPrompt ? $"the camera's prompt \"{interactor.CurrentPrompt}\", the card aside" : $"the card (E is on \"{(interactor.Focused != null ? interactor.Focused.name : "nothing")}\")")}");
         watchingTheBench = false;
         Check(benchFrames > 0 && benchFramesMarked == 0,
-            $"...over the close-up that opened by itself nothing of the guide's showed, from its first frame: no disc, no ring ({benchFramesMarked} of {benchFrames} frames)");
+            $"...over the close-up that opened by itself the marker showed in no frame, from its first ({benchFramesMarked} of {benchFrames} frames)");
         Check(heard != null && heard.CloseUpsHeard > heardBefore,
-            $"...and the mark heard it open (ItemInspector.CloseUpOpened: {(heard != null ? heard.CloseUpsHeard - heardBefore : 0)} heard)");
-        Check(guide.PlaceKind == GuideMark.Place.Bench && (GuideMark.Instance == null || !GuideMark.Instance.DiscShowing),
-            "...the place is still the bench, and Ace is at it: no disc under him");
-        Check(!BenchGlow.PutDownShowing, "set down, the mark on the mat is gone");
-        yield return MarkOn("the camera on the bench", null, camera.transform, null, "07b-the-mark-on-the-bench");
-        // Within a second (15 Oct: four frames at 15 fps caught the green pin giving way to the name as it faded in).
-        for (float until = Time.realtimeSinceStartup + 1f; !(pins.FocusShowing || pins.GuideShowing) && Time.realtimeSinceStartup < until;) yield return null;
-        Check(pins.FocusShowing || pins.GuideShowing, $"a pin over it says what it is (\"{(pins.FocusShowing ? pins.FocusText : pins.GuideText)}\")");
-        Check(!(pins.FocusShowing && pins.GuideShowing && pins.FocusOnScreen.Overlaps(pins.GuideOnScreen)),
-            $"...one pin, not two on each other (the name \"{pins.FocusText}\"{(pins.GuideShowing ? ", the green pin \"" + pins.GuideText + "\"" : "")})");
+            $"...and the marker heard it open (ItemInspector.CloseUpOpened: {(heard != null ? heard.CloseUpsHeard - heardBefore : 0)} heard)");
+        Check(FloorMarker.Taught(FloorMarker.Place.Bench) && (FloorMarker.Instance == null || !FloorMarker.Instance.Showing),
+            "...the bench is taught, and Ace is at it: no marker under him");
+        // 8 Nov 2026 (Round 6 fix C2; the director's §6: run 1's "Thrift" plate over the counter, the rejected "Drinks" pin's twin): from
+        // the roof only people are named; the camera on the mat has no name over it (the prompt says what E does).
+        yield return Seconds(.6f);
+        // 8 Nov 2026 (integrator, run 3: it failed on "the pin: Grace" with E on Grace, who sits at the counter by the bench): the rule is
+        // "only people are named from the roof", so a pin over the person E is on is right; the camera on the mat is never named.
+        bool pinOnAPerson = interactor.Focused is CustomerInteractable;
+        Check(!pins.FocusShowing || pinOnAPerson,
+            $"nothing is named over the camera from the roof, only people are (the pin: \"{(pins.FocusShowing ? pins.FocusText : "none")}\"" +
+            $"{(pins.FocusShowing && pinOnAPerson ? ", over the person E is on" : "")})");
+        Check(NothingButTheName(out string drawnOnTheBench), $"...and nothing else is drawn over it: no pin, no ring ({drawnOnTheBench})");
         yield return Photo1080("07-on-the-bench");
 
         // ---------- 8. at the bench ----------
         Check(interactor.WorkOn(camera.GetComponentInChildren<ItemInteractable>()), "E on it at the bench brings it into the close-up");
         yield return Until(() => inspector.IsHoldingItem, 3f, "...the close-up is up");
         yield return Seconds(1.6f);
-        // Checklist v2 §5.6: no guide card at the bench; the bench's own card names her and the step's tool glows.
-        Check(!guide.CardShowing, "at the bench there is no guide card: the bench's card and the glow are the guide");
+        // Checklist v2 §5.6: no guide card at the bench; the bench's own card names her and the step's tool (its outline, the one mark
+        // there, is Builder B's lab's this round: his call 4).
+        Check(!guide.CardShowing, "at the bench there is no guide card: the bench's card and the outline are the guide");
         Check(BenchCards.Showing && BenchCards.JobLine.StartsWith("Grace:"), $"...the bench's card names her: \"{BenchCards.JobLine}\" / \"{BenchCards.CurrentVerb}\"");
-        Check(BenchGlow.GlowingTool != null && BenchCards.CurrentStep != null && BenchGlow.GlowingTool.tool == BenchCards.CurrentStep.tool,
-            $"...and the step's tool glows in its stand ({(BenchGlow.GlowingTool != null ? BenchGlow.GlowingTool.displayName : "nothing glows")})");
-        Check(BenchGlow.SeatRinged && BenchGlow.RingsShowing >= 1, $"...with the beacon on the screen at its seat ({BenchGlow.RingsShowing} rings)");
+        Check(BenchCards.CurrentStep != null && BenchCards.CurrentStep.tool != null, "...and the step names its tool (the outline on it is Bench 3's to measure)");
         Check(pins.AllHidden, "no pins over the close-up");
-        Check(GuideMark.Instance == null || !GuideMark.Instance.Showing, "no guide mark over the close-up (the bench's glow is the mark there)");
-        Check(GuideMark.Instance == null || !GuideMark.Instance.DiscShowing, "no floor disc over the close-up (6 Nov 2026: it goes when the close-up opens)");
+        Check(FloorMarker.Instance == null || !FloorMarker.Instance.Showing, "no floor marker over the close-up (the bench's outline is the guide there)");
         JobMarker[] markers = FindObjectsByType<JobMarker>(FindObjectsInactive.Exclude);
         Check(markers.All(m => m.LabelText.Length == 0), $"no job number anywhere ({markers.Length} job tags up in the café)");
         Check(!markers.Any(m => m.TagShowing && m.GetComponentInParent<JobBase>(true) == inspector.FocusedItem), "no tag over the device on the mat");
@@ -463,8 +576,11 @@ public sealed class Day1GuideCheck : PlayLab
         // ---------- 10. the Officer's coffee, if he comes in within the check's time ----------
         yield return TheOfficer(grace, till);
 
-        // ---------- 10b. 6 Nov 2026 (N4 a): every place's disc, by the lab's hand (the back shelf and the thrift shelf too) ----------
+        // ---------- 10b. the stations after Day 1, by the lab's hand: the back shelf's and the thrift shelf's markers ----------
         yield return EveryPlace();
+
+        // ---------- 10c. once, ever: a taught place named again gets no marker ----------
+        yield return OnceEver(till);
 
         // ---------- 11. the quiet moments' line (24 Oct 2026; Designer P's §2.1 and §6.7), watched all through ----------
         Check(waitingWhileNeeded == 0, $"no waiting job on the Now line while anyone needed Ace ({waitingWhileNeeded} of {quietSamples} samples)");
@@ -473,15 +589,26 @@ public sealed class Day1GuideCheck : PlayLab
         Note(quietSamples > 0 ? $"a waiting job was on the line in {quietSamples} samples (the last: \"{Plain(quietLast)}\")"
                               : "no waiting job came up while the check watched (Day 1's come once Grace's visit is over)");
 
-        // ---------- 12. 2 Nov 2026 (D5), watched all through: six words a line, one word a pin, one mark ----------
+        // ---------- 12. 2 Nov 2026 (D5), watched all through: six words a line; 8 Nov 2026: the marker's rules ----------
         Check(longLines.Count == 0, $"every Now line kept to {WordBudget.DayNowLine} words ({lineSamples} samples; over: {(longLines.Count == 0 ? "none" : string.Join(" | ", longLines))})");
-        Check(longPins.Count == 0, $"every pin was an icon and one word ({pinSamples} samples; over: {(longPins.Count == 0 ? "none" : string.Join(" | ", longPins))})");
-        Check(bobSamples == 0, $"no pin bobbed ({bobSamples} samples moved while its thing stood still)");
-        Note($"the mark was up in {markSamples} of {lineSamples} samples, and landed on a new thing {(GuideMark.Instance != null ? GuideMark.Instance.Pops : 0)} times (its pop sounded each time)");
-        // 6 Nov 2026 (N4 a): the disc only ever at the place the line names, and never over a close-up.
-        Check(discWrongPlace == 0 && discOverCloseUp == 0,
-            $"the floor disc was only ever at the place the Now line named ({discWrongPlace} samples elsewhere) and never over a close-up ({discOverCloseUp}); up in {discSamples} samples, " +
-            $"it came out {(GuideMark.Instance != null ? GuideMark.Instance.DiscPops : 0)} times, {(GuideMark.Instance != null ? GuideMark.Instance.Sounds : 0)} sounds in all for the ring and the disc");
+        Check(markerWrongPlace == 0 && markerOverCloseUp == 0,
+            $"the floor marker, pointing, was only ever at the place the Now line named ({markerWrongPlace} samples elsewhere; the first: {firstWrongPlace}) and never over a close-up ({markerOverCloseUp}); up in {markerSamples} samples ({markerLeaving} of them popping out as Ace arrived, the line moved on), " +
+            $"it popped in {(FloorMarker.Instance != null ? FloorMarker.Instance.Pops : 0)} times (comings-out, returns for the same step and the lab's hand), Ace arrived on it {(FloorMarker.Instance != null ? FloorMarker.Instance.Arrivals : 0)} times, {(FloorMarker.Instance != null ? FloorMarker.Instance.Sounds : 0)} sounds in all");
+        Check(markerLongLines.Count == 0 && markerButtonLines.Count == 0,
+            $"while the marker pointed, every line was a picture and at most four words with no button ({markerLineSamples} samples; over: {(markerLongLines.Count == 0 ? "none" : string.Join(" | ", markerLongLines))}; with a button: {(markerButtonLines.Count == 0 ? "none" : string.Join(" | ", markerButtonLines))})");
+        Check(ringSamples == 0, $"no ring of any kind was drawn on the screen outside the bench's close-up ({ringSamples} of {lineSamples} samples; the first: {firstRing})");
+        // 8 Nov 2026 (Fix A3), watched all through: never a wall across his view, never round a person, never a place already visited.
+        Check(shareOver == 0,
+            $"whenever the floor marker was drawn, its share of the screen (the box round its rim and its mouth) was at most {FloorMarker.ShareGone * 100f:0} % ({shareSamples} samples; the most {shareMost * 100f:0.0} %; over: {shareOver}, the first: {firstShareOver})");
+        Check(feetOver == 0,
+            $"nobody's feet stood inside the drawn ring with it still drawn ({feetSamples} samples with feet inside it faded within 0.2 s; {feetOver} not; the first: {firstFeetOver})");
+        var dayOne = new[] { FloorMarker.Place.Counter, FloorMarker.Place.Tray, FloorMarker.Place.Bench, FloorMarker.Place.Machine };
+        string cameOut = string.Join(", ", dayOne.Select(place => $"the {Words(place)} {FloorMarker.CameOutAt(place)}"));
+        // 8 Nov 2026 (Fix A4): its returns for the same step after a line that named no place (the lab's "Hands full") are said, not
+        // counted: a coming-out is the marker appearing at a place for a step, once.
+        string returns = string.Join(", ", dayOne.Where(place => FloorMarker.ReturnsAt(place) > 0).Select(place => $"the {Words(place)} {FloorMarker.ReturnsAt(place)}"));
+        Check(dayOne.All(place => FloorMarker.CameOutAt(place) <= 1),
+            $"on Day 1 the marker came out at most once at each place, never again at a place already visited (the production audit's tray at 4:25 PM; times out: {cameOut}; back for the same step after a line that named no place: {(returns.Length > 0 ? returns : "none")})");
     }
 
     // 24 Oct 2026 (Days): the Now line's waiting jobs, ten times a second while the check runs: never while anyone needs Ace,
@@ -513,9 +640,9 @@ public sealed class Day1GuideCheck : PlayLab
     }
 
     // 7 Nov 2026 (N4 a, with Builder B's bench opening itself): while step 7 asks, every frame the bench's close-up is up, read once
-    // the frame is drawn (the mark places itself as the canvases draw, so the landing frame itself is read too): the guide's disc
-    // and its ring there. B: "A disc that hides on CloseUpOpened (or while ItemInspector.Working) never shows for a frame over the
-    // close-up."
+    // the frame is drawn (the marker places itself in LateUpdate, so the landing frame itself is read too): the floor marker there.
+    // B: "A disc that hides on CloseUpOpened (or while ItemInspector.Working) never shows for a frame over the close-up." (The
+    // marker does the same.)
     bool watchingTheBench;
     int benchFrames, benchFramesMarked;
 
@@ -527,68 +654,138 @@ public sealed class Day1GuideCheck : PlayLab
             yield return drawn;
             if (!ItemInspector.Working) continue;
             benchFrames++;
-            GuideMark mark = GuideMark.Instance;
-            if (mark != null && (mark.DiscShowing || mark.Showing)) benchFramesMarked++;
+            FloorMarker marker = FloorMarker.Instance;
+            if (marker != null && marker.Showing) benchFramesMarked++;
         }
     }
 
-    // 2 Nov 2026 (D5): every Now line at most six words (the step in full and the settled line alike), every pin an icon and one
-    // word (a drink's own name may be two: it is the name on its cap), the pins still, the one mark counted.
-    int lineSamples, pinSamples, markSamples, bobSamples;
-    readonly System.Collections.Generic.List<string> longLines = new(), longPins = new();
-    string pinWas = ""; Rect pinRectWas; Vector3 pinThingWas;
-
-    int discSamples, discWrongPlace, discOverCloseUp;
+    // 2 Nov 2026 (D5): every Now line at most six words (the step in full and the settled line alike). 8 Nov 2026 (Round 6): the
+    // marker only ever at the place the line names and never over a close-up; while it points, the line a picture and at most four
+    // words with no button; and no ring of any kind on the screen outside the bench's close-up.
+    int lineSamples;
+    readonly System.Collections.Generic.List<string> longLines = new(), markerLongLines = new(), markerButtonLines = new();
+    int markerSamples, markerWrongPlace, markerOverCloseUp, markerLineSamples, ringSamples, markerLeaving;
+    string firstRing = "none", firstWrongPlace = "none";
 
     void WatchTheGrammar()
     {
-        // 6 Nov 2026 (N4 a): the floor disc, whenever it shows (the lab's own hand on it aside: EveryPlace).
-        GuideMark disc = GuideMark.Instance;
-        if (disc != null && disc.DiscShowing && !labHoldsTheDisc)
+        FloorMarker marker = FloorMarker.Instance;
+        bool closeUp = inspector != null && inspector.IsHoldingItem || interactor != null && interactor.InCloseUp;
+        if (marker != null && marker.Showing && !labHoldsTheMarker)
         {
-            discSamples++;
-            if (guide != null && (disc.DiscPlace != guide.PlaceKind || (disc.DiscPoint - guide.PlacePoint).sqrMagnitude > .25f)) discWrongPlace++;
-            if (inspector != null && inspector.IsHoldingItem || interactor != null && interactor.InCloseUp) discOverCloseUp++;
+            markerSamples++;
+            // 8 Nov 2026 (Fix A2; run 1's "3 samples elsewhere", report.txt:244): the counter's arrival. Ace on the till's stand is
+            // on the staff's side, so the line moves on (no place) the moment he gets there, while the marker pops out over its
+            // 0.3 s (FloorMarker.Hide: mid pop-out the pop finishes, then it forgets): three 0.1 s samples. A marker popping out at
+            // the place Ace has just reached is the arrival, not a marker elsewhere: only a pointing marker is held to the line's
+            // place, and the first sample that isn't, if any, is named. (Fix A3: the marker's stand point is the line's; where it is
+            // drawn stands back from it, FloorMarker.WhereItStands.)
+            if (guide != null && !marker.Arrived && (marker.StepPlace != guide.PlaceKind || (marker.Stand - guide.PlacePoint).sqrMagnitude > .25f))
+            {
+                markerWrongPlace++;
+                if (firstWrongPlace == "none")
+                    firstWrongPlace = $"the marker at the {Words(marker.StepPlace)}, the line's place the {Words(guide.PlaceKind)} (\"{Plain(LineNow())}\") at {Time.realtimeSinceStartup - started:0.0} s";
+            }
+            if (marker.Arrived) markerLeaving++;
+            if (closeUp) markerOverCloseUp++;
+        }
+        WatchTheMarker(marker);
+        if (!closeUp && !NothingButTheName(out string drawn))
+        {
+            ringSamples++;
+            if (firstRing == "none") firstRing = $"{drawn} at {Time.realtimeSinceStartup - started:0.0} s";
         }
         if (guide == null || !guide.CardShowing || guide.NightLine) return;
         lineSamples++;
         string line = guide.NowText;
         if (line.Length > 0 && WordBudget.Over(line, WordBudget.DayNowLine) && longLines.Count < 8 && !longLines.Contains(Plain(line))) longLines.Add(Plain(line));
-        if (GuideMark.Instance != null && GuideMark.Instance.Showing) markSamples++;
-        if (pins == null) return;
-        foreach (string pin in new[] { pins.GuideShowing ? pins.GuideText : "", pins.FocusShowing ? pins.FocusText : "" })
+        if (marker != null && marker.Showing && !labHoldsTheMarker && guide.MarkerWords && line.Length > 0)
         {
-            if (pin.Length == 0) continue;
-            pinSamples++;
-            if (WordBudget.Words(pin) > 1 && !IsDrinkName(pin) && longPins.Count < 8 && !longPins.Contains(pin)) longPins.Add(pin);
+            markerLineSamples++;
+            // 8 Nov 2026 (Fix A2; run 1's report.txt:245 failed on "Five stars for a second Ace's."): the rule is the step's. Day 1's
+            // first card in full draws the day's goal as its line (its title, said once) with the place in its second line ("Go
+            // behind the counter. Grace's coming."): there the step is that line's place, and who is coming is its lead, not counted.
+            string step = MarkerStepWords(line, guide.CardText);
+            if (WordBudget.Words(step) > 4 && markerLongLines.Count < 8 && !markerLongLines.Contains(Plain(step))) markerLongLines.Add(Plain(step));
+            if (step.Contains(ControlHints.Interact) && markerButtonLines.Count < 8 && !markerButtonLines.Contains(Plain(step))) markerButtonLines.Add(Plain(step));
         }
-        // Still: the guide's pin over a thing that hasn't moved keeps its place on the screen (it bobbed 3 px until 2 Nov).
-        if (pins.GuideShowing && pins.GuideWho == null)
-        {
-            Rect now = pins.GuideOnScreen;
-            if (pins.GuideText == pinWas && (pins.GuidePoint - pinThingWas).sqrMagnitude < 1e-6f && Mathf.Abs(now.yMin - pinRectWas.yMin) > .5f
-                && Mathf.Abs(now.xMin - pinRectWas.xMin) < .5f && CameraStill()) bobSamples++;
-            pinWas = pins.GuideText; pinRectWas = now; pinThingWas = pins.GuidePoint;
-        }
-        else pinWas = "";
     }
 
-    Vector3 camWas; Quaternion camRotWas;
-    bool CameraStill()
+    // 8 Nov 2026 (Fix A3): whenever the marker is drawn and not popping out as Ace arrives (the lab's hand included), its share of
+    // the screen as measured here (ShareOnScreen), the most seen, and the samples over FloorMarker.ShareGone (15 %): "never a wall
+    // across his view"; and whose feet stand inside its drawn rim with it still more than a third drawn, three samples running
+    // (0.2 s: its fade for feet takes 0.25 s, FloorMarker.FeetFadeSeconds): "never round a person".
+    int shareSamples, shareOver, feetSamples, feetOver, feetRun;
+    float shareMost;
+    string firstShareOver = "none", firstFeetOver = "none";
+
+    void WatchTheMarker(FloorMarker marker)
     {
-        Camera cam = Camera.main;
-        if (cam == null) return false;
-        bool still = (cam.transform.position - camWas).sqrMagnitude < 1e-6f && Quaternion.Angle(cam.transform.rotation, camRotWas) < .01f;
-        camWas = cam.transform.position;
-        camRotWas = cam.transform.rotation;
-        return still;
+        if (marker == null || !marker.Showing || marker.Arrived) { feetRun = 0; aceFromLast = -1f; return; }
+        float share = ShareOnScreen(Camera.main, marker);
+        shareSamples++;
+        shareMost = Mathf.Max(shareMost, share);
+        if (share > FloorMarker.ShareGone + .005f)
+        {
+            shareOver++;
+            if (firstShareOver == "none") firstShareOver = $"{share * 100f:0} % at the {Words(marker.StepPlace)}'s at {Time.realtimeSinceStartup - started:0.0} s";
+        }
+        string inside = FeetInsideTheRing(marker);
+        if (inside.Length == 0 || marker.Opacity <= .35f) { feetRun = 0; return; }
+        feetSamples++;
+        if (++feetRun < 3) return;
+        feetOver++;
+        if (firstFeetOver == "none") firstFeetOver = $"{inside} inside the {Words(marker.StepPlace)}'s ring, drawn at {marker.Opacity:0.00}, at {Time.realtimeSinceStartup - started:0.0} s";
     }
 
-    static bool IsDrinkName(string words)
+    // The words the marker's rule counts (8 Nov 2026, Fix A2): the line, its leads left out ("Grace's coming.", "Nina's on the way.",
+    // "The Officer is waiting too."); and when the line is the day's goal (Day 1's first card in full: TheGoal, the day's title, said
+    // once), not the goal but the card's second line, its own leads left out ("Go behind the counter.").
+    static string MarkerStepWords(string line, string card)
     {
-        foreach (DrinkDefinition drink in Resources.FindObjectsOfTypeAll<DrinkDefinition>())
-            if (drink != null && drink.drinkName == words) return true;
-        return false;
+        string source = line;
+        if (Squeezed(line).Contains(TheGoal.Words))
+        {
+            string[] lines = (card ?? "").Split('\n');
+            source = lines.Length >= 3 ? lines[lines.Length - 1] : "";
+        }
+        var kept = new System.Text.StringBuilder();
+        foreach (string sentence in System.Text.RegularExpressions.Regex.Split(source, @"(?<=[.!?])\s+"))
+        {
+            string plain = Squeezed(sentence);
+            if (plain.Length == 0 || IsLead(plain)) continue;
+            if (kept.Length > 0) kept.Append(' ');
+            kept.Append(sentence.Trim());
+        }
+        return kept.ToString();
+    }
+
+    // Who is coming, on the way or waiting: a lead beside a step, never the step itself.
+    static bool IsLead(string plain) => plain.EndsWith("'s coming.") || plain.EndsWith(" on the way.") || plain.EndsWith(" on her way.")
+                                        || plain.EndsWith(" waiting too.") || plain == "On hold.";
+
+    // The Now line as read now: its settled line, or the full card's words.
+    string LineNow() => guide == null ? "" : guide.NowText.Length > 0 ? guide.NowText : guide.CardText;
+
+    // Its words alone, the tags dropped and the spaces squeezed (two lines compare by their words, not their pictures).
+    static string Squeezed(string rich) => System.Text.RegularExpressions.Regex.Replace(RecapPhone.Plain(rich ?? ""), @"\s+", " ").Trim();
+
+    // 8 Nov 2026 (Round 6): nothing drawn on the screen but the name of what E acts on (and the bars, the badges, the HUD): no ring
+    // of any kind (BenchRing, the screen ring the old marks were drawn with, is read by name: Builder B may delete it with BenchGlow
+    // this round, and then there is none to find), no mark canvas of the old guide's or the waiting jobs'.
+    static bool NothingButTheName(out string drawn)
+    {
+        var found = new System.Collections.Generic.List<string>();
+        Type ringType = Type.GetType("BenchRing");
+        if (ringType != null)
+            foreach (UnityEngine.Object o in FindObjectsByType(ringType, FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                if (o is Behaviour ring && ring.isActiveAndEnabled && ring.gameObject.activeInHierarchy)
+                    found.Add(ring.transform.parent != null ? ring.transform.parent.name + "/" + ring.name : ring.name);
+        foreach (Canvas canvas in FindObjectsByType<Canvas>(FindObjectsInactive.Exclude))
+            if (canvas != null && canvas.enabled && (canvas.name.Contains("Guide mark") || canvas.name.Contains("Waiting jobs") || canvas.name.Contains("Day 1's pin")))
+                found.Add("canvas " + canvas.name);
+        drawn = found.Count == 0 ? "nothing but the name" : string.Join(", ", found);
+        return found.Count == 0;
     }
 
     // Grace's patience set low (the lab's hand): the impatience card, once; reassured, it goes.
@@ -614,21 +811,26 @@ public sealed class Day1GuideCheck : PlayLab
             yield break;
         }
         left.SetValue(grace, max * .2f);
-        yield return Until(() => guide.ImpatienceShowing, 3f, "someone waiting on Ace gets frustrated (the sweat drop): one card says what to do");
+        // 8 Nov 2026 (Round 6 fix C3, SAID ONCE): with E on her ("E Reassure": run 2's case, her name was E's target's) the prompt says
+        // it and the card steps aside with its words; with E on something else, the card says it.
+        yield return Until(() => guide.ImpatienceShowing || guide.SteppedAside && guide.AsideText.Contains(DayOneGuideUI.ReassureWords("Grace")), 3f,
+            "someone waiting on Ace gets frustrated (the sweat drop): one card says what to do, or the prompt on her does");
         if (lastWait)
         {
-            string text = guide.CardText;
-            Check(text.Contains(DayOneGuideUI.ImpatientTitle) && text.Contains(DayOneGuideUI.ReassureWords("Grace")),
-                $"...in the guide's words: \"{Plain(text)}\"");
-            yield return Seconds(.4f);   // the pin fades in (UiPins.FadeRate): judge it once it has
-            Check((pins.GuideShowing && pins.GuideText == "Grace") || (pins.FocusShowing && pins.FocusText == "Grace"), "...with her name pinned over her");
-            if (pins.GuideShowing && pins.GuideText == "Grace")
-                Check(Mathf.Abs(pins.GuideTextSize - UiPins.PinTextSize) < .01f, $"...Day 1's pin at {pins.GuideTextSize:0} px, the family's {UiPins.PinTextSize:0}");
-            // (a4) her sweat drop from above is Juice's overhead size, for its overhead life: measured FIRST (fix 2, 2 Nov 2026: the
-            // drop popped the moment her patience fell, at the card; the mark's two-view measure took 3.3 s, and a 2.4 s badge
-            // was gone when the lab looked: "saw """), then (D5) the one mark is on her.
+            bool reassureAside = !guide.ImpatienceShowing;
+            string text = reassureAside ? guide.AsideText : guide.CardText;
+            Check((reassureAside ? (interactor.CurrentPrompt ?? "") == "Reassure" : text.Contains(DayOneGuideUI.ImpatientTitle))
+                  && text.Contains(DayOneGuideUI.ReassureWords("Grace")),
+                $"...in the guide's words: \"{Plain(text)}\"{(reassureAside ? $" (aside: the prompt says \"{interactor.CurrentPrompt}\")" : "")}");
+            yield return Seconds(.4f);
+            // 8 Nov 2026 (Round 6): the card carries her name; nothing is pinned over her for it (the name over a head is E's target's
+            // alone), no ring, and no floor marker (a person is never a place).
+            Note($"...the name on the screen now: \"{(pins.FocusShowing ? pins.FocusText : "none")}\" (E's target's; the card no longer pins hers)");
+            Check(NothingButTheName(out string drawnImpatient) && (FloorMarker.Instance == null || !FloorMarker.Instance.Showing),
+                $"...nothing is drawn over her for it: no pin, no ring, no floor marker ({drawnImpatient})");
+            // (a4) her sweat drop from above is Juice's overhead size, for its overhead life (fix 2, 2 Nov 2026: measured first, the
+            // drop popped the moment her patience fell, at the card).
             yield return Badge(grace.transform, "Drop", "her sweat drop");
-            yield return MarkOn("Grace, impatient", grace.transform, null, null, null);
             yield return Photo1080("09-getting-impatient");
             yield return CloseOnHead("09b-patience-bar-close-impatient", grace.transform);
             // Furious (under 12 %): the burst, the mark he could not see at F0282 (a4).
@@ -637,59 +839,17 @@ public sealed class Day1GuideCheck : PlayLab
             yield return CloseOnHead("09d-the-burst-close", grace.transform);
             grace.Reassure();   // what E beside her does (CustomerInteractable)
             yield return Until(() => DayOneGuideUI.ReassuredOnce && !guide.ImpatienceShowing, 3f, "reassured: the card goes, and won't come back this session");
-            yield return Badge(grace.transform, "Tick", "the tick for reassuring her");
-            yield return CloseOnHead("09e-the-tick-close", grace.transform);
+            // 8 Nov 2026 (Round 6 fix C3; the director's review of run 2, §6 and §7 item 2: "the 'reassured' badge, a white disc about
+            // 60 px across with a green rim and a tick", by her head in 09c): reassured, nothing pops over her; her line says it.
+            yield return Seconds(.7f);
+            string overHer = Juice.ShowingOver(grace.transform, out _, out string badgeNow, out _, out _) ? badgeNow : "nothing";
+            Check(overHer != "Tick", $"reassured, no tick disc pops up over her (over her now: \"{overHer}\")");
+            yield return CloseOnHead("09e-reassured-no-tick", grace.transform);
         }
         if (grace != null) left.SetValue(grace, was);   // as she was, so the rest isn't about her leaving
     }
 
-    // ---------- 2 Nov 2026 (D5): the mark, the badges, the words ----------
-
-    // The one mark (GuideMark) sits on `person`'s head, or on `thing` (its drawn middle), or on `point` (the thing the Now line
-    // names), in pixels, from above and then in first person (the thing on the screen there, or a note why not), with a photo
-    // of the first. The view is put back.
-    IEnumerator MarkOn(string what, Transform person, Transform thing, Vector3? point, string photo)
-    {
-        GuideMark mark = GuideMark.Instance;
-        yield return Await(() => (mark = GuideMark.Instance) != null && mark.Showing, 1.5f);
-        foreach (bool firstPerson in new[] { false, true })
-        {
-            if (firstPerson)
-            {
-                view.SetFirstPerson(true);
-                yield return Seconds(1.6f);
-            }
-            string viewName = firstPerson ? "first person" : "from above";
-            mark = GuideMark.Instance;
-            Vector3 world = person != null ? Barks.HeadPointOf(person) : thing != null ? DeviceBounds.Centre(thing.gameObject) : point ?? Vector3.zero;
-            Vector3 s = Camera.main != null ? Camera.main.WorldToScreenPoint(world) : new Vector3(0f, 0f, -1f);
-            bool onScreen = s.z > 0f && s.x >= 0f && s.y >= 0f && s.x <= Screen.width && s.y <= Screen.height;
-            if (!onScreen)
-            {
-                Note($"{what}, {viewName}: the thing isn't on the screen from here, so the mark isn't measured ({(mark != null && mark.Showing ? "the mark shows" : "no mark")})");
-                Check(mark == null || !mark.Showing, $"{what}, {viewName}: off the screen, no ring is drawn");
-            }
-            else
-            {
-                float sf = PinsScale();
-                bool on = mark != null && mark.Showing;
-                float off = on ? ((Vector2)s - mark.ScreenCentre).magnitude : float.PositiveInfinity;
-                Check(on && off <= 3f * sf,
-                    $"{what}, {viewName}: the one mark's ring is centred on it ({(on ? $"{off / sf:0.0} px off" : "no ring")})");
-                if (on)
-                    Check(mark.ScreenRadius >= (GuideMark.MinRadius - GuideMark.BreathGrow) * sf && mark.ScreenRadius <= (GuideMark.MaxRadius + GuideMark.BreathGrow + GuideMark.Stroke) * sf * GuideMark.PopFrom,
-                        $"...at screen size: a ring of {mark.ScreenRadius / sf:0} px radius at 1080p (the rule: {GuideMark.MinRadius:0} to {GuideMark.MaxRadius:0})");
-                if (on && person != null) Check(mark.Who == person, "...and it is pinned to them, not to a point they were at");
-                if (on && thing != null) Check(mark.Follow == thing, "...and it follows the thing itself, not a point it was at");
-            }
-            if (!firstPerson && photo != null) yield return Photo1080(photo);
-            if (firstPerson)
-            {
-                view.SetFirstPerson(false);
-                yield return Seconds(1.6f);
-            }
-        }
-    }
+    // ---------- 2 Nov 2026 (D5): the badges, the words ----------
 
     // A badge over `who` from above (a4): the one named, at Juice's overhead size and life, once its spring has settled.
     IEnumerator Badge(Transform who, string icon, string what)
@@ -768,11 +928,12 @@ public sealed class Day1GuideCheck : PlayLab
         CustomerBrain ahead = head != null ? head.Brain : null;
         if (ahead != null && ahead != officer)
         {
-            yield return Until(() => guide.CardText.Contains("Day 1 · " + ahead.CustomerName)
-                                     && guide.CardText.Contains("Officer is waiting too"), 5f,
-                $"{ahead.CustomerName} reached the counter before him, so E talks to {ahead.CustomerName} first: the card names them, and the Officer as waiting too");
-            Check(interactor.CurrentPrompt != null && interactor.CurrentPrompt.Contains(ahead.CustomerName),
-                $"...and the bottom line agrees: \"{interactor.CurrentPrompt}\"");
+            // 8 Nov 2026 (Round 6 fix C3, SAID ONCE): E talks to them, so the prompt says the step ("E Talk to Malcolm") and the card
+            // steps aside with it (its "The Officer is waiting too." with it).
+            yield return Until(() => guide.SteppedAside && guide.AsideText.Contains("Talk to " + ahead.CustomerName), 5f,
+                $"{ahead.CustomerName} reached the counter before him, so E talks to {ahead.CustomerName} first: the prompt says it, and the card steps aside with the same step");
+            Check(interactor.CurrentPrompt != null && interactor.CurrentPrompt.Contains(ahead.CustomerName) && !guide.CardShowing,
+                $"...and the bottom line says it alone: \"{interactor.CurrentPrompt}\"");
             yield return Photo1080("10a-heard-first-the-card-agrees");
             Note($"{ahead.CustomerName} was sent home, to leave the Officer first in line");
             ahead.ForceRemove();
@@ -780,12 +941,13 @@ public sealed class Day1GuideCheck : PlayLab
         }
         else Note("nobody reached the counter before the Officer this run: the card following E to someone else isn't checked");
         string talk = DayOneGuideUI.TalkWords("the Officer", false, true);
-        yield return Until(() => guide.CardText.Contains("Day 1 · The Officer") && guide.CardText.Contains(talk), 5f,
-            $"the Officer at the counter: his own card (\"{talk}\")");
-        // 7 Nov 2026 (run 4 on his Mac): a pin fades in over an eighth of a second (UiPins.FadeRate), so four frames left it at the
+        // 8 Nov 2026 (Round 6 fix C3, SAID ONCE): E talks to him at the till, so the prompt says the step ("E Talk to Officer") and his
+        // card steps aside with it; the card follows him.
+        yield return Until(() => guide.SteppedAside && guide.AsideText.Contains(talk) && guide.GuidedCustomer == officer, 5f,
+            $"the Officer at the counter: his own step, said once, by the prompt (\"{talk}\" aside)");
+        // 7 Nov 2026 (run 4 on his Mac): the name fades in over an eighth of a second (UiPins.FadeRate), so four frames left it at the
         // edge of "showing"; waited for, up to a second.
-        yield return Until(() => (pins.FocusShowing && pins.FocusText == officer.CustomerName) || (pins.GuideShowing && pins.GuideText == officer.CustomerName), 1f,
-            "his name is pinned over him");
+        yield return Until(() => pins.FocusShowing && pins.FocusText == officer.CustomerName, 1f, "his name is pinned over him");
         yield return Photo1080("10-the-officer-at-the-counter");
 
         conversation.Begin(officer);
@@ -802,30 +964,34 @@ public sealed class Day1GuideCheck : PlayLab
             yield return Seconds(.4f);
         }
         yield return Until(() => !conversation.InConversation, 12f, "...taken, and the conversation closes");
-        yield return Until(() => guide.CardText.Contains("the drinks machine"), 5f, "the card: go to the drinks machine (2 Nov 2026: five words)");
-        Check(guide.PinLabel == FocusNameUI.DrinksName, "Day 1's pin: \"Drinks\", over the machine");
+        // 8 Nov 2026 (Round 6): Day 1's fourth moment: the marker at the machine's stand, and while it points the line is the goal
+        // with his drink's cup, "Make the coffee." (never "✕ Use the drinks machine." / "Go to the drinks machine.").
+        string make = DayOneGuideUI.MakeWords(officer.WantedDrinkName);
+        yield return Until(() => guide.CardText.Contains(make), 5f, $"the card: the goal with his drink's picture (\"{make}\")");
+        Check(guide.PlaceKind == FloorMarker.Place.Machine, $"the Now line's place is the drinks machine ({guide.PlaceKind})");
+        Check(guide.MarkerWords && !guide.CardText.Contains(ControlHints.Interact) && !guide.CardText.Contains("drinks machine"),
+            $"...the marker's form: a picture and at most four words, no button, not \"Go to the drinks machine.\" (\"{Plain(LineNow())}\")");
         if (PadInput.IconsAvailable)
-            Check(guide.PinIcon == NoteIcons.Machine && guide.NowChip == NoteIcons.Machine, $"...wearing the machine's chip, as the line does (\"{guide.PinIcon}\", \"{guide.NowChip}\")");
-        yield return Seconds(.6f);
-        yield return MarkOn("the drinks machine", null, null, guide.MarkPoint, "11b-the-mark-on-the-machine");
-        // 6 Nov 2026 (N4 a): the machine is a place as well as the thing used: the ring on it, the disc where Ace stands at it.
+            Check(guide.NowChip == JobTicket.DrinkIconName(officer.WantedDrink), $"...wearing his drink's cup (\"{guide.NowChip}\")");
         StationInteractable drinks = interactor.DrinksStation;
-        Check(guide.PlaceKind == GuideMark.Place.Machine, $"the Now line's place is the drinks machine ({guide.PlaceKind})");
         if (drinks != null && drinks.StandPoint != null)
-            yield return DiscAt("his coffee: the drinks machine", GuideMark.Place.Machine, drinks.StandPoint.position, "11c-the-disc-at-the-machine");
+            yield return MarkerAt("his coffee: the drinks machine", FloorMarker.Place.Machine, drinks.StandPoint.position, "04a-machine-overhead", "04b-machine-first-person");
         yield return Photo1080("11-his-coffee-the-drinks-machine");
 
         if (drinks == null || drinks.StandPoint == null) { Note("the drinks machine has no stand point here"); yield break; }
+        yield return Arrives("the machine", FloorMarker.Place.Machine, drinks.StandPoint.position);
         PutAce(drinks.StandPoint.position, drinks.StandPoint.eulerAngles.y);
         yield return Frames(4);
-        GuideMark atMachine = GuideMark.Instance;
-        yield return Await(() => atMachine != null && atMachine.DiscArrived && !atMachine.DiscShowing, 1.5f);
-        Check(atMachine != null && atMachine.DiscArrived && !atMachine.DiscShowing, "standing at the machine, its disc has gone (he's there)");
         interactor.EnterStation(drinks);
         yield return Seconds(1.6f);
-        Check(interactor.IsAtBeverageStation && guide.CardText.Contains("Take a cup from the stack"), $"in its close-up the card says to take a cup: \"{Plain(guide.CardText)}\"");
-        Check(GuideMark.Instance == null || !GuideMark.Instance.Showing, "no guide mark in the machine's close-up (the machine has its own light)");
-        Check(GuideMark.Instance == null || !GuideMark.Instance.DiscShowing, "...and no floor disc in it");
+        // 8 Nov 2026 (Round 6 fix C3, SAID ONCE): in its close-up the machine's own line stands in the prompt's place; while it is on the
+        // stack, or on nothing of the machine's (it says "Look at the cup stack to take a cup" then), the card steps aside with its step.
+        string takeACup = "Take a cup from the stack";
+        bool cupAside = guide.SteppedAside && guide.AsideText.Contains(takeACup);
+        BeverageStation machineHere = FindAnyObjectByType<BeverageStation>();
+        Check(interactor.IsAtBeverageStation && (guide.CardText.Contains(takeACup) || cupAside),
+            $"in its close-up the step is to take a cup: \"{Plain(cupAside ? guide.AsideText : guide.CardText)}\"{(cupAside ? $" (aside: the machine's line says \"{Plain(machineHere != null ? machineHere.ActionText : "")}\")" : "")}");
+        Check(FloorMarker.Instance == null || !FloorMarker.Instance.Showing, "no floor marker in the machine's close-up (the machine has its own light)");
         // Still his coffee: the card follows the order Ace just took (playtest 4 run 2, the first hour's #3: at the machine it
         // turned to "Day 1 · Grace" and her latte, which was on order too).
         bool latteOwed = grace != null && !grace.IsLeaving && grace.HasDrinkOrder;
@@ -840,8 +1006,8 @@ public sealed class Day1GuideCheck : PlayLab
 
     // 6 Nov 2026 (Round 3, Builder D's N1 a: "I can only grab whatever she ordered. I would want there to be more freedom"). With an
     // empty cup in hand at the machine the Now line names the goal, never the button ("Pour Coffee for the Officer.", his drink's
-    // picture before it: the machine's own line says "✕ Pour <whatever is selected>"), and the ring is on his drink's cap, the one
-    // ring over the drinks close-up (the calls page: "her drink's cap wears the mark, like everything the Now line names"); no disc.
+    // picture before it: the machine's own line says "✕ Pour <whatever is selected>"). 8 Nov 2026: the ring that sat on his drink's
+    // cap is gone with every ring; nothing is drawn over the close-up but the machine's own light.
     IEnumerator HisDrinksCap(CustomerBrain who)
     {
         BeverageCupSupply stack = FindObjectsByType<BeverageCupSupply>(FindObjectsInactive.Exclude).FirstOrDefault(supply => supply != null && !supply.discard && supply.IsAvailable);
@@ -853,27 +1019,29 @@ public sealed class Day1GuideCheck : PlayLab
         stack.Interact(interactor);
         yield return Until(() => carry.Carried is DrinkJob cup && cup.IsEmpty, 3f, "a cup from the stack (as ✕ on it does)");
         if (!lastWait) yield break;
+        // 8 Nov 2026 (Round 6 fix C3, SAID ONCE; the director's review of run 2, §7 item 7: "'Pour Coffee for the Officer.' and 'E Pour
+        // Espresso' (12b-a-cup-in-hand), which also disagree"): the machine's line names the nozzle chosen. While that is another
+        // drink's, the Now line names his drink's button ("Look at the Coffee button."; a pad: "Aim at"); once it is his, the machine's
+        // line says "Pour Coffee" and the Now line steps aside. Never two drinks, never the pour said twice.
         string pour = DayOneGuideUI.PourWords(who.WantedDrinkName, DayOneGuideUI.Called(who));
-        yield return Until(() => guide.NowText == pour || guide.CardText.Contains(pour), 4f, $"a cup in hand, the Now line names the goal, not the button: \"{pour}\"");
-        Check(!guide.CardText.Contains("Place the cup under") && !WordBudget.Over(pour, WordBudget.DayNowLine)
-              && (!PadInput.IconsAvailable || guide.NowChip == JobTicket.DrinkIconName(who.WantedDrink)),
+        string toHisButton = $"{(PadInput.UsingPad ? "Aim" : "Look")} at the {who.WantedDrinkName} button.";
+        yield return Until(() => guide.SteppedAside || guide.CardText.Contains(toHisButton) || guide.CardText.Contains(pour), 4f,
+            "a cup in hand, the Now line and the machine's line agree");
+        BeverageStation pourMachine = FindAnyObjectByType<BeverageStation>();
+        string machineSays = pourMachine != null ? Plain(pourMachine.ActionText) : "";
+        string nowSays = guide.CardShowing ? Plain(LineNow()) : "";
+        bool chosenHis = machineSays.Contains("Pour " + who.WantedDrinkName);
+        bool chosenOther = !chosenHis && machineSays.Contains("Pour ") && !machineSays.Contains("Pouring");
+        Check(chosenHis ? guide.SteppedAside && nowSays.Length == 0
+              : chosenOther ? nowSays.Contains(Plain(toHisButton)) && !nowSays.Contains(Plain(pour))
+              : !nowSays.Contains("Pour ") || nowSays.Contains(who.WantedDrinkName),
+            $"...said once, and never two drinks: the machine's line \"{machineSays}\", the Now line \"{(nowSays.Length > 0 ? nowSays : "(aside) " + Plain(guide.AsideText))}\"");
+        Check(!guide.CardText.Contains("Place the cup under") && !WordBudget.Over(toHisButton, WordBudget.DayNowLine)
+              && (!PadInput.IconsAvailable || !guide.CardShowing || guide.NowChip == JobTicket.DrinkIconName(who.WantedDrink)),
             $"...in at most {WordBudget.DayNowLine} words with his drink's picture (\"{guide.NowChip}\"), never \"✕ Place the cup under ...\" beside the machine's own \"✕ Pour ...\"");
-        BeverageSlot slot = FindObjectsByType<BeverageSlot>(FindObjectsInactive.Exclude).FirstOrDefault(section => section != null && section.drink == who.WantedDrink);
-        BeveragePaddleMotion paddle = slot != null ? FindObjectsByType<BeveragePaddleMotion>(FindObjectsInactive.Exclude).FirstOrDefault(m => m != null && m.slot == slot) : null;
-        if (paddle == null) Note($"no paddle for {who.WantedDrinkName} on this machine: the ring on its cap isn't measured");
-        else
-        {
-            GuideMark mark = null;
-            yield return Await(() => (mark = GuideMark.Instance) != null && mark.Showing && mark.Follow == paddle.transform, 2f);
-            Vector3 s = Camera.main != null ? Camera.main.WorldToScreenPoint(DeviceBounds.Centre(paddle.gameObject)) : new Vector3(0f, 0f, -1f);
-            float sf = PinsScale();
-            bool on = mark != null && mark.Showing && mark.Follow == paddle.transform;
-            float off = on ? ((Vector2)s - mark.ScreenCentre).magnitude : float.PositiveInfinity;
-            Check(on && off <= 3f * sf && guide.MarkOverDrinks,
-                $"...and over the close-up the ring is on his {who.WantedDrinkName}'s cap ({(on ? $"{off / sf:0.0} px off its middle" : "no ring on it")}), whatever is selected");
-            Check(GuideMark.Instance == null || !GuideMark.Instance.DiscShowing, "...and no floor disc over the close-up");
-            yield return Photo1080("12b-the-ring-on-his-drinks-cap");
-        }
+        Check(NothingButTheName(out string drawnOverTheMachine) && (FloorMarker.Instance == null || !FloorMarker.Instance.Showing),
+            $"...and nothing of the guide's is drawn over the close-up: no ring on his drink's cap, no floor marker ({drawnOverTheMachine})");
+        yield return Photo1080("12b-a-cup-in-hand-no-ring");
         // The cup goes (the lab's hand), so the rest isn't about it.
         DrinkJob taken = carry.Carried as DrinkJob;
         carry.Consume();
@@ -920,6 +1088,8 @@ public sealed class Day1GuideCheck : PlayLab
         string oneCup = guide.CardText;
         Check(carry.Count == 1 && carry.HasSpace && oneCup.Contains("Pick up Grace's") && !oneCup.Contains("Hands full"),
             $"one cup in one hand, her camera on the tray: the card still says to pick it up, not \"Hands full\": \"{Plain(oneCup)}\"");
+        // 8 Nov 2026 (Fix A4): "Hands full" names no place, so the tray's marker goes; its step's return after it is not a coming-out.
+        int outBefore = FloorMarker.CameOutAt(FloorMarker.Place.Tray), backBefore = FloorMarker.ReturnsAt(FloorMarker.Place.Tray);
         DrinkJob two = Instantiate(cupPrefab).GetComponent<DrinkJob>();
         bool both = two != null && carry.TryPickUp(two);
         yield return Seconds(.5f);
@@ -932,6 +1102,11 @@ public sealed class Day1GuideCheck : PlayLab
         if (two != null && two.gameObject != null && !carry.Contains(two)) Destroy(two.gameObject);
         yield return Seconds(.4f);
         Check(carry.Count == 0 && guide.CardText.Contains("Pick up Grace's"), $"hands empty again: \"{Plain(guide.CardText)}\"");
+        // 8 Nov 2026 (Fix A4, run 3's "the intake tray 2"): the tray's marker is back for the same step, not out a second time.
+        FloorMarker backAgain = FloorMarker.Instance;
+        int outNow = FloorMarker.CameOutAt(FloorMarker.Place.Tray), backNow = FloorMarker.ReturnsAt(FloorMarker.Place.Tray);
+        Check(backAgain != null && backAgain.StepPlace == FloorMarker.Place.Tray && outNow == outBefore && backNow == backBefore + 1,
+            $"...and the tray's marker is back for the same step, not a second coming-out (came out {outNow}, was {outBefore}; back {backNow - backBefore} time(s); at the {(backAgain != null ? backAgain.StepPlace.ToString() : "nothing")})");
     }
 
     // ---------- "Let me focus" takes a hold (1 Nov 2026; verify q1) ----------
@@ -980,12 +1155,16 @@ public sealed class Day1GuideCheck : PlayLab
         yield return PadPress(GamepadButton.South);
         yield return Frames(3);
         Check(grace.CanRequestFocus && !run.Quiet, "a tap on it takes nothing: her stories go on");
-        // A hold: the ring fills beside her head, then it takes, once.
+        // A hold: the ring fills round the prompt's own button at the bottom (8 Nov 2026, Round 6 fix C2; run 1 drew it beside her head:
+        // "a ring on a person is the first thing on his 7 Nov list"), then it takes, once.
         PadHold(new GamepadState().WithButton(GamepadButton.South));
         yield return Seconds(PlayerInteractor.FocusHoldSeconds * .5f);
         float midway = interactor.HoldProgress, ring = HoldRing.Fill;
-        Check(midway > .2f && midway < .9f && ring > .2f && HoldRing.Who == grace.transform,
-            $"halfway through the hold the ring beside her head is filling ({ring:P0}; the hold at {midway:P0})");
+        Check(midway > .2f && midway < .9f && ring > .2f && HoldRing.For == grace.transform && HoldRing.Who == null,
+            $"halfway through the hold the ring round the prompt's button is filling, nothing beside her ({ring:P0}; the hold at {midway:P0})");
+        Rect button = HoldRing.Glyph, ringRect = HoldRing.OnScreen;
+        Check(HoldRing.OnThePrompt && button.width > 0f && ringRect.Contains(button.center) && button.yMax <= Screen.height * .3f,
+            $"...round the button at the bottom of the screen (the button {button.xMin:0}-{button.xMax:0} x {button.yMin:0}-{button.yMax:0}, the ring {ringRect.width:0} px)");
         yield return Photo1080("09c-hold-to-ask-for-quiet");
         yield return Until(() => !grace.CanRequestFocus && run.Quiet, PlayerInteractor.FocusHoldSeconds + 1f, "held long enough, the request goes through: she goes quiet");
         PadRelease();
@@ -996,74 +1175,120 @@ public sealed class Day1GuideCheck : PlayLab
         setPad?.Invoke(null, new object[] { false });   // the pad's press switched the words; the check keeps the keyboard's
     }
 
-    // ---------- 6 Nov 2026 (N4 a): the floor disc at places ----------
+    // ---------- 8 Nov 2026 (Round 6): the floor marker at Day 1's four moments ----------
     //
-    // His words (M07): "like in Grand Theft Auto, the floor itself is highlighting in a circle ... So we then know where the bench is
-    // rather than just saying bench"; "just highlight on the floor where the player should have to go so that when the player is
-    // there, they just know automatically, hey, you're at the right location". The disc lies where Ace stands to use the place the
-    // Now line names; it is checked from above and in first person, at screen size, on its spot, and in the photo's pixels (its
-    // amber rim at its four points); it goes when he stands on it and when the close-up opens.
+    // His words (7 Nov): "all i wanted was that gta highlight where if a player dropped an item, the player knows where on the floor
+    // they must be on ... only in the tutorial aspect of the game ... everything i say must LOOK exceptional on both first person and
+    // isometric". The marker (FloorMarker) is for where Ace stands to use the place the Now line names, drawn (since Fix A3) a little
+    // back from it on floor the roof sees; it is checked from above and in first person (the view turned onto it), on its spot, at
+    // its size, and in the photo's pixels (the rim's colour inside its projected ellipse against the target's, the glow inside it,
+    // the column above it, each gone with its part undrawn for one frame); it goes as Ace arrives on it, with its one sound, or as
+    // its step is done wherever he stands, silently, and never comes back for that place.
+
+    /// <summary>At 1080p, at least this many pixels of the rim's gold inside the marker's projected ellipse (the brief's bar).</summary>
+    public const int MarkerRimPixels = 12;
+
+    /// <summary>
+    /// 8 Nov 2026 (Fix A3, the coordinator's follow-up): each place's ring from the roof as the model has it: the column's foot across
+    /// at 1080p from the home pose at the place's roof scale (/root/r6g/reports/A3-model/scale.py, the front counter as its one
+    /// renderer at 1.095 m, cafe_bar.py's "one piece"), and how far the photo may be from it. The till 1.05x; the rest 1x (the tray
+    /// reach-limited; the machine 1.15x and 46.5 px only were the counter's lowered section its own renderer).
+    /// </summary>
+    static float RoofModelPx(FloorMarker.Place place) => place switch
+    {
+        FloorMarker.Place.Counter => 42.4f,
+        FloorMarker.Place.Tray => 40.8f,
+        FloorMarker.Place.Bench => 40.4f,
+        FloorMarker.Place.Machine => 40.4f,
+        FloorMarker.Place.BackShelf => 40.4f,
+        FloorMarker.Place.ThriftShelf => 40.5f,
+        _ => 40.4f,
+    };
+    public const float RoofPxTolerance = .15f;
+    /// <summary>And at least this many pixels of the column that change when the marker is undrawn (a faint column: a low bar).</summary>
+    public const int MarkerColumnPixels = 24;
 
     Vector3 awayFromTheCounter;   // the customers' side, a step back from the counter (2b)
-    bool labHoldsTheDisc;          // EveryPlace has the disc in hand: the grammar watch leaves it be
+    bool labHoldsTheMarker;        // EveryPlace has the marker in hand: the grammar watch leaves it be
 
-    // Day 1, Ace off the staff's side: "Go behind the counter." with the disc at the till's stand and no ring; back behind it, gone.
-    IEnumerator TheCounterDisc(Transform till)
+    // Day 1's first moment: Ace off the staff's side, "Go behind the counter." with the marker at the till's stand; on it, it pops
+    // out with its one sound and the counter is taught.
+    IEnumerator TheCounterMarker(Transform till)
     {
         CounterQueue queue = FindAnyObjectByType<CounterQueue>();
         Transform slot = queue != null && queue.SlotCount > 0 ? queue.SlotPoint(0) : null;
-        if (slot == null || till == null) { Note("no queue slot or till here: the counter's disc isn't checked"); yield break; }
+        if (slot == null || till == null) { Note("no queue slot or till here: the counter's marker isn't checked"); yield break; }
         Vector3 back = slot.forward;
         back.y = 0f;
         if (back.sqrMagnitude < 1e-4f) back = Vector3.back;
         back.Normalize();
         awayFromTheCounter = slot.position - back * 1.6f;
-        GuideMark mark = GuideMark.Instance;
-        int sounds = mark != null ? mark.Sounds : 0, discs = mark != null ? mark.DiscPops : 0;
+        FloorMarker marker = FloorMarker.Instance;
+        int pops = marker != null ? marker.Pops : 0;
         PutAce(awayFromTheCounter, YawTo(awayFromTheCounter, till.position));
-        yield return Until(() => guide.PlaceKind == GuideMark.Place.Counter, 4f, "off the staff's side, the Now line's place is the counter");
+        yield return Until(() => guide.PlaceKind == FloorMarker.Place.Counter, 4f, "off the staff's side, the Now line's place is the counter");
         if (!lastWait) { PutAce(till.position, till.eulerAngles.y); yield break; }
-        Check(guide.CardText.Contains("Go behind the counter"), $"...in its words: \"{Plain(guide.CardText)}\"");
-        yield return DiscAt("\"Go behind the counter.\": the till's stand", GuideMark.Place.Counter, till.position, "02c-the-disc-at-the-counter");
-        mark = GuideMark.Instance;
-        if (mark != null)
-        {
-            Check(mark.DiscPops == discs + 1 && mark.Sounds == sounds + 1,
-                $"...it came out once, with one soft sound ({mark.DiscPops - discs} time(s), {mark.Sounds - sounds} sound(s))");
-            Check(!mark.Showing, "...and no ring with it: the till's stand is a place, not a thing (the disc is its mark now)");
-        }
+        Check(guide.CardText.Contains("Go behind the counter"), $"...in its words: \"{Plain(guide.CardText)}\" (four words, no button: the marker's form already)");
+        yield return MarkerAt("\"Go behind the counter.\": the till's stand", FloorMarker.Place.Counter, till.position, "01a-counter-overhead", "01b-counter-first-person");
+        marker = FloorMarker.Instance;
+        Check(marker != null && marker.Pops == pops + 1, $"...it came out once, silently ({(marker != null ? marker.Pops - pops : 0)} time(s))");
+        yield return Arrives("the counter", FloorMarker.Place.Counter, till.position);
         PutAce(till.position, till.eulerAngles.y);
-        yield return Until(() => GuideMark.Instance == null || !GuideMark.Instance.DiscShowing, 3f, "back behind the counter, the disc goes");
+        yield return Seconds(.4f);
     }
 
-    // The disc at `place`, its middle at `floor`: on the floor where the line puts it, from above and in first person (the view
-    // turned onto it), at screen size, in the pixels. On it, it has gone (that's the point), so Ace is taken a few metres off it
-    // first, and put back after.
-    IEnumerator DiscAt(string what, GuideMark.Place place, Vector3 floor, string photo)
+    // The marker at `place`, for the stand point `floor` (where Ace stands to use it): on the floor where the line puts it (since Fix
+    // A3 stood back onto floor the roof sees), from above and in first person (the view turned onto it), at its size, in the pixels,
+    // with a photo and a close zoom of each view. On it, it has gone (that's the point), so Ace is taken a few metres off it and its
+    // walk-in first, and put back after.
+    IEnumerator MarkerAt(string what, FloorMarker.Place place, Vector3 floor, string overheadPhoto, string firstPersonPhoto)
     {
         Vector3 aceWas = movement.transform.position;
         float yawWas = movement.transform.eulerAngles.y;
         bool moved = false;
-        if (Flat(aceWas - floor) < 2.2f)
+        Vector3 middle = FloorMarker.WhereItStands(place, floor);
+        if (FromSegment(aceWas, floor, middle) < 2.2f)
         {
-            Vector3 to = AwayFrom(floor);
-            if (to != Vector3.zero) { PutAce(to, YawTo(to, floor)); moved = true; }
+            Vector3 to = AwayFrom(floor, middle);
+            if (to != Vector3.zero) { PutAce(to, YawTo(to, middle)); moved = true; }
         }
-        GuideMark mark = null;
-        yield return Await(() => (mark = GuideMark.Instance) != null && mark.DiscShowing && mark.DiscPlace == place, 2f);
-        bool up = mark != null && mark.DiscShowing && mark.DiscPlace == place;
-        Check(up && Flat(mark.DiscPoint - floor) < .25f,
-            $"{what}: a disc on the floor at the {Words(place)}, where Ace stands to use it ({(up ? $"{Flat(mark.DiscPoint - floor):0.00} m off that point" : "no disc")})");
+        FloorMarker marker = null;
+        yield return Await(() => (marker = FloorMarker.Instance) != null && marker.Showing && marker.StepPlace == place, 2f);
+        if (lastWait) yield return Seconds(FloorMarker.PopSeconds + .15f);   // its pop in done: measured at its size
+        bool up = marker != null && marker.Showing && marker.StepPlace == place;
+        Check(up && Flat(marker.Stand - floor) < .25f,
+            $"{what}: the floor marker is the {Words(place)}'s, for where Ace stands to use it ({(up ? $"its stand point {Flat(marker.Stand - floor):0.00} m off the line's" : marker != null && marker.Showing ? "it is the " + Words(marker.StepPlace) + "'s" : "no marker")})");
+        if (up)
+        {
+            // 8 Nov 2026 (Fix A3; the director's review of run 2, §1: "the till's covers the very pixels of the screen disc he rejected
+            // on 7 Nov"): stood back from the stand point, no further than keeps the place in reach, onto floor the roof sees.
+            int wantSeen = place == FloorMarker.Place.Tray ? 8 : 10;
+            Check(marker.Shift <= FloorMarker.MaxShift(place) + .01f && marker.SeenFromAbove >= wantSeen,
+                $"...it stands {marker.Shift:0.00} m back from that point (at most {FloorMarker.MaxShift(place):0.0} m: the {Words(place)} stays in reach), where the roof's home pose sees {marker.SeenFromAbove} of {FloorMarker.RimSamples} points of its rim (at least {wantSeen}{(place == FloorMarker.Place.Tray ? ": the device's reach keeps it near the counter" : "")})");
+            Note($"...its middle at {marker.Point.x:0.00}, {marker.Point.z:0.00}; the stand point at {marker.Stand.x:0.00}, {marker.Stand.z:0.00}");
+            // 8 Nov 2026 (Fix A4, run 3's bench "0 of 16"): the search reads the scene as drawn, and says by name what it met there.
+            Note($"...what the roof's sight met there: {FloorMarker.RoofNote(place, marker.Stand)}");
+        }
+        Check(NothingButTheName(out string drawn), $"{what}: nothing else is drawn on the screen: no ring, no pin, no disc ({drawn})");
+        // 9 Nov 2026 (the director's run 3, 02a: "the camera's orange tag sits inside the ring"; "nothing of the HUD on the ring"):
+        // while the marker points at a place for a job, that job's colour tag stands aside (JobMarker.Quiet, FloorMarker.PointsAtJob).
+        if (up && place is FloorMarker.Place.Tray or FloorMarker.Place.Bench)
+        {
+            var tags = new List<string>();
+            foreach (JobMarker tag in FindObjectsByType<JobMarker>(FindObjectsInactive.Exclude))
+                if (tag != null && tag.TagShowing && tag.Job != null && FloorMarker.PointsAtJob(tag.Job)) tags.Add(tag.Job.name);
+            Check(tags.Count == 0, $"...no colour tag of the job the marker points for is drawn while it points ({(tags.Count == 0 ? "none" : string.Join(", ", tags))}; run 3: the camera's tag inside the tray's ring)");
+        }
         foreach (bool firstPerson in new[] { false, true })
         {
             if (firstPerson)
             {
                 view.SetFirstPerson(true);
                 yield return Seconds(1.6f);
-                AimAt(floor);
+                AimAt(up ? marker.Point : middle);
                 yield return Seconds(.5f);
             }
-            yield return DiscInPixels(what, floor, firstPerson ? "first person" : "from above", firstPerson ? null : photo);
+            yield return MarkerInPixels(what, place, firstPerson ? "first person" : "from above", firstPerson ? firstPersonPhoto : overheadPhoto);
             if (firstPerson)
             {
                 view.SetFirstPerson(false);
@@ -1074,112 +1299,540 @@ public sealed class Day1GuideCheck : PlayLab
         yield return Frames(3);
     }
 
-    // The disc as drawn this frame: on its spot, at screen size, and in the photo its amber rim at its four points (left, right, top,
-    // bottom); a note instead when its floor is off the screen (or down at its foot, where the controls are) from this view.
-    IEnumerator DiscInPixels(string what, Vector3 floor, string viewName, string photo)
+    // The marker as drawn this frame, in one view: at its size (1x and 1.3 m in both views since Fix A3, the breath inside 3 %), with
+    // the view's depth test (LEqual in both), its column's strength and its disc's intensity and glow, and in the photo: inside its
+    // projected ellipse at least MarkerRimPixels pixels of the ring's own colour after the post chain, gone the next frame with the
+    // disc alone undrawn (FloorMarker.LabHideDisc); the rim's median against the target's, and the glow just inside it; above it
+    // the column, gone the frame after with the whole marker undrawn (FloorMarker.LabHidden), and how much it lifts what's behind
+    // it (a note). From above, the ring about 40 px across. Then the photo and a close zoom of it.
+    IEnumerator MarkerInPixels(string what, FloorMarker.Place place, string viewName, string photo)
     {
         yield return new WaitForEndOfFrame();
-        GuideMark mark = GuideMark.Instance;
+        FloorMarker marker = FloorMarker.Instance;
         Camera cam = Camera.main;
-        Vector3 s = cam != null ? cam.WorldToScreenPoint(floor) : new Vector3(0f, 0f, -1f);
+        bool on = marker != null && marker.Showing;
+        Check(on, $"{what}, {viewName}: the marker is drawn");
+        if (!on || cam == null) yield break;
+        Vector3 s = cam.WorldToScreenPoint(marker.DrawnBase);
         float sf = PinsScale();
-        bool onScreen = s.z > 0f && s.x >= 0f && s.x <= Screen.width && s.y >= (GuideMark.DiscFootFadeFrom + 20f) * sf && s.y <= Screen.height;
+        bool onScreen = s.z > 0f && s.x >= 0f && s.x <= Screen.width && s.y >= 0f && s.y <= Screen.height;
         if (!onScreen)
         {
-            Note($"{what}, {viewName}: its floor isn't on the screen from here (or is down by the controls at its foot): not measured ({(mark != null && mark.DiscShowing ? "the disc shows" : "no disc")})");
+            Check(false, $"{what}, {viewName}: its middle is on the screen from here (it is at {s.x:0}, {s.y:0}, depth {s.z:0.0})");
             yield break;
         }
-        bool on = mark != null && mark.DiscShowing;
-        Check(on, $"{what}, {viewName}: the disc is drawn");
-        if (!on) yield break;
-        Vector2 c = mark.DiscScreenCentre;
-        float hw = mark.DiscHalfWidth, hh = mark.DiscHalfHeight;
+        bool overhead = view != null && view.OverheadShown;
+        // 8 Nov 2026 (Fix A3, the coordinator's follow-up): from above, the place's own scale (FloorMarker.RoofScale), footprint and
+        // column alike; in first person 1x.
+        float wantScale = overhead ? marker.RoofScale : 1f;
+        Check(marker.DrawnScale >= wantScale * (FloorMarker.BreathLow - .005f) && marker.DrawnScale <= wantScale * (FloorMarker.BreathHigh + .005f),
+            $"...at its size: {marker.DrawnScale:0.000} ({(overhead ? $"the {Words(place)}'s roof scale {marker.RoofScale:0.00}x, its column as much taller" : "1x in first person")}, breathing 0.97-1.03)");
+        // 8 Nov 2026 (Fix A3; the director: "a tall glass silo, not the low drum he approved"): his approved 1.3 m, times the place's
+        // roof scale from above (the drum keeps its shape).
+        float wantHeight = FloorMarker.Height * wantScale;
+        Check(marker.DrawnHeight >= wantHeight * (FloorMarker.BreathLow - .005f) && marker.DrawnHeight <= wantHeight * (FloorMarker.BreathHigh + .005f),
+            $"...the column {marker.DrawnHeight:0.00} m tall (his approved {FloorMarker.Height:0.0} m{(overhead ? $" x {marker.RoofScale:0.00}" : "")}, breathing; run 2's was 1.8 m, 2.5 m from above)");
+        // 8 Nov 2026 (Fix A3; his call 2: "never on a person"): depth tested in both views (ZTest LEqual, 4), so a person in front of
+        // it hides it; the column at the view's strength, the disc at the view's intensity and glow (the target's pale gold).
+        float wantStrength = overhead ? FloorMarker.OverheadStrength : FloorMarker.FirstPersonStrength;
+        float wantIntensity = overhead ? FloorMarker.OverheadIntensity : FloorMarker.FirstPersonIntensity;
+        float wantGlow = overhead ? FloorMarker.OverheadGlow : FloorMarker.FirstPersonGlow;
+        Check(Mathf.Abs(marker.ZTestNow - 4f) < .01f && Mathf.Abs(marker.DiscZTestNow - 4f) < .01f && Mathf.Abs(marker.StrengthNow - wantStrength) < .001f
+              && Mathf.Abs(marker.IntensityNow - wantIntensity) < .001f && Mathf.Abs(marker.GlowNow - wantGlow) < .001f,
+            $"...drawn behind what stands in front of it, a person included (ZTest LEqual: the disc's {marker.DiscZTestNow:0}, the column's {marker.ZTestNow:0}), its column at {marker.StrengthNow:0.00}, its disc at intensity {marker.IntensityNow:0.00} and glow power {marker.GlowNow:0.00} (wanted 4, {wantStrength:0.00}, {wantIntensity:0.00}, {wantGlow:0.00})");
+        Note($"...it stands {marker.Lift * 100f:0.0} cm over its floor point, on the floor's top under its disc (the staff zone's inset and a mat: about 2.9; the bare floor: 0)");
+        if (!marker.TryGetScreenEllipse(out Vector2 c, out float hw, out float hh))
+        {
+            Check(false, $"{what}, {viewName}: the marker's disc projects onto the screen");
+            yield break;
+        }
         float inside = hw > 0f && hh > 0f ? Mathf.Pow((s.x - c.x) / hw, 2f) + Mathf.Pow((s.y - c.y) / hh, 2f) : 99f;
-        Check(inside <= .36f,
-            $"...on its spot: the floor point is {Mathf.Sqrt(inside):0.00} of the way from its middle to its rim (middle {c.x:0}, {c.y:0}; the point {s.x:0}, {s.y:0})");
-        Check(hw / sf >= GuideMark.DiscMinRadius - GuideMark.BreathGrow - .5f && hw / sf <= (GuideMark.DiscMaxRadius + GuideMark.BreathGrow) * GuideMark.PopFrom + .5f
-              && hh <= hw + .5f,
-            $"...at screen size: {hw / sf:0} px across its half and {hh / sf:0} px down it at 1080p (the rule: {GuideMark.DiscMinRadius:0} to {GuideMark.DiscMaxRadius:0}, flatter along the floor)");
-        Texture2D shot = ScreenCapture.CaptureScreenshotAsTexture();
-        int amber = 0;
-        var seen = new System.Collections.Generic.List<string>();
+        Check(inside <= .25f, $"...on its spot: its middle is {Mathf.Sqrt(inside):0.00} of the way from the ellipse's middle to its rim (middle {c.x:0}, {c.y:0}; its point {s.x:0}, {s.y:0}; half {hw:0} x {hh:0} px)");
+        // 8 Nov 2026 (Fix A3, the coordinator's follow-up: "the target picture is the contract"): from the roof its foot at the place's
+        // own scale, within RoofPxTolerance of the model's size for the place (RoofModelPx). A2's 2.33x everywhere was 93-99 px and lay
+        // on the counters; the target's about 97 x 66 needs a ring 2.7 m across, and the aisle the roof sees is 1.2 m deep.
+        if (overhead)
+        {
+            float wantPx = RoofModelPx(place), acrossPx = 2f * hw / sf;
+            Check(Mathf.Abs(acrossPx - wantPx) <= wantPx * RoofPxTolerance,
+                $"...from the roof its foot is {acrossPx:0.0} x {2f * hh / sf:0.0} px at 1080p at the {Words(place)}'s roof scale {marker.RoofScale:0.00}x (the model's {wantPx:0.0} px, within {RoofPxTolerance * 100f:0} %; the target's about 97 x 66)");
+        }
+        // Three frames: as it is; the next with the disc alone undrawn (the ring's own pixels, the column still there); the next
+        // with the whole marker undrawn (the column's own pixels).
+        Texture2D withIt = ScreenCapture.CaptureScreenshotAsTexture();
+        Texture2D withoutDisc = null, withoutIt = null;
+        FloorMarker.LabHideDisc = true;
         try
         {
-            float sx = shot.width / (float)Mathf.Max(1, Screen.width), sy = shot.height / (float)Mathf.Max(1, Screen.height);
-            // 7 Nov 2026 (run 3 on his Mac: the small discs from above, 50 px across their half, read the floor and the ink band at
-            // the rim's middle while the big ones read amber; in the bench's photo the drawn disc is about two thirds of the size
-            // its data gives): each point is looked for along its radial, from half to 1.25 of the way out, and counts when any
-            // pixel there is the stroke's amber; the best pixel is the one reported. The size itself is noted below, for G.
-            foreach (Vector2 dir in new[] { new Vector2(-hw, 0f), new Vector2(hw, 0f), new Vector2(0f, hh), new Vector2(0f, -hh) })
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            withoutDisc = ScreenCapture.CaptureScreenshotAsTexture();
+        }
+        finally { FloorMarker.LabHideDisc = false; }
+        FloorMarker.LabHidden = true;
+        try
+        {
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            withoutIt = ScreenCapture.CaptureScreenshotAsTexture();
+        }
+        finally { FloorMarker.LabHidden = false; }
+        Color ringColour = RingOnScreen(overhead);
+        Color target = overhead ? TargetRimFromAbove : TargetRimFirstPerson;
+        int gold = 0, column = 0, lifted = 0;
+        float liftSum = 0f, liftMax = 0f;
+        var seen = new System.Collections.Generic.List<string>();
+        var rims = new System.Collections.Generic.List<Color>();
+        var insideLifts = new System.Collections.Generic.List<float>();
+        try
+        {
+            float sx = withIt.width / (float)Mathf.Max(1, Screen.width), sy = withIt.height / (float)Mathf.Max(1, Screen.height);
+            // 8 Nov 2026 (Fix A2): the ring looked for as its own colour after the café's post chain (RingOnScreen) and as the disc's own
+            // doing: along 24 radials, from 0.7 to 1.08 of the way out, a pixel counts when, against the same pixel with the disc alone
+            // undrawn, it has gone at least RingShare of the way to the ring's colour (TowardRing). Fix A3: on each radial where the
+            // ring shows, its most ring-like pixel is the rim's (their median against the target's), and the floor just inside the
+            // rim (0.55 to 0.78 of the way out) is the glow's (its rise in red against the same pixel with the disc undrawn).
+            for (int i = 0; i < 24; i++)
             {
-                bool found = false;
-                Color bestPx = Color.black;
-                float bestScore = float.MinValue, foundAt = 0f;
-                for (float t = .5f; t <= 1.2501f; t += .03f)
+                float t = i * Mathf.PI * 2f / 24f;
+                Vector2 dir = new Vector2(Mathf.Cos(t) * hw, Mathf.Sin(t) * hh);
+                Color best = Color.black;
+                float bestShare = float.MinValue;
+                bool ringHere = false;
+                for (float k = .7f; k <= 1.08f; k += .02f)
                 {
-                    Vector2 at = c + dir * t;
-                    int x = Mathf.Clamp(Mathf.RoundToInt(at.x * sx), 0, shot.width - 1), y = Mathf.Clamp(Mathf.RoundToInt(at.y * sy), 0, shot.height - 1);
-                    Color px = shot.GetPixel(x, y);
-                    bool isAmber = px.r > .55f && px.r >= px.g && px.g >= px.b && px.r - px.b > .3f;
-                    float score = px.r - px.b;
-                    if (score > bestScore) { bestScore = score; bestPx = px; }
-                    if (isAmber) { found = true; foundAt = t; bestPx = px; break; }
+                    Vector2 at = c + dir * k;
+                    int x = Mathf.Clamp(Mathf.RoundToInt(at.x * sx), 0, withIt.width - 1), y = Mathf.Clamp(Mathf.RoundToInt(at.y * sy), 0, withIt.height - 1);
+                    Color px = withIt.GetPixel(x, y);
+                    bool ring = TowardRing(px, withoutDisc.GetPixel(x, y), ringColour, out float share);
+                    if (share > bestShare) { bestShare = share; best = px; }
+                    if (ring) { gold++; ringHere = true; }
                 }
-                if (found) amber++;
-                seen.Add("#" + ColorUtility.ToHtmlStringRGB(bestPx) + (found ? $" at {foundAt:0.00}" : ""));
+                if (i % 6 == 0) seen.Add("#" + ColorUtility.ToHtmlStringRGB(best));
+                if (!ringHere) continue;
+                rims.Add(best);
+                for (float k = .55f; k <= .78f; k += .04f)
+                {
+                    Vector2 at = c + dir * k;
+                    int x = Mathf.Clamp(Mathf.RoundToInt(at.x * sx), 0, withIt.width - 1), y = Mathf.Clamp(Mathf.RoundToInt(at.y * sy), 0, withIt.height - 1);
+                    insideLifts.Add((withIt.GetPixel(x, y).r - withoutDisc.GetPixel(x, y).r) * 255f);
+                }
+            }
+            // The column: the box from the disc's middle up to the column's drawn top, as wide as the disc; pixels that change
+            // between the frame with the column (the disc alone undrawn) and the frame with nothing.
+            Vector3 topWorld = marker.DrawnBase + Vector3.up * marker.DrawnHeight;
+            Vector3 top = cam.WorldToScreenPoint(topWorld);
+            if (top.z > 0f)
+            {
+                float yLow = Mathf.Min(c.y, top.y), yHigh = Mathf.Max(c.y, top.y);
+                for (float y = yLow; y <= yHigh; y += 2f)
+                    for (float x = c.x - hw; x <= c.x + hw; x += 2f)
+                    {
+                        float dy = (y - c.y) / Mathf.Max(1f, hh), dx = (x - c.x) / Mathf.Max(1f, hw);
+                        if (dx * dx + dy * dy <= 1.1f) continue;   // the disc's own ellipse: counted above
+                        int px = Mathf.Clamp(Mathf.RoundToInt(x * sx), 0, withIt.width - 1), py = Mathf.Clamp(Mathf.RoundToInt(y * sy), 0, withIt.height - 1);
+                        Color withColumn = withoutDisc.GetPixel(px, py), bare = withoutIt.GetPixel(px, py);
+                        float d = Diff(withColumn, bare);
+                        if (d >= .03f) column++;
+                        // How much it lifts what is behind it (the director's measure: "about 20 levels, not 80"), in levels of 255.
+                        float lift = ((withColumn.r + withColumn.g + withColumn.b) - (bare.r + bare.g + bare.b)) / 3f * 255f;
+                        if (lift >= 1f) { lifted++; liftSum += lift; liftMax = Mathf.Max(liftMax, lift); }
+                    }
             }
         }
-        finally { Destroy(shot); }
-        // 7 Nov 2026 (the first run on his Mac): the disc's data was right in every one of 20 photos and its rim in none: its object
-        // had no CanvasRenderer, so it drew nothing (GuideMark makes it with one now). The pixels are the check again.
-        Check(amber >= 3, $"...in the photo its amber rim is there at {amber} of its four points ({string.Join(", ", seen)})");
-        if (photo != null) yield return Photo1080(photo);
+        finally
+        {
+            Destroy(withIt);
+            if (withoutDisc != null) Destroy(withoutDisc);
+            if (withoutIt != null) Destroy(withoutIt);
+        }
+        int want = Mathf.CeilToInt(MarkerRimPixels * sf);
+        // The disc is depth tested in both views (Fix A3): where something stands between the eye and its rim (the counter, seen from
+        // the customers' side: 01b) it is hidden by design, and the column above is what reads.
+        int inSight = RimPointsInSight(cam, marker);
+        if (inSight >= 4)
+        {
+            Check(gold >= want,
+                $"...in the photo: {gold} pixels of the ring's own colour (#{ColorUtility.ToHtmlStringRGB(ringColour)} after the post chain) inside its ellipse, each gone with the disc alone undrawn ({want} wanted at this size; the most ring-like at {string.Join(", ", seen)}; {inSight} of {RimPoints} points of its rim in sight)");
+            // 8 Nov 2026 (Fix A3; the director's review of run 2: ours "a darker mustard line, (204,180,85) at its rim with +9 to +16 in
+            // red inside it"; the target "pale gold, median (228,201,123), brightest (242,218,144) ... a warm glow just inside the rim
+            // that lifts the floor by +50 to +70 in red"): THE RING'S COLOUR AGAINST THE TARGET'S.
+            if (rims.Count >= 3)
+            {
+                Color rim = MedianOf(rims);
+                int dr = Mathf.RoundToInt(Mathf.Abs(rim.r - target.r) * 255f), dg = Mathf.RoundToInt(Mathf.Abs(rim.g - target.g) * 255f), db = Mathf.RoundToInt(Mathf.Abs(rim.b - target.b) * 255f);
+                Check(Mathf.Max(dr, Mathf.Max(dg, db)) <= RimTolerance,
+                    $"...its rim against the target's: the median of {rims.Count} radials' rim pixels {Rgb(rim)}, the target's {Rgb(target)} {viewName} ({dr}, {dg}, {db} levels off; {RimTolerance} allowed; run 2's was (204,180,85))");
+            }
+            else Note($"...too few radials show the ring ({rims.Count}) to take its rim's median against the target's");
+            if (insideLifts.Count >= 6)
+            {
+                insideLifts.Sort();
+                float rise = insideLifts[insideLifts.Count / 2];
+                float wantRise = overhead ? InsideLiftFromAbove : InsideLiftFirstPerson;
+                Check(rise >= wantRise,
+                    $"...and the floor just inside its rim rises {rise:+0;-0} in red with the disc drawn (the median of {insideLifts.Count} pixels; at least +{wantRise:0} {viewName}; the target's +50 to +70 from the roof, run 2's +9 to +16): a warm glow, not a hole");
+            }
+        }
+        else
+            Note($"...its ring is behind what stands in front of it from here ({inSight} of {RimPoints} points of its rim in sight): hidden by design, the column above it reads; {gold} ring pixels found");
+        Check(column >= Mathf.CeilToInt(MarkerColumnPixels * sf),
+            $"...and the column above it: {column} pixels change with the column undrawn ({Mathf.CeilToInt(MarkerColumnPixels * sf)} wanted; a faint column of light, brighter at its edges)");
+        Note($"...the column lifts what is behind it by {(lifted > 0 ? liftSum / lifted : 0f):0} levels on average, {liftMax:0} at most, over {lifted} pixels (the director's number for first person: about 20 over a dark cabinet, not 80)");
+        Note($"...its share of the screen: {ShareOnScreen(cam, marker) * 100f:0.0} % (drawn in full to {FloorMarker.ShareFull * 100f:0} %, gone at {FloorMarker.ShareGone * 100f:0} %)");
+        if (photo != null)
+        {
+            yield return Photo1080(photo);
+            yield return CloseOnMarker(photo + "-zoom", c, hw, hh);
+        }
     }
 
-    // Every place the Now line can name, by the lab's hand (GuideMark.LabShowPlace), the back shelf and the thrift shelf with the
-    // rest: each one's floor point is on the walkable floor, and its disc is drawn on it from above and in first person.
+    // 8 Nov 2026 (Fix A2; the director's review of run 1, §1c and §2d: in the bench and dirt labs Ace stood inside a marker, past its
+    // 0.45 m but within its wall, and the wall sliced a 20-40 px pale arc across his view). Fix A3 (the director's review of run 2,
+    // dirt/02: "Ace stands 1.5-2 m from the thrift point and the column covers the left 40 % of the screen"): in first person,
+    // looking straight at the marker 0.75 m off its middle and again 1.75 m off it (off its walk-in, outside its rim: it hasn't
+    // popped and no feet are in it), nothing of it is drawn: its share of the screen is past FloorMarker.ShareGone (15 %). Then back
+    // where he was, and it comes back for the arrival.
+    IEnumerator NeverAcrossTheView(FloorMarker.Place place)
+    {
+        FloorMarker marker = FloorMarker.Instance;
+        if (marker == null || marker.StepPlace != place || marker.Arrived) { Note($"the {Words(place)}'s marker isn't pointing: \"never across the view\" isn't checked"); yield break; }
+        Vector3 aceWas = movement.transform.position;
+        float yawWas = movement.transform.eulerAngles.y;
+        Vector3 middle = marker.Point, stand = marker.Stand;
+        view.SetFirstPerson(true);
+        yield return Seconds(1.6f);
+        foreach (float metres in new[] { .75f, 1.75f })
+        {
+            Vector3 near = OffTheMarker(middle, stand, metres, aceWas);
+            if (near == Vector3.zero) { Note($"no walkable floor {metres:0.00} m off the {Words(place)}'s marker and its walk-in: \"never across the view\" isn't checked there"); continue; }
+            PutAce(near, YawTo(near, middle));
+            yield return Seconds(.6f);
+            AimAt(middle);
+            yield return Seconds(.4f);
+            Camera cam = Camera.main;
+            Vector3 eye = cam != null ? cam.transform.position - middle : Vector3.zero;
+            eye.y = 0f;
+            Check(marker.StepPlace == place && !marker.Arrived && !marker.Showing && marker.ShareFade <= 0f,
+                $"in first person {metres:0.00} m off the {Words(place)}'s marker (the eye {eye.magnitude:0.00} m off its middle, off its walk-in: it hasn't popped): nothing of it is drawn, no wall across his view (its share of the screen {marker.ScreenShare * 100f:0} %, gone from {FloorMarker.ShareGone * 100f:0} %; {(marker.Arrived ? "it popped" : "still pointing")})");
+            yield return Photo1080(metres < 1f ? $"03c-{Slug(place)}-near-first-person-no-wall" : $"03d-{Slug(place)}-a-step-back-first-person-no-wall");
+        }
+        view.SetFirstPerson(false);
+        PutAce(aceWas, yawWas);
+        yield return Seconds(1.6f);
+        yield return Await(() => marker.Showing, 2f);
+    }
+
+    // Ace arrives on the marker at `floor`: it pops out within 0.3 s with its one sound, the place is taught, and it stays gone.
+    IEnumerator Arrives(string what, FloorMarker.Place place, Vector3 floor)
+    {
+        FloorMarker marker = FloorMarker.Instance;
+        int sounds = marker != null ? marker.Sounds : 0, arrivals = marker != null ? marker.Arrivals : 0;
+        bool wasUp = marker != null && marker.Showing && marker.StepPlace == place;
+        PutAce(floor, movement.transform.eulerAngles.y);
+        yield return Until(() => (marker = FloorMarker.Instance) != null && marker.Arrived, 1f, $"standing on it, Ace has arrived at {what} (his feet within {FloorMarker.ArriveRadius:0.00} m)");
+        yield return Until(() => (marker = FloorMarker.Instance) != null && !marker.Showing, FloorMarker.ArriveSeconds + .4f, $"...the marker pops out within {FloorMarker.ArriveSeconds:0.0} s");
+        Check(marker != null && marker.Arrivals == arrivals + 1 && (!wasUp || marker.Sounds == sounds + 1),
+            $"...once, with its one soft sound ({(marker != null ? marker.Arrivals - arrivals : 0)} arrival(s), {(marker != null ? marker.Sounds - sounds : 0)} sound(s))");
+        Check(FloorMarker.Taught(place), $"...and {what} is taught: once, ever");
+        yield return Seconds(.5f);
+        Check(FloorMarker.Instance == null || !FloorMarker.Instance.Showing, "...and it stays gone while he's there");
+    }
+
+    // The stations named after Day 1, by the lab's hand (FloorMarker.LabShow): the back shelf and the thrift shelf. Each one's floor
+    // point is on the walkable floor, and its marker reads from above and in first person.
     IEnumerator EveryPlace()
     {
-        GuideMark mark = GuideMark.Ensure();
-        if (mark == null) { Check(false, "the guide's mark can be made"); yield break; }
-        labHoldsTheDisc = true;
-        foreach (GuideMark.Place p in new[] { GuideMark.Place.Counter, GuideMark.Place.Tray, GuideMark.Place.Bench, GuideMark.Place.Machine,
-                     GuideMark.Place.BackShelf, GuideMark.Place.ThriftShelf })
+        FloorMarker marker = FloorMarker.Ensure();
+        if (marker == null) { Check(false, "the floor marker can be made"); yield break; }
+        labHoldsTheMarker = true;
+        foreach (FloorMarker.Place p in new[] { FloorMarker.Place.BackShelf, FloorMarker.Place.ThriftShelf })
         {
             Vector3 floor = guide.FloorOf(p);
             bool walkable = floor != Vector3.zero && NavMesh.SamplePosition(floor, out NavMeshHit _, .5f, NavMesh.AllAreas);
-            Check(walkable, $"the {Words(p)}: its disc's point is on the walkable floor ({(floor == Vector3.zero ? "none found" : $"{floor.x:0.00}, {floor.y:0.00}, {floor.z:0.00}")})");
+            Check(walkable, $"the {Words(p)}: its marker's point is on the walkable floor ({(floor == Vector3.zero ? "none found" : $"{floor.x:0.00}, {floor.y:0.00}, {floor.z:0.00}")})");
             if (!walkable) continue;
-            mark.LabShowPlace(p, floor);
-            yield return DiscAt($"the {Words(p)} (the lab's hand)", p, floor, $"13-the-disc-at-the-{Slug(p)}");
+            Vector3 middle = FloorMarker.WhereItStands(p, floor);
+            // 8 Nov 2026 (Fix A3; the director's review of run 2: on the thrift step the marker "rings Ace at the bench", bench3/00 and
+            // dirt/05): the thrift shelf's point, and the marker drawn for it, at least 1.5 m from every station's stand point.
+            if (p == FloorMarker.Place.ThriftShelf)
+            {
+                float nearest = float.MaxValue, nearestDrawn = float.MaxValue;
+                string nearestName = "none";
+                foreach (StationInteractable station in StationInteractable.All)
+                {
+                    if (station == null || station.StandPoint == null) continue;
+                    float d = Flat(station.StandPoint.position - floor), dm = Flat(station.StandPoint.position - middle);
+                    if (Mathf.Min(d, dm) < Mathf.Min(nearest, nearestDrawn)) nearestName = station.name;
+                    nearest = Mathf.Min(nearest, d);
+                    nearestDrawn = Mathf.Min(nearestDrawn, dm);
+                }
+                Check(nearest >= 1.5f && nearestDrawn >= 1.5f,
+                    $"the thrift shelf's point stands {nearest:0.00} m from the nearest station's stand point, its marker {nearestDrawn:0.00} m ({nearestName}; at least 1.5 m each: never round Ace at work)");
+            }
+            // Off it first: on it the marker would have nothing to point at.
+            Vector3 to = FromSegment(movement.transform.position, floor, middle) < 2.2f ? AwayFrom(floor, middle) : Vector3.zero;
+            if (to != Vector3.zero) PutAce(to, YawTo(to, middle));
+            marker.LabShow(p, floor);
+            yield return MarkerAt($"the {Words(p)} (the lab's hand)", p, floor, $"13-marker-at-the-{Slug(p)}-overhead", $"13-marker-at-the-{Slug(p)}-first-person");
+            marker.LabRelease();
         }
-        mark.LabRelease();
-        labHoldsTheDisc = false;
+        labHoldsTheMarker = false;
     }
 
-    static string Words(GuideMark.Place p) => p switch
+    // Once, ever: the counter was taught at Day 1's first moment; off the staff's side again, the line says "Go behind the counter."
+    // and no marker comes.
+    IEnumerator OnceEver(Transform till)
     {
-        GuideMark.Place.Counter => "counter",
-        GuideMark.Place.Tray => "intake tray",
-        GuideMark.Place.Bench => "bench",
-        GuideMark.Place.Machine => "drinks machine",
-        GuideMark.Place.BackShelf => "back shelf",
-        GuideMark.Place.ThriftShelf => "thrift shelf",
+        if (till == null || awayFromTheCounter == Vector3.zero || !FloorMarker.Taught(FloorMarker.Place.Counter))
+        {
+            Note("the counter wasn't taught this run: \"once, ever\" isn't checked");
+            yield break;
+        }
+        if (interactor.IsAtStation) interactor.ExitStation();
+        if (inspector.IsHoldingItem) inspector.CancelInspection();
+        yield return Seconds(.6f);
+        PutAce(awayFromTheCounter, YawTo(awayFromTheCounter, till.position));
+        // The line names the counter only while somebody is to be served (a customer at the till or on the way): a quiet café says
+        // something else, and then this isn't the moment to check it.
+        yield return Await(() => guide.PlaceKind == FloorMarker.Place.Counter, 6f);
+        if (!lastWait)
+        {
+            Note($"off the staff's side again the line names no counter (\"{Plain(LineNow())}\": nobody to serve now): \"once, ever\" isn't checked");
+            PutAce(till.position, till.eulerAngles.y);
+            yield break;
+        }
+        yield return Seconds(.6f);
+        Check(FloorMarker.Taught(FloorMarker.Place.Counter) && (FloorMarker.Instance == null || !FloorMarker.Instance.Showing) && !guide.MarkerWords,
+            $"off the staff's side again the line names the counter (\"{Plain(LineNow())}\") and no marker comes: the counter was taught at Day 1's first moment (once, ever)");
+        yield return Photo1080("14-the-counter-named-again-no-marker");
+        PutAce(till.position, till.eulerAngles.y);
+        yield return Frames(3);
+    }
+
+    static string Words(FloorMarker.Place p) => p switch
+    {
+        FloorMarker.Place.Counter => "counter",
+        FloorMarker.Place.Tray => "intake tray",
+        FloorMarker.Place.Bench => "bench",
+        FloorMarker.Place.Machine => "drinks machine",
+        FloorMarker.Place.BackShelf => "back shelf",
+        FloorMarker.Place.ThriftShelf => "thrift shelf",
         _ => "nowhere",
     };
 
-    static string Slug(GuideMark.Place p) => Words(p).Replace(' ', '-');
+    static string Slug(FloorMarker.Place p) => Words(p).Replace(' ', '-');
 
-    // Somewhere at least 2.5 m off a floor point, from the places a lab puts Ace: the customers' side, the till, the bench, the machine.
-    Vector3 AwayFrom(Vector3 floor)
+    // 8 Nov 2026 (Fix A2; the integrator's read of run 1: "make the rim test look for the ring's own colour after the game's post
+    // chain"). The ring's colour as the café's post chain draws it, worked out the way the chain does it (SampleSceneProfile, LDR
+    // grading: post exposure +0.2 EV, URP's Neutral tonemapper, the clamp, saturation +8 around URP's luminance, sRGB). Fix A3: the
+    // ring's hue (#FFC76D) at the view's intensity, an HDR colour past 1 (FloorMarker.OverheadIntensity, FirstPersonIntensity): it
+    // comes out about (235,210,134) from the roof and (229,202,124) in first person (A2's #F2C14E at 1 came out (211,183,70)).
+    static Color RingOnScreen(bool overhead) => AfterThePostChain(FloorMarker.RingHue, overhead ? FloorMarker.OverheadIntensity : FloorMarker.FirstPersonIntensity);
+
+    /// <summary>A pixel counts as the ring when it has gone at least this share of the way from the same pixel without the disc to
+    /// the ring's colour (the ring's solid core does on any floor, dark or pale; the column, there in both frames, never does).</summary>
+    public const float RingShare = .55f;
+
+    /// <summary>8 Nov 2026 (Fix A3): the target's rim (the director's measures of /root/r6/targets/marker-overhead.jpg and
+    /// marker-first-person.jpg), how far the median of ours may be from it in any channel (levels of 255), and how far the floor just
+    /// inside the rim must rise in red with the disc drawn (the target's +50 to +70 from the roof; the model: +48 from the roof, +29
+    /// in first person).</summary>
+    static readonly Color TargetRimFromAbove = new Color32(228, 201, 123, 255), TargetRimFirstPerson = new Color32(224, 199, 126, 255);
+    public const int RimTolerance = 20;
+    public const float InsideLiftFromAbove = 35f, InsideLiftFirstPerson = 18f;
+
+    static Color AfterThePostChain(Color srgb, float intensity = 1f)
+    {
+        Color lin = srgb.linear;
+        float e = Mathf.Pow(2f, .2f) * intensity;
+        Vector3 x = new Vector3(Mathf.Clamp01(Neutral(lin.r * e)), Mathf.Clamp01(Neutral(lin.g * e)), Mathf.Clamp01(Neutral(lin.b * e)));
+        float luma = .2126729f * x.x + .7151522f * x.y + .0721750f * x.z;
+        Vector3 grey = new Vector3(luma, luma, luma);
+        x = grey + 1.08f * (x - grey);
+        return new Color(Mathf.LinearToGammaSpace(Mathf.Clamp01(x.x)), Mathf.LinearToGammaSpace(Mathf.Clamp01(x.y)), Mathf.LinearToGammaSpace(Mathf.Clamp01(x.z)), 1f);
+    }
+
+    // URP's Neutral tonemapper (Color.hlsl, NeutralTonemap: white level 5.3, white clip 1).
+    static float NeutralCurve(float x)
+    {
+        const float a = .2f, b = .29f, c = .24f, d = .272f, e = .02f, f = .3f;
+        return (x * (a * x + c * b) + d * e) / (x * (a * x + b) + d * f) - e / f;
+    }
+
+    static float Neutral(float x)
+    {
+        float white = 1f / NeutralCurve(5.3f);
+        return NeutralCurve(x * white) * white;
+    }
+
+    // The pixel with the disc (`drawn`) against the same pixel with the disc alone undrawn (`bare`): how far it has gone toward the
+    // ring's colour `ring` (share, 0 to 1 along the line between them), and whether that is the ring: at least RingShare of the way,
+    // near that line (the chain bends it a little: within 0.08), on a floor not already of the ring's colour (0.12 or more away).
+    static bool TowardRing(Color drawn, Color bare, Color ring, out float share)
+    {
+        var p = new Vector3(drawn.r, drawn.g, drawn.b);
+        var b = new Vector3(bare.r, bare.g, bare.b);
+        var g = new Vector3(ring.r, ring.g, ring.b);
+        Vector3 toRing = g - b, moved = p - b;
+        float span = toRing.magnitude;
+        share = span > 1e-4f ? Vector3.Dot(moved, toRing) / (span * span) : 0f;
+        float off = (moved - toRing * share).magnitude;
+        return span >= .12f && share >= RingShare && off <= .08f;
+    }
+
+    static float Diff(Color a, Color b) => (Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b)) / 3f;
+
+    // The median of each channel (8 Nov 2026, Fix A3: the rim's colour against the target's), and a colour as levels of 255.
+    static Color MedianOf(System.Collections.Generic.List<Color> colours)
+    {
+        float Mid(Func<Color, float> channel)
+        {
+            var values = colours.Select(channel).OrderBy(v => v).ToList();
+            return values.Count == 0 ? 0f : values[values.Count / 2];
+        }
+        return new Color(Mid(k => k.r), Mid(k => k.g), Mid(k => k.b), 1f);
+    }
+
+    static string Rgb(Color c) => $"({Mathf.RoundToInt(c.r * 255f)},{Mathf.RoundToInt(c.g * 255f)},{Mathf.RoundToInt(c.b * 255f)})";
+
+    // How many of RimPoints points round the ring (at its rim, FloorMarker.RimMiddle of the disc, just over it) the eye sees with
+    // nothing solid in between (8 Nov 2026, Fix A2): from the customers' side the counter hides them all. Ace's own colliders (the
+    // eye is at the top of his capsule) and triggers never count. Since Fix A3 asked from the roof too (it is depth tested there).
+    const int RimPoints = 12;
+
+    int RimPointsInSight(Camera cam, FloorMarker marker)
+    {
+        if (cam == null || marker == null) return 0;
+        Vector3 eye = cam.transform.position;
+        Vector3 middle = marker.DrawnBase + Vector3.up * (FloorMarker.AboveFloor + .01f);
+        float r = FloorMarker.RimMiddle * FloorMarker.DiscRadius * marker.DrawnScale;
+        Transform ace = movement != null ? movement.transform : null;
+        int seen = 0;
+        for (int i = 0; i < RimPoints; i++)
+        {
+            float t = i * Mathf.PI * 2f / RimPoints;
+            Vector3 to = middle + new Vector3(Mathf.Cos(t), 0f, Mathf.Sin(t)) * r - eye;
+            float d = to.magnitude;
+            if (d < .1f) continue;
+            bool blocked = false;
+            foreach (RaycastHit hit in Physics.RaycastAll(eye, to / d, d - .05f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                if (ace == null || !hit.collider.transform.IsChildOf(ace)) { blocked = true; break; }
+            if (!blocked) seen++;
+        }
+        return seen;
+    }
+
+    // Somewhere well off a marker (it goes at 0.45 m of its walk-in, the line from the stand point `floor` to its middle: at least
+    // 1.5 m off that line), from the places a lab puts Ace: the customers' side first (off the staff's side, so a counter step keeps
+    // naming the counter), then the till, the bench, the machine.
+    Vector3 AwayFrom(Vector3 floor, Vector3 middle)
     {
         var spots = new System.Collections.Generic.List<Vector3>();
         if (awayFromTheCounter != Vector3.zero) spots.Add(awayFromTheCounter);
         foreach (StationInteractable s in new[] { interactor.CounterStation, interactor.BenchStation, interactor.DrinksStation })
             if (s != null && s.StandPoint != null) spots.Add(s.StandPoint.position);
         foreach (Vector3 spot in spots)
-            if (Flat(spot - floor) >= 2.5f) return spot;
+            if (FromSegment(spot, floor, middle) >= 1.5f) return spot;
         return Vector3.zero;
+    }
+
+    // How far a point is from the segment a-b, flat (8 Nov 2026, Fix A3: the marker's walk-in, FloorMarker's arrival line).
+    static float FromSegment(Vector3 p, Vector3 a, Vector3 b)
+    {
+        Vector2 q = new Vector2(p.x, p.z), from = new Vector2(a.x, a.z), to = new Vector2(b.x, b.z);
+        Vector2 ab = to - from;
+        float t = ab.sqrMagnitude > 1e-6f ? Mathf.Clamp01(Vector2.Dot(q - from, ab) / ab.sqrMagnitude) : 0f;
+        return (q - (from + ab * t)).magnitude;
+    }
+
+    // `metres` off the marker's middle on the walkable floor, at least 0.25 m beyond its arrival off its walk-in (8 Nov 2026, Fix A3:
+    // the eye that close without popping it), the way back toward where Ace was first, then round.
+    static Vector3 OffTheMarker(Vector3 middle, Vector3 stand, float metres, Vector3 aceWas)
+    {
+        Vector3 back = aceWas - middle;
+        back.y = 0f;
+        Vector3 toward = back.sqrMagnitude > 1e-4f ? back.normalized : Vector3.back;
+        for (int i = 0; i < 16; i++)
+        {
+            float turn = (i % 2 == 0 ? 1f : -1f) * ((i + 1) / 2) * 22.5f;
+            Vector3 at = middle + Quaternion.Euler(0f, turn, 0f) * toward * metres;
+            if (FromSegment(at, stand, middle) < FloorMarker.ArriveRadius + .25f) continue;
+            if (NavMesh.SamplePosition(at, out NavMeshHit _, .1f, NavMesh.AllAreas)) return new Vector3(at.x, middle.y, at.z);
+        }
+        return Vector3.zero;
+    }
+
+    // A step from the tray's point (8 Nov 2026, Fix A3: the audit's "from a step away"): the staff's side along the counter either
+    // side of where Ace stands for the tray, off the marker's walk-in and its ring by a quarter metre, the device within 2 m (E reaches
+    // 2.2 m from above).
+    Vector3 AStepFromTheTray(FloorMarker marker, JobBase device)
+    {
+        Vector3 stand = marker.Stand, middle = marker.Point;
+        Transform tillStand = interactor.CounterStation != null ? interactor.CounterStation.StandPoint : null;
+        Vector3 along = tillStand != null ? tillStand.right : Vector3.right;
+        along.y = 0f;
+        if (along.sqrMagnitude < 1e-6f) along = Vector3.right;
+        along.Normalize();
+        foreach (float d in new[] { .8f, -.8f, 1.1f, -1.1f, .6f, -.6f })
+        {
+            if (!NavMesh.SamplePosition(stand + along * d, out NavMeshHit hit, .3f, NavMesh.AllAreas)) continue;
+            Vector3 at = new Vector3(hit.position.x, stand.y, hit.position.z);
+            if (FromSegment(at, stand, middle) < FloorMarker.ArriveRadius + .25f) continue;
+            if (Flat(at - middle) < FloorMarker.RimOuter + .25f) continue;
+            if (device == null || Flat(at - device.transform.position) > 2f) continue;
+            if (!interactor.IsBehindCounter(at)) continue;
+            return at;
+        }
+        return Vector3.zero;
+    }
+
+    // The marker's share of the screen as drawn (8 Nov 2026, Fix A3: measured here from where it stands, its scale and its height,
+    // not read from FloorMarker): the box round its rim and its mouth, clamped to the screen, over the screen; 1 when the camera
+    // stands in it or part of it is behind the eye.
+    static float ShareOnScreen(Camera cam, FloorMarker marker)
+    {
+        if (cam == null || marker == null) return 0f;
+        Vector3 foot = marker.DrawnBase;
+        float r = FloorMarker.Radius * marker.DrawnScale, h = marker.DrawnHeight;
+        if (Flat(cam.transform.position - foot) < r + .3f) return 1f;
+        float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
+        for (int i = 0; i < 16; i++)
+        {
+            float t = i * Mathf.PI * 2f / 16f;
+            Vector3 round = new Vector3(Mathf.Cos(t), 0f, Mathf.Sin(t)) * r;
+            foreach (float up in new[] { 0f, h })
+            {
+                Vector3 p = cam.WorldToScreenPoint(foot + round + Vector3.up * up);
+                if (p.z <= cam.nearClipPlane) return 1f;
+                x0 = Mathf.Min(x0, p.x); x1 = Mathf.Max(x1, p.x);
+                y0 = Mathf.Min(y0, p.y); y1 = Mathf.Max(y1, p.y);
+            }
+        }
+        float w = cam.pixelWidth, hgt = cam.pixelHeight;
+        if (w < 1f || hgt < 1f) return 0f;
+        return Mathf.Clamp01((Mathf.Clamp(x1, 0f, w) - Mathf.Clamp(x0, 0f, w)) * (Mathf.Clamp(y1, 0f, hgt) - Mathf.Clamp(y0, 0f, hgt)) / (w * hgt));
+    }
+
+    // Whose feet stand inside the marker's drawn rim (8 Nov 2026, Fix A3: his call 2, "never on a person"): the café's people by
+    // name, and Ace unless he is walking into it (closing on its middle faster than FloorMarker.WalkingIn, between samples).
+    float aceFromLast = -1f, aceSampledAt;
+
+    string FeetInsideTheRing(FloorMarker marker)
+    {
+        float rim = FloorMarker.RimOuter * marker.DrawnScale;
+        var who = new System.Collections.Generic.List<string>();
+        foreach (NpcLocomotion someone in NpcLocomotion.All)
+            if (someone != null && someone.isActiveAndEnabled && Flat(someone.transform.position - marker.Point) < rim) who.Add(someone.name);
+        if (movement != null)
+        {
+            float from = Flat(movement.transform.position - marker.Point), now = Time.realtimeSinceStartup;
+            bool walkingIn = aceFromLast >= 0f && now > aceSampledAt && (aceFromLast - from) / (now - aceSampledAt) > FloorMarker.WalkingIn;
+            aceFromLast = from;
+            aceSampledAt = now;
+            if (from < rim && !walkingIn) who.Add("Ace");
+        }
+        return string.Join(", ", who);
     }
 
     // First person: the view turned onto a floor point, a little under the middle of the screen.
@@ -1194,6 +1847,19 @@ public sealed class Day1GuideCheck : PlayLab
         view.LookTo(yaw, down - 8f);
     }
 
+    // First person: the view turned straight onto a point (8 Nov 2026, Fix A2: Grace framed for 03b).
+    void LookAtPoint(Vector3 at)
+    {
+        Camera cam = Camera.main;
+        if (cam == null) return;
+        Vector3 d = at - cam.transform.position;
+        float flat = new Vector2(d.x, d.z).magnitude;
+        view.LookTo(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, Mathf.Atan2(-d.y, Mathf.Max(.1f, flat)) * Mathf.Rad2Deg);
+    }
+
+    // The HUD's plate says the goal now (its Day 1 hint: HudCorners.FranchiseLine), 8 Nov 2026 (Fix A2).
+    static bool HudSaysTheGoal() => HudCorners.Instance != null && HudCorners.Instance.FranchiseLine.Contains(TheGoal.Words);
+
     static float Flat(Vector3 v)
     {
         v.y = 0f;
@@ -1205,6 +1871,53 @@ public sealed class Day1GuideCheck : PlayLab
         Vector3 d = to - from;
         d.y = 0f;
         return d.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(d).eulerAngles.y : 0f;
+    }
+
+    // A close look at the marker (the director's review reads it against the targets' zooms): a 16:9 window round its middle, at
+    // least 2.6 of its half width across, saved at 3x as a PNG (no JPEG smear on a rim), cut and enlarged as CloseOnHead does.
+    IEnumerator CloseOnMarker(string name, Vector2 centre, float halfWidth, float halfHeight)
+    {
+        yield return new WaitForEndOfFrame();
+        Texture2D shot = ScreenCapture.CaptureScreenshotAsTexture();
+        Texture2D big = null;
+        try
+        {
+            float sx = shot.width / (float)Mathf.Max(1, Screen.width), sy = shot.height / (float)Mathf.Max(1, Screen.height);
+            float sf = PinsScale();
+            float wide = Mathf.Max(CloseWidth * sf, 2.6f * halfWidth, 2.6f * halfHeight * 16f / 9f);
+            int w = Mathf.Clamp(Mathf.RoundToInt(wide * sx), 8, shot.width);
+            int h = Mathf.Clamp(Mathf.RoundToInt(wide * 9f / 16f * sy), 8, shot.height);
+            int x = Mathf.Clamp(Mathf.RoundToInt(centre.x * sx) - w / 2, 0, shot.width - w);
+            int y = Mathf.Clamp(Mathf.RoundToInt(centre.y * sy) - h / 2, 0, shot.height - h);
+            Color[] cut = shot.GetPixels(x, y, w, h);
+            int bw = Mathf.RoundToInt(w / sx * CloseZoom), bh = Mathf.RoundToInt(h / sy * CloseZoom);
+            var pixels = new Color[bw * bh];
+            for (int j = 0; j < bh; j++)
+            {
+                float fy = Mathf.Clamp((j + .5f) * h / bh - .5f, 0f, h - 1f);
+                int y0 = (int)fy, y1 = Mathf.Min(y0 + 1, h - 1);
+                float ty = fy - y0;
+                for (int i = 0; i < bw; i++)
+                {
+                    float fx = Mathf.Clamp((i + .5f) * w / bw - .5f, 0f, w - 1f);
+                    int x0 = (int)fx, x1 = Mathf.Min(x0 + 1, w - 1);
+                    float tx = fx - x0;
+                    Color low = Color.Lerp(cut[y0 * w + x0], cut[y0 * w + x1], tx), high = Color.Lerp(cut[y1 * w + x0], cut[y1 * w + x1], tx);
+                    pixels[j * bw + i] = Color.Lerp(low, high, ty);
+                }
+            }
+            big = new Texture2D(bw, bh, TextureFormat.RGB24, false);
+            big.SetPixels(pixels);
+            big.Apply();
+            photos++;
+            File.WriteAllBytes(Path.Combine(folder, name + ".png"), big.EncodeToPNG());
+            Note($"{name}.png: the marker close up at {CloseZoom:0}x a 1080p screen ({wide / sf:0} px of the screen across)");
+        }
+        finally
+        {
+            if (big != null) Destroy(big);
+            Destroy(shot);
+        }
     }
 
     // ---------- helpers ----------

@@ -130,8 +130,6 @@ public sealed class Juice : MonoBehaviour
     static void ResetStatics()
     {
         instance = null;
-        sprites = null;
-        dustSprite = null;
         nextMarker = 0;
         view = null;
         LastWords = "";
@@ -228,8 +226,6 @@ public sealed class Juice : MonoBehaviour
     JobBase finishing;
     float finishingDelay, finishingBy, finishingSince;
 
-    static Sprite[] sprites;
-    static Sprite sparkSprite, dustSprite;
 
     /// <summary>The last words popped (for checks; plain, without the colour tags), and when (UiClock).</summary>
     public static string LastWords { get; private set; } = "";
@@ -343,7 +339,7 @@ public sealed class Juice : MonoBehaviour
             if (p.active && p.who == who && p.image.enabled) p.active = false;
         Pop pop = j.Take();
         pop.image.enabled = true;
-        pop.image.sprite = Sprites[(int)icon];
+        pop.image.sprite = BadgeOf(icon);
         pop.chip.enabled = false;
         pop.text.enabled = false;
         // 2 Nov 2026 (a4): bigger and longer-lived from above, where a head is a few pixels.
@@ -354,6 +350,17 @@ public sealed class Juice : MonoBehaviour
         // A heart or a star throws a tiny burst of its colour as it lands (round the badge's middle).
         if (icon == Icon.Heart || icon == Icon.Star)
             j.Burst(Barks.HeadPointOf(who), new Vector2(0f, size * .5f), icon == Icon.Heart ? HeartColour : StarColour);
+    }
+
+    /// <summary>
+    /// The badge over <paramref name="who"/>'s head goes now (9 Nov 2026, the director's run 3: the red burst stayed over Grace after
+    /// she was reassured, her "That helps, dear." drawn across it): the mood it showed is over.
+    /// </summary>
+    public static void Unemote(Transform who)
+    {
+        if (who == null || instance == null) return;
+        foreach (Pop p in instance.pops)
+            if (p.active && p.who == who && p.image.enabled) p.active = false;
     }
 
     // ---- the view (2 Nov 2026, a4): from above the badges are bigger; found through Ace's hands, once he is in the scene ----
@@ -457,6 +464,31 @@ public sealed class Juice : MonoBehaviour
     /// sparkle ring. Counted in <see cref="Finishes"/> when it comes. (<paramref name="centre"/>: the device's middle, kept for
     /// the callers; the stamp needs only where to land.)
     /// </summary>
+    /// <summary>
+    /// Call 3 (9 Nov 2026, run 3's photo 16: "Fixed! · Good" stamped on a camera whose dust had just been wiped): the dust came off
+    /// AFTER the finish, so the same stamp comes down again on the ticket, now "Perfect", with the fixed chime; the words labs read
+    /// follow. No owner turn, no second moment: the repair ended once.
+    /// </summary>
+    public static void Regraded(JobBase job)
+    {
+        if (!Application.isPlaying || job == null) return;
+        Juice j = Ensure();
+        if (j == null) return;
+        Vector3 wordsAt = j.Above(job.gameObject);
+        bool up = j.inspector != null && ReferenceEquals(j.inspector.FocusedItem, job);
+        if (up) FixedStamp.Slam(job, FixedWord, job.Grade, wordsAt, .85f);
+        Sfx.Play2DLater("repair.fixed", up ? FixedStamp.ThwackSeconds + ChimeAfterStamp : 0f);
+        LastWords = FixedWord + " · " + job.Grade;
+        LastWordsSecondLine = "";
+        LastWordsAt = UiClock.Now;
+        LastWordsPoint = wordsAt;
+        LastWordsContrast = FixedStamp.ContrastOf(job.Grade);
+        Regrades++;
+    }
+
+    /// <summary>How many finished repairs were stamped again as their dust came off (labs).</summary>
+    public static int Regrades { get; private set; }
+
     public static void FixedMoment(Vector3 centre, Vector3 wordsAt, JobGrade grade, float delay = 0f)
     {
         if (!Application.isPlaying) return;
@@ -779,7 +811,7 @@ public sealed class Juice : MonoBehaviour
             m.id = ++nextMarker;
             m.point = point;
             m.born = UiClock.Now;
-            m.image.sprite = Sprites[(int)icon];
+            m.image.sprite = BadgeOf(icon);
             m.group.alpha = 0f;
             m.root.localScale = Vector3.zero;
             m.root.gameObject.SetActive(true);
@@ -909,9 +941,11 @@ public sealed class Juice : MonoBehaviour
 
     static string IconName(Sprite sprite)
     {
-        if (sprites != null)
-            for (int i = 0; i < sprites.Length; i++)
-                if (sprites[i] == sprite) return ((Icon)i).ToString();
+        // 8 Nov 2026 (Round 6, D): the badges come through IconLibrary (cached by name), so a badge's sprite is the same object
+        // every time it is asked for.
+        if (sprite != null)
+            foreach (Icon icon in System.Enum.GetValues(typeof(Icon)))
+                if (BadgeOf(icon) == sprite) return icon.ToString();
         return "badge";
     }
 
@@ -1381,6 +1415,14 @@ public sealed class Juice : MonoBehaviour
             part.AddComponent<MeshFilter>().sharedMesh = f.sharedMesh;
             MeshRenderer copy = part.AddComponent<MeshRenderer>();
             copy.sharedMaterials = OwnCopies(r.sharedMaterials, made);
+            // 8 Nov 2026 (Round 6, E): a dirt spot's mask and a dust coat's brick ride on the renderer's property block, not its
+            // material, so the copy takes the block too, or the handed-over thing would show bare spots.
+            if (r.HasPropertyBlock())
+            {
+                var block = new MaterialPropertyBlock();
+                r.GetPropertyBlock(block);
+                copy.SetPropertyBlock(block);
+            }
             copy.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             parts++;
         }
@@ -1889,26 +1931,43 @@ public sealed class Juice : MonoBehaviour
 
     // ================================================================== the icons, drawn in code
 
-    static Sprite[] Sprites => sprites ??= DrawIcons();
-    static Sprite SparkSprite => sparkSprite != null ? sparkSprite : sparkSprite = DrawSpark();
-    static Sprite DustSprite => dustSprite != null ? dustSprite : dustSprite = DrawDust();
+    // 8 Nov 2026 (Round 6; his 7 Nov "make sure to have all those as placeholders"; his call 7, icons as files): each badge, the
+    // spark and the dust mote is a FILE first now (Assets/Art/Resources/Icons/bark/bark-badge-*.png, mark/mark-spark.png,
+    // mark/mark-dust-mote.png), found by name through IconLibrary, and the painter below is the fallback, so with no file they
+    // are drawn exactly as before. Fixit Fidget › Art › Icons 1 writes each painter's picture as its file.
+    static Sprite BadgeOf(Icon icon) => IconLibrary.Get(BadgePictures[(int)icon]);
+    static Sprite SparkSprite => IconLibrary.Get(SparkPicture);
+    static Sprite DustSprite => IconLibrary.Get(DustPicture);
 
     const int Px = 128;
     static readonly Color Paper = UiSkin.Paper;
 
-    static Sprite[] DrawIcons()
+    /// <summary>The badges' pictures, by Icon (the enum's order: a badge's name in the icons' folder, its painter).</summary>
+    public static readonly IconLibrary.Entry[] BadgePictures =
     {
-        var all = new Sprite[9];
-        all[(int)Icon.Heart] = Badge(p => Heart(p), HeartColour);
-        all[(int)Icon.Star] = Badge(p => Star(p, 5, .34f, .15f), StarColour);
-        all[(int)Icon.Cup] = Badge(Cup, new Color(.55f, .37f, .24f));
-        all[(int)Icon.Tick] = Badge(Tick, UiSkin.Brand);
-        all[(int)Icon.Dots] = Badge(Dots, new Color(.52f, .55f, .6f));
-        all[(int)Icon.Cloud] = Badge(Cloud, new Color(.55f, .6f, .68f));
-        all[(int)Icon.Drop] = Badge(Drop, new Color(.35f, .64f, .91f));
-        all[(int)Icon.Burst] = Badge(p => Star(p, 9, .36f, .22f), UiSkin.Red);
-        all[(int)Icon.Mess] = Badge(Mess, new Color(.47f, .43f, .26f));
-        return all;
+        new IconLibrary.Entry("bark-badge-heart", Px, Px, () => Badge(p => Heart(p), HeartColour)),
+        new IconLibrary.Entry("bark-badge-star", Px, Px, () => Badge(p => Star(p, 5, .34f, .15f), StarColour)),
+        new IconLibrary.Entry("bark-badge-cup", Px, Px, () => Badge(Cup, new Color(.55f, .37f, .24f))),
+        new IconLibrary.Entry("bark-badge-tick", Px, Px, () => Badge(Tick, UiSkin.Brand)),
+        new IconLibrary.Entry("bark-badge-dots", Px, Px, () => Badge(Dots, new Color(.52f, .55f, .6f))),
+        new IconLibrary.Entry("bark-badge-cloud", Px, Px, () => Badge(Cloud, new Color(.55f, .6f, .68f))),
+        new IconLibrary.Entry("bark-badge-drop", Px, Px, () => Badge(Drop, new Color(.35f, .64f, .91f))),
+        new IconLibrary.Entry("bark-badge-burst", Px, Px, () => Badge(p => Star(p, 9, .36f, .22f), UiSkin.Red)),
+        new IconLibrary.Entry("bark-badge-mess", Px, Px, () => Badge(Mess, new Color(.47f, .43f, .26f))),
+    };
+
+    /// <summary>The spark (the sparkles' four-point star with its glow) and the dust mote (the brush's puff, the wipe's motes).</summary>
+    public static readonly IconLibrary.Entry SparkPicture = new IconLibrary.Entry("mark-spark", 48, 48, DrawSpark);
+    public static readonly IconLibrary.Entry DustPicture = new IconLibrary.Entry("mark-dust-mote", 32, 32, DrawDust);
+
+    /// <summary>Juice's pictures, each a file in the icons' folder or its painter here (Fixit Fidget › Art › Icons 1 bakes them).</summary>
+    public static IconLibrary.Entry[] Pictures
+    {
+        get
+        {
+            var all = new List<IconLibrary.Entry>(BadgePictures) { SparkPicture, DustPicture };
+            return all.ToArray();
+        }
     }
 
     // A round paper badge with a rim in its own colour (darker), the symbol inside in its colour, drawn a touch bolder

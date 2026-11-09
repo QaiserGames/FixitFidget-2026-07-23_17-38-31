@@ -43,7 +43,7 @@ MonoBehaviour:
   storyFirstDelay: 12
   storyInterval: 22
   storyMaxLines: 3
-  focusReply: Of course, dear. I'll save the next chapter for your tea break.
+  focusReply: Of course, dear. I'll save the next chapter.
   focusReturnLine: I was going to... Later. You need quiet. Is now a good time?
   topics: []
   lines:
@@ -57,7 +57,7 @@ MonoBehaviour:
     declined:
     - I understand. I suppose every family reunion needs at least one disappointment.
     reassured:
-    - That helps, dear. I can wait a little longer when someone remembers I'm here.
+    - That helps, dear. I can wait.
     stormedOut:
     - I have waited long enough. The reunion will not postpone itself for either
       of us.
@@ -77,7 +77,7 @@ MonoBehaviour:
     declined:
     - Twice tells me more than once. I will remember that.
     reassured:
-    - Thank you for saying so. Being acknowledged does make a difference.
+    - Thank you. Being acknowledged makes a difference.
     stormedOut:
     - I gave this another chance. I will not make the same mistake a third time.
     orderedDrink:
@@ -97,7 +97,7 @@ MonoBehaviour:
     declined:
     - A pity, but you were honest with me. That still counts for something.
     reassured:
-    - You remembered. That is worth more than a faster clock.
+    - You remembered. Worth more than a faster clock.
     stormedOut:
     - I trusted you with my time this time. Please do not make me regret that.
     orderedDrink:

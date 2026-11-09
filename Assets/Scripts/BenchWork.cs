@@ -12,8 +12,8 @@ using UnityEngine;
 //     clean), so the card ticks without waiting for its poll;
 //   * Flash(job): the Help press (Tab / View): the CURRENT STEP's spots light gold for 1.5 s with their tiniest specks raised
 //     (2 Nov 2026, his decision D5: "nothing else bounces": it was every spot still dirty, PowerWash's dirt indicator, his
-//     "what's left"; with every step ticked and the job not finished, it is still everything left), Flashed tells the glow,
-//     bench.showleft plays;
+//     "what's left"; with every step ticked and the job not finished, it is still everything left), Flashed tells the cards
+//     and the close-up (since 8 Nov 2026 the bench draws nothing on it: his call 4), bench.showleft plays;
 //   * WorkLeft(job, into): every target with work left in any step, where it is on screen and whether it is hidden.
 // ---------------------------------------------------------------------------
 public static class BenchWork
@@ -84,9 +84,10 @@ public static class BenchWork
     /// <summary>
     /// The Help press (§4.5; UI/UX's Tab / View): the current step's spots (BenchCards.CurrentStep; every spot of
     /// <paramref name="job"/> not clean and not under a seated or popped cover when no step is current: "look it over") light
-    /// gold for <paramref name="seconds"/> (GrimeSpot.Flash: its faintest specks raised to be seen), Flashed tells the glow
-    /// (BenchGlow draws the rings and outlines on the same step's things), and bench.showleft plays on this, the press's,
-    /// frame. A second call restarts it. 2 Nov 2026 (D5): it lit every spot of every step; one step's things light now.
+    /// gold for <paramref name="seconds"/> (GrimeSpot.Flash: its faintest specks raised to be seen), Flashed tells whoever
+    /// listens (the cards, the close-up; until 7 Nov 2026 the glow drew rings and outlines on it: none since 8 Nov, his call 4),
+    /// and bench.showleft plays on this, the press's, frame. A second call restarts it. 2 Nov 2026 (D5): it lit every spot of
+    /// every step; one step's things light now.
     /// </summary>
     public static void Flash(JobBase job, float seconds = 1.5f)
     {

@@ -24,13 +24,15 @@ specs/art-bench-and-cafe.md): the eight generic icons, rendered from the same sc
 Each: Cycles, orthographic, 1024 x 1024 with a transparent background, flat-shaded in the models' own colours under one
 warm key light from the upper left and a soft fill (no ground, no shadow on the ground), then a #1F1B17 outline 32 px
 wide (8 px at 256) round the silhouette, reduced to 256 x 256 (sRGB PNG, premultiplied while reducing so no fringe).
-Output: Assets/Data/Resources/UI/BenchIcons/<key>.png. Import (UI/UX): Sprite (2D and UI), mipmaps on, bilinear, max 256,
+Output: Assets/Art/Resources/Icons/tool/tool-<key>.png (8 Nov 2026, Round 6: the icons' one folder, his call 7; file_name below,
+IconLibrary.ToolName in the game: part_watch is tool-part-watch.png, newpart tool-new-part.png). Re-rendering overwrites
+those files, his drawings too: keep a copy. Import (UI/UX, now IconImportRules'): Sprite (2D and UI), mipmaps on, bilinear, max 256,
 no compression. And one contact sheet, every icon at 36 and 56 px on the card's cream #F7F3EE, for his eye.
 
 With bpy:  python3 Tools/Blender/render_bench_icons.py [-- <icon folder> <contact sheet path>]
 Headless:  blender -b --python Tools/Blender/render_bench_icons.py [...] (the outline and the sheet need numpy, scipy and
            Pillow: run it with the bpy module, or give Blender's Python those packages)
-Defaults: Assets/Data/Resources/UI/BenchIcons/ and Tools/Blender/out/bench-icons-contact-sheet.png.
+Defaults: Assets/Art/Resources/Icons/tool/ and Tools/Blender/out/bench-icons-contact-sheet.png.
 ICON_SAMPLES (default 48) sets Cycles' samples.
 """
 import math
@@ -48,7 +50,7 @@ from mathutils import Euler, Matrix, Vector  # noqa: E402
 
 REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-OUT = args[0] if args else os.path.join(REPO, 'Assets', 'Data', 'Resources', 'UI', 'BenchIcons')
+OUT = args[0] if args else os.path.join(REPO, 'Assets', 'Art', 'Resources', 'Icons', 'tool')
 SHEET = args[1] if len(args) > 1 else os.path.join(HERE, 'out', 'bench-icons-contact-sheet.png')
 SAMPLES = int(os.environ.get('ICON_SAMPLES', '48'))
 RES = 1024
@@ -58,6 +60,11 @@ OUTLINE = (0x1F, 0x1B, 0x17)
 CREAM = (0xF7, 0xF3, 0xEE)
 KEYS = ['screwdriver', 'pry', 'tweezers', 'brush', 'cloth', 'screw', 'newpart', 'cover',
         'part_phone', 'part_watch', 'part_camera', 'cover_phone', 'cover_watch']
+
+
+def file_name(key):
+    """A key's file in the icons' tool family (8 Nov 2026, Round 6): IconLibrary.ToolName's rule."""
+    return 'tool-' + ('new-part' if key == 'newpart' else key.replace('_', '-')) + '.png'
 
 
 def M(name, hexstr, smooth):
@@ -369,8 +376,8 @@ if __name__ == '__main__':
         frame(cam, objs, fill=0.80 if diag else 0.80, diagonal=diag)
         aim_key(key_light, cam)
         raw = render(os.path.join(tmp, key + '-1024.png'), cam)
-        done.append((key, outline_and_reduce(raw, os.path.join(OUT, key + '.png'))))
+        done.append((key, outline_and_reduce(raw, os.path.join(OUT, file_name(key)))))
         print('icon', key, '->', done[-1][1])
-    every = [(k, os.path.join(OUT, k + '.png')) for k in KEYS if os.path.exists(os.path.join(OUT, k + '.png'))]
+    every = [(k, os.path.join(OUT, file_name(k))) for k in KEYS if os.path.exists(os.path.join(OUT, file_name(k)))]
     if every:
         print('contact sheet', contact_sheet(every, SHEET))

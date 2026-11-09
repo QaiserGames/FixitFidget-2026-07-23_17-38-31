@@ -29,19 +29,24 @@ using UnityEditor;
 //      wasn't able to get a perfect grade"): the grit brushed off the open movement, then the card says flip, the watch is
 //      turned over and the crystal's smudge wiped, then closed up. It plays through the card's own words, so a card that said
 //      "Wipe" with the smudge facing the mat (what she had) leaves the hand scrubbing nothing and the run short of Perfect.
-//   6. the phone's "Gunked Up" (7 Nov 2026, Round 5 B2; D12 A): its three spots on the glass (two of grime, a smudge of real
-//      prints), the grime layer over the whole phone swept by the first wipe; within the camera's clean's 45 s (three spots, no
-//      screws).
+//      Fix E2 (8 Nov 2026; run 1's "the grit brushed first, then the card asked for a flip before the crystal's wipe, and the
+//      wipe was done (brush seen, wipe MISSING)", the mouse brushing a face spot through the watch 21 times): the extras a
+//      gunked job draws on its face are prints only (DeviceDefinition.KeepTheOrder), so the card's order is the authored one.
+//   6. the phone's "Gunked Up" (7 Nov 2026, Round 5 B2; D12 A): its spots on the glass (two of grime, a smudge of real prints,
+//      and since 8 Nov 2026 the extras a gunked job draws: 5-7 in all, smaller prints, a patch, the caked grime by the port), the
+//      dust coat over the whole phone (it comes off only where the tools pass; the grade is the spots'); within the camera's
+//      clean's 45 s (no screws).
 //
 // THE BENCH'S DIRT (7 Nov 2026, D12 A: "the clumsy hand still finishes inside its bars"). A job's dirt lies at a draw of its
 // device's places now (DeviceDefinition), so each run plays one: the draw is the run's seed, the same at 60 and at 15 fps (the
-// per-step comparison below needs the same work), and its places are noted. Grace's camera keeps her story's spots. The grime
-// layer adds no work: it goes with the first wipe.
+// per-step comparison below needs the same work), and its places are noted. Grace's camera keeps her story's spots (and, 8 Nov
+// 2026, draws its extras round them: 5-7 spots a cleaning job, so the strokes-per-spot bars below are judged over more spots and
+// the time bars carry them). The dust coat adds no work the grade counts: it comes off where the tools pass.
 //
 // Each with the mouse and the pad, at 60 and at 15 fps: 24 runs (Full: three seeds each, 72). The same seed plays a repair
 // at both frame rates (the hand's choices are the same; only the frames differ), so their steps can be compared.
 //
-// The bars (every run): finished, Perfect, within 45 / 30 / 75 / 110 / 110 / 45 s; no piece lost or hidden for a single frame (a
+// The bars (every run): finished, Perfect (by its faults since call 3), within 45 / 30 / 75 / 110 / 110 / 45 s; no piece lost or hidden for a single frame (a
 // piece at rest off the device out of the frame, at zoom ≤ 0.3, or behind something; the tool in the hand and flights don't
 // count); every near-miss press inside a target's hit area acted on it; no step with more than 3 misses; no early-released
 // hold lost its progress; strokes per spot median ≤ 3, every spot ≤ 6, ≥ 90 % within 4; 60 and 15 fps within 25 % per step
@@ -51,6 +56,30 @@ using UnityEditor;
 // the worst single frame is reported, and the first wipe of each run is photographed mid-wipe. And (19 Oct) the hover never
 // names a screw hole during a brush or a cloth step, on any run: her "it just said something about the hole" was the watch's
 // four holes left floating where the back plate had been (ScrewSocket hides them with the plate off now).
+//
+// WHAT A STROKE COVERS (Fix E2, 8 Nov 2026; run 1's bench8-report.txt:334, 436, 472: "strokes per spot median 4 (≤ 3)" with the
+// pad at 60 fps). The strokes bar counts the hand's half-cycles, so it measures the rules through the hand's reach. A mouse
+// stroke is ±1.3 R (ClumsyHand.Scrub.At), a whole pass at a spot's middle. The pad's waggle (Scrub.PadStick) is sized through
+// PadInput's 0.2 dead zone and curve but not the Input System's own 0.125 under them (the stickDeadzone processor a Gamepad's
+// sticks carry), and its lean back to the middle (0.35 at most) is inside both, so at 60 fps it swings the cursor ±0.6 R, not the
+// ±1.3 R it means; at 15 fps the jittered frames' sum walks the cursor about (±1.4-1.9 R). A port of this lab's whole path (Fix
+// E2's report: the hand, the input path, ItemInspector.Rub, GrimeSpot's pass) reproduces run 1's numbers from that. With the
+// pad's footprint the mouse's (BenchRules.PadRubReach 1) a 60 fps stroke is 0.6 of a pass at the middle, and the rules are set
+// so a brush spot takes 3 (BenchRules' self-check proves a straight pass never cleans one); a print takes 4 (its first stroke
+// only smears it). The hand is unchanged: sized through both dead zones alone, its 15 fps waggle leaves the spot (the port: 13
+// strokes), and its lean back would have to change with it, a change to the gate itself that wants his Mac.
+//
+// CALL 3 (8 Nov 2026, his decision "Perfect needs it off"; Fix E3). A repair whose faults are fixed grades Perfect only with its
+// dust coat mostly off (DeviceGrime.HoldsPerfectBack); the hand plays the repair, not the polish, so its bar is the faults' own
+// grade (JobBase.FaultGrade: Perfect, as before), and the grade the job carries with the dust left is said beside it.
+//
+// ITEM 0, THE FRAMES AND WHAT A RUN LEAVES BEHIND (Fix E3, the production audit; run 2 on his Mac: 50-58 fps at the 60 cap for
+// nineteen runs, then 24-25, p95 103-105 ms, for the last five, and 9-10 at the 15 cap, p95 152-153). Each run's frames: their
+// median and p95, and at the 60 cap the p95 at most 20 ms. The dirt's objects are counted before each run's device is made and
+// after it has gone (DirtCensus: the wipe bricks, the coats, the spots, their masks and patch meshes, the grime materials), and any
+// growth fails; every texture, mesh, material and render texture is counted beside them. And what the frames can't say by
+// themselves: whether the editor was in front (Application.isFocused) and how long the lab's own sleeps took against what they
+// asked (the cap is a sleep: macOS stretches a background app's sleeps, which reads as a slow game).
 //
 // Report, timeline.csv and a photo at each step's end: Logs/BenchClumsy/<time>/.
 // ---------------------------------------------------------------------------
@@ -136,6 +165,14 @@ public sealed class ClumsyBenchLab : PlayLab
         public int clothWipes, clothUnmeasured;
         public bool clothPhoto;
         public string note = "";
+        // Fix E3, call 3: the grade by the faults alone (the bar), beside the grade the dust left gives it.
+        public string faultGrade = "-";
+        // Fix E3, item 0: what the dirt has made before the run and after its device went, what grew (empty: nothing), the totals'
+        // change; the frames with the editor behind another app; the lab's sleeps, asked and taken (milliseconds).
+        public string censusBefore = "", censusAfter = "", grew = "", totals = "";
+        public bool censused;
+        public int unfocusedFrames;
+        public double sleepAsked, sleepTaken;
         public string Label => $"{RepairName[(int)repair]} / {(pad ? "pad" : "mouse")} / {fps} fps";
     }
 
@@ -173,6 +210,7 @@ public sealed class ClumsyBenchLab : PlayLab
     GameObject device;
     float runStarted, lastFrameEnd;
     System.Random capJitter = new System.Random(1);
+    DirtCensus sessionCensus;   // Fix E3, item 0: before the first run (the session's shared grime materials are made once)
 
     // The hand's input this frame (Send queues it, once a frame).
     Vector2 cursor, lastSent;
@@ -235,6 +273,8 @@ public sealed class ClumsyBenchLab : PlayLab
         }
         catch (Exception e) { Note("no timeline: " + e.Message); }
 
+        sessionCensus = DirtCensus.Take();
+        Note("item 0: what the dirt has made before the first run: " + sessionCensus.Words);
         int seeds = full ? 3 : 1;
         int baseSeed = Environment.TickCount & 0x3fffffff;
         Note($"base seed {baseSeed} (a run's seed is the base + 1000 x repair + 100 x input + its number)");
@@ -289,6 +329,7 @@ public sealed class ClumsyBenchLab : PlayLab
             yield break;
         }
         KeepTheDayOpen();
+        DirtCensus before = DirtCensus.Take();   // Fix E3, item 0: before the run's device is made
         device = Instantiate(prefab, bench.StandPoint.position + Vector3.up * 1.2f, Quaternion.identity);
         device.name = $"Clumsy hand: {RepairName[(int)repair]} ({seed})";
         made.Add(device);
@@ -336,6 +377,7 @@ public sealed class ClumsyBenchLab : PlayLab
         watching = false;
         log.finished = job != null && job.IsFinished;
         log.grade = job != null ? job.Grade.ToString() : "-";
+        log.faultGrade = job != null ? job.FaultGrade.ToString() : "-";   // call 3: the bar is the faults' grade (the hand doesn't polish)
         log.guardTrips = BenchStage.GuardTrips - guardBefore;
         log.errors = errors - errorsBefore;
         log.bounces = Sfx.Requested("screw.bounce") - bouncesBefore;
@@ -354,9 +396,21 @@ public sealed class ClumsyBenchLab : PlayLab
         Destroy(device);
         device = null;
         job = null;
-        yield return Frames(2);
+        yield return Frames(3);   // Destroy is done at the frame's end
+        // Fix E3, item 0: nothing of the dirt's is left once the run's device has gone (the shared grime materials are made once a
+        // session: they may come with the first dirty run).
+        DirtCensus after = DirtCensus.Take();
+        bool firstRun = !runs.Any(r => r.censused);
+        log.censused = true;
+        log.censusBefore = before.Words;
+        log.censusAfter = after.Words;
+        log.grew = after.Grew(before, firstRun);
+        if (after.sharedMaterials - sessionCensus.sharedMaterials > 3)
+            log.grew += (log.grew.Length > 0 ? ", " : "") + $"grime materials {after.sharedMaterials - sessionCensus.sharedMaterials} made this session (3 at most)";
+        log.totals = after.Totals(before);
         Application.targetFrameRate = targetWas;
-        Note($"{log.Label}: {(log.finished ? $"finished in {log.seconds:0.0} s, {log.grade}" : "NOT finished")}; lost {log.lost.Count}, hidden {log.hidden.Count}; {log.steps.Count} steps");
+        Note($"{log.Label}: {(log.finished ? $"finished in {log.seconds:0.0} s, {log.faultGrade} by its faults, graded {log.grade}" : "NOT finished")}; lost {log.lost.Count}, hidden {log.hidden.Count}; {log.steps.Count} steps; " +
+             $"the dirt after it: {(log.grew.Length == 0 ? "nothing left" : "GREW " + log.grew)} ({log.totals})");
     }
 
     // The fault each repair plays: the camera's clean and its swap (faults 0 and 1, the days builder's split); the phone's
@@ -379,17 +433,21 @@ public sealed class ClumsyBenchLab : PlayLab
     /// <summary>The draw of a run's dirt: its seed, never 0 (0 is the authored places, which no player sees twice now).</summary>
     static int SpotDraw(int seed) => seed == 0 ? 1 : seed;
 
-    // Fix round 4 (7 Nov 2026): when the run's grime layer went, against its steps (DeviceGrime's times are Time.time, as the
-    // steps' are), or that it had none: a fault with no dirt on it (the phone's cracked screen, the camera's swap) never wears one.
+    // Fix round 4 (7 Nov 2026): the run's dust coat against its steps (DeviceGrime's times are Time.time, as the steps' are), or
+    // that it had none: a fault with no dirt on it (the phone's cracked screen, the camera's swap) never wears one. 8 Nov 2026
+    // (Round 6 E): the coat comes off only where the tools pass, so the hand's incidental passes thin it and rarely clear it; what
+    // is left at the run's end is said (the grade is the spots'). Call 3 (Fix E3, 8 Nov 2026): the dust it shows, and whether it held
+    // Perfect back (the job's grade then Good; the bar is the faults' grade).
     string CoatTimeline(RunLog log)
     {
         DeviceGrime grime = job != null ? DeviceGrime.Of(job) : null;
-        if (grime == null || (grime.StartedAt < 0f && grime.Gone)) return "none (no dirt on this fault)";
-        if (grime.StartedAt < 0f) return "on to the end (never swept)";
-        float at = grime.StartedAt;
+        if (grime == null || (grime.FirstWipeAt < 0f && grime.Gone)) return "none (no dirt on this fault)";
+        if (grime.FirstWipeAt < 0f) return $"on to the end, untouched ({grime.DustLeft:P0} of its dust left)";
+        float at = grime.FirstWipeAt;
         StepLog during = log.steps.LastOrDefault(s => s.started <= at);
-        string gone = grime.GoneAt >= 0f ? $", gone {grime.GoneAt - at:0.00} s later" : ", still sweeping at the end";
-        return (during != null ? $"swept in step {during.index} ({during.verb})" : "swept before the first step") + gone;
+        string end = grime.Gone ? $", wiped clean {grime.GoneAt - at:0.00} s later" : $", {grime.DustLeft:P0} of its dust left at the end ({grime.Covered:P0} of its points covered; " +
+            $"{grime.ShownDustLeft:P0} of the dust it shows{(grime.HoldsPerfect ? ": it holds Perfect back" : "")})";
+        return (during != null ? $"first wiped in step {during.index} ({during.verb})" : "first wiped before the first step") + end;
     }
 
     static int Find(DeviceDefinition definition, params string[] words)
@@ -1122,6 +1180,7 @@ public sealed class ClumsyBenchLab : PlayLab
     {
         if (!watching || run == null) return;
         run.frames.Add(Time.unscaledDeltaTime);
+        if (!Application.isFocused) run.unfocusedFrames++;   // Fix E3, item 0: the editor behind another app (macOS slows its frames)
         if (job != null && cam != null && inspector != null && inspector.IsHoldingItem) { WatchPieces(); WatchTheHover(); }
         WriteRow();
         Cap();
@@ -1253,7 +1312,14 @@ public sealed class ClumsyBenchLab : PlayLab
         if (fps <= 15) budget += (float)(capJitter.NextDouble() * .027 - .011);
         float elapsed = Time.realtimeSinceStartup - lastFrameEnd;
         int ms = Mathf.FloorToInt((budget - elapsed) * 1000f);
-        if (ms > 0) Thread.Sleep(ms);
+        if (ms > 0)
+        {
+            // Fix E3, item 0: the sleep as asked and as taken (run 2's last five runs: 24-25 fps at the 60 cap AND 9-10 at the 15, the
+            // slow frames longer at the lower cap, which is what a stretched sleep does and added work doesn't).
+            float sleptFrom = Time.realtimeSinceStartup;
+            Thread.Sleep(ms);
+            if (run != null) { run.sleepAsked += ms; run.sleepTaken += (Time.realtimeSinceStartup - sleptFrom) * 1000.0; }
+        }
         lastFrameEnd = Time.realtimeSinceStartup;
     }
 
@@ -1269,6 +1335,7 @@ public sealed class ClumsyBenchLab : PlayLab
         table.AppendLine(Row("seed", r => r.seed.ToString()));
         table.AppendLine(Row("time / bar (s)", r => $"{(r.seconds >= 0f ? r.seconds.ToString("0.0") : "-")} / {Bar[(int)r.repair]:0}"));
         table.AppendLine(Row("finished, grade", r => $"{(r.finished ? "yes" : "NO")}, {r.grade}"));
+        table.AppendLine(Row("by its faults (call 3)", r => r.faultGrade));
         table.AppendLine(Row("lost / hidden pieces", r => $"{r.lost.Count} / {r.hidden.Count}"));
         table.AppendLine(Row("steps", r => r.steps.Count.ToString()));
         table.AppendLine(Row("presses / misses (worst)", r => $"{r.steps.Sum(s => s.presses)} / {r.steps.Sum(s => s.misses)} ({(r.steps.Count > 0 ? r.steps.Max(s => s.misses) : 0)})"));
@@ -1277,6 +1344,11 @@ public sealed class ClumsyBenchLab : PlayLab
         table.AppendLine(Row("retries / resets", r => $"{r.steps.Sum(s => s.retries)} / {r.resets}"));
         table.AppendLine(Row("strokes: median, max, ≤4", r => r.strokes.Count == 0 ? "-" : $"{Median(r.strokes)}, {r.strokes.Max()}, {r.strokes.Count(s => s <= 4) * 100 / r.strokes.Count}%"));
         table.AppendLine(Row("fps mean / p95 frame ms", r => r.frames.Count == 0 ? "-" : $"{1f / Mathf.Max(1e-4f, r.frames.Average()):0} / {P95(r.frames) * 1000f:0}"));
+        // Fix E3, item 0: the median beside them, the editor in front or not, the lab's sleeps as taken against as asked, the dirt left.
+        table.AppendLine(Row("frame ms median / p95", r => { if (r.frames.Count == 0) return "-"; DirtCensus.FrameStats(r.frames, out float md, out float p); return $"{md:0.0} / {p:0.0}"; }));
+        table.AppendLine(Row("editor behind (frames)", r => r.unfocusedFrames.ToString()));
+        table.AppendLine(Row("sleeps taken / asked", r => r.sleepAsked <= 0.0 ? "-" : $"{r.sleepTaken / r.sleepAsked:0.00}x of {r.sleepAsked / 1000.0:0.0} s"));
+        table.AppendLine(Row("dirt left after it", r => !r.censused ? "-" : r.grew.Length == 0 ? "nothing" : "GREW"));
         table.AppendLine(Row("guard trips, errors", r => $"{r.guardTrips}, {r.errors}"));
         table.AppendLine(Row("screw.bounce, cloth.wipe", r => $"{r.bounces}, {r.wipes}"));
         table.AppendLine(Row("cloth: spot seen mid-wipe", r => r.clothWipes == 0 ? "-" : r.clothSeen.Count == 0 ? $"{r.clothWipes} unmeasured"
@@ -1297,8 +1369,22 @@ public sealed class ClumsyBenchLab : PlayLab
         foreach (RunLog r in runs)
         {
             float bar = Bar[(int)r.repair];
-            Check(r.finished && r.grade == JobGrade.Perfect.ToString() && r.seconds >= 0f && r.seconds <= bar,
-                $"{r.Label}: finished, Perfect, within {bar:0} s ({(r.seconds >= 0f ? r.seconds.ToString("0.0") + " s" : "not finished")}, {r.grade})");
+            // Call 3 (8 Nov 2026, his decision "Perfect needs it off"; Fix E3): the bar is Perfect by the faults (the hand plays the
+            // repair, not the polish); the grade with the dust left is said beside it (Good while the dust it shows is over the line).
+            Check(r.finished && r.faultGrade == JobGrade.Perfect.ToString() && r.seconds >= 0f && r.seconds <= bar,
+                $"{r.Label}: finished, Perfect by its faults, within {bar:0} s ({(r.seconds >= 0f ? r.seconds.ToString("0.0") + " s" : "not finished")}, {r.faultGrade} by its faults; graded {r.grade} with the dust it left)");
+            // Fix E3, item 0 (the coordinator, 8 Nov 2026: "FAIL if the counts grow from job to job, or if a 60-cap run's p95 goes over 20
+            // ms"): nothing of the dirt's left after the run's device has gone; the frames at the 60 cap.
+            if (r.censused)
+                Check(r.grew.Length == 0, $"{r.Label}: nothing of the dirt's is left once its device has gone (before it: {r.censusBefore}; after: {r.censusAfter}" +
+                    $"{(r.grew.Length > 0 ? "; GREW: " + r.grew : "")}; all told {r.totals})");
+            if (r.fps == 60 && r.frames.Count > 0)
+            {
+                DirtCensus.FrameStats(r.frames, out float median, out float p95);
+                string sleeps = r.sleepAsked > 0.0 ? $"the lab's sleeps took {r.sleepTaken / r.sleepAsked:0.00}x what they asked" : "the lab never slept";
+                Check(p95 <= 20f, $"{r.Label}: its frames at the 60 cap: median {median:0.0} ms, p95 {p95:0.0} ms (at most 20; run 2's good runs 19, its last five 103-105); " +
+                    $"{r.frames.Count} frames, {r.unfocusedFrames} with the editor behind another app; {sleeps}");
+            }
             Check(r.lost.Count == 0 && r.hidden.Count == 0, $"{r.Label}: no piece lost or hidden for a frame ({r.lost.Count} lost, {r.hidden.Count} hidden over {r.hiddenFrames} frames)");
             int nearIn = r.steps.Sum(s => s.nearInside), nearActed = r.steps.Sum(s => s.nearActed);
             Check(nearActed == nearIn, $"{r.Label}: every near-miss press inside a target's hit area acted on it ({nearActed} of {nearIn})");

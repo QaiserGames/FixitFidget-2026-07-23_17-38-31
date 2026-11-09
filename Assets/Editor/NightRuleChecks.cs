@@ -622,13 +622,24 @@ public static class NightRuleChecks
         int count = 0;
         void Check(bool ok, string why) { count++; if (!ok) throw new InvalidOperationException(why); }
         NotebookEntries.Gossip cups = NotebookEntries.GossipFor(NotebookEntries.GossipGraceCups);
-        Check(cups != null && !cups.retired && cups.by == NotebookEntries.GraceNeighbourId && cups.line.StartsWith(NotebookEntries.GraceNeighbourName, StringComparison.Ordinal),
-            $"Where her good cups are comes from her neighbour, by name (\"{cups?.line}\").");
+        // Round 6 (8 Nov 2026): Walter says it himself, seated; the line no longer opens with his name (the pin over him says who) and
+        // the fact still names him for the notebook.
+        Check(cups != null && !cups.retired && cups.by == NotebookEntries.GraceNeighbourId && !cups.line.StartsWith(NotebookEntries.GraceNeighbourName, StringComparison.Ordinal)
+              && cups.fact.StartsWith(NotebookEntries.GraceNeighbourName, StringComparison.Ordinal),
+            $"Where her good cups are comes from her neighbour, said as himself with no introduction; the fact names him (\"{cups?.line}\" / \"{cups?.fact}\").");
         Check(cups.fact.IndexOf("cupboard", StringComparison.OrdinalIgnoreCase) >= 0 && cups.fact.IndexOf("top shelf", StringComparison.OrdinalIgnoreCase) >= 0
               && WordBudget.Words(cups.line) <= NotebookEntries.GossipLineWords && WordBudget.Words(cups.fact) <= NotebookEntries.GossipFactWords,
             $"...the kitchen cupboard, top shelf, within the budgets (\"{cups.fact}\").");
         foreach (NotebookEntries.Gossip g in NotebookEntries.GossipTable)
             if (g.by.Length == 0) Check(g.retired, $"{g.id}: a stranger's word about the night's people is retired (\"{g.line}\").");
+        // Round 6: only a line somebody says (a "by", not retired) is ever dealt, and that to the one person who'd know (GuestGossip).
+        int dealt = 0;
+        foreach (NotebookEntries.Gossip g in NotebookEntries.GossipTable) if (NotebookEntries.IsDealt(g)) dealt++;
+        Check(dealt == 1 && NotebookEntries.IsDealt(cups),
+            "Of the table's four lines only her neighbour's is dealt (a line with no \"by\" never is; a retired line deals nothing in its place).");
+        Regulars.Regular walter = Regulars.ById(NotebookEntries.GraceNeighbourId);
+        Check(walter != null && walter.visits && walter.name == NotebookEntries.GraceNeighbourName,
+            "Walter is on the regulars' list under the clue's id, and visits (Round 6: his Day 2 visit, NeighbourSteps).");
         var names = new[] { "grace", "officer", "the man", "bins", "cups", "bed", "film", NotebookEntries.GraceNeighbourName.ToLowerInvariant() };
         var talkIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (NotebookEntries.Talk t in NotebookEntries.SmallTalk)

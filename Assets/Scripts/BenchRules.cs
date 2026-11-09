@@ -16,8 +16,9 @@ using System;
 //     frame rate, speed or zoom (the chord of the frame's path inside the speck's circle, over the whole chord); grease
 //     smears first; at 90 % the next pass finishes the spot (§4.4.5);
 //   * the stroke speed the sounds, the cloth and the rumble follow (Audio §7.1);
-//   * THE BENCH'S DIRT (7 Nov 2026, his decision D12 A): where a job's spots lie, drawn per job from a device's places (the
-//     draw), and the grime layer's sweep (the wake: when each point of a dirty device comes clean after the first wipe).
+//   * THE BENCH'S DIRT (7 Nov 2026, his decision D12 A; 8 Nov 2026, Round 6 E on his 7 Nov verdict): where a job's spots lie,
+//     drawn per job from a device's places (the draw, now with the extra spots a gunked job adds and their kinds), and the
+//     dust coat's pass (what share of the dust under the cloth or the brush one pass takes; nothing spreads by itself).
 // Pixels are 1080p reference pixels throughout (multiply by Screen.height / 1080 for real ones). Seconds are game seconds.
 // ---------------------------------------------------------------------------
 public static class BenchRules
@@ -217,20 +218,46 @@ public static class BenchRules
 
     // ================================================================== the press pass (§4.4.4) and the clean (§4.4.5)
 
-    /// <summary>The brush's and the cloth's clean radius as a share of the spot's radius, and the share of what was painted a
-    /// full pass takes at the footprint's core.</summary>
-    public const float BrushK = .75f, ClothK = 1f, BrushStrength = 1f, ClothStrength = .8f;
+    /// <summary>
+    /// The brush's and the cloth's clean radius as a share of the spot's radius, and the share of what was painted a full pass
+    /// takes at the footprint's core. 8 Nov 2026 (Round 6 E; his 7 Nov verdict: "i just wanted more gunk on the items so that
+    /// the player really uses the tools"): GRADUAL. A pass never clears a speck and never a spot.
+    /// <para>
+    /// Fix E2 (8 Nov 2026; Bench 8 on his Mac, bench8-report.txt:334, 436, 472: "strokes per spot median 4 (≤ 3) ... 60 % within 4"
+    /// on the camera with the pad at 60 fps, "median 5 ... most 6 ... 20 % within 4" on the debris watch). The clumsy hand's
+    /// stroke is a fraction of a pass: its mouse scrub (±1.3 R) is a whole pass at a spot's middle, but its pad waggle at 60 fps
+    /// swings the cursor ±0.6 R (ClumsyHand sizes the stick through PadInput's 0.2 dead zone and not the Input System's own
+    /// 0.125 under it; Fix E2's port of the hand's path reproduces run 1's numbers), so each of its strokes was 0.44 of a pass at
+    /// the middle with the pad's 1.35 reach. Now the brush takes 65 % at its core (two passes clear it, never one: a straight pass
+    /// takes at most 65 % of a spot, under ArmAt), the cloth 0.65 x (0.15 x 0.5 + 0.5) = 37 % at a print's core on its first pass
+    /// (the smear first; the rule's "about 35 %"), its second clears the core, a third the rim; the pad's reach is the mouse's
+    /// (PadRubReach) and the finisher arms at 90 %. The port's strokes a spot with these (16 seeds a case; his Mac's run 1 in
+    /// brackets): the camera with the pad at 60 fps median 3, most 4, 100 % within 4 (4, 5, 60 %); the seized watch's 3, 3, 100 %
+    /// (4, 4, 100 %); the phone's 3, 4, 100 % (3, 4, 100 %); every mouse case median 2-3, most 4; every 15 fps case median 3 at
+    /// most, most 5, 97 % or more within 4. The debris watch with the pad at 60 fps stays at median 4 (most 5, 94 % within 4;
+    /// run 1's 5, 6, 20 %): three of its four spots are prints, a print's first stroke only smears it, and four of the pad's
+    /// 60 fps strokes are 2.4 passes. Fix E2's report says why that one is the hand's waggle and not the rules.
+    /// </para>
+    /// </summary>
+    public const float BrushK = 1f, ClothK = 1f, BrushStrength = .65f, ClothStrength = .65f;
     /// <summary>The tools' contact widths (the brush's chisel; Art's held cloth pad), metres, and the share of it the clean
-    /// radius may reach (the cleaned core of a stroke stays narrower than the tool that made it).</summary>
-    public const float BrushContact = .024f, ClothContact = .045f, ContactCap = .6f;
+    /// radius may reach: the cleaned CORE of a stroke (0.6 of the radius: Falloff) stays within 0.9 of the tool that made it
+    /// (8 Nov 2026: was 0.6 of the width as the whole radius, 14.4 mm for the brush; the phone's 36 mm spots take 18 now).</summary>
+    public const float BrushContact = .024f, ClothContact = .045f, ContactCap = .75f;
     /// <summary>The clean radius never shrinks under this many reference pixels on screen.</summary>
     public const float CleanFloorPx = 10f;
     /// <summary>Smear first (grease): a pass over a speck not yet smeared takes this share of the normal amount, and raises
     /// its smear by SmearGain times the pass (so half a pass smears it fully).</summary>
     public const float SmearShare = .15f, SmearGain = 2f;
-    /// <summary>The 90 % finisher: past ArmAt the spot is armed; it finishes once the footprint's middle has travelled this
-    /// share of the spot's diameter over it, or after this many seconds of a pad's rub in place.</summary>
-    public const float ArmAt = .9f, FinishPathShare = .6f, FinishPadSeconds = .4f;
+    /// <summary>The finisher: past ArmAt the spot is armed; it finishes once the footprint's middle has travelled this share
+    /// of the spot's diameter over it, or after this many seconds of a pad's rub in place. 8 Nov 2026: armed at 95 % (was 90),
+    /// so the last pass is a real pass and a print is never one stroke and a flick. Fix E2 (Bench 8, run 1: the camera's and the
+    /// watches' spots with the pad took 1.0-1.25 s, 4-6 of the hand's strokes, most of it after 90 %): armed at 90 % again, and
+    /// 0.3 of the diameter (0.6 R) of travel then finishes it. Never in the pass that armed it from below: one straight pass
+    /// takes at most 65 % of a spot (the self-check), and the hand's first stroke, which rubs half the spot twice (it presses at
+    /// the middle and starts from an end), finished about 1 % of the port's spots (armed at 80 % with the brush at 70 % it
+    /// finished a fifth of the mouse's, so the arm stays at 90 %). The pad's rub in place still finishes in 0.4 s.</summary>
+    public const float ArmAt = .9f, FinishPathShare = .3f, FinishPadSeconds = .4f;
     /// <summary>The pad's in-place rub: the footprint orbits the cursor at this share of its clean radius, this many turns a second.</summary>
     public const float PadOrbitShare = .35f, PadOrbitTurns = 2f;
     /// <summary>A pad's cursor counts as held still on dirt after this long without moving (one frame isn't still: 15 Oct).</summary>
@@ -241,8 +268,14 @@ public static class BenchRules
     /// "wasn't clean after 15 s of scrubbing" nine times): a stick's stroke is a line through the middle, the brush's
     /// 0.75 x the spot's radius never reached its edges, so it stalled under the 90 % finisher. The pad's rub held still
     /// already reached about this far (its orbit, 0.35 of the radius out); now its strokes do too.
+    /// Fix E2 (8 Nov 2026): 1, the mouse's. The 1.35 was there to take the brush's 0.75 R to the spot's edge; since Round 6 E
+    /// the brush's footprint is the whole spot (BrushK 1), so the pad's was 1.35 R, wider than the hand's waggle (±0.6 R at 60
+    /// fps): a pass is the footprint's whole chord, so each stroke gave a spot's middle 0.6 / 1.35 = 0.44 of a pass, and the
+    /// camera's spots took 4-5 strokes (bench8-report.txt:334). At 1 a stroke gives 0.6, and the footprint still reaches the
+    /// spot's edge from a line through its middle (the 15 Oct stall stays fixed: the port's longest scrub was 5 strokes with the
+    /// cursor on the spot's middle where the aim help's snap lands it, 7 with the press 6 px off it).
     /// </summary>
-    public const float PadRubReach = 1.35f;
+    public const float PadRubReach = 1f;
 
     /// <summary>A spot's radius from its patch's two scales (metres): the geometric mean.</summary>
     public static float SpotRadius(float scaleX, float scaleZ) => .5f * (float)Math.Sqrt(Math.Abs(scaleX * scaleZ));
@@ -329,18 +362,23 @@ public static class BenchRules
     public static bool Reversed(float vx, float vy, float px, float py)
         => vx * px + vy * py < -.3f * Hypot(vx, vy) * Hypot(px, py);
 
-    // ================================================================== the bench's dirt (D12 A, 7 Nov 2026)
+    // ================================================================== the bench's dirt (D12 A, 7 Nov 2026; Round 6 E, 8 Nov 2026)
     //
-    // His 1 Nov note (N149, 35:15): "everyone's phone shouldn't have gunk in the same places"; and 6 Nov (M08): "I would prefer
-    // that the dust and the grime overall be entirely on the camera." The 1 Nov plan's answer (Theme 10, D12 A, which he
-    // approved): make it LOOK everywhere and keep the WORK on a few spots: a grime layer over the whole body that the first wipe
-    // sweeps off in one stroke's wake, and the real spots drawn per job from a device's places. The hands do the same amount.
+    // His 1 Nov note (N149, 35:15): "everyone's phone shouldn't have gunk in the same places"; 6 Nov (M08): "I would prefer
+    // that the dust and the grime overall be entirely on the camera"; 7 Nov: "i just wanted more gunk on the items so that the
+    // player really uses the tools that we've given them. when we do little small finger prints or small dust marks, its nice,
+    // but i would like more of it". A dirty device wears a dust coat all over (DeviceGrime) that comes off only where a tool
+    // passes, and a gunked job's spots are drawn per job from its device's places: the authored ones and, in Play, the extra
+    // ones (DeviceDefinition: 5-7 spots a gunked job, today's 3 among them).
 
     /// <summary>Two spots of one job lie at least this share of their two radii apart, middle to middle (a little overlap at
     /// most: the phone's three authored spots overlap by 5.5 mm of their 36, 0.85 of the sum).</summary>
     public const float SpotGapShare = .8f;
     /// <summary>A draw gives up (and the spots keep their authored places) after this many shuffles that couldn't place them all.</summary>
     public const int DrawTries = 16;
+    /// <summary>A gunked job (a Cleaning fault) carries this many spots in all when its places allow (5, 6 or 7, drawn per job):
+    /// the authored ones plus extras cloned from them (DeviceDefinition.ExtraSpots).</summary>
+    public const int GunkSpotsMin = 5, GunkSpotsMax = 7;
 
     /// <summary>
     /// One draw of places for the spots that share a surface (D12 A): each spot i (radius radius[i], metres) gets its own place
@@ -350,9 +388,20 @@ public static class BenchRules
     /// (chosen is then left as it was: the caller keeps the authored places).
     /// </summary>
     public static bool DrawPlaces(int seed, float[] placeX, float[] placeZ, int places, float[] radius, int spots, int[] chosen)
+        => DrawPlaces(seed, placeX, placeZ, places, radius, spots, chosen, null, null, null, null, 0);
+
+    /// <summary>
+    /// The same draw with each spot's own choice of places (8 Nov 2026: a print takes a glass place, caked grime a seam's;
+    /// <paramref name="allowed"/>[spot * places + place], or null for any) and spots already fixed on the surface that the
+    /// drawn ones keep their gaps from (<paramref name="fixedX"/>/<paramref name="fixedZ"/>/<paramref name="fixedR"/>,
+    /// <paramref name="fixedCount"/> of them: Grace's camera's authored three).
+    /// </summary>
+    public static bool DrawPlaces(int seed, float[] placeX, float[] placeZ, int places, float[] radius, int spots, int[] chosen,
+                                  bool[] allowed, float[] fixedX, float[] fixedZ, float[] fixedR, int fixedCount)
     {
         if (spots <= 0) return true;
         if (places < spots || placeX == null || placeZ == null || radius == null || chosen == null) return false;
+        if (allowed != null && allowed.Length < spots * places) return false;
         var rng = new Random(seed);
         var placeOrder = new int[places];
         var spotOrder = new int[spots];
@@ -371,7 +420,7 @@ public static class BenchRules
                 for (int n = 0; n < places && found < 0; n++)
                 {
                     int p = placeOrder[n];
-                    if (used[p]) continue;
+                    if (used[p] || allowed != null && !allowed[s * places + p]) continue;
                     bool clear = true;
                     for (int m = 0; m < k && clear; m++)
                     {
@@ -379,6 +428,8 @@ public static class BenchRules
                         float dx = placeX[p] - placeX[taken[o]], dz = placeZ[p] - placeZ[taken[o]];
                         clear = Hypot(dx, dz) >= SpotGapShare * (radius[s] + radius[o]) - 1e-6f;
                     }
+                    for (int f = 0; f < fixedCount && clear && fixedX != null; f++)
+                        clear = Hypot(placeX[p] - fixedX[f], placeZ[p] - fixedZ[f]) >= SpotGapShare * (radius[s] + fixedR[f]) - 1e-6f;
                     if (clear) found = p;
                 }
                 if (found < 0) stranded = true;
@@ -401,23 +452,94 @@ public static class BenchRules
         }
     }
 
+    /// <summary>How many spots a gunked job carries in all for <paramref name="seed"/>: GunkSpotsMin..GunkSpotsMax (the draw
+    /// then tries that many, and one fewer at a time, until the places hold them; never fewer than the authored ones).</summary>
+    public static int GunkSpots(int seed) => GunkSpotsMin + new Random(seed).Next(GunkSpotsMax - GunkSpotsMin + 1);
+
     /// <summary>
-    /// THE SWEEP (the grime layer, DeviceGrime). The first wipe's path clears at once WakeStart (metres) to either side of it,
-    /// and the clear widens from the path at WakeSpeed (metres a second) until the whole body is clean: a 15 cm camera wiped at
-    /// one end is clean at the other 0.6 s later. Each point's front is ragged by up to WakeRagged seconds either way (dust
-    /// doesn't leave in a ruled line), and fades over WakeFade. The path is followed for WakeFollow seconds after the sweep
-    /// starts (where the stroke goes then, the wake goes first); after that it spreads by itself. A wipe is a stroke that has
-    /// moved WipeTravel (metres) on the device: a tap or a press held still sweeps nothing.
+    /// THE DUST COAT'S PASS (DeviceGrime; his 7 Nov verdict). The cloth's or the brush's footprint on the coat is the TOOL's
+    /// own contact (metres, a radius: the brush's chisel is 24 mm wide, the pressed part of the cloth's 45 mm pad about 28),
+    /// not the spot's; one full pass takes CoatBrushShare of the dust under the brush (dust is its job: three to four passes
+    /// clean a strip) and CoatClothShare under the cloth (it smears dust; five passes), by the same chord-share rule as the
+    /// spots (ChordShare x Falloff): frame-rate independent, nothing outside the footprint, nothing from a tool held still.
     /// </summary>
-    public const float WakeStart = .014f, WakeSpeed = .22f, WakeFade = .12f, WakeRagged = .05f, WakeFollow = .35f, WipeTravel = .002f;
+    public const float CoatBrushRadius = .012f, CoatClothRadius = .014f, CoatBrushShare = .4f, CoatClothShare = .2f;
 
-    /// <summary>When a point comes clean (seconds): the path passed <paramref name="distance"/> metres from it at
-    /// <paramref name="bornAt"/>; <paramref name="ragged01"/> (0..1) is the point's own fixed roughness of the front.</summary>
-    public static float WakeRevealAt(float distance, float bornAt, float ragged01)
-        => bornAt + Math.Max(0f, distance - WakeStart) / WakeSpeed + (Clamp01(ragged01) - .5f) * 2f * WakeRagged;
+    /// <summary>
+    /// THE COAT'S DEAD ZONE (Fix E2, 8 Nov 2026; run 1: "the cloth held still on the device two seconds", 100 % -> 98.4 %). Every
+    /// frame's contact used to stamp a capsule from last frame's, so a hand held "still" (a mouse's tremor, a pose re-derived a
+    /// hair differently, a contact hopping between the glass and a spot's plane 0.3 mm above it) earned a share for every
+    /// sub-millimetre twitch. Now nothing is stamped until the contact has travelled CoatDeadZone ALONG THE SURFACE (its move
+    /// along the normal taken out: a hop in depth is not travel) from where the last stamp ended; then the whole way since is
+    /// stamped at once (accumulated, never dropped: a slow honest stroke keeps its full share). A stroke's last sliver is stamped
+    /// when the tool lifts if it is CoatMinSegment or more and the stroke stamped before; a tool that never moved a millimetre
+    /// takes nothing at all.
+    /// </summary>
+    public const float CoatDeadZone = .001f, CoatMinSegment = .0003f;
 
-    /// <summary>How much of the coat is still on a point at <paramref name="now"/>: 1 whole, 0 gone (its front's fade).</summary>
-    public static float WakeCover(float now, float revealAt) => 1f - Clamp01((now - revealAt) / WakeFade);
+    /// <summary>
+    /// CALL 3, HIS DECISION (8 Nov 2026, "Perfect needs it off"): the repair is "Fixed!" when its faults are fixed (unchanged), and
+    /// the grade Perfect also wants the dust coat mostly off: with more than CoatPerfectAt of its dust left the same finish is
+    /// graded one step lower, Good (a little less pay), never blocked (DeviceGrime.HoldsPerfectBack, JobBase.Grade). The director's
+    /// review of run 2: "'Fixed! · Perfect' lands on Grace's camera with every speck, lint hair and strap fleck still on". The dust
+    /// judged is the dust that reads, on the face the device shows on the mat: the coat's points that face the device's own up
+    /// (CoatFacesUp) and that a brush can reach from above, on its glass and its soft body (not a strap trailing off it, nor an
+    /// all-metal device's light film). Chosen from the cost (Fix E3's report; an even raster of brush passes, rows 14.4 mm apart,
+    /// the brush's full-share core): the phone's glass 9 passes (one sweep of five rows leaves 48 %: never Perfect in one sweep;
+    /// 7 passes to 30 %, 10 to 10 %), Grace's camera's body and lens 18 (the hero model, bpy; her strap too would be 41).
+    /// </summary>
+    public const float CoatPerfectAt = .15f;
+    /// <summary>A coat point "faces up" when its normal's share along the device's own up is more than this (about 73 degrees).</summary>
+    public const float CoatFacesUp = .3f;
+
+    /// <summary>
+    /// An even raster of brush passes over a flat face <paramref name="width"/> wide (metres; each pass runs its whole length, rows
+    /// <paramref name="spacing"/> apart from a half spacing in), by the coat's own rule (CoatBrushShare x Falloff a whole pass, the
+    /// shares adding, capped at all of it): the passes until the face's mean dust left is <paramref name="threshold"/> or under
+    /// (-1 past <paramref name="most"/>), the rows a sweep, and what one sweep leaves. Call 3's cost (the self-check; Fix E3's report).
+    /// </summary>
+    public static int CoatPassesFor(float width, float spacing, float threshold, int most, out int rowsASweep, out float afterOneSweep)
+    {
+        const float step = .001f;
+        int n = Math.Max(1, (int)Math.Round(width / step));
+        var taken = new float[n];
+        rowsASweep = 0;
+        while (-width / 2f + spacing / 2f + rowsASweep * spacing - spacing / 2f < width / 2f) rowsASweep++;
+        afterOneSweep = 1f;
+        for (int pass = 1; pass <= most; pass++)
+        {
+            float row = -width / 2f + spacing / 2f + ((pass - 1) % rowsASweep) * spacing;
+            float sum = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float x = -width / 2f + (i + .5f) * step;
+                taken[i] = Math.Min(1f, taken[i] + CoatBrushShare * Falloff(Math.Abs(x - row), CoatBrushRadius));
+                sum += taken[i];
+            }
+            float left = 1f - sum / n;
+            if (pass == rowsASweep) afterOneSweep = left;
+            if (left <= threshold) return pass;
+        }
+        return -1;
+    }
+
+    /// <summary>The length of a move along a surface (metres): the move with its part along the normal taken out.</summary>
+    public static float AlongSurface(float dx, float dy, float dz, float nx, float ny, float nz)
+    {
+        float nn = nx * nx + ny * ny + nz * nz;
+        if (nn > 1e-12f)
+        {
+            float k = (dx * nx + dy * ny + dz * nz) / nn;
+            dx -= k * nx; dy -= k * ny; dz -= k * nz;
+        }
+        return (float)Math.Sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    /// <summary>Whether the travel since the last stamp is stamped now: while the tool rubs, once it reaches CoatDeadZone; when
+    /// the stroke ends (the tool lifted, or it jumped), its last sliver if it is CoatMinSegment or more and the stroke stamped
+    /// before (DeviceGrime.WipeAt, EndStroke).</summary>
+    public static bool StampNow(float travelled, bool ending, bool stampedBefore)
+        => ending ? stampedBefore && travelled >= CoatMinSegment : travelled >= CoatDeadZone;
 
     /// <summary>The distance from a point to a segment (3D, metres), and where along it the nearest point lies (0 at a, 1 at b).</summary>
     public static float SegmentDistance(float px, float py, float pz, float ax, float ay, float az, float bx, float by, float bz, out float along)
@@ -523,11 +645,60 @@ public static class BenchRules
         for (int k = 0; k < 4; k++) { SmearSplit(smearB, .25f, out sm, out cl); takenB += Removed(ClothStrength, sm, cl); smearB = Math.Min(1f, smearB + SmearGain * sm); }
         Check(Near(takenA, takenB, 1e-5f) && Near(smearA, 1f) && Near(smearB, 1f), $"Smear first is frame-rate independent ({takenA:0.000} vs {takenB:0.000} of the speck).");
         Check(takenA < ClothStrength && takenA > .3f, "The first pass over grease smears more than it clears.");
-        // The widths (§4.4.5's table): the lens 9.6 mm under the cloth, the phone's grime 13.5 mm under the brush, the cap.
-        Check(Near(CleanRadius(.0096f, true, 1f, 0f), .0096f) && Near(CleanRadius(.018f, false, 1f, 0f), .0135f), "Clean radius: the lens 9.6 mm (cloth), the phone's grime 13.5 mm (brush).");
-        Check(Near(CleanRadius(.05f, false, 1f, 0f), .0144f) && Near(CleanRadius(.001f, false, 1f, .003f), .003f), "The brush is capped at 14.4 mm; the on-screen floor holds.");
+        // The widths (§4.4.5's table; 8 Nov 2026): the lens 9.6 mm under the cloth, the phone's 18 mm grime 18 under the brush, the cap.
+        Check(Near(CleanRadius(.0096f, true, 1f, 0f), .0096f) && Near(CleanRadius(.018f, false, 1f, 0f), .018f), "Clean radius: the lens 9.6 mm (cloth), the phone's grime 18 mm (brush: the whole spot, as the cloth's).");
+        Check(Near(CleanRadius(.05f, false, 1f, 0f), .018f) && Near(CleanRadius(.001f, false, 1f, .003f), .003f), "The brush is capped at 18 mm (its core, 0.6 of that, within its 24 mm chisel); the on-screen floor holds.");
         Check(CleanRadius(.008f, false, 1.25f, 0f) > CleanRadius(.008f, false, 1f, 0f), "Wide Brush widens the stroke.");
-        Check(!Finished(.5f * .01f, .01f, 0f) && Finished(.6f * .01f, .01f, 0f) && Finished(0f, .01f, .4f), "The finisher: 0.6 of the diameter of travel, or 0.4 s of a pad's rub.");
+        Check(!Finished(FinishPathShare * .9f * .01f, .01f, 0f) && Finished(FinishPathShare * .01f, .01f, 0f) && !Finished(0f, .01f, FinishPadSeconds * .9f) && Finished(0f, .01f, FinishPadSeconds),
+            $"The finisher: {FinishPathShare:0.##} of the diameter of travel, or {FinishPadSeconds:0.##} s of a pad's rub.");
+        // Gradual (8 Nov 2026, his 7 Nov verdict; Fix E2's strengths): no pass clears a speck; the core of a print or of the brush's
+        // dirt is two passes, its rim a third.
+        SmearSplit(0f, 1f, out float sm1, out float cl1);
+        float firstCloth = Removed(ClothStrength, sm1, cl1);
+        Check(firstCloth > .3f && firstCloth < .4f && firstCloth < ArmAt && firstCloth + ClothStrength >= 1f,
+            $"The cloth's first pass on a print takes about 35 % at its core ({firstCloth:P1}), smeared first; the second clears the core: never one pass.");
+        Check(BrushStrength < ArmAt && BrushStrength >= .5f && 2f * BrushStrength >= 1f, $"The brush takes {BrushStrength:P0} a pass at its core: two passes, never one.");
+        const float cleanAt = .97f;   // GrimeSpot's cleanAt (the prefabs keep its default): a spot this clean is clean
+        Check(ArmAt >= .9f && ArmAt < cleanAt, $"The finisher arms at {ArmAt:P0}, with a tenth of the dirt left at most.");
+
+        // ---- Fix E2: never a whole spot in one straight pass, on a model spot (a 16 mm disc of texels, GrimeSpot.Erase's
+        // sum: the chord share, the falloff, smear first, the 1 % snap). Two pictures of dirt: a patch thick in the middle and
+        // thinning to its edge (as the files are), and an even disc (the worst case for the rim). The mouse's footprint (1 R) and
+        // the pad's (PadRubReach R), through the middle and 0.3 R off it, in one frame and in seven.
+        for (int tool = 0; tool < 2; tool++)
+            for (int even = 0; even < 2; even++)
+            {
+                bool cloth = tool == 1;
+                float worst = 0f;
+                for (int pad = 0; pad < 2; pad++)
+                    for (int off = -1; off <= 1; off++)
+                    {
+                        float reach = pad == 1 ? PadRubReach : 1f;
+                        float one = ModelPasses(cloth, even == 1, reach, off * .3f, 1, 1, out float core, out int coreTexels);
+                        float seven = ModelPasses(cloth, even == 1, reach, off * .3f, 1, 7, out float core7, out _);
+                        Check(Near(one, seven, 1e-4f) && Near(core, core7, 1e-4f), $"A straight pass over the model spot takes the same in one frame and in seven ({one:0.0000} vs {seven:0.0000}).");
+                        if (off == 0)
+                            Check(coreTexels > 100 && Near(core, cloth ? firstCloth : BrushStrength, 1e-3f),
+                                $"One straight pass takes the rule's share at its footprint's core: {core:P1} ({(cloth ? "the cloth on grease" : "the brush")}, {coreTexels} texels).");
+                        worst = Math.Max(worst, one);
+                    }
+                Check(worst < ArmAt - .1f && worst < cleanAt,
+                    $"One straight pass takes at most {worst:P0} of a {(even == 1 ? "spot dirty to its edge" : "patch thinning to its edge")} with the {(cloth ? "cloth" : "brush")}: under the {ArmAt:P0} the finisher arms at, so no single pass ever cleans a spot.");
+                float twice = ModelPasses(cloth, even == 1, 1f, 0f, 2, 3, out _, out _), thrice = ModelPasses(cloth, even == 1, 1f, 0f, 3, 3, out _, out _);
+                if (cloth)
+                    Check(twice < cleanAt && thrice >= ArmAt,
+                        $"...the cloth's two passes there and back leave some of the print ({twice:P0}); three arm it or clean it ({thrice:P0}: the finisher's {FinishPathShare * 2f:0.#} R of travel does the rest).");
+                else
+                    Check(twice >= ArmAt,
+                        $"...the brush's two passes there and back arm its spot or clean it ({twice:P0}): two passes, never one.");
+            }
+        // What the clumsy hand's strokes cover (Bench 8): a stroke is a half-cycle of its scrub. The mouse's is ±1.3 R (ClumsyHand:
+        // 1.3 x the spot's diameter end to end), a whole pass at a spot's middle. The pad's waggle at 60 fps is ±0.6 R (the stick
+        // sized through PadInput's 0.2 dead zone, not the Input System's 0.125 under it, and the curve: Fix E2's port of the hand),
+        // so a stroke gives the middle A / r of a pass: 0.6 at the pad's reach of 1 R, 0.44 at the 1.35 it had.
+        float mouseStroke = ChordShare(1.3f, 0f, 1f, 2.6f), padStroke = ChordShare(.6f, 0f, PadRubReach, 1.2f), padStrokeWas = ChordShare(.6f, 0f, 1.35f, 1.2f);
+        Check(Near(mouseStroke, 1f) && padStroke >= .55f && padStroke > padStrokeWas + .1f,
+            $"The clumsy hand's mouse stroke is a whole pass at a spot's middle ({mouseStroke:0.00}); its pad stroke at 60 fps {padStroke:0.00} of one (at the 1.35 reach, {padStrokeWas:0.00}).");
 
         // ---- the stroke speed and its sounds
         float s = 0f;
@@ -576,20 +747,191 @@ public static class BenchRules
         Check(!DrawPlaces(5, crowd, zero3, 3, three, 3, keep) && keep[0] == 7, "Three 36 mm spots never squeeze onto places 10 mm apart: no draw, the authored places kept.");
         Check(DrawPlaces(9, gx, gz, gx.Length, three, 0, keep), "A surface with no spots draws nothing.");
 
-        // ---- the sweep (the grime layer): on the path at once, 15 cm away in about 0.6 s, a soft front
-        Check(Near(WakeRevealAt(0f, 2f, .5f), 2f) && Near(WakeRevealAt(WakeStart, 2f, .5f), 2f), "The wipe's own path comes clean at once (within WakeStart of it).");
-        float far = WakeRevealAt(.15f, 0f, .5f);
-        Check(far > .5f && far < .7f, $"The far end of a 15 cm camera comes clean {far:0.00} s after the wipe at its other end (0.5-0.7 s).");
-        Check(WakeRevealAt(.05f, 0f, 1f) - WakeRevealAt(.05f, 0f, 0f) <= 2f * WakeRagged + 1e-5f, "The front is ragged by WakeRagged at most either way.");
-        Check(WakeCover(1f, 1f) == 1f && WakeCover(1f + WakeFade, 1f) == 0f && WakeCover(1f + WakeFade * .5f, 1f) > 0f && WakeCover(0f, 1f) == 1f,
-            "The coat is whole until its point's moment, then fades out over WakeFade.");
+        // ---- the extras' draw (8 Nov 2026): each spot its own places, the fixed spots kept clear of; the count per job
+        float[] ex = { .015f, -.014f, .002f, .020f, .000f }, ez = { .020f, .002f, -.024f, -.030f, -.057f };   // three big places, a print's, a seam's
+        float[] mixed = { .018f, .011f, .009f };                                                                // a 36 mm spot, a 22 mm print, an 18 mm caked
+        bool[] allowed =
+        {
+            true, true, true, false, false,     // the big spot: the big places only
+            true, true, true, true, false,      // the print: a big place or the print's
+            false, false, false, false, true,   // the caked grime: the seam
+        };
+        var mixedPick = new int[3];
+        bool kinds = true;
+        for (int seed = 1; seed <= 100 && kinds; seed++)
+        {
+            kinds &= DrawPlaces(seed, ex, ez, 5, mixed, 3, mixedPick, allowed, null, null, null, 0);
+            kinds &= mixedPick[0] <= 2 && mixedPick[1] <= 3 && mixedPick[2] == 4;
+        }
+        Check(kinds, "A mixed draw gives each kind a place of its own kind (the caked grime the seam, the print never the seam).");
+        float[] fx = { .015f }, fz = { .020f }, fr = { .018f };
+        var nearFixed = new int[1];
+        float[] oneSmall = { .011f };
+        bool clearOfFixed = true;
+        for (int seed = 1; seed <= 100 && clearOfFixed; seed++)
+        {
+            clearOfFixed &= DrawPlaces(seed, ex, ez, 5, oneSmall, 1, nearFixed, null, fx, fz, fr, 1);
+            clearOfFixed &= nearFixed[0] != 0;   // the place under the fixed spot is never drawn
+        }
+        Check(clearOfFixed, "A drawn spot keeps its gap from a spot already fixed on the surface (Grace's camera's authored three).");
+        bool counted = true;
+        for (int seed = 1; seed <= 200; seed++) { int n = GunkSpots(seed); counted &= n >= GunkSpotsMin && n <= GunkSpotsMax && n == GunkSpots(seed); }
+        Check(counted, $"A gunked job carries {GunkSpotsMin}-{GunkSpotsMax} spots, the same count for the same seed.");
+
+        // ---- the dust coat's pass (DeviceGrime): a straight pass in any number of frames is one pass, a still tool none
+        for (int pieces = 1; pieces <= 9; pieces += 4)
+        {
+            float d = .003f, total = 0f, length = .05f;
+            for (int k = 0; k < pieces; k++)
+            {
+                float segment = length / pieces;
+                total += ChordShare(.025f - k * segment, d, CoatBrushRadius, segment) * Falloff(d, CoatBrushRadius) * CoatBrushShare;
+            }
+            Check(Near(total, CoatBrushShare, 1e-4f), $"One brush pass over the coat in {pieces} frame(s) takes exactly {CoatBrushShare:P0} of the dust at its core ({total:0.0000}).");
+        }
+        Check(ChordShare(0f, .003f, CoatBrushRadius, 0f) == 0f, "A tool held still takes no dust off the coat.");
+        Check(CoatBrushShare * 3f >= 1f && CoatClothShare * 5f >= 1f && CoatBrushShare * 2f < 1f && CoatClothShare * 4f < 1f,
+            "The brush clears a strip of the coat in three passes, never two; the cloth in five, never four.");
         float sd = SegmentDistance(0f, .01f, 0f, -.05f, 0f, 0f, .05f, 0f, 0f, out float alongMiddle);
         float sdEnd = SegmentDistance(.08f, 0f, 0f, -.05f, 0f, 0f, .05f, 0f, 0f, out float alongEnd);
         Check(Near(sd, .01f) && Near(alongMiddle, .5f) && Near(sdEnd, .03f) && Near(alongEnd, 1f), "A point's distance to the stroke's segment, and where along it.");
+
+        // ---- the coat's dead zone (Fix E2): a still tool's twitches take nothing; a slow straight stroke keeps its whole pass
+        var twitch = new Random(611);
+        var cx = new float[240]; var cy = new float[240]; var cz = new float[240];
+        for (int f = 0; f < cx.Length; f++)
+        {
+            // a contact held "still": anywhere within 0.45 mm of where it began (a hand's tremor at the bench), hopping 0.3 mm in
+            // depth every other frame (the glass and a spot's plane over it)
+            double a = twitch.NextDouble() * 2.0 * Math.PI, rr = .00045 * Math.Sqrt(twitch.NextDouble());
+            cx[f] = (float)(rr * Math.Cos(a)); cz[f] = (float)(rr * Math.Sin(a)); cy[f] = f % 2 == 0 ? 0f : .0003f;
+        }
+        DeadZoneRun(cx, cy, cz, 0f, .003f, CoatBrushRadius, out float stillLength, out float stillShare);
+        Check(stillLength == 0f && stillShare == 0f, $"A tool held still, its contact twitching within 0.45 mm and hopping 0.3 mm in depth, takes nothing ({stillLength * 1000f:0.000} mm stamped).");
+        for (int stroke = 0; stroke < 2; stroke++)
+        {
+            // a slow straight stroke: 0.05 mm a frame (3 mm a second at 60 fps), 30 mm (and 30.2: its last 0.2 mm is under the floor)
+            float length = stroke == 0 ? .030f : .0302f;
+            int frames = (int)Math.Round(length / .00005f);
+            cx = new float[frames + 1]; cy = new float[frames + 1]; cz = new float[frames + 1];
+            for (int f = 0; f <= frames; f++) { cx[f] = length * f / frames; cy[f] = 0f; cz[f] = 0f; }
+            DeadZoneRun(cx, cy, cz, .015f, .003f, CoatBrushRadius, out float slowLength, out float slowShare);
+            Check(slowLength <= length + 1e-6f && slowLength >= length - CoatMinSegment && Near(slowShare, 1f, 1e-3f),
+                $"A slow straight stroke of {length * 1000f:0.0} mm, 0.05 mm a frame: {slowLength * 1000f:0.00} mm stamped in steps of a millimetre or so, and its whole pass over a point on its way ({slowShare:0.000}); at most a sliver under 0.3 mm at its very end is let go.");
+        }
+
+        // ---- call 3 (8 Nov 2026, his decision: "Perfect needs it off"): what the coat costs, on the phone's glass (62.8 mm wide)
+        int perfectPasses = CoatPassesFor(.0628f, .0144f, CoatPerfectAt, 60, out int rowsSweep, out float oneSweep);
+        Check(rowsSweep == 5 && perfectPasses == 9 && oneSweep > CoatPerfectAt + .25f,
+            $"Call 3: an even raster of brush passes over the phone's glass, rows 14.4 mm apart (the brush's full-share core), takes the dust under {CoatPerfectAt:P0} in {perfectPasses} passes ({rowsSweep} a sweep); one sweep leaves {oneSweep:P0}: never Perfect in one sweep.");
+        int at30 = CoatPassesFor(.0628f, .0144f, .30f, 60, out _, out _), at10 = CoatPassesFor(.0628f, .0144f, .10f, 60, out _, out _);
+        Check(at30 == 7 && at10 == 10 && at30 < perfectPasses && perfectPasses < at10, $"Call 3's threshold on the phone's glass: 30 % left in {at30} passes, {CoatPerfectAt:P0} in {perfectPasses}, 10 % in {at10}.");
+        int careless = CoatPassesFor(.0628f, .024f, CoatPerfectAt, 60, out int carelessRows, out float carelessSweep);
+        Check(carelessRows == 3 && careless == 10 && carelessSweep > .6f,
+            $"Rows the brush's whole width apart (24 mm, three a sweep) leave stripes between them: {carelessSweep:P0} after a sweep, {CoatPerfectAt:P0} after {careless} passes.");
+        Check(CoatPerfectAt > 0f && CoatPerfectAt < .5f && CoatFacesUp > 0f && CoatFacesUp < 1f, "Call 3: Perfect wants most of the dust off (under half), judged on the faces that look up.");
         return assertions;
     }
 
     static bool Near(float a, float b, float within = 1e-3f) => Math.Abs(a - b) <= within;
+
+    // A model spot for the self-check (Fix E2): a 16 mm disc of 64 x 64 texels over its patch, painted thick in its middle and
+    // thinning to its edge (the files' patches) or, even, dirty right to its edge; `passes` straight passes there and back across
+    // it, `offset` x R off its middle, each in `frames` frames, with a footprint of `reach` x R: GrimeSpot.Erase's sum for every
+    // texel (ChordShare x Falloff, smear first for the cloth, the 1 % snap; the smear's flow moves dirt and takes none, so it is
+    // left out). Returns the share of the dirt taken; core: the share taken within 0.6 of the footprint of the passes' line (its
+    // core), over coreTexels texels.
+    static float ModelPasses(bool cloth, bool even, float reach, float offset, int passes, int frames, out float core, out int coreTexels)
+    {
+        const int n = 64;
+        const float R = .008f;
+        float r = reach * R, y = offset * R, strength = cloth ? ClothStrength : BrushStrength;
+        var px = new float[n * n]; var pz = new float[n * n];
+        var start = new float[n * n]; var alpha = new float[n * n]; var smear = new float[n * n];
+        float total = 0f;
+        for (int j = 0; j < n; j++)
+            for (int i = 0; i < n; i++)
+            {
+                int k = j * n + i;
+                px[k] = ((i + .5f) / n - .5f) * 2f * R;
+                pz[k] = ((j + .5f) / n - .5f) * 2f * R;
+                float rho = Hypot(px[k], pz[k]) / R;
+                float a = even ? (rho <= 1f ? 1f : 0f) : .9f * SmoothStep(1f, .55f, rho);
+                if (a < .05f) a = 0f;   // GrimeSpot.Paint: the faintest texels don't count
+                start[k] = alpha[k] = a;
+                total += a;
+            }
+        float taken = 0f, ends = R + r + .001f;
+        for (int p = 0; p < passes; p++)
+        {
+            float from = p % 2 == 0 ? -ends : ends, to = -from;
+            for (int f = 0; f < frames; f++)
+            {
+                float ax = from + (to - from) * f / frames, bx = from + (to - from) * (f + 1) / frames;
+                float length = Math.Abs(bx - ax), dir = bx > ax ? 1f : -1f;
+                for (int k = 0; k < start.Length; k++)
+                {
+                    if (start[k] <= 0f) continue;
+                    float along = (px[k] - ax) * dir, d = Math.Abs(pz[k] - y);
+                    float w = Falloff(d, r) * ChordShare(along, d, r, length);
+                    if (w <= 0f) continue;
+                    float smearing = 0f, cleaning = w;
+                    if (cloth && smear[k] < 1f)
+                    {
+                        SmearSplit(smear[k], w, out smearing, out cleaning);
+                        smear[k] = Math.Min(1f, smear[k] + SmearGain * smearing);
+                    }
+                    float before = alpha[k];
+                    if (before <= 0f) continue;
+                    float after = Math.Max(0f, before - start[k] * Removed(strength, smearing, cleaning));
+                    if (after < .01f) after = 0f;
+                    alpha[k] = after;
+                    taken += before - after;
+                }
+            }
+        }
+        float corePainted = 0f, coreTaken = 0f;
+        coreTexels = 0;
+        for (int k = 0; k < start.Length; k++)
+        {
+            if (start[k] <= 0f || Math.Abs(pz[k] - y) > .6f * r) continue;
+            coreTexels++;
+            corePainted += start[k];
+            coreTaken += start[k] - alpha[k];
+        }
+        core = corePainted > 0f ? coreTaken / corePainted : 0f;
+        return total > 0f ? taken / total : 0f;
+    }
+
+    // DeviceGrime.WipeAt's dead zone, replayed on a path of contacts (metres; the surface's normal +y): the length it stamps, and the
+    // share of one pass it gives a point at (probeX, 0, probeZ) beside the path (ChordShare summed over the stamped segments).
+    static void DeadZoneRun(float[] xs, float[] ys, float[] zs, float probeX, float probeZ, float radius, out float stamped, out float share)
+    {
+        stamped = 0f;
+        share = 0f;
+        if (xs.Length == 0) return;
+        float ax = xs[0], ay = ys[0], az = zs[0];
+        bool any = false;
+        for (int f = 1; f <= xs.Length; f++)
+        {
+            bool ending = f == xs.Length;
+            int i = ending ? xs.Length - 1 : f;
+            float travel = AlongSurface(xs[i] - ax, ys[i] - ay, zs[i] - az, 0f, 1f, 0f);
+            if (!StampNow(travel, ending, any)) continue;
+            // the segment in the surface's plane at the anchor, as DeviceGrime.StampSegment lays it
+            float dx = xs[i] - ax, dz = zs[i] - az, len = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (len > 0f)
+            {
+                float ux = dx / len, uz = dz / len;
+                float rx = probeX - ax, rz = probeZ - az;
+                float along = rx * ux + rz * uz, d = Math.Abs(rx * uz - rz * ux);
+                share += ChordShare(along, d, radius, len);
+            }
+            stamped += travel;
+            ax = xs[i]; ay = ys[i]; az = zs[i];
+            any = true;
+        }
+    }
 
     static void Check(bool ok, string what)
     {

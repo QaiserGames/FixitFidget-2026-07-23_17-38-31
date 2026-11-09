@@ -9,10 +9,25 @@ the sheet this script makes. The six drink icons at the end are for Grace's latt
 With images?").
 
 WHAT IT WRITES (run from the repo root, or from anywhere: paths are worked out from this file):
+  Assets/Art/Resources/Icons/<family>/<file>.png           ONE FILE PER ICON (8 Nov 2026, Round 6, his call 7, below)
   Assets/Data/Resources/UI/ButtonIcons/button_icons.png    a 2048 x 2048 transparent PNG, the icons packed in rows
   Assets/Data/Resources/UI/ButtonIcons/button_icons.json   where each icon is: name -> x, y, w, h (pixels, origin top left),
-                                                           and the PNG's size. Fixit Fidget › UI › Button icons (ButtonIconSteps)
-                                                           turns the pair into the TMP sprite asset.
+                                                           its file, and the PNG's size. Fixit Fidget › UI › Button icons
+                                                           (ButtonIconSteps) turns the pair into the TMP sprite asset.
+
+ICONS AS FILES (8 Nov 2026, Round 6; his 7 Nov verdict: "I will be reworking on all the artwork so make sure to have all those
+as placeholders, for example the icons of the apps, the icons on the beverage machine"; his call 7: icons as PNG files, one
+folder, one registry, a list for his art pass). Every icon on the sheet is also a file in Assets/Art/Resources/Icons, named by
+what it is (file_of: glyph/glyph-ps-cross.png, drink/drink-latte.png, app/app-notes.png), and the sheet is packed FROM those
+files by Fixit Fidget › UI › Button icons - Make (ButtonIconSteps), so his workflow is: draw over a file, run that step, done.
+  * A file is the cell exactly as the sheet shows it (the drawing pasted with its own alpha as the mask, as the sheet always
+    pasted it), so packing the placeholders gives back the very same sheet, pixel for pixel: nothing on screen changes.
+  * The six drinks are 512 x 512 (his drawings' format, the label README: "one square PNG per drink, 512 x 512"): the same
+    drawing drawn at 4 x the size. They are the source of truth for the drinks from now on (Round 2's dial): the sheet's
+    128 px cell is the drawing at 128 while the 512 file is the placeholder, and his file shrunk to 128 (Lanczos) once it is
+    his (drink(), the loader). The cell's "src" in the JSON is the file it was made from, so the step keeps that cell.
+  * A file that is not the one this script last wrote (its fingerprint, "drawn" in the JSON) is his: never overwritten, and
+    it is what the sheet shows (copied as it is when it is the cell's size, else shrunk to it with Lanczos).
 
 THE LOOK. The game's cozy, chunky, flat style (UiSkin's palette: Ink #1f1b17, Paper #f7f3ee, Gold #f2a61f).
   Face buttons   128 px discs: an ink disc with a 6 px paper rim and a 6 px soft bottom shade. PlayStation's shapes in their
@@ -97,6 +112,8 @@ Every icon keeps its place on the sheet: the pills and discs are redrawn in thei
 now, go at the end, their old rects keeping the old pictures unnamed. So a sheet pulled without running the step after it
 (Fixit Fidget › UI › Button icons - Make ...) still shows every icon where the old asset looks for it.
 """
+import hashlib
+import io
 import json
 import os
 import sys
@@ -109,6 +126,9 @@ if HERE not in sys.path:
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 OUT_DIR = os.path.join(REPO, "Assets", "Data", "Resources", "UI", "ButtonIcons")
 PNG_NAME, JSON_NAME = "button_icons.png", "button_icons.json"
+# 8 Nov 2026 (Round 6, ICONS AS FILES in the header): the one folder, a file per icon (IconLibrary.cs reads the same rule).
+ICON_DIR = os.path.join(REPO, "Assets", "Art", "Resources", "Icons")
+DRINK_FILE = 512           # the drinks' files, his format (the sheet's cell stays 128)
 
 # 7 Nov 2026 (Round 3): 2048 wide, 2560 tall (was 2048 x 2048, full since 2 Nov). The new rows go under the old ones, so every
 # icon keeps its x and y on the sheet (its rect in the JSON, origin top left); ButtonIconSteps imports the sheet at up to 4096
@@ -482,6 +502,15 @@ def drink(kind):
     (Latte). Drawn 128 px at SS x and shrunk, like every icon here, in the same rect it always had."""
     import drink_pictures
     return drink_pictures.draw(kind, 128, SS), 128, 128
+
+
+def drink_file(kind):
+    """8 Nov 2026 (Round 6): the drink's file, the same drawing at DRINK_FILE (512) px, drawn at SS x and shrunk like the
+    cell: the placeholder for his own drawing (one square PNG per drink, 512 x 512; the label README's hand-off). While it is
+    the placeholder the sheet keeps drink()'s 128 px cell, so the sheet doesn't change; once it is his, main() shrinks his
+    file to the cell (Lanczos), the README's "make it load his PNG and shrink it to 128"."""
+    import drink_pictures
+    return drink_pictures.draw(kind, DRINK_FILE, SS)
 
 
 # ---------------------------------------------------------------- the note chips (26 Oct 2026 (Icons on notes))
@@ -1623,6 +1652,92 @@ def all_icons():
     return icons
 
 
+# ---------------------------------------------------------------- the folder: a file per icon (8 Nov 2026, Round 6)
+
+# Every icon's file by its sheet name, what it is in kebab-case under its family's folder. IconLibrary.FileOf (C#) is the same
+# rule, and the Icons check holds the two together (every entry's "file" in the JSON is what IconLibrary.FileOf says).
+GLYPH_PREFIXES = ("ps_", "xb_", "sw_", "dpad_", "key_", "mouse_", "press_")
+GLYPH_NAMES = ("ls", "rs", "ls_press", "rs_press")
+FAMILY_PREFIXES = (("drink_", "drink"), ("note_", "note"), ("kind_", "kind"), ("furn_", "furn"), ("item_", "item"),
+                   ("app_", "app"), ("pack_", "pack"), ("upg_", "upg"), ("stat_", "stat"))
+FILE_STEMS = {   # the few whose sheet name isn't what they are
+    "drink_hotchocolate": "drink-hot-chocolate",
+    "cafe_ace": "app-franchise-cafe-ace",          # the Franchise app's picture: Ace's café ...
+    "cafe_second": "app-franchise-cafe-second",    # ... and the second one, greyed with its "2"
+}
+
+
+def file_of(name):
+    """The icon's file, relative to ICON_DIR: '<family>/<family>-<what>.png' (glyph/glyph-ps-cross.png, drink/drink-latte.png)."""
+    stem = FILE_STEMS.get(name)
+    if stem is None:
+        if name in GLYPH_NAMES or name.startswith(GLYPH_PREFIXES):
+            stem = "glyph-" + name.replace("_", "-")
+        else:
+            for prefix, family in FAMILY_PREFIXES:
+                if name.startswith(prefix):
+                    stem = family + "-" + name[len(prefix):].replace("_", "-")
+                    break
+            else:
+                raise ValueError("no family for the icon " + name)
+    return stem.split("-")[0] + "/" + stem + ".png"
+
+
+def png_bytes(img):
+    buf = io.BytesIO()
+    img.save(buf, format="PNG", optimize=True)
+    return buf.getvalue()
+
+
+def sha1(data):
+    return hashlib.sha1(data).hexdigest()
+
+
+def cell_of(img, w, h):
+    """The icon as the sheet shows it: pasted with its own alpha as the mask on a clear cell, as pack() pastes it."""
+    cell = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    cell.paste(img, (0, 0), img)
+    return cell
+
+
+def write_folder(icons, sheet, entries, previous):
+    """Each icon's file into ICON_DIR, never over his; his files onto the sheet in their cells. Returns (written, his)."""
+    by_name = {name: (img, w, h) for name, img, w, h, _ in icons if name is not None}
+    written, his = [], []
+    for e in entries:
+        name = e["name"]
+        img, w, h = by_name[name]
+        rel = file_of(name)
+        path = os.path.join(ICON_DIR, *rel.split("/"))
+        drink_kind = name[len("drink_"):] if name.startswith("drink_") else None
+        placeholder = png_bytes(drink_file(drink_kind) if drink_kind else cell_of(img, w, h))
+        drawn = sha1(placeholder)
+        e["file"] = rel
+        e["drawn"] = drawn
+        if drink_kind:
+            e["src"] = drawn   # the cell is this drawing at 128 (the step keeps it while the file is the placeholder)
+        had = open(path, "rb").read() if os.path.isfile(path) else None
+        was = previous.get(name, {}).get("drawn")
+        if had is None or sha1(had) == drawn or (was is not None and sha1(had) == was):
+            # No file, or the placeholder this script wrote (the same, or an older drawing of it): (re)write it.
+            if had != placeholder:
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "wb") as f:
+                    f.write(placeholder)
+                written.append(rel)
+            continue
+        # His: the sheet shows his file in this cell, copied as it is at the cell's size, else shrunk to it (Lanczos).
+        mine = Image.open(io.BytesIO(had)).convert("RGBA")
+        if mine.size != (w, h):
+            mine = mine.resize((w, h), Image.LANCZOS)
+            e["src"] = sha1(had)
+        else:
+            e.pop("src", None)
+        sheet.paste(mine, (e["x"], e["y"]))   # straight: his alpha as he drew it
+        his.append(rel)
+    return written, his
+
+
 # ---------------------------------------------------------------- packing and writing
 
 def pack(icons):
@@ -1653,9 +1768,17 @@ def main():
     icons = all_icons()
     names = [n for n, *_ in icons if n is not None]
     assert len(names) == len(set(names)), "duplicate icon names"
+    files = [file_of(n) for n in names]
+    assert len(files) == len(set(files)), "two icons share a file name"
     sheet, entries = pack(icons)
     os.makedirs(OUT_DIR, exist_ok=True)
     png_path, json_path = os.path.join(OUT_DIR, PNG_NAME), os.path.join(OUT_DIR, JSON_NAME)
+    # 8 Nov 2026 (Round 6): the files, and his on the sheet (the last JSON says which files are this script's placeholders).
+    previous = {}
+    if os.path.isfile(json_path):
+        with open(json_path, encoding="utf-8") as f:
+            previous = {e["name"]: e for e in json.load(f).get("icons", []) if "name" in e}
+    written, his = write_folder(icons, sheet, entries, previous)
     sheet.save(png_path, optimize=True)
     data = {
         "png": PNG_NAME,
@@ -1668,6 +1791,8 @@ def main():
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1)
     print("Wrote %d icons to %s and %s (letters: %s)" % (len(entries), png_path, json_path, data["font"]))
+    print("The folder %s: %d files, %d written now, %d his (kept, and on the sheet)%s" % (
+        os.path.relpath(ICON_DIR, REPO), len(entries), len(written), len(his), (": " + ", ".join(his)) if his else ""))
     # 1 Nov 2026: every pad label's height beside the HUD's smallest words, against the labs' floor.
     small = [(e["name"], e["label_h"] * SMALLEST_TEXT_PX / POINT_SIZE) for e in entries if "label_h" in e]
     under = [(n, px) for n, px in small if px < LABEL_FLOOR_PX]

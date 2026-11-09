@@ -72,7 +72,7 @@ public static class DowntimeRules
         foreach (SeatTag t in tags)
         {
             words.Add(("a table " + t, DayOneGuideUI.TableWords(t)));
-            words.Add(("a guest " + t, DayOneGuideUI.GossipWords(t)));
+            // 8 Nov 2026 (Round 6, C): the Now line never offers a chat (a talk is Ace looking at a person), so no guest line.
         }
         foreach (string thing in new[] { "watch", "phone", "camera" })
         {
@@ -86,8 +86,6 @@ public static class DowntimeRules
                 $"the Now line's {what}: \"{line}\" is {WordBudget.Report(line, WordBudget.DayNowLine)}");
             Check(!line.Contains("[") && !line.Contains("Press "), $"the Now line's {what} names no button in words (icons only)");
         }
-        foreach (SeatTag t in tags)
-            Check(DayOneGuideUI.GossipWords(t).Contains(ControlHints.Interact), $"the chat line ({t}) shows the interact button as its icon");
         Check(DayOneGuideUI.FindWords(1, "watch") == "Between customers: clean your thrift watch.",
             "his p1: Day 1's find is a clean, \"Between customers: clean your thrift watch.\" (2 Nov 2026: it says when, N100)");
         Check(WordBudget.Words(DayOneGuideUI.OnTheWayWords("Valentina")) == 4 && WordBudget.Words(DayOneGuideUI.OnHoldLead) == 2,
@@ -145,6 +143,13 @@ public static class DowntimeRules
         Check(PacingSteps.Day2Gossip.Length == 2 && PacingSteps.Day3Gossip.Length == 2
               && PacingSteps.Day2Gossip.Concat(PacingSteps.Day3Gossip).All(id => NotebookEntries.GossipFor(id) != null),
             "the days' data names two lines each on Days 2 and 3, all in the table (Day 1 none)");
+        // Round 6 (8 Nov 2026; his 7 Nov words: "they all just tell me about grace"): of those four, only Walter's is dealt, and only to
+        // him (GuestGossip.IsPerson); the retired three deal nothing in their place, so Day 2 has one clue and Day 3 none.
+        Check(PacingSteps.Day2Gossip.Count(id => NotebookEntries.IsDealt(NotebookEntries.GossipFor(id))) == 1
+              && PacingSteps.Day3Gossip.Count(id => NotebookEntries.IsDealt(NotebookEntries.GossipFor(id))) == 0
+              && NotebookEntries.IsDealt(NotebookEntries.GossipFor(NotebookEntries.GossipGraceCups))
+              && NotebookEntries.GossipFor(NotebookEntries.GossipGraceCups).by == NotebookEntries.GraceNeighbourId,
+            "Day 2 deals one clue (Walter's, by him alone) and Day 3 none: a retired line deals nothing in its place (Round 6)");
         var book = new Notebook();
         NotebookFactData once = NotebookEntries.Overheard(NotebookEntries.GossipFor(NotebookEntries.GossipGraceCups));
         Check(book.Learn(once, 2) && !book.Learn(NotebookEntries.Overheard(NotebookEntries.GossipFor(NotebookEntries.GossipGraceCups)), 2)

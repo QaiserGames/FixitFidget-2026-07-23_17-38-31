@@ -651,7 +651,14 @@ public sealed class NpcBeats : MonoBehaviour
     }
 
     // The badge over their head for what just happened (Juice): a cup for a drink, a heart for a perfect repair, a star for a
-    // good one, dots for so-so or let down, a grey cloud for unfixed, a tick when reassured, an angry burst walking out.
+    // good one, dots for so-so or let down, a grey cloud for unfixed, an angry burst walking out.
+    // NO TICK WHEN REASSURED (8 Nov 2026, after run 2; Round 6 fix C3). The director's review, §6: by Grace's head during the hold
+    // for quiet (09c) "the 'reassured' badge, a white disc about 60 px across with a green rim and a tick ... still up for 2.4 s
+    // from the press before", beside her name and her bubble; §7 lists it with the things "drawn on the screen with no target". His
+    // words of 7 Nov: "we literally are doing a highlighted circle on everything and it looks so sooo ugly". The brief: the tick
+    // "as a picture inside the bubble, or nothing, never a ringed disc beside a person". Nothing: her own line says it ("That helps,
+    // dear. I can wait."), her patience bar rises, and she sighs or nods (Beat, Moment.Reassured); a picture inside the bubble
+    // would be Barks' shared look, which this fix leaves alone.
     private void Emote(Moment moment, JobGrade grade)
     {
         switch (moment)
@@ -661,7 +668,7 @@ public sealed class NpcBeats : MonoBehaviour
                 Juice.Emote(transform, grade == JobGrade.Perfect ? Juice.Icon.Heart : grade == JobGrade.Good ? Juice.Icon.Star
                     : grade == JobGrade.Passable ? Juice.Icon.Dots : Juice.Icon.Cloud);
                 break;
-            case Moment.Reassured: Juice.Emote(transform, Juice.Icon.Tick); break;
+            case Moment.Reassured: Juice.Unemote(transform); break;   // 8 Nov 2026: no badge; 9 Nov: the burst or drop goes with the mood
             case Moment.LetDown: Juice.Emote(transform, Juice.Icon.Dots); break;
             case Moment.StormOut: Juice.Emote(transform, Juice.Icon.Burst); break;
         }

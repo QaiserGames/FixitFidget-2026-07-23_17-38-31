@@ -144,6 +144,34 @@ Mansoor handed these to Claude's judgement. They are recorded so every lead work
 8. **Labs prove what he would see, at his frame rate** (15–20 fps on the Mac with Unity in the background), not a proxy.
 Also from that session: specs are written in parallel and checked by a QA read; builders write code in parallel in separate worktrees, each owning its files, against written contracts; a separate reviewer reads each builder's code before it reaches the Mac; one integrator merges; the Producer alone runs the Mac.
 
+**4.2 The studio's rules from 7 November (binding).** Written after his playtest of the 6–7 Nov all-night pass ("god we went
+backwards … we literally are doing a highlighted circle on everything … before any big changes like the way we did on the session
+that i just playtested, you have to run it by me … quality over quantity"), and approved with his calls of 7 Nov (18:15, "go with your
+better judgement on all the calls made"; the page: `claude/revision-2026-11-07-proposal.md`). That round had half a dozen builders,
+five lab runs and over fifty checks, and still shipped a look he hated: every piece passed its lab, because the labs check that a
+thing is there and works, and nothing checked whether it was wanted or looked good. So:
+
+1. **Target first.** Anything visible starts as a picture pair, from the overhead camera and from first person (his law: "everything
+   i say must LOOK exceptional on both first person and isometric"), on a page he can say yes, no or change-this to. No builder is
+   spawned on a visible change before his yes. A target is a composite on a lab photo, a drawing or a render; it is not words.
+2. **One lane.** One lead builder at a time on one feature until it matches the target. No "while I'm here" additions: a builder who
+   thinks of an extra writes it under *Later* in the report and builds only the target.
+3. **The director's review.** A fresh agent that has not seen the work judges the lab photos against the approved target and the look
+   lock, from both views, and fails anything that drifted however many checks passed. It runs on Fable (taste is the hard part). Labs
+   still run; they answer "does it work". The director answers "is it what he approved, and does it look good".
+4. **The look lock.** `Docs/Studio/look-lock/` holds the approved reference photos (the 2 Nov bench outline; the marker; each round's
+   approved pairs). Every later round compares against it, and a lab that changes a look shows the old and the new photo side by side
+   in its report.
+5. **Removal before addition.** Each round names what it takes out before what it puts in. The marks stacked (a disc, rings, pins, a
+   beacon, spot rings, bands, "…") because nothing ever came out.
+6. **His build is the last gate.** Nothing reaches `playtest-2` without the photo pairs in the session notes next to the target, so he
+   can see the match before he presses Play.
+
+Also from that session: the labs verify presence and behaviour; taste is judged by the director's review and by him, never by a check
+alone; an option page offered to him bundles nothing (one call per visible thing, so a yes to "a disc on the floor" is never a yes
+to rings on things); his art replaces placeholders file by file (`Docs/Studio/art-placeholders.md`), so every picture the game draws
+is a file he can drop over.
+
 ---
 
 ## 5. The output contract (every lead, every deliverable)

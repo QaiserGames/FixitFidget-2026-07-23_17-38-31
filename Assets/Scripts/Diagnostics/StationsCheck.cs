@@ -701,7 +701,8 @@ public sealed class StationsCheck : PlayLab
     // (Fixed)"), never a word to them (E1 B4: "✕ Their reunion film camera is ready" reassured Grace, 15% of her tip; his words:
     // "I thought I picked it up, and now it's saying pick up again"); in first person the crosshair decides, and on them the word
     // is the one ✕ does, on the device there is no second verb (observer B: "R2 Work on it" stayed on a fixed phone). The hand
-    // label says Fixed, not the fault. Then ✕ takes it back into the hand, for the hand-over. Leaves it in the hand (lastWait).
+    // label never says the fault (since 8 Nov 2026 it is the device's picture and whose it is). Then ✕ takes it back into the hand,
+    // for the hand-over. Leaves it in the hand (lastWait).
     //
     // 2 NOV 2026 (the fix round: Round 0's overhead run, 2 of 70 failed here; first person passed). FROM ABOVE, THE FIXED DEVICE IN
     // HAND AT THE BENCH IS THEIRS: with its owner waiting across the counter, E is "Hand it back", over the counter, whatever else
@@ -719,8 +720,13 @@ public sealed class StationsCheck : PlayLab
         if (job == null || !job.IsComplete) { Note("the repair isn't complete: the fixed-device rule isn't staged"); yield break; }
         string label = carry.Summary;
         string fault = job.Record != null ? job.Record.faultDescription ?? "" : "";
-        Check(label.Contains(PlayerCarry.FixedWord) && (fault.Length == 0 || !label.Contains(fault)),
-            $"the hand label drops the fault once it's fixed: \"{label}\" (it read \"Phone · Cracked Screen\" after a Perfect fix)");
+        // 8 Nov 2026 (Round 6 fix C2; the director's §6, an eight-word "In hand ... · Dirty Lens and Film Path" in both views): the
+        // hand's caption is the device's picture and whose it is, at most three words a thing, never the fault (it read "Phone ·
+        // Cracked Screen" after a Perfect fix on 1 Nov, then "Phone · Fixed"; the ticket carries the state now).
+        string owner = job.Owner != null ? job.Owner.CustomerName : "";
+        Check((fault.Length == 0 || label.IndexOf(fault, StringComparison.OrdinalIgnoreCase) < 0)
+              && Regulars.Words(label) <= 3 * Mathf.Max(1, carry.Count) && (owner.Length == 0 || label.Contains(owner)),
+            $"the hand's caption is the device's picture and whose it is, never the fault: \"{label}\" ({Regulars.Words(label)} words)");
         StationInteractable bench = Bench();
         PutAce(bench.StandPoint.position, bench.StandPoint.eulerAngles.y);
         yield return Frames(4);

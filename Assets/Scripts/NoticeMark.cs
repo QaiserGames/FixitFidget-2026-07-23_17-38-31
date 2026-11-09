@@ -107,8 +107,9 @@ public sealed class NoticeMark : MonoBehaviour
         group.blocksRaycasts = false;
         group.interactable = false;
 
-        Image disc = Layer("Paper", DiscSprite(true));
-        fill = Layer("Fill", DiscSprite(false));
+        // 8 Nov 2026 (Round 6; his call 7, icons as files): each a file first (Icons/bark/bark-notice-paper, -fill), DiscSprite its painter.
+        Image disc = Layer("Paper", IconLibrary.Get(PaperPicture));
+        fill = Layer("Fill", IconLibrary.Get(FillPicture));
         fill.type = Image.Type.Filled;
         fill.fillMethod = Image.FillMethod.Vertical;
         fill.fillOrigin = (int)Image.OriginVertical.Bottom;
@@ -192,13 +193,18 @@ public sealed class NoticeMark : MonoBehaviour
     const int Px = 96;
     static readonly Color Ink = UiSkin.Ink;      // the UI skin's (playtest 3, session 3)
     static readonly Color Paper = UiSkin.Paper;
-    static Sprite paperSprite, fillSprite;
+    /// <summary>Her mark's paper disc (its rim and soft shadow) and its fill (the disc inside the rim, white, tinted amber and filled
+    /// from the bottom), each a file first in the icons' folder, the painter below its fallback (the icons' registry).</summary>
+    public static readonly IconLibrary.Entry PaperPicture = new IconLibrary.Entry("bark-notice-paper", Px, Px, () => DiscSprite(true));
+    public static readonly IconLibrary.Entry FillPicture = new IconLibrary.Entry("bark-notice-fill", Px, Px, () => DiscSprite(false));
 
-    // The paper disc with its dark rim and soft shadow; or (fill) the disc inside the rim, white, to be tinted.
+    /// <summary>NoticeMark's pictures (the icons' registry).</summary>
+    public static IconLibrary.Entry[] Pictures => new[] { PaperPicture, FillPicture };
+
+    // The paper disc with its dark rim and soft shadow; or (fill) the disc inside the rim, white, to be tinted. Drawn fresh
+    // each time it is asked (the registry keeps what it draws).
     static Sprite DiscSprite(bool paper)
     {
-        if (paper && paperSprite != null) return paperSprite;
-        if (!paper && fillSprite != null) return fillSprite;
         var tex = new Texture2D(Px, Px, TextureFormat.RGBA32, false)
         {
             wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave, name = "Her mark",
@@ -225,7 +231,6 @@ public sealed class NoticeMark : MonoBehaviour
         tex.Apply(false, true);
         var sprite = Sprite.Create(tex, new Rect(0, 0, Px, Px), new Vector2(.5f, .5f), 100f);
         sprite.hideFlags = HideFlags.DontSave;
-        if (paper) paperSprite = sprite; else fillSprite = sprite;
         return sprite;
     }
 

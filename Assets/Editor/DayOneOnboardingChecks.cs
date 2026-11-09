@@ -292,10 +292,16 @@ public static class DayOneOnboardingChecks
             "The talk step is one step, the button as its icon, in the words of the view in use (taking the job is the conversation's).");
         Require(DayOneGuideUI.Possessive("Grace") == "Grace's" && DayOneGuideUI.Possessive("the Officer") == "the Officer's"
                 && DayOneGuideUI.Possessive("Agnes") == "Agnes'", "Names take their possessive.");
-        Require(FocusNameUI.BenchName == "Bench" && FocusNameUI.TrayName == "Tray" && FocusNameUI.DrinksName == "Drinks"
-                && WordBudget.Words(DayOneGuideUI.BehindCounterName) == 1 && WordBudget.Words(DayOneGuideUI.BackShelfName) == 1
-                && WordBudget.Words(DayOneGuideUI.TableName) == 1 && WordBudget.Words(DayOneGuideUI.GuestName) == 1 && WordBudget.Words(DayOneGuideUI.ThriftName) == 1,
-            "The pins' names are one word each (2 Nov 2026, D5: an icon and one word).");
+        // 8 Nov 2026 (Round 6): Day 1's pins are gone with every mark (his verdict of 7 Nov); the names the focus pin draws stay one word.
+        Require(FocusNameUI.BenchName == "Bench" && FocusNameUI.TrayName == "Tray" && FocusNameUI.DrinksName == "Drinks",
+            "The names over the stations are one word each (2 Nov 2026, D5: an icon and one word).");
+        // 8 Nov 2026 (Round 6): while the floor marker shows the way, the step is a picture and at most four words, never the button.
+        Require(WordBudget.Words(DayOneGuideUI.PickUpWords("Grace", "camera")) <= 4 && !DayOneGuideUI.PickUpWords("Grace", "camera").Contains("<")
+                && WordBudget.Words(DayOneGuideUI.MakeWords("Hot Chocolate")) <= 4 && DayOneGuideUI.MakeWords("Coffee") == "Make the coffee."
+                && WordBudget.Words(DayOneGuideUI.FetchShortWords(true, true)) <= 4 && WordBudget.Words(DayOneGuideUI.FindShortWords(1, "watch")) <= 4
+                && WordBudget.Words(DayOneGuideUI.FindShortWords(2, "phone")) <= 4 && WordBudget.Words("Camera to the bench.") <= 4
+                && WordBudget.Words("Go behind the counter.") <= 4,
+            "While the floor marker points, every step is at most four words with no button (\"Pick up Grace's camera.\", \"Make the coffee.\", \"Fetch cups and beans.\", \"Clean your thrift watch.\").");
     }
 
     private static DayDefinition DayOne() =>

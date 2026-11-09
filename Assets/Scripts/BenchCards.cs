@@ -19,15 +19,16 @@ using UnityEngine.UI;
 //     the customer's own words in one line (Grace: "The lens and film path are dirty."; FaultSpeech's spoken form, at most
 //     8 words), then one icon per step (the bench's own tools), the current one big on a soft disc with its verb under it
 //     ("Wipe"), the done ones ticked, "2 left" for a step with several targets. A step whose work lies on the face turned
-//     down says "Flip it over" after the flip key's icon. When it's fixed the row folds into "Take it to Grace" after E's.
-//   * THE GLOW (BenchGlow) on the next thing to touch: the card's icon says which tool, the glow says where.
+//     down says "Flip it over" after the flip key's icon. When it's fixed the row folds into its check (8 Nov 2026: alone).
+//   * THE OUTLINE (BenchGlow; since 8 Nov 2026 his call 4, "outline only"): one outline, on the step's tool while it waits in
+//     its stand, else on the whole device; nothing drawn on parts. The card's icon says which tool, the outline which thing.
 //   * TAB / VIEW: a press shows "what's left" (BenchWork.Flash: every speck still dirty flashes gold, PowerWash's dirt
 //     indicator); held 0.35 s, every control while it's held.
 //   * THE CONTROLS CARD, bottom right: on the first repair only (Day 1 until a repair is handed back, worked out from the
 //     day, never PlayerPrefs: "Fresh game" shows it again to playtest 6's stranger), 11 words (the Producer's call 6). After
 //     that one hint, the help key's icon and "Help". Stuck 20 s with no progress, the first repair's lines come back until
 //     the next tick.
-//   * STUCK: no progress for 12 s, the glow pulses once (BenchGlow) and the help hint with it; on the first repair "what's
+//   * STUCK: no progress for 12 s, the help hint pulses once (the outline never pulses: 8 Nov 2026); on the first repair "what's
 //     left" fires once by itself then if nothing showed it yet (T17; the bench raises the 3 s scrub case itself).
 //
 // A THRIFT FIND (24 Oct 2026; Designer P's side project, SideProject) has nobody to speak for it: its line is "Your thrift
@@ -41,12 +42,22 @@ using UnityEngine.UI;
 // bench. Now the row reads "(Square) Pick it up for Grace" (the owner's real name, DayOneGuideUI.Called), and while the job
 // is finished the controls box says the same one line (ControlsMode.Finished), in the band's colours.
 //
+// SAID ONCE (8 Nov 2026, after run 2; Round 6 fix C3; the director's §7 item 7: '"Pick it up" on the card and on the box
+// (bench3/14, dirt/08, 09)'; the studio's rule "nothing said twice on one screen"; his words "More icons and less words are always
+// better"). In run 2 the row read "✓ (Square) Pick it up" and the box under it "(Square) Pick it up": the same key and words twice,
+// a hand apart ("Hands full: free a hand first" twice too, with no hand free). The rule is the Now line's (DayOneGuideUI, SAID
+// ONCE): the prompt at the bottom is the thing in reach, the step steps aside. At the bench the box is that prompt (the key, bottom
+// right, where the café's prompt line stands elsewhere), so the box keeps its words and the card's row folds into its green check
+// alone, the picture of "done". Who it is for is said the moment it's in hand, by the Now line ("✕ Hand it back to Grace."). A
+// thrift find has no box (nowhere to take it): its row keeps "Fixed. It sells tonight.". The device's row words (FinishedWords)
+// went with this; the box's (FinishedBoxWords) are unchanged.
+//
 // ONE NAME, AND HELP POINTS AT THE STEP (2 Nov 2026; his playtest of 1 Nov, N037 "What's left? Like I can't see what that
 // button is for"; N086 "What is the help button? ... Why did it just move? What's left?"; N038 "the help goes away after a few
 // seconds"; his decision D5). The button is called "Help" everywhere now: the corner pill, the first repair's box and the
 // held card (it was "What's left" on the two cards and "Help" on the pill: one button, two names). A press lights the CURRENT
-// step's things for 1.5 s (BenchWork.Flash; it lit every spot of every step) and pulses the step's steady mark (BenchGlow, via
-// HelpPulseAt): the mark itself never fades until the step is done. The stuck nudges stay: 12 s with no progress, one pulse;
+// step's things for 1.5 s (BenchWork.Flash; it lit every spot of every step); until 7 Nov it pulsed the step's steady mark too,
+// which came out with the other marks on 8 Nov (his call 4). The stuck nudges stay: 12 s with no progress, one pulse of the hint;
 // 20 s, the short box comes up by itself, and when the step is a flip the box leads with the flip's own key (observer A: 25 s
 // stuck on "Flip it over" with a box that listed four buttons and not the flip).
 //
@@ -82,7 +93,7 @@ using UnityEngine.UI;
 // ---------------------------------------------------------------------------
 public sealed class BenchCards : MonoBehaviour
 {
-    const int SortingOrder = 20;          // over the HUD's corners (2) and the glow (15), under the pins (30) and the circuit (80)
+    const int SortingOrder = 20;          // over the HUD's corners (2), under the pins (30) and the circuit (80)
 
     // ---- the paper card (reference pixels, 1920 x 1080; §5.2; the sizes of 19 Oct, the header) ----
     const float CardRight = UiSkin.Margin, CardTop = 132f;   // under the takings (18 + 92) with room for the "+$" pop
@@ -140,12 +151,13 @@ public sealed class BenchCards : MonoBehaviour
     public static string CurrentLeft => Instance != null ? Instance.shownLeft : "";
     /// <summary>The current step's icon key ("cloth", "screwdriver"); "" when every step is ticked.</summary>
     public static string CurrentIcon => Instance != null ? Instance.shownIcon : "";
-    /// <summary>The icons on the card, in order (their Resources names under UI/BenchIcons).</summary>
+    /// <summary>The icons on the card, in order (their keys: each a tool icon, Icons/tool/tool-&lt;key&gt;.png, IconLibrary.ToolName).</summary>
     public static IReadOnlyList<string> Icons => Instance != null ? Instance.iconKeys : null;
-    /// <summary>The card's row has folded into its finished line (the icon, then "Take it to Grace").</summary>
+    /// <summary>The card's row has folded into its finished line (8 Nov 2026: the check alone for a device; a find's check and
+    /// "Fixed. It sells tonight.").</summary>
     public static bool FinishedShowing => Instance != null && Instance.finishedFolded;
-    /// <summary>The finished line as it reads now, plain ("" before it folds). Its icon is a tag, so it isn't in the plain text:
-    /// FinishedRich has it.</summary>
+    /// <summary>The finished line's words as they read now, plain ("" before it folds, and since 8 Nov 2026 "" for a device: the
+    /// box says "Pick it up"). Any icon is a tag, so it isn't in the plain text: FinishedRich has it.</summary>
     public static string FinishedText => Instance != null && Instance.finishedFolded ? Plain(Instance.finishedWords) : "";
     public static string FinishedRich => Instance != null && Instance.finishedFolded ? Instance.finishedWords : "";
     /// <summary>The checklist in one line, plain: the card's line, then the verb (or the finished line).</summary>
@@ -155,12 +167,10 @@ public sealed class BenchCards : MonoBehaviour
     /// <summary>The step to do now (null with every step ticked, or no job).</summary>
     public static RepairChecklist.Step CurrentStep => Instance != null && Instance.currentIndex >= 0 && Instance.currentIndex < Instance.steps.Count
         ? Instance.steps[Instance.currentIndex] : null;   // Refresh keeps currentIndex = the first current step (no boxed enumerator every frame)
-    /// <summary>When (UiClock) the current step became current, or the close-up began: the glow waits 0.3 s after a tick.</summary>
+    /// <summary>When (UiClock) the current step became current, or the close-up began: the outline waits 0.3 s after a tick.</summary>
     public static float StepSince => Instance != null ? Instance.stepSince : -10f;
-    /// <summary>When (UiClock) the stuck pulse fired (12 s with no progress), or -10: the glow's one bright pulse.</summary>
-    public static float StuckPulseAt => Instance != null ? Instance.stuckPulseAt : -10f;
-    /// <summary>When (UiClock) Help was last pressed, or -10 (2 Nov 2026): the glow pulses the step's mark on it too.</summary>
-    public static float HelpPulseAt => Instance != null ? Instance.helpPulseAt : -10f;
+    // (StuckPulseAt and HelpPulseAt, the old glow's pulse on being stuck and on Help, came out on 8 Nov 2026 with the marks they
+    // pulsed: his call 4 asks for a slow breath, never a pulse.)
     /// <summary>The one name of the help button, everywhere it is named (2 Nov 2026).</summary>
     public const string HelpName = "Help";
     /// <summary>Seconds with no progress on the job (labs).</summary>
@@ -195,8 +205,7 @@ public sealed class BenchCards : MonoBehaviour
         Instance = null;
         LabControls = null;
         LabZoomTip = null;
-        icons.Clear();
-        check = flipArrow = null;
+        icons.Clear();   // 8 Nov 2026 (Round 6, D): the check and the flip arrow are IconLibrary's now (its own cache resets)
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -306,24 +315,16 @@ public sealed class BenchCards : MonoBehaviour
     /// <summary>The verb for a step whose work lies on the face turned down: the flip key's icon, then "Flip it over"; 3 words.</summary>
     public static string FlipWords() => $"{KP(ControlHints.Flip)} Flip it over";
 
-    /// <summary>The finished row's verb (1 Nov 2026): what the pick-up key does, "Pick it up" (it read "Take it to", which is the walk after).</summary>
+    /// <summary>The finished box's verb (1 Nov 2026): what the pick-up key does, "Pick it up" (it read "Take it to", which is the walk after).</summary>
     public const string FinishedVerb = "Pick it up";
 
-    /// <summary>
-    /// The finished line: the pick-up key's icon, then "Pick it up for Grace" (E; Square on a PlayStation pad: Cross uses at the
-    /// bench; 1 Nov 2026: the words say what that key does, with the owner's real name); "Hands full: free a hand first"; "Pick
-    /// it up" for a device with no owner. <paramref name="called"/> is the owner as a sentence says them ("Grace", "the
-    /// Officer": DayOneGuideUI.Called), or "" for none.
-    /// </summary>
-    public static string FinishedWords(string called, bool handsFull)
-    {
-        if (handsFull) return "Hands full: free a hand first";
-        return string.IsNullOrWhiteSpace(called) ? $"{KP(ControlHints.TakeFromBench)} {FinishedVerb}" : $"{KP(ControlHints.TakeFromBench)} {FinishedVerb} for {called}";
-    }
+    // (FinishedWords, the device's row words, "(Square) Pick it up for Grace", went on 8 Nov 2026 (fix C3): the row is the check
+    // alone, and the box below says the key and the verb once. See the header, SAID ONCE.)
 
     /// <summary>
     /// The controls box's line while the job is done (1 Nov 2026): the key in the band's colour, two spaces, "Pick it up" (what
-    /// the key does; the paper card's row names who it is for), as the box lays its lines; "Hands full: free a hand first".
+    /// the key does), as the box lays its lines; "Hands full: free a hand first". Since 8 Nov 2026 the one place these words are:
+    /// the card's row is its check alone.
     /// </summary>
     public static string FinishedBoxWords(bool handsFull) => handsFull ? "Hands full: free a hand first" : $"{K(ControlHints.TakeFromBench)}  {FinishedVerb}";
 
@@ -348,7 +349,7 @@ public sealed class BenchCards : MonoBehaviour
         };
     }
 
-    /// <summary>A step's icon (its Resources name under UI/BenchIcons): RepairChecklist's, or its tool's while that's missing.</summary>
+    /// <summary>A step's icon (its key: a tool icon, Icons/tool/tool-&lt;key&gt;.png): RepairChecklist's, or its tool's while that's missing.</summary>
     public static string IconOf(RepairChecklist.Step step)
     {
         if (step == null) return "";
@@ -376,7 +377,7 @@ public sealed class BenchCards : MonoBehaviour
 
     // ------------------------------------------------------------------ state
 
-    // Finished (1 Nov 2026): the one line that moves the job on, "(Square) Pick it up for Grace", while the job is done.
+    // Finished (1 Nov 2026): the one line that moves the job on, "(Square) Pick it up", while the job is done.
     enum ControlsMode { None, Short, Held, Finished }
 
     sealed class Slot
@@ -404,12 +405,18 @@ public sealed class BenchCards : MonoBehaviour
     TextMeshProUGUI lineText, verbText, leftText, finishedText, controlsText, hintText;
     readonly Slot[] slots = new Slot[MostIcons];
     readonly List<RepairChecklist.Step> steps = new();
+    // Call 3 (Fix E3): the dust row (its icon Icons/tool/tool-dust.png, D's to paint; the brush's until it is in). A picture, not
+    // words: it is never the current step, so its verb never shows; "Dust" only keeps its key apart from the brush's steps.
+    readonly RepairChecklist.Step dustRow = new RepairChecklist.Step
+    {
+        text = "Brush the dust off for Perfect", chip = "Dust off", tool = ToolType.Brush, how = "brush or wipe it", verb = "Dust", icon = "dust"
+    };
     readonly List<string> iconKeys = new();
     readonly List<StepKey> lastKeys = new(), keys = new();
     readonly List<bool> lastDone = new();
 
     JobBase shownFor;
-    float nextRefresh, inSince = -10f, outSince = -10f, cardAlpha, stepSince = -10f, lastProgressAt, stuckPulseAt = -10f, helpPulseAt = -10f;
+    float nextRefresh, inSince = -10f, outSince = -10f, cardAlpha, stepSince = -10f, lastProgressAt;
     float tickedSince = -1f, finishedAt = -1f, helpDownSince = -1f, pulseAt = -10f;
     bool refreshNow, wasWanted, stuckPulsed, stuckControls, tickedFlashed, finishedFolded;
     // 7 Nov 2026 (3.11): the hint carries the zoom's line now; Help was pressed in this close-up (the line stays for the rest of it).
@@ -508,9 +515,8 @@ public sealed class BenchCards : MonoBehaviour
         iconKeys.Clear();
         currentIndex = -1;
         currentKey = default;
-        stepSince = now - 1f;   // the first step's glow needs no tick to wait for
+        stepSince = now - 1f;   // the first step's outline needs no tick to wait for
         lastProgressAt = now;
-        stuckPulseAt = helpPulseAt = -10f;
         stuckPulsed = stuckControls = tickedFlashed = finishedFolded = false;
         helpPressedHere = false;
         tickedSince = finishedAt = -1f;
@@ -534,8 +540,7 @@ public sealed class BenchCards : MonoBehaviour
         if (pressed)
         {
             helpDownSince = now;
-            // 2 Nov 2026: the press points at the step: its things light for 1.5 s, and its steady mark pulses (BenchGlow).
-            helpPulseAt = now;
+            // 2 Nov 2026: the press points at the step: its things light for 1.5 s (8 Nov: no mark of the bench's pulses with it).
             pulseAt = now;
             helpPressedHere = true;   // 7 Nov 2026 (3.11): and the hint names the zoom for the rest of this close-up
             BenchWork.Flash(job, FlashSeconds);
@@ -564,6 +569,14 @@ public sealed class BenchCards : MonoBehaviour
         nextRefresh = now + RefreshEvery;
         bool firstLook = lastKeys.Count == 0 && currentIndex < 0;
         RepairChecklist.Build(job, steps);
+        // Call 3 (Fix E3, applied by the integrator; his decision of 8 Nov 2026, "Perfect needs it off"): the card's last row is the
+        // dust coat, the brush with its dust, unticked while the dust the device shows holds its Perfect back, ticking (the pencil's
+        // tick, as any step) the moment it is under BenchRules.CoatPerfectAt. Never the current step: "Fixed!" goes by the faults.
+        if (DeviceGrime.JudgesPerfect(job))
+        {
+            dustRow.done = !DeviceGrime.HoldsPerfectBack(job);
+            steps.Add(dustRow);
+        }
 
         // Which steps ticked since the last look (the same step by its icon, its verb and which of them it is).
         keys.Clear();
@@ -595,7 +608,6 @@ public sealed class BenchCards : MonoBehaviour
             lastProgressAt = now;
             stuckControls = false;
             stuckPulsed = false;
-            stuckPulseAt = -10f;
         }
 
         StepKey nowKey = newCurrent >= 0 ? keys[newCurrent] : default;
@@ -603,10 +615,9 @@ public sealed class BenchCards : MonoBehaviour
         {
             currentIndex = newCurrent;
             currentKey = nowKey;
-            if (!firstLook) stepSince = now;   // the glow waits 0.3 s after a tick; the close-up's first step glows at once
+            if (!firstLook) stepSince = now;   // the outline waits 0.3 s after a tick; the close-up's first step wears it at once
             lastProgressAt = now;
             stuckPulsed = false;
-            stuckPulseAt = -10f;
             layoutDirty = true;
         }
 
@@ -624,18 +635,19 @@ public sealed class BenchCards : MonoBehaviour
         }
         else { tickedSince = -1f; tickedFlashed = false; }
 
-        // Finished: the checks hold 0.6 s, then the row folds into "Take it to Grace" (after E's icon).
+        // Finished: the checks hold 0.6 s, then the row folds into its check (8 Nov 2026: alone for a device; the box says the key).
         if (finished && finishedAt < 0f) finishedAt = now;
         if (!finished) { finishedAt = -1f; if (finishedFolded) { finishedFolded = false; layoutDirty = true; } }
-        if (finished && !finishedFolded && now - finishedAt >= FinishedHold) { finishedFolded = true; layoutDirty = true; }
+        // Call 3 (Fix E3): while the dust still holds Perfect back the row stays open, so its unticked dust row can be seen.
+        if (finished && !finishedFolded && now - finishedAt >= FinishedHold && !DeviceGrime.HoldsPerfectBack(job)) { finishedFolded = true; layoutDirty = true; }
         if (finished)
         {
             PlayerCarry carry = PlayerCarry.Current;
             // 24 Oct 2026 (Days): a thrift find isn't handed to anyone: it goes back on its shelf and sells at closing.
             bool find = SideProject.IsSideProject(job);
-            string called = job.Owner != null ? DayOneGuideUI.Called(job.Owner) : "";
             bool handsFull = carry != null && !carry.HasSpace;
-            string words = find ? SideProject.FinishedWords : FinishedWords(called, handsFull);
+            // 8 Nov 2026 (fix C3, SAID ONCE): a device's row is its check alone ("Pick it up" is the box's, below); a find's keeps its words.
+            string words = find ? SideProject.FinishedWords : "";
             if (words != finishedWords) { finishedWords = words; layoutDirty = true; }
             // 1 Nov 2026: the controls box says what the key does while the job is done (a find has nowhere to go: no box).
             string box = find ? "" : FinishedBoxWords(handsFull);
@@ -710,8 +722,7 @@ public sealed class BenchCards : MonoBehaviour
         if (!stuckPulsed && stuck >= StuckPulseAfter)
         {
             stuckPulsed = true;
-            stuckPulseAt = now;
-            pulseAt = now;   // the help hint (or the first repair's card) pulses with the glow
+            pulseAt = now;   // the help hint (or the first repair's card) pulses
             // T17: on the first repair "what's left" fires once by itself, here if nothing has shown it yet (the bench
             // raises the 3 s scrub-with-no-progress case itself; either way, once).
             if (FirstRepairRule() && flashedJob != job) BenchWork.Flash(job, FlashSeconds);
@@ -724,7 +735,7 @@ public sealed class BenchCards : MonoBehaviour
     void Controls(JobBase job, float now)
     {
         bool finished = job.IsFinished;
-        // 1 Nov 2026: finished, the box is the one line that moves the job on ("(Square) Pick it up for Grace"; Refresh builds it;
+        // 1 Nov 2026: finished, the box is the one line that moves the job on ("(Square) Pick it up"; Refresh builds it;
         // a find has none), where it used to shrink to "Help" the moment the job was done (observer A: he left a finished camera
         // on the bench).
         ControlsMode mode = HelpHeld(now) ? ControlsMode.Held
@@ -859,16 +870,18 @@ public sealed class BenchCards : MonoBehaviour
         float centreY = rowTop - Disc * .5f;
 
         row.gameObject.SetActive(!finishedFolded);
-        finishedText.gameObject.SetActive(finishedFolded);
+        // 8 Nov 2026 (fix C3, SAID ONCE): a device's finished row is the check alone (no words to lay out beside it).
+        bool finishedSays = finishedFolded && finishedWords.Length > 0;
+        finishedText.gameObject.SetActive(finishedSays);
         finishedCheckImage.gameObject.SetActive(finishedFolded);
         float width, height;
         if (finishedFolded)
         {
             finishedText.text = finishedWords;
             Place(finishedCheckImage.rectTransform, new Vector2(PadX, rowTop), new Vector2(FinishedCheck, FinishedCheck));
-            float words = finishedText.GetPreferredValues(finishedWords, 999f, FinishedCheck).x;
+            float words = finishedSays ? finishedText.GetPreferredValues(finishedWords, 999f, FinishedCheck).x : 0f;
             Place(finishedText.rectTransform, new Vector2(PadX + FinishedCheck + 10f, rowTop), new Vector2(Mathf.Ceil(words) + 4f, FinishedCheck));
-            width = Mathf.Max(lineWidth, FinishedCheck + 10f + words) + 2f * PadX;
+            width = Mathf.Max(lineWidth, finishedSays ? FinishedCheck + 10f + words : FinishedCheck) + 2f * PadX;
             height = PadY + lineH + LineGap + FinishedCheck + PadY;
         }
         else
@@ -1110,36 +1123,62 @@ public sealed class BenchCards : MonoBehaviour
 
     // ------------------------------------------------------------------ the icons and the little pictures
 
-    // The bench's own tools, rendered (the Blender lead's render_bench_icons.py; Resources/UI/BenchIcons/<name>.png). A
-    // missing one is a plain faint disc: the verb and the glow still say it.
+    // The bench's own tools, rendered (the Blender lead's render_bench_icons.py). A missing one is a plain faint disc: the verb
+    // and the glow still say it. 8 Nov 2026 (Round 6; his call 7, icons as files in one folder): the renders moved from
+    // Resources/UI/BenchIcons/<key>.png into the icons' folder as the tool family, Icons/tool/tool-<key>.png (IconLibrary.ToolName:
+    // "part_watch" is tool-part-watch.png, "newpart" tool-new-part.png), the same pictures with the same import; the keys the
+    // checklist and the cards use are unchanged.
     static readonly Dictionary<string, Sprite> icons = new();
+
+    /// <summary>Every icon key the bench's cards can ask for (RepairChecklist's steps, and each device's own part and cover):
+    /// each a file in the icons' tool family (the Icons check holds the folder to this).</summary>
+    public static readonly string[] ToolKeys =
+    {
+        "screwdriver", "pry", "tweezers", "brush", "cloth", "screw", "newpart", "cover",
+        "part_phone", "part_watch", "part_camera", "cover_phone", "cover_watch",
+        "dust",   // 9 Nov 2026: call 3's dust row (tool-dust.png, the brush with its dust flying off)
+    };
 
     static Sprite Icon(string key, out bool real)
     {
         Sprite sprite = null;
         if (!string.IsNullOrEmpty(key) && !icons.TryGetValue(key, out sprite))
         {
-            sprite = Resources.Load<Sprite>("UI/BenchIcons/" + key);
+            sprite = IconLibrary.Get(IconLibrary.ToolName(key));
             // A device's own part or cover ("part_watch") falls back to the generic one ("newpart", "cover").
-            if (sprite == null && key.StartsWith("part_")) sprite = Resources.Load<Sprite>("UI/BenchIcons/newpart");
-            if (sprite == null && key.StartsWith("cover_")) sprite = Resources.Load<Sprite>("UI/BenchIcons/cover");
+            if (sprite == null && key.StartsWith("part_")) sprite = IconLibrary.Get(IconLibrary.ToolName("newpart"));
+            if (sprite == null && key.StartsWith("cover_")) sprite = IconLibrary.Get(IconLibrary.ToolName("cover"));
+            // Call 3: the dust row's own picture, Icons/tool/tool-dust.png (9 Nov 2026: the brush with its dust flying off); the
+            // brush's alone if the file is ever missing.
+            if (sprite == null && key == "dust") sprite = IconLibrary.Get(IconLibrary.ToolName("brush"));
             icons[key] = sprite;
         }
         real = sprite != null;
         return real ? sprite : UiSkin.Circle;
     }
 
-    /// <summary>Whether the bench's icon <paramref name="key"/> is in the project (Resources/UI/BenchIcons), its fallbacks included (checks).</summary>
+    /// <summary>Whether the bench's icon <paramref name="key"/> is in the project (the icons' tool family), its fallbacks included (checks).</summary>
     public static bool HasIcon(string key)
     {
         Icon(key, out bool real);
         return real;
     }
 
-    static Sprite check, flipArrow;
-    static Sprite Check => check != null ? check : check = Draw("Check", 64, (x, y) =>
-        Mathf.Min(Segment(x, y, 15f, 33f, 27f, 21f), Segment(x, y, 27f, 21f, 49f, 45f)) - 4.2f);
-    static Sprite FlipArrow => flipArrow != null ? flipArrow : flipArrow = Draw("Flip it over", 64, (x, y) =>
+    // 8 Nov 2026 (Round 6; his call 7, icons as files): the tick and the flip arrow are files first in the icons' folder
+    // (mark/mark-bench-check.png, mark/mark-bench-flip-arrow.png), found by name through IconLibrary; drawn here when there is
+    // no file (exactly as before), and Fixit Fidget › Art › Icons 1 writes each as its file.
+    public static readonly IconLibrary.Entry CheckPicture = new IconLibrary.Entry("mark-bench-check", 64, 64, () => Draw("Check", 64, CheckShape));
+    public static readonly IconLibrary.Entry FlipArrowPicture = new IconLibrary.Entry("mark-bench-flip-arrow", 64, 64, () => Draw("Flip it over", 64, FlipArrowShape));
+
+    /// <summary>BenchCards' drawn pictures (the icons' registry; the tool icons are files only, ToolKeys).</summary>
+    public static IconLibrary.Entry[] Pictures => new[] { CheckPicture, FlipArrowPicture };
+
+    static Sprite Check => IconLibrary.Get(CheckPicture);
+    static Sprite FlipArrow => IconLibrary.Get(FlipArrowPicture);
+
+    static float CheckShape(float x, float y) => Mathf.Min(Segment(x, y, 15f, 33f, 27f, 21f), Segment(x, y, 27f, 21f, 49f, 45f)) - 4.2f;
+
+    static float FlipArrowShape(float x, float y)
     {
         // Three quarters of a circle, and its arrowhead at the open end.
         float dx = x - 32f, dy = y - 32f;
@@ -1149,7 +1188,7 @@ public sealed class BenchCards : MonoBehaviour
         if (angle > 300f) ring = 99f;
         float head = Triangle(x, y, 50f, 30f, 60f, 44f, 40f, 44f);
         return Mathf.Min(ring, head);
-    });
+    }
 
     static float Segment(float x, float y, float ax, float ay, float bx, float by)
     {

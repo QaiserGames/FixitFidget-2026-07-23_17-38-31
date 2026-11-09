@@ -45,7 +45,6 @@ public sealed class FixedStamp : MonoBehaviour
     static void ResetStatics()
     {
         instance = null;
-        frameSprite = null;
         fleckSprite = null;
         Slams = 0;
         LastWords = "";
@@ -363,40 +362,46 @@ public sealed class FixedStamp : MonoBehaviour
 
     // ================================================================== drawn in code
 
-    static Sprite frameSprite, fleckSprite;
+    static Sprite fleckSprite;
+
+    // 8 Nov 2026 (Round 6; his call 7, icons as files): the rubber's frame is a file first in the icons' folder
+    // (mark/mark-fixed-stamp-frame.png), found by name through IconLibrary, drawn below when there is no file (exactly as
+    // before); Fixit Fidget › Art › Icons 1 writes the painter's picture as its file. The fleck stays drawn (a soft dot).
+    public static readonly IconLibrary.Entry FramePicture = new IconLibrary.Entry("mark-fixed-stamp-frame", (int)Width, (int)Height, PaintFrame);
+
+    /// <summary>FixedStamp's pictures (the icons' registry).</summary>
+    public static IconLibrary.Entry[] Pictures => new[] { FramePicture };
+
+    static Sprite FrameSprite => IconLibrary.Get(FramePicture);
 
     // The rubber's frame: a 4 px rounded line 6 px in from the paper's edge and a 1.5 px line 7 px inside it, white (the ink
     // tints it), worn: here and there the ink didn't take (a fixed pattern, so every stamp is the same rubber).
-    static Sprite FrameSprite
+    static Sprite PaintFrame()
     {
-        get
-        {
-            if (frameSprite != null) return frameSprite;
-            int w = (int)Width, h = (int)Height;
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave, name = "Stamp frame" };
-            var pixels = new Color[w * h];
-            var rng = new System.Random(41);
-            float[] wear = new float[w * h];
-            for (int i = 0; i < wear.Length; i++) wear[i] = (float)rng.NextDouble();
-            for (int y = 0; y < h; y++)
-                for (int x = 0; x < w; x++)
-                {
-                    var p = new Vector2(x + .5f, y + .5f);
-                    float outer = Mathf.Abs(Box(p, w, h, 8f, 12f)) - 2f;        // the 4 px line, its middle 8 px in
-                    float inner = Mathf.Abs(Box(p, w, h, 15f, 7f)) - .75f;      // the 1.5 px line, its middle 15 px in
-                    float d = Mathf.Min(outer, inner);
-                    float a = Mathf.Clamp01(.5f - d);
-                    // Worn: a soft blotch pattern (a few low-frequency waves) takes up to 45% of the ink in places.
-                    float blot = .5f + .5f * Mathf.Sin(x * .19f + Mathf.Sin(y * .23f) * 2.1f) * Mathf.Sin(y * .31f + x * .07f);
-                    a *= 1f - .45f * Mathf.Clamp01(blot * blot * 1.6f - .35f) - .12f * wear[y * w + x];
-                    pixels[y * w + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(a));
-                }
-            tex.SetPixels(pixels);
-            tex.Apply(false, true);
-            frameSprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(.5f, .5f), 100f);
-            frameSprite.hideFlags = HideFlags.DontSave;
-            return frameSprite;
-        }
+        int w = (int)Width, h = (int)Height;
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave, name = "Stamp frame" };
+        var pixels = new Color[w * h];
+        var rng = new System.Random(41);
+        float[] wear = new float[w * h];
+        for (int i = 0; i < wear.Length; i++) wear[i] = (float)rng.NextDouble();
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                var p = new Vector2(x + .5f, y + .5f);
+                float outer = Mathf.Abs(Box(p, w, h, 8f, 12f)) - 2f;        // the 4 px line, its middle 8 px in
+                float inner = Mathf.Abs(Box(p, w, h, 15f, 7f)) - .75f;      // the 1.5 px line, its middle 15 px in
+                float d = Mathf.Min(outer, inner);
+                float a = Mathf.Clamp01(.5f - d);
+                // Worn: a soft blotch pattern (a few low-frequency waves) takes up to 45% of the ink in places.
+                float blot = .5f + .5f * Mathf.Sin(x * .19f + Mathf.Sin(y * .23f) * 2.1f) * Mathf.Sin(y * .31f + x * .07f);
+                a *= 1f - .45f * Mathf.Clamp01(blot * blot * 1.6f - .35f) - .12f * wear[y * w + x];
+                pixels[y * w + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(a));
+            }
+        tex.SetPixels(pixels);
+        tex.Apply(false, true);
+        Sprite frame = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(.5f, .5f), 100f);
+        frame.hideFlags = HideFlags.DontSave;
+        return frame;
     }
 
     // A rounded box's signed distance (negative inside): <inset> in from the texture's edges, corners of <radius>.

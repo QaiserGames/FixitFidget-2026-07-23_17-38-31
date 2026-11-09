@@ -17,6 +17,14 @@ using UnityEngine;
 // what's in it, a star, the little café front, a cloud, a glow, the moon, the sign's cup, a sparkle, a brass scroll.
 // White where a sprite is tinted by its Image (the sky's hour tints the city), coloured where the colour is the picture.
 // Sprites are cached by name; the cache empties on a domain reload (the textures are DontSave and die with the session).
+//
+// 8 Nov 2026 (Round 6; his 7 Nov "I will be reworking on all the artwork so make sure to have all those as placeholders"; his
+// call 7, icons as files): the family's pictures are FILES first now, Assets/Art/Resources/Icons/hud/hud-*.png, each found by
+// its name through IconLibrary (Pictures, below: the name, the size, the painter), and the painter here is the fallback, so
+// with no file the HUD draws exactly what it drew. Fixit Fidget › Art › Icons 1 writes each painter's picture as its file.
+// The ring and the disc stay painters for any size (Ring, Disc); their four uses are pictures of their own (the sign's chain
+// links, the money board's rings, the ticket's patience ring, the window's sun). The window's frame, glass and city, and the
+// money board, stay drawn in code (HudSky, HudCity, HudMoney: sized to the window, tinted by the hour; the list says why).
 // ---------------------------------------------------------------------------
 public static class HudArt
 {
@@ -75,6 +83,45 @@ public static class HudArt
     }
 
     static Sprite Painted(string key, int w, int h, Painter paint, float border = 0f) => Cached(key, () => SpriteOf(Draw(key, w, h, paint), border));
+
+    // A painter's picture made fresh (never kept here: IconLibrary keeps the family's pictures, a file's or this).
+    static Sprite Fresh(string key, int w, int h, Painter paint) => SpriteOf(Draw(key, w, h, paint));
+
+    // ------------------------------------------------------------------ the family as files (8 Nov 2026, Round 6)
+
+    // Each picture's name in the icons' folder, its painter's size and the painter (the fallback, and what the bake writes).
+    static IconLibrary.Entry Picture(string name, string key, int w, int h, Painter paint) =>
+        new IconLibrary.Entry(name, w, h, () => Fresh(key, w, h, paint));
+
+    public static readonly IconLibrary.Entry SignChainLinkPicture = Picture("hud-sign-chain-link", "Ring 16 2.2", 32, 32, RingPainter(16, 2.2f));
+    public static readonly IconLibrary.Entry MoneyRingPicture = Picture("hud-money-hanging-ring", "Ring 16 2.4", 32, 32, RingPainter(16, 2.4f));
+    public static readonly IconLibrary.Entry PatienceRingPicture = Picture("hud-ticket-patience-ring",
+        $"Ring {(int)JobTicket.RingSize} {JobTicket.RingStroke:0.0}", (int)JobTicket.RingSize * 2, (int)JobTicket.RingSize * 2,
+        RingPainter((int)JobTicket.RingSize, JobTicket.RingStroke));
+    public static readonly IconLibrary.Entry SunPicture = Picture("hud-window-sun", "Disc 64", 64, 64, DiscPainter(64));
+    public static readonly IconLibrary.Entry TornFootPicture = Picture("hud-paper-torn-foot", "Torn foot", 16, 10, TornFootPainter);
+    public static readonly IconLibrary.Entry SparklePicture = Picture("hud-sparkle", "Sparkle", 32, 32, SparklePainter);
+    public static readonly IconLibrary.Entry GlowPicture = Picture("hud-glow", "Glow", 96, 96, GlowPainter);
+    public static readonly IconLibrary.Entry MoonPicture = Picture("hud-window-moon", "Moon", 40, 40, MoonPainter);
+    public static readonly IconLibrary.Entry StarPicture = Picture("hud-star", "Star", 64, 64, StarPainter);
+    public static readonly IconLibrary.Entry CupMarkPicture = Picture("hud-sign-cup", "Cup mark", 60, 52, CupMarkPainter);
+    public static readonly IconLibrary.Entry CloudPicture = Picture("hud-window-cloud", "Cloud", 96, 40, CloudPainter);
+    public static readonly IconLibrary.Entry BillPicture = Picture("hud-bill", "Bill", 140, 62, BillPainter);
+    public static readonly IconLibrary.Entry CoinPicture = Picture("hud-coin", "Coin", 48, 48, CoinPainter);
+    public static readonly IconLibrary.Entry JarBackPicture = Picture("hud-tip-jar-back", "Jar back", JarW, JarH, JarBackPainter);
+    public static readonly IconLibrary.Entry JarContentsPicture = new IconLibrary.Entry("hud-tip-jar-contents", JarW, JarH, PaintJarContents);
+    public static readonly IconLibrary.Entry JarFrontPicture = Picture("hud-tip-jar-front", "Jar front", JarW, JarH, JarFrontPainter);
+    public static readonly IconLibrary.Entry CafeFrontDarkPicture = Picture("hud-cafe-front-dark", "Cafe front", 52, 48, CafeFrontPainter(false));
+    public static readonly IconLibrary.Entry CafeFrontLitPicture = Picture("hud-cafe-front-lit", "Cafe front lit", 52, 48, CafeFrontPainter(true));
+    public static readonly IconLibrary.Entry ScrollPicture = Picture("hud-sign-scroll", "Scroll", 48, 48, ScrollPainter);
+
+    /// <summary>The HUD's pictures, each a file in the icons' folder or its painter here (Fixit Fidget › Art › Icons 1 bakes them).</summary>
+    public static IconLibrary.Entry[] Pictures => new[]
+    {
+        SignChainLinkPicture, MoneyRingPicture, PatienceRingPicture, SunPicture, TornFootPicture, SparklePicture, GlowPicture,
+        MoonPicture, StarPicture, CupMarkPicture, CloudPicture, BillPicture, CoinPicture, JarBackPicture, JarContentsPicture,
+        JarFrontPicture, CafeFrontDarkPicture, CafeFrontLitPicture, ScrollPicture,
+    };
 
     // ---------- signed distances (negative inside) ----------
 
@@ -284,55 +331,83 @@ public static class HudArt
     // ------------------------------------------------------------------ the family's sprites (white unless the colour is the picture)
 
     /// <summary>A ring: <paramref name="px"/> across, its stroke <paramref name="stroke"/> px wide (drawn at twice the size, smoothed).</summary>
-    public static Sprite Ring(int px, float stroke) => Painted($"Ring {px} {stroke:0.0}", px * 2, px * 2, (x, y) =>
+    public static Sprite Ring(int px, float stroke) => Painted($"Ring {px} {stroke:0.0}", px * 2, px * 2, RingPainter(px, stroke));
+
+    static Painter RingPainter(int px, float stroke) => (x, y) =>
     {
         float outer = px - 1f, inner = outer - stroke * 2f;
         float d = new Vector2(x - px, y - px).magnitude;
         return new Color(1f, 1f, 1f, Mathf.Clamp01(outer - d + .5f) * Mathf.Clamp01(d - inner + .5f));
-    });
+    };
+
+    /// <summary>The sign's chain links (two, 9 px, tinted brass): a ring 16 px across with a 2.2 px stroke (Ring's).</summary>
+    public static Sprite SignChainLink() => IconLibrary.Get(SignChainLinkPicture);
+
+    /// <summary>The money board's two hanging rings (14 px, tinted brass): a ring 16 px across with a 2.4 px stroke (Ring's).</summary>
+    public static Sprite MoneyHangingRing() => IconLibrary.Get(MoneyRingPicture);
+
+    /// <summary>The ticket's patience ring (JobTicket.RingSize across, its track and its radial fill): Ring's.</summary>
+    public static Sprite PatienceRing() => IconLibrary.Get(PatienceRingPicture);
 
     /// <summary>A disc, its edge smoothed (the skin's Circle is the same; this one is cached here for the HUD's masks).</summary>
-    public static Sprite Disc(int px) => Painted($"Disc {px}", px, px, (x, y) =>
-        new Color(1f, 1f, 1f, Inside(new Vector2(x - px * .5f, y - px * .5f).magnitude - (px * .5f - 1f))));
+    public static Sprite Disc(int px) => Painted($"Disc {px}", px, px, DiscPainter(px));
+
+    static Painter DiscPainter(int px) => (x, y) =>
+        new Color(1f, 1f, 1f, Inside(new Vector2(x - px * .5f, y - px * .5f).magnitude - (px * .5f - 1f)));
+
+    /// <summary>The window's sun (15 px, tinted by the hour): a disc 64 px across (Disc's).</summary>
+    public static Sprite Sun() => IconLibrary.Get(SunPicture);
 
     /// <summary>The docket paper's torn foot: a tile 16 px wide and 10 tall, teeth along its bottom, tiled across a card's foot.</summary>
-    public static Sprite TornFoot() => Painted("Torn foot", 16, 10, (x, y) =>
+    public static Sprite TornFoot() => IconLibrary.Get(TornFootPicture);
+
+    static Color TornFootPainter(float x, float y)
     {
         // y is up: the tile is paper (white) above a saw-tooth line, clear below it.
         float tooth = 3f + 4f * Mathf.Abs(Mathf.Repeat(x / 8f, 2f) - 1f);   // 3..7 px up, period 16
         return new Color(1f, 1f, 1f, Mathf.Clamp01(y - tooth + .5f));
-    });
+    }
 
     /// <summary>A soft four-point sparkle.</summary>
-    public static Sprite Sparkle() => Painted("Sparkle", 32, 32, (x, y) =>
+    public static Sprite Sparkle() => IconLibrary.Get(SparklePicture);
+
+    static Color SparklePainter(float x, float y)
     {
         float dx = Mathf.Abs(x - 16f), dy = Mathf.Abs(y - 16f);
         float arm = Mathf.Max(Mathf.Clamp01(1.2f - dx - dy * .18f) * Mathf.Clamp01(1f - dx / 15f), Mathf.Clamp01(1.2f - dy - dx * .18f) * Mathf.Clamp01(1f - dy / 15f));
         float core = Mathf.Clamp01(1f - new Vector2(dx, dy).magnitude / 3.2f);
         return new Color(1f, 1f, 1f, Mathf.Clamp01(Mathf.Max(arm, core)));
-    });
+    }
 
     /// <summary>A soft round glow, bright in the middle (tinted).</summary>
-    public static Sprite Glow() => Painted("Glow", 96, 96, (x, y) =>
+    public static Sprite Glow() => IconLibrary.Get(GlowPicture);
+
+    static Color GlowPainter(float x, float y)
     {
         float d = new Vector2(x - 48f, y - 48f).magnitude / 48f;
         float a = Mathf.Clamp01(1f - d);
         return new Color(1f, 1f, 1f, a * a);
-    });
+    }
 
     /// <summary>A crescent: a disc with another taken out of its right side.</summary>
-    public static Sprite Moon() => Painted("Moon", 40, 40, (x, y) =>
+    public static Sprite Moon() => IconLibrary.Get(MoonPicture);
+
+    static Color MoonPainter(float x, float y)
     {
         float disc = Ellipse(x, y, 18f, 20f, 15f, 15f);
         float bite = Ellipse(x, y, 27f, 23f, 13f, 13f);
         return new Color(1f, 1f, 1f, Inside(Mathf.Max(disc, -bite)));
-    });
+    }
 
     /// <summary>A five-pointed star.</summary>
-    public static Sprite Star() => Painted("Star", 64, 64, (x, y) => new Color(1f, 1f, 1f, Inside(StarShape(x, y, 32f, 30f, 29f, .48f))));
+    public static Sprite Star() => IconLibrary.Get(StarPicture);
+
+    static Color StarPainter(float x, float y) => new Color(1f, 1f, 1f, Inside(StarShape(x, y, 32f, 30f, 29f, .48f)));
 
     /// <summary>The sign's cup: a cup, its handle, three wisps of steam.</summary>
-    public static Sprite CupMark() => Painted("Cup mark", 60, 52, (x, y) =>
+    public static Sprite CupMark() => IconLibrary.Get(CupMarkPicture);
+
+    static Color CupMarkPainter(float x, float y)
     {
         float body = Mathf.Abs(RoundBox(x, y, 25f, 16f, 15f, 12f, 6f)) - 2.2f;
         float handle = Mathf.Abs(Ellipse(x, y, 42f, 17f, 6f, 6f)) - 2.2f;
@@ -345,19 +420,23 @@ public static class HudArt
             if (y > 32f && y < 48f) d = Mathf.Min(d, wave);
         }
         return new Color(1f, 1f, 1f, Inside(d));
-    });
+    }
 
     /// <summary>A cloud: four soft lumps, a little less solid toward its foot (tinted by the hour).</summary>
-    public static Sprite Cloud() => Painted("Cloud", 96, 40, (x, y) =>
+    public static Sprite Cloud() => IconLibrary.Get(CloudPicture);
+
+    static Color CloudPainter(float x, float y)
     {
         float d = Mathf.Min(Mathf.Min(Ellipse(x, y, 48f, 16f, 30f, 11f), Ellipse(x, y, 30f, 13f, 17f, 9f)),
                             Mathf.Min(Ellipse(x, y, 64f, 14f, 19f, 10f), Ellipse(x, y, 50f, 22f, 16f, 11f)));
         float a = Mathf.Clamp01(.5f - d / 2.5f);
         return new Color(1f, 1f, 1f, a * Mathf.Lerp(.72f, 1f, Mathf.Clamp01((y - 6f) / 14f)));
-    });
+    }
 
     /// <summary>A banknote in the brand's green: a dark edge, a light frame inside it, an oval with a portrait's shape in the middle (his bill).</summary>
-    public static Sprite Bill() => Painted("Bill", 140, 62, (x, y) =>
+    public static Sprite Bill() => IconLibrary.Get(BillPicture);
+
+    static Color BillPainter(float x, float y)
     {
         const int w = 140, h = 62;
         Color paper = Color.Lerp(UiSkin.Brand, Color.white, .28f), edge = UiSkin.BrandDeep;
@@ -376,10 +455,12 @@ public static class HudArt
         foreach (Vector2 m in new[] { new Vector2(17f, h - 17f), new Vector2(w - 17f, 17f) })
             c = Over(c, new Color(1f, 1f, 1f, .5f * Inside(Ellipse(x, y, m.x, m.y, 6f, 6f))));
         return c;
-    });
+    }
 
     /// <summary>A gold coin seen face on: a darker rim, a lighter disc, a highlight crescent, a small cup stamped in it.</summary>
-    public static Sprite Coin() => Painted("Coin", 48, 48, (x, y) =>
+    public static Sprite Coin() => IconLibrary.Get(CoinPicture);
+
+    static Color CoinPainter(float x, float y)
     {
         Color rim = Hex(0xB8780E), face = Hex(0xF2B23A), light = Hex(0xFFE08A), stamp = Hex(0xC98A1A);
         float d = new Vector2(x - 24f, y - 24f).magnitude;
@@ -394,7 +475,7 @@ public static class HudArt
         if (x < 29f) handle = Mathf.Max(handle, 2f);
         c = Over(c, With(stamp, .8f * Inside(Mathf.Min(cup, handle))));
         return c;
-    });
+    }
 
     // ---------- the jar (48 x 60 on screen, drawn at twice that) ----------
 
@@ -407,7 +488,9 @@ public static class HudArt
     static float JarShape(float x, float y) => Mathf.Min(JarBody(x, y), Mathf.Min(JarNeck(x, y), JarLip(x, y)));
 
     /// <summary>The jar's back: the glass seen through, a shade of the room behind it.</summary>
-    public static Sprite JarBack() => Painted("Jar back", JarW, JarH, (x, y) =>
+    public static Sprite JarBack() => IconLibrary.Get(JarBackPicture);
+
+    static Color JarBackPainter(float x, float y)
     {
         float d = JarShape(x, y);
         if (d > 1f) return Color.clear;
@@ -415,10 +498,12 @@ public static class HudArt
         float edge = Mathf.Clamp01(1f - Mathf.Abs(x - 48f) / 46f);
         Color glass = Color.Lerp(Hex(0xA9C6CC, .34f), Hex(0xE4F1F3, .2f), edge);
         return With(glass, glass.a * Inside(d));
-    });
+    }
 
     /// <summary>What's in the jar: a pile of gold coins and two of his bills, filling from the bottom (a RectMask2D shows the day's share).</summary>
-    public static Sprite JarContents() => Cached("Jar contents", () =>
+    public static Sprite JarContents() => IconLibrary.Get(JarContentsPicture);
+
+    static Sprite PaintJarContents()
     {
         var r = new Raster(JarW, JarH);
         Color coin = Hex(0xF2B23A), coinEdge = Hex(0xB8780E), coinLight = Hex(0xFFE08A);
@@ -452,10 +537,12 @@ public static class HudArt
         // Clipped to the jar: outside its glass the contents are cut away (the raster's y is down; the jar's shape is y up).
         r.Mask((x, yDown) => Inside(JarShape(x, JarH - yDown) + 3f));
         return r.ToSprite("Jar contents");
-    });
+    }
 
     /// <summary>The jar's front: the glass's edge and lip, a highlight down its left, a shade down its right, a paper label with the cup.</summary>
-    public static Sprite JarFront() => Painted("Jar front", JarW, JarH, (x, y) =>
+    public static Sprite JarFront() => IconLibrary.Get(JarFrontPicture);
+
+    static Color JarFrontPainter(float x, float y)
     {
         float d = JarShape(x, y);
         if (d > 1.5f) return Color.clear;
@@ -481,10 +568,12 @@ public static class HudArt
         float thread = Mathf.Abs(y - 97f) - .9f;
         c = Over(c, With(Hex(0x8C5A2B), .85f * Inside(thread) * Inside(JarNeck(x, y) + 1f)));
         return c;
-    });
+    }
 
     /// <summary>The little café front at the end of the stars' road: a green shop with a striped awning, a door, two windows (26 x 24 on screen).</summary>
-    public static Sprite CafeFront(bool lit) => Painted(lit ? "Cafe front lit" : "Cafe front", 52, 48, (x, y) =>
+    public static Sprite CafeFront(bool lit) => IconLibrary.Get(lit ? CafeFrontLitPicture : CafeFrontDarkPicture);
+
+    static Painter CafeFrontPainter(bool lit) => (x, y) =>
     {
         Color wall = UiSkin.BrandDeep, trim = Hex(0xE7C56B), cream = Hex(0xF6EFE4), stripe = UiSkin.Brand;
         Color glass = lit ? Hex(0xFFD98E) : Hex(0xBFD6D8), door = lit ? Hex(0xFFC66B) : Hex(0xA9BEC2);
@@ -506,10 +595,12 @@ public static class HudArt
         c = Over(c, With(trim, Inside(RoundBox(x, y, 26f, 1.5f, 8f, 1.5f, .5f))));
         if (lit) c = Over(c, new Color(1f, .9f, .6f, .35f * Inside(RoundBox(x, y, 26f, 14f, 22f, 12f, 4f) + 6f)));
         return c;
-    });
+    };
 
     /// <summary>A brass scroll: three quarters of a ring with a ball at its end (the sign's bracket, 24 px).</summary>
-    public static Sprite Scroll() => Painted("Scroll", 48, 48, (x, y) =>
+    public static Sprite Scroll() => IconLibrary.Get(ScrollPicture);
+
+    static Color ScrollPainter(float x, float y)
     {
         float d = new Vector2(x - 24f, y - 24f).magnitude;
         float ang = Mathf.Atan2(y - 24f, x - 24f);   // -pi..pi; the gap at the top right
@@ -518,5 +609,5 @@ public static class HudArt
         float ball = new Vector2(x - (24f + 15f * Mathf.Cos(1.4f)), y - (24f + 15f * Mathf.Sin(1.4f))).magnitude - 4.6f;
         float ball2 = new Vector2(x - (24f + 15f * Mathf.Cos(.2f)), y - (24f + 15f * Mathf.Sin(.2f))).magnitude - 3.6f;
         return new Color(1f, 1f, 1f, Inside(Mathf.Min(ring, Mathf.Min(ball, ball2))));
-    });
+    }
 }

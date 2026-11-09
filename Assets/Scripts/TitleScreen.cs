@@ -918,6 +918,7 @@ public sealed class TitleScreen : MonoBehaviour
     {
         leaving = true;
         ui.Lock();
+        FloorMarker.ForgetTaught();   // 8 Nov 2026: a new game is a new tutorial; the floor marker's "once, ever" starts again
         FadeMusic(0f, CutSeconds * .8f);   // playtest 6 Nov (M01): silent on the black before Day 1
         ui.HideMenu();
         yield return ui.FadeToBlack(CutSeconds);

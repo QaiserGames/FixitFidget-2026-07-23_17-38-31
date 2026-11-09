@@ -115,7 +115,10 @@ public class CustomerIdentity : MonoBehaviour
     {
         archetype = a;
         profile = null;
-        DisplayName = name;
+        // 8 Nov 2026 (Round 6 fix C3; the production audit: "Malcom" on the ticket, the name plate and the Now line): a walk-in whose
+        // name is a regular's alias is shown by the regular's own spelling ("Malcom" is "Malcolm": Regulars.OwnSpelling), wherever the
+        // name is read from here. The spawner deals the names already spelled so; this holds it for anyone named another way.
+        DisplayName = Regulars.OwnSpelling(name);
         ThemeColor = a != null ? a.moodColor : Color.white;
         Relationship = 0;
         HasMetBefore = false;
@@ -431,6 +434,13 @@ public class CustomerIdentity : MonoBehaviour
             }
         }
 
+        // Round 6: a walk-in on the regulars' list storms out in their card's words for a long wait, when the card has them.
+        if (beat == Beat.StormedOut)
+        {
+            string waited = CardLine(card => card.longWait);
+            if (waited.Length > 0) return Format(waited);
+        }
+
         DialogueSet set = ResolveSet();
         if (set == null) return WithFocusCallback("", beat);
 
@@ -478,7 +488,13 @@ public class CustomerIdentity : MonoBehaviour
         if (grade == JobGrade.Passable) Expression = PortraitExpression.Worried;
         else if (grade == JobGrade.Rejected) Expression = PortraitExpression.Impatient;
 
-        if (profile == null) return fallback;
+        if (profile == null)
+        {
+            // Round 6: a walk-in on the regulars' list takes it back in their card's words, well or badly, when the card has them.
+            bool badly = grade == JobGrade.Passable || grade == JobGrade.Rejected;
+            string card = CardLine(c => badly ? c.repairBadly : c.repairWell);
+            return card.Length > 0 ? Format(card) : fallback;
+        }
         if (isGraceCameraRequest) return GraceCameraEpisode.CompletionFor(graceVisit, grade);
         if (grade == JobGrade.Passable)
             return Format(PickValid(profile.passableRepairLines, "It works, but it could use more care. I'll take it as it is."));
@@ -490,7 +506,10 @@ public class CustomerIdentity : MonoBehaviour
     public string SayDrinkCompleted()
     {
         string fallback = Say(Beat.Completed);
-        return profile != null ? Format(PickValid(profile.drinkCompletedLines, "Thank you for the drink.")) : fallback;
+        if (profile != null) return Format(PickValid(profile.drinkCompletedLines, "Thank you for the drink."));
+        // Round 6: a walk-in on the regulars' list thanks Ace for the right drink in their card's words, when the card has them.
+        string card = CardLine(c => c.rightDrink);
+        return card.Length > 0 ? Format(card) : fallback;
     }
 
     // Two readers ask two different questions of the same face.
@@ -566,10 +585,41 @@ public class CustomerIdentity : MonoBehaviour
     /// <summary>The shared placeholder drink orders (for the Dialogue rules check).</summary>
     public static IReadOnlyList<string> PlaceholderDrinkOrders => DrinkOrderLines;
 
-    private string[] DrinkOrder(DialogueSet set) =>
-        profile != null && HasAnyLine(set.orderedDrink) ? set.orderedDrink
-        : profile == null && HasAnyLine(set.drinkOrder) ? set.drinkOrder
-        : DrinkOrderLines;
+    private string[] DrinkOrder(DialogueSet set)
+    {
+        // Round 6 (8 Nov 2026): a walk-in whose name is a regular's card orders in the card's greeting for this visit (below).
+        string greeting = CardGreeting();
+        if (greeting.Length > 0) return new[] { greeting };
+        return profile != null && HasAnyLine(set.orderedDrink) ? set.orderedDrink
+            : profile == null && HasAnyLine(set.drinkOrder) ? set.drinkOrder
+            : DrinkOrderLines;
+    }
+
+    // ---------- the cards (Round 6, 8 Nov 2026; his call 6: "a card per person") ----------
+    //
+    // A walk-in whose name is a regular's card (Regulars: Malcolm, Nina, until Round 4 gives them profiles of their own) says the
+    // card's line at a moment the game already has, where the card has one: their greeting by how many times they've been in (as
+    // their drink order: a profiled regular's lives in their asset's lines / returnLines / warmLines, which ResolveSet already picks
+    // by HasMetBefore and Relationship), the right drink handed over (SayDrinkCompleted), a repair handed back well or badly
+    // (SayRepairCompleted), a long wait (the storm-out). Nothing new is counted: a name-only regular's visits aren't recorded (only a
+    // profile's are: SaveManager.RecordRegularVisit), so until Round 4 they greet as on a first visit. PLACEHOLDER COPY.
+
+    private Regulars.Regular Card => profile == null ? Regulars.ByName(DisplayName) : null;
+
+    private string CardGreeting()
+    {
+        Regulars.Regular card = Card;
+        if (card == null) return "";
+        RegularMemoryData memory = SaveManager.Instance != null ? SaveManager.Instance.MemoryForId(card.id) : null;
+        return card.GreetingFor(memory != null ? memory.visits : 0) ?? "";
+    }
+
+    private string CardLine(System.Func<Regulars.Regular, string> pick)
+    {
+        Regulars.Regular card = Card;
+        string line = card != null ? pick(card) : null;
+        return string.IsNullOrWhiteSpace(line) ? "" : line;
+    }
 
     private static bool HasAnyLine(string[] pool)
     {

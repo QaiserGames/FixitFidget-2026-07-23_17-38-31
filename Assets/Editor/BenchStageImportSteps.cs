@@ -34,6 +34,9 @@ using UnityEngine;
 // "UI/BenchIcons/<name>") finds them: Sprite (2D and UI), single, mipmaps on, bilinear, 256 at most, uncompressed. The
 // same settings are applied by BenchIconImport (below) whenever a picture in that folder is imported, so an icon dropped
 // in later (the device-specific part_* and cover_* of the Blender lead's next session) arrives as a sprite by itself.
+// 8 Nov 2026 (Round 6, his call 7: icons as files in one folder): the folder is the icons' tool family now,
+// Assets/Art/Resources/Icons/tool/tool-<key>.png (IconLibrary.ToolName), loaded as Icons/tool/tool-<key>; the icons' own
+// import (IconImportRules) gives them these same settings, and this step still checks them.
 // Reports and photos: Logs/Bench/bench-stage-<time>/ and Logs/Bench/bench-icons-<time>/.
 // ---------------------------------------------------------------------------
 internal static class BenchStageImportSteps
@@ -42,7 +45,9 @@ internal static class BenchStageImportSteps
     const string Models = "Assets/Art/Models/BenchStage";
     const string ManifestPath = Models + "/bench_stage.json";
     const string MaterialFolder = "Assets/Art/Materials/Bench";      // where BM_Mat lives (Playtest3Session4Steps.cs: MaterialFolder)
-    public const string IconFolder = "Assets/Data/Resources/UI/BenchIcons";
+    // 8 Nov 2026 (Round 6, his call 7: icons as files in one folder): the bench's icons are the icons' folder's tool family now
+    // (tool-<key>.png, IconLibrary.ToolName); this step and BenchIconImport follow them there, with the same settings.
+    public const string IconFolder = IconLibrary.AssetFolder + "/tool";
     /// <summary>The screw hole's decal (contracts §8; the Blender lead's wave 2): Resources.Load&lt;Texture2D&gt;("Bench/BT_ScrewHole").</summary>
     public const string ScrewHolePath = "Assets/Data/Resources/Bench/BT_ScrewHole.png";
     // UI/UX's contract (contracts.md §5): the Resources names the checklist asks for.
@@ -195,7 +200,7 @@ internal static class BenchStageImportSteps
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("This one is for Edit Mode: stop Play first.");
             if (!AssetDatabase.IsValidFolder(IconFolder))
-                throw new InvalidOperationException($"{IconFolder} isn't in the project: copy the Blender lead's Assets/Data/Resources/UI/BenchIcons/*.png in, then run this again.");
+                throw new InvalidOperationException($"{IconFolder} isn't in the project: put the Blender lead's renders in as tool-<key>.png (Tools/Blender/render_bench_icons.py writes them there), then run this again.");
             List<string> pictures = AssetDatabase.FindAssets("t:Texture2D", new[] { IconFolder }).Select(g => AssetDatabase.GUIDToAssetPath(g))
                 .Where(p => Path.GetDirectoryName(p)?.Replace('\\', '/') == IconFolder).OrderBy(p => p, StringComparer.Ordinal).ToList();
             int changed = 0;
@@ -214,11 +219,12 @@ internal static class BenchStageImportSteps
                                            : $"Set to sprites with UI/UX's settings: {changed} of the {pictures.Count} pictures in {IconFolder}.");
             foreach (string name in IconNames)
             {
-                Sprite sprite = Resources.Load<Sprite>("UI/BenchIcons/" + name);
+                string path = IconLibrary.PathOf(IconLibrary.ToolName(name));
+                Sprite sprite = Resources.Load<Sprite>(path);
                 Check(sprite != null && sprite.rect.width >= 64f && Mathf.Approximately(sprite.rect.width, sprite.rect.height),
-                      $"Resources.Load<Sprite>(\"UI/BenchIcons/{name}\") {(sprite == null ? "finds NOTHING" : $"finds a {sprite.rect.width:0} x {sprite.rect.height:0} sprite")}");
+                      $"Resources.Load<Sprite>(\"{path}\") {(sprite == null ? "finds NOTHING" : $"finds a {sprite.rect.width:0} x {sprite.rect.height:0} sprite")}");
             }
-            List<string> others = pictures.Select(p => Path.GetFileNameWithoutExtension(p)).Where(n => !IconNames.Contains(n)).ToList();
+            List<string> others = pictures.Select(p => Path.GetFileNameWithoutExtension(p)).Where(n => !IconNames.Any(k => IconLibrary.ToolName(k) == n)).ToList();
             if (others.Count > 0) report.AppendLine($"Also in the folder (device-specific icons, same settings): {string.Join(", ", others)}.");
             // The screw hole's decal (the Blender lead's wave 2, §5.4), if it's in: its own settings (BenchIconImport.ApplyDecal).
             if (AssetImporter.GetAtPath(ScrewHolePath) is TextureImporter decal)

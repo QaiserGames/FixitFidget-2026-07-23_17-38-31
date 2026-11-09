@@ -55,6 +55,20 @@ using UnityEngine.TextCore;
 // from the sheet's pixels and keeps its own size. Fixit Fidget › Checks › Note icons measures it in a line (its height rule).
 // And the sheet is 2048 x 2560 since 7 Nov (its new rows under the old: the press glyphs, the Shop's and Details' pictures, the
 // pause phone's tiles), so the importer takes up to 4096 (it took 2048, which would have shrunk the taller sheet).
+//
+// THE SHEET FROM THE FOLDER (8 Nov 2026, Round 6; his 7 Nov "I will be reworking on all the artwork so make sure to have all
+// those as placeholders, for example the icons of the apps, the icons on the beverage machine"; his call 7, icons as files).
+// Every icon on the sheet is a file in Assets/Art/Resources/Icons/<family>/ (draw_button_icons.py writes them; the JSON names
+// each one's "file"), and Make now starts by packing the FOLDER into the sheet (PackFolder): each file goes into its icon's
+// cell, so his workflow is "draw over a file, run Make, done".
+//   * A file the cell's size is copied in as it is (a placeholder is the cell exactly, so packing them gives back the very
+//     same sheet and the step writes nothing: nothing on screen changes).
+//   * A file of another size is shrunk (or grown) to the cell, an area average with its alpha weighing its colour (no dark
+//     fringe): the drinks' 512 px files (his format) go into their 128 px cells. The JSON's "src" is the fingerprint of the
+//     file a cell was made from, so a cell is only made again when its file changed (the placeholders' drink cells stay the
+//     drawing as the script drew it at 128, exactly as today).
+//   * A cell whose file is missing keeps its picture, and the step says so (the Icons check fails it).
+// The old sheet is copied to Logs/ButtonIcons/ before it is written over (the file's undo; git is the other).
 // ---------------------------------------------------------------------------
 public static class ButtonIconSteps
 {
@@ -91,16 +105,21 @@ public static class ButtonIconSteps
     const string PreviousDefaultKnownKey = "FixitFidget.ButtonIcons.PreviousDefaultKnown";
 
     // The JSON the Python script writes: the sheet's size and one entry per icon, top-left origin; a pad label's letters' height
-    // on the sheet (label_h, 1 Nov 2026), 0 for an icon that is a shape.
-    [Serializable] class Entry { public string name; public int x, y, w, h; public float label_h; }
-    [Serializable] class Sheet { public string png; public int width, height; public Entry[] icons; }
+    // on the sheet (label_h, 1 Nov 2026), 0 for an icon that is a shape. 8 Nov 2026 (Round 6): each icon's file in the icons'
+    // folder (relative, "glyph/glyph-ps-cross.png"), the fingerprint of the placeholder the script wrote (drawn: so the script
+    // never overwrites his) and of the file a resized cell was made from (src).
+    [Serializable] public class Entry { public string name; public int x, y, w, h; public float label_h; public string file, drawn, src; }
+    [Serializable] public class Sheet { public string png, origin, font; public int width, height; public Entry[] icons; }
+
+    /// <summary>The sheet's JSON, or null (the Icons check reads it too).</summary>
+    public static Sheet ReadSheet() => File.Exists(JsonPath) ? JsonUtility.FromJson<Sheet>(File.ReadAllText(JsonPath)) : null;
 
     const string CheckMenu = "Fixit Fidget/UI/Button icons - Check the pad labels' height (edit mode, photographed)";
     /// <summary>1 Nov 2026: a pad label is at least this tall (px on a 1080p screen) beside the HUD's smallest words.</summary>
     public const float LabelFloor = 12f, SmallestText = 22f;
 
     [MenuItem(MakeMenu)]
-    static void Make()
+    public static void Make()   // 8 Nov 2026: public, so Art › Icons 2 runs it
     {
         try
         {
@@ -119,6 +138,9 @@ public static class ButtonIconSteps
                 return;
             }
             var failed = new List<string>();
+
+            // 0. 8 Nov 2026 (Round 6): the icons' folder packed into the sheet (THE SHEET FROM THE FOLDER, in the header).
+            PackFolder(sheet, log, failed);
 
             // 1. The sheet's importer.
             ImportSheet(log);
@@ -441,6 +463,190 @@ public static class ButtonIconSteps
         byte[] bytes = picture.EncodeToPNG();
         UnityEngine.Object.DestroyImmediate(picture);
         return bytes;
+    }
+
+    // ------------------------------------------------------------------ 8 Nov 2026 (Round 6): the sheet from the folder
+
+    /// <summary>A packed icon's file as a full path (its entry's "file", else IconLibrary.FileOf its name), or "".</summary>
+    public static string FileOf(Entry e)
+    {
+        string rel = e.file;
+        if (string.IsNullOrEmpty(rel))
+        {
+            string stem = IconLibrary.FileOf(e.name);
+            rel = stem.Length > 0 ? IconLibrary.FamilyOf(stem) + "/" + stem + ".png" : "";
+        }
+        return rel.Length > 0 ? IconImportRules.FullPath(IconLibrary.AssetFolder + "/" + rel) : "";
+    }
+
+    /// <summary>A PNG's pixels from its bytes (bottom row first, as a texture's), or null.</summary>
+    public static Color32[] PixelsOfPng(byte[] bytes, out int width, out int height)
+    {
+        width = height = 0;
+        var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+        try
+        {
+            if (!texture.LoadImage(bytes, false)) return null;
+            width = texture.width;
+            height = texture.height;
+            return texture.GetPixels32();
+        }
+        finally { UnityEngine.Object.DestroyImmediate(texture); }
+    }
+
+    // Each icon's file into its cell of the sheet: as it is when it's the cell's size, else resized to it (a cell is made again
+    // only when its file changed: "src"). Writes the sheet (its old self copied to Logs/ButtonIcons first) and the JSON only
+    // when something changed. Missing files keep their cells (noted).
+    static void PackFolder(Sheet sheet, StringBuilder log, List<string> failed)
+    {
+        int W = sheet.width, H = sheet.height;
+        Color32[] before = null;
+        int bw = 0, bh = 0;
+        if (File.Exists(PngPath)) before = PixelsOfPng(File.ReadAllBytes(PngPath), out bw, out bh);
+        var px = new Color32[W * H];
+        if (before != null && bw == W && bh == H) Array.Copy(before, px, px.Length);
+        else if (before != null) log.AppendLine($"  the old sheet is {bw} x {bh} but the JSON says {W} x {H}: every cell is packed afresh");
+        int copied = 0, resized = 0, kept = 0, changedPixels = 0;
+        bool jsonChanged = false;
+        var missing = new List<string>();
+        foreach (Entry e in sheet.icons)
+        {
+            if (e == null || string.IsNullOrEmpty(e.name) || e.w <= 0 || e.h <= 0) continue;
+            if (e.x < 0 || e.y < 0 || e.x + e.w > W || e.y + e.h > H) { failed.Add($"{e.name}'s cell is off the sheet"); continue; }
+            string path = FileOf(e);
+            if (path.Length == 0 || !File.Exists(path)) { missing.Add(e.name); continue; }
+            byte[] bytes = File.ReadAllBytes(path);
+            Color32[] file = PixelsOfPng(bytes, out int fw, out int fh);
+            if (file == null) { failed.Add($"{e.name}'s file isn't a PNG Unity can read ({path})"); continue; }
+            Color32[] cell;
+            if (fw == e.w && fh == e.h)
+            {
+                cell = file;
+                copied++;
+                if (!string.IsNullOrEmpty(e.src)) { e.src = null; jsonChanged = true; }
+            }
+            else
+            {
+                string fingerprint = IconImportRules.Sha1(bytes);
+                if (e.src == fingerprint && before != null && bw == W && bh == H) { kept++; continue; }   // the cell was made from this very file
+                cell = Resize(file, fw, fh, e.w, e.h);
+                e.src = fingerprint;
+                jsonChanged = true;
+                resized++;
+            }
+            // The JSON's y is from the top; the texture's rows from the bottom: the cell's bottom row is H - (y + h).
+            int bottom = H - (e.y + e.h);
+            for (int row = 0; row < e.h; row++)
+                for (int col = 0; col < e.w; col++)
+                {
+                    int at = (bottom + row) * W + e.x + col;
+                    Color32 c = cell[row * e.w + col];
+                    Color32 was = px[at];
+                    if (was.r != c.r || was.g != c.g || was.b != c.b || was.a != c.a) { px[at] = c; changedPixels++; }
+                }
+        }
+        log.AppendLine($"  the folder ({IconLibrary.AssetFolder}): {copied} copied into their cells, {resized} resized into them, {kept} kept (made from the same file), {changedPixels} pixels changed");
+        if (missing.Count > 0)
+            log.AppendLine($"  {missing.Count} icon(s) have no file, their cells kept as they were: {string.Join(", ", missing.GetRange(0, Math.Min(10, missing.Count)))}{(missing.Count > 10 ? ", ..." : "")} (draw_button_icons.py writes them)");
+        bool sheetChanged = changedPixels > 0 || before == null || bw != W || bh != H;
+        if (sheetChanged)
+        {
+            if (before != null)
+            {
+                string backup = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "ButtonIcons", "sheet-before-" + DateTime.Now.ToString("yyyy-MM-dd_HHmmss") + ".png"));
+                Directory.CreateDirectory(Path.GetDirectoryName(backup));
+                File.Copy(PngPath, backup, true);
+                log.AppendLine("  the old sheet copied to " + backup);
+            }
+            var texture = new Texture2D(W, H, TextureFormat.RGBA32, false);
+            texture.SetPixels32(px);
+            texture.Apply(false, false);
+            File.WriteAllBytes(PngPath, texture.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(PngPath, ImportAssetOptions.ForceUpdate);
+            log.AppendLine("  the sheet written from the folder: " + PngPath);
+        }
+        else log.AppendLine("  the sheet is already the folder's (nothing written)");
+        if (jsonChanged)
+        {
+            File.WriteAllText(JsonPath, SheetJson(sheet));
+            AssetDatabase.ImportAsset(JsonPath, ImportAssetOptions.ForceUpdate);
+            log.AppendLine("  the JSON's src fingerprints brought up to date: " + JsonPath);
+        }
+    }
+
+    /// <summary>
+    /// A picture resized to w x h by area: each new pixel the average of the old ones under it, by how much of each it covers,
+    /// its colour weighed by its alpha (a clear pixel's colour never darkens an edge). Rows bottom first, in and out.
+    /// </summary>
+    public static Color32[] Resize(Color32[] src, int sw, int sh, int w, int h)
+    {
+        var dst = new Color32[w * h];
+        double kx = sw / (double)w, ky = sh / (double)h;
+        for (int y = 0; y < h; y++)
+        {
+            double y0 = y * ky, y1 = (y + 1) * ky;
+            for (int x = 0; x < w; x++)
+            {
+                double x0 = x * kx, x1 = (x + 1) * kx;
+                double r = 0, g = 0, b = 0, a = 0, area = 0;
+                for (int sy = (int)Math.Floor(y0); sy < Math.Min(sh, (int)Math.Ceiling(y1)); sy++)
+                {
+                    double wy = Math.Min(y1, sy + 1) - Math.Max(y0, sy);
+                    if (wy <= 0) continue;
+                    for (int sx = (int)Math.Floor(x0); sx < Math.Min(sw, (int)Math.Ceiling(x1)); sx++)
+                    {
+                        double wx = Math.Min(x1, sx + 1) - Math.Max(x0, sx);
+                        if (wx <= 0) continue;
+                        double cover = wx * wy;
+                        Color32 c = src[sy * sw + sx];
+                        double weight = cover * c.a / 255.0;
+                        r += c.r * weight;
+                        g += c.g * weight;
+                        b += c.b * weight;
+                        a += weight;
+                        area += cover;
+                    }
+                }
+                dst[y * w + x] = a <= 0 || area <= 0 ? new Color32(0, 0, 0, 0)
+                    : new Color32(ToByte(r / a), ToByte(g / a), ToByte(b / a), ToByte(a / area * 255.0));
+            }
+        }
+        return dst;
+    }
+
+    static byte ToByte(double v) => (byte)Math.Max(0, Math.Min(255, Math.Round(v)));
+
+    // The JSON as draw_button_icons.py writes it (json.dump, indent 1), so the two tools' files read alike in a diff.
+    static string SheetJson(Sheet sheet)
+    {
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        string Q(string s) => "\"" + (s ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+        var j = new StringBuilder();
+        j.Append("{\n");
+        j.Append(" \"png\": ").Append(Q(sheet.png)).Append(",\n");
+        j.Append(" \"width\": ").Append(sheet.width.ToString(ci)).Append(",\n");
+        j.Append(" \"height\": ").Append(sheet.height.ToString(ci)).Append(",\n");
+        j.Append(" \"origin\": ").Append(Q(string.IsNullOrEmpty(sheet.origin) ? "top-left" : sheet.origin)).Append(",\n");
+        j.Append(" \"font\": ").Append(Q(sheet.font)).Append(",\n");
+        j.Append(" \"icons\": [");
+        for (int i = 0; i < sheet.icons.Length; i++)
+        {
+            Entry e = sheet.icons[i];
+            j.Append(i == 0 ? "\n" : ",\n").Append("  {\n");
+            j.Append("   \"name\": ").Append(Q(e.name)).Append(",\n");
+            j.Append("   \"x\": ").Append(e.x.ToString(ci)).Append(",\n");
+            j.Append("   \"y\": ").Append(e.y.ToString(ci)).Append(",\n");
+            j.Append("   \"w\": ").Append(e.w.ToString(ci)).Append(",\n");
+            j.Append("   \"h\": ").Append(e.h.ToString(ci));
+            if (e.label_h > 0f) j.Append(",\n   \"label_h\": ").Append(e.label_h.ToString("0.0##", ci));
+            if (!string.IsNullOrEmpty(e.file)) j.Append(",\n   \"file\": ").Append(Q(e.file));
+            if (!string.IsNullOrEmpty(e.drawn)) j.Append(",\n   \"drawn\": ").Append(Q(e.drawn));
+            if (!string.IsNullOrEmpty(e.src)) j.Append(",\n   \"src\": ").Append(Q(e.src));
+            j.Append("\n  }");
+        }
+        j.Append("\n ]\n}");
+        return j.ToString();
     }
 
     // The sheet as a flat 2D texture: no compression (flat colours and hard edges would ring), no mipmaps (it is drawn

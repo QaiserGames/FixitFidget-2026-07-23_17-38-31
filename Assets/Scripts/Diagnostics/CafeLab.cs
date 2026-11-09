@@ -300,6 +300,8 @@ public sealed class CafeLabDirector : MonoBehaviour
                 else
                 {
                     c.AcceptJob();
+                    // 9 Nov 2026: a player stood behind the counter to do this; Day 1's marker learns the place as it would from him.
+                    FloorMarker.TaughtByTheAutopilot(FloorMarker.Place.Counter);
                     // At human speed the conversation holds the hands up, whatever they were doing.
                     if (HumanSpeed) handsFreeAt = Mathf.Max(handsFreeAt, now) + humanConversation;
                     bool drink = c.Record != null && c.Record.kind == JobKind.Drink;
@@ -318,6 +320,10 @@ public sealed class CafeLabDirector : MonoBehaviour
                     {
                         finishAt[c] = Work(now, Range(drink ? drinkVisit : repairVisit));
                         Note($"took {c.CustomerName}'s {(drink ? "drink" : "repair")}");
+                        // 9 Nov 2026: the drink is made at the machine, the repair taken off the tray to the bench: a player's hands would
+                        // have taught those places (Day 1's marker), so the autopilot's doing it does too.
+                        if (drink) FloorMarker.TaughtByTheAutopilot(FloorMarker.Place.Machine);
+                        else { FloorMarker.TaughtByTheAutopilot(FloorMarker.Place.Tray); FloorMarker.TaughtByTheAutopilot(FloorMarker.Place.Bench); }
                     }
                 }
                 continue;
@@ -397,16 +403,8 @@ public sealed class CafeLabDirector : MonoBehaviour
                 }
                 handsFreeAt = now + humanTable;
                 break;
-            case Downtime.Job.Gossip:
-                GossipChat chat = target != null ? target.GetComponentInChildren<GossipChat>() : null;
-                if (chat != null && ace != null && chat.IsAvailable)
-                {
-                    chat.Interact(ace);
-                    Chats++;
-                    Note("chatted with a seated guest");
-                }
-                handsFreeAt = now + humanChat;
-                break;
+            // (Round 6, 8 Nov 2026: the Now line no longer offers a chat, so Downtime.Next never says Gossip here; a talk is the
+            // player's own, found by looking at a person. The talk lab (TalkCheck) is where talking is proved.)
             case Downtime.Job.Find:
                 float work = findLeft > 0f ? findLeft : Range(humanFind);
                 bool atBench = OpenTheFind(ace);   // 26 Oct 2026: on the bench's corner, in the close-up, as a player works it
@@ -511,7 +509,7 @@ public sealed class CafeLabDirector : MonoBehaviour
         if (job.Quality < .999f)
         {
             foreach (Component c in parts)
-                if (c is GrimeSpot g && g != null && !g.IsClean) { g.Scrub(1e6f); return g; }
+                if (c is GrimeSpot g && g != null && !g.IsClean) { DeviceGrime.WipeAll(job); g.Scrub(1e6f); return g; }   // call 3: the coat too
             foreach (Component c in parts)
                 if (c is CircuitPuzzle puzzle && puzzle != null && !puzzle.Finished) { SolveCircuit(puzzle); return puzzle; }
             foreach (Component c in parts)
@@ -574,6 +572,7 @@ public sealed class CafeLabDirector : MonoBehaviour
     public static bool FinishByHand(JobBase job)
     {
         if (job == null) return false;
+        DeviceGrime.WipeAll(job);   // call 3 (8 Nov 2026, Fix E3's request): the café labs' repairs keep paying the Perfect rate
         foreach (GrimeSpot g in job.GetComponentsInChildren<GrimeSpot>()) if (g != null) g.Scrub(1e6f);
         foreach (ReplaceablePart p in job.GetComponentsInChildren<ReplaceablePart>())
             for (int k = 0; k < 3 && p != null && !p.IsReplaced; k++) p.Activate();

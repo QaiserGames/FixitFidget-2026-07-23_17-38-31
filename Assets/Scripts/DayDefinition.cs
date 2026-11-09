@@ -219,8 +219,9 @@ public class DayDefinition : ScriptableObject
         day == dayNumber && thriftFind != null && thriftFind.devicePrefab != null ? thriftFind : null;
 
     [Header("Chat with seated guests: gossip (24 Oct 2026)")]
-    [Tooltip("Today's gossip, by id (GuestGossip's table): one seated guest per line has something to say (a '...' over them), " +
-             "and a chat puts its fact in the notebook. Empty: nobody has gossip today. Only on this asset's own day.")]
+    [Tooltip("Today's clues, by id (NotebookEntries' gossip table). Round 6 (8 Nov 2026): a line is said only by the person it is by " +
+             "(Walter, seated with his tea: GuestGossip), once Ace talks to them, and puts its fact in the notebook; a line with no " +
+             "'by', or retired, deals nothing. Empty: no clue today. Only on this asset's own day.")]
     public string[] gossip = new string[0];
 
     /// <summary>Today's gossip ids: only on this asset's own day (never when it repeats).</summary>

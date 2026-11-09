@@ -46,10 +46,9 @@ using UnityEngine.UI;
 // the man, home; the reveal camera stays on through the deal; the replies are taken the day's way (down moves the highlight,
 // E says it); the note after the deal names her number and street and is waited for (notes queue now, never cut short).
 //
-// His own playtest (22 Oct 2026): at the back door, V into first person and back: the night's "You" stays off in first
-// person while its seconds run (it had bobbed at the screen's edge), and is there again back in the view from above (photo
-// 02b in first person): four checks more (the two V waits, and those two), 122 where it was 118. And settled in first
-// person (after the 0.75 s blend) it isn't drawn at all, the photo taken then: one more, 123 (23 Oct 2026, its first run).
+// His own playtest (22 Oct 2026): the night's "You" stayed off in first person and came back from above (five checks and
+// photo 02b). 8 Nov 2026 (Round 6): the "You" pin is gone with every pin (his verdict of 7 Nov), and so are those checks; one
+// check holds that nothing is pinned over the night's first frame. The view itself finds Ace (N065, below).
 //
 // 26 Oct 2026 (Icons 2): with Barnaby in hand the real notebook page is opened (after the Now line's "notes" nudge was seen):
 // tonight's entry wears the Now line's chip, the bins, first in its line (photo 09b-notebook-barnaby-in-hand); then closed.
@@ -237,42 +236,10 @@ public sealed class NightZeroCheck : MonoBehaviour
         Check(!gnome.IsAvailable && !NightCycle.Instance.CanCallItANight, "nothing else is offered yet: not Grace's gnome, not calling it a night");
         yield return Until(() => interactor.CurrentPrompt == "Take the bins out", 4f, "the prompt reads \"Take the bins out\"");
         yield return NowLine("Take the rubbish out the back door", "at the back door the Now line says to take the bag out", NoteIcons.Door);
-        Check(UiPins.Instance != null && UiPins.Instance.SelfShowing && UiPins.Instance.SelfText == DayOneGuideUI.SelfWords,
-            "\"You\" is pinned over Ace for the night's first seconds");
+        // (Playtest 7's "You" over Ace for the night's first seconds, and its first-person checks of 22-23 Oct, went on 8 Nov 2026,
+        // Round 6, with every pin: his verdict of 7 Nov. The night's first view on Ace at the back door (N065, below) finds him.)
+        Check(UiPins.Instance == null || UiPins.Instance.AllHidden, "nothing is pinned over the night's first frame (no \"You\", no name: the pins are off at night)");
         yield return Photo("02-night-0-at-the-back-door");
-
-        // His own playtest (22 Oct 2026): in first person that "You" bobbed at the screen's edge ("it's looking for it in the
-        // isometric view"). It's for finding Ace from above: in first person it stays off while its seconds run (UiPins).
-        bool selfSecondsLeft = UiPins.Instance != null && UiPins.Instance.SelfAtNight;
-        view.SetFirstPerson(true);
-        yield return Until(() => view.FirstPersonSelected, 2f, "V: first person at the back door");
-        yield return null;
-        yield return null;
-        Check(selfSecondsLeft && UiPins.Instance != null && UiPins.Instance.SelfAtNight && !UiPins.Instance.SelfShowing,
-            selfSecondsLeft
-                ? "in first person the night's \"You\" stays off while its seconds run (his 22 Oct note: it bobbed at the screen's edge)"
-                : "in first person the night's \"You\" stays off: NOT PROVEN, its seconds were up before the lab got here (check it earlier)");
-        // Once the view has finished its blend into first person (0.75 s), "You" isn't drawn at all: nothing left to bob at the
-        // screen's edge. The photo is taken then, so it shows first person itself (23 Oct 2026: two frames in, it caught the
-        // blend from above with "You" half faded).
-        yield return Seconds(.9f);
-        float selfAlpha = UiPins.Instance != null ? UiPins.Instance.SelfAlpha : 1f;
-        Check(selfSecondsLeft && UiPins.Instance != null && UiPins.Instance.SelfAtNight && selfAlpha < .02f,
-            selfSecondsLeft
-                ? $"settled in first person, the night's \"You\" isn't drawn at all (alpha {selfAlpha:0.00}) while its seconds run"
-                : "settled in first person, \"You\": NOT PROVEN, its seconds were up before the lab got here (check it earlier)");
-        yield return Photo("02b-night-0-in-first-person");
-        view.SetFirstPerson(false);
-        Camera doorEye = Camera.main;
-        yield return Until(() => !view.FirstPersonSelected && doorEye != null
-                                 && Vector3.Distance(doorEye.transform.position, movement.transform.position) > 5f, 3f,
-            "V again: back to the view from above at the back door");
-        yield return Seconds(.4f);   // its fade in
-        bool stillItsSeconds = UiPins.Instance != null && UiPins.Instance.SelfAtNight;
-        Check(stillItsSeconds && UiPins.Instance.SelfShowing,
-            stillItsSeconds
-                ? "back in the view from above inside its seconds, \"You\" is there again"
-                : "back in the view from above, \"You\": NOT PROVEN, its seconds were up before the lab got here (check it earlier)");
 
         // ---------- 1 Nov 2026 (N065): the night's first view from other day-end views, and from first person ----------
         // The night begins once a session, so the others go back through the call nightfall makes as the bins put Ace here
@@ -726,7 +693,7 @@ public sealed class NightZeroCheck : MonoBehaviour
     // Readable Px tall at 1080p); nothing in the way (lines of sight from the camera to seven points on him, ankles to head and
     // both shoulders, clear of every collider but his own: at least six); and seen in pixels: a frame with him drawn against the
     // next with him set aside (CafeViewMode.AceSetAside: nothing of him drawn), the share of his box's lower part (clear of the
-    // "You" pin over his head) that changes. One check, a note with the numbers, and a photo.
+    // head, where a badge could sit) that changes. One check, a note with the numbers, and a photo.
     IEnumerator AceInView(string when, string photo)
     {
         Camera cam = Camera.main;

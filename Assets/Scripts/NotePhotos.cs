@@ -82,7 +82,7 @@ public static class NotePhotos
     static Index index;
     static bool indexRead;
     static readonly Dictionary<string, Sprite> photos = new Dictionary<string, Sprite>(StringComparer.Ordinal);
-    static readonly Dictionary<string, Sprite> drawn = new Dictionary<string, Sprite>(StringComparer.Ordinal);
+    static readonly Dictionary<string, IconLibrary.Entry> drawingPictures = new Dictionary<string, IconLibrary.Entry>(StringComparer.Ordinal);
     static readonly Dictionary<string, DrawnMap> maps = new Dictionary<string, DrawnMap>(StringComparer.Ordinal);
     static readonly HashSet<string> noPhoto = new HashSet<string>(StringComparer.Ordinal);
     static CafeViewMode view;
@@ -96,10 +96,9 @@ public static class NotePhotos
         index = null;
         indexRead = false;
         foreach (Sprite s in photos.Values) Throw(s, false);   // their textures are the project's PNGs
-        foreach (Sprite s in drawn.Values) Throw(s, true);
+        IconLibrary.Forget(PhotoPrefix, destroyPainted: true);   // the drawings (8 Nov 2026: the icons' registry keeps them)
         foreach (DrawnMap m in maps.Values) Throw(m.sprite, true);
         photos.Clear();
-        drawn.Clear();
         maps.Clear();
         noPhoto.Clear();
         view = null;
@@ -168,17 +167,47 @@ public static class NotePhotos
     public static Color Backdrop(NoteKind kind) => kind == NoteKind.Person ? new Color(.91f, .79f, .66f)
         : kind == NoteKind.Place ? new Color(.66f, .77f, .86f) : new Color(.75f, .80f, .69f);
 
-    /// <summary>The drawing made in code for <paramref name="key"/> (cached).</summary>
-    public static Sprite Drawing(string key)
+    /// <summary>
+    /// The drawing made in code for <paramref name="key"/> (cached). 8 Nov 2026 (Round 6; his call 7, icons as files): through
+    /// the icons' registry, so a file in the icons' folder (photo/photo-&lt;key&gt;.png) is shown first and this drawing is its
+    /// fallback. A photo or a drawing put in this file's own folder (UI/NotePhotos, the photo step's) still comes before both
+    /// (Picture): 12 of the 13 subjects have their photo there on his Mac, and nothing on the page changes.
+    /// </summary>
+    public static Sprite Drawing(string key) => IconLibrary.Get(DrawingPicture(string.IsNullOrEmpty(key) ? NoteSubjects.Someone : key));
+
+    /// <summary>The prefix of the notebook's drawings' names in the icons' folder (the photo family).</summary>
+    public const string PhotoPrefix = "photo-";
+
+    /// <summary>A subject's drawing's name in the icons' folder: photo-&lt;key&gt; (keys are letters only: "photo-gracehouse").</summary>
+    public static string PhotoName(string key) => PhotoPrefix + (key ?? "").ToLowerInvariant();
+
+    /// <summary>The drawing of <paramref name="key"/> as the icons' registry has it: its name, 128 px with mipmaps (as drawn), its painter.</summary>
+    public static IconLibrary.Entry DrawingPicture(string key)
     {
         string k = string.IsNullOrEmpty(key) ? NoteSubjects.Someone : key;
-        if (drawn.TryGetValue(k, out Sprite sprite) && sprite != null) return sprite;
+        if (!drawingPictures.TryGetValue(k, out IconLibrary.Entry entry))
+            drawingPictures[k] = entry = new IconLibrary.Entry(PhotoName(k), DrawPixels, DrawPixels, () => PaintDrawing(k), mipmaps: true);
+        return entry;
+    }
+
+    /// <summary>Every subject's drawing (the icons' registry; the bake writes a file only for a subject with no photo).</summary>
+    public static IconLibrary.Entry[] Pictures
+    {
+        get
+        {
+            var all = new List<IconLibrary.Entry>();
+            foreach (NoteSubject s in NoteSubjects.All) if (s != null && !string.IsNullOrEmpty(s.key)) all.Add(DrawingPicture(s.key));
+            return all.ToArray();
+        }
+    }
+
+    // The drawing itself (a subject in its colour on its kind's backdrop), as Drawing made it before 8 Nov.
+    static Sprite PaintDrawing(string k)
+    {
         NoteSubject s = NoteSubjects.Find(k) ?? NoteSubjects.Find(NoteSubjects.Someone);
         Color colour = s != null && ColorUtility.TryParseHtmlString(s.colour, out Color c) ? c : new Color(.55f, .48f, .42f);
         Texture2D texture = DrawSubject(s != null ? s.draw : "person", colour, Backdrop(s != null ? s.kind : NoteKind.Person), k);
-        sprite = MakeSprite(texture, "Note drawing - " + k);
-        drawn[k] = sprite;
-        return sprite;
+        return MakeSprite(texture, "Note drawing - " + k);
     }
 
     /// <summary>A tilt for <paramref name="key"/>'s polaroid, -3 to +3 degrees and never flat, the same every time.</summary>

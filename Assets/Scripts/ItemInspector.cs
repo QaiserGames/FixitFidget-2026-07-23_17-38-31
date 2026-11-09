@@ -76,8 +76,10 @@ using Unity.Cinemachine;
 //     nods (an edge lifts 6° and springs back flat) with a soft click and stays on the face its work is on. FlipOver() stays
 //     the labs' hand (it turns it over whatever the step); ShowFace (the ending) is unchanged.
 //
-// THE BENCH'S DIRT (7 Nov 2026, Round 5 B2; his D12 A): a dirty device wears a coat of dust all over (DeviceGrime); the cloth or
-// the brush held on the device and moved sweeps it off in the stroke's wake (WipeTheCoat, the binding: a few lines in the rub).
+// THE BENCH'S DIRT (7 Nov 2026, Round 5 B2; his D12 A; 8 Nov 2026, Round 6 E on his 7 Nov verdict): a dirty device wears a coat
+// of dust all over (DeviceGrime); the cloth or the brush held on the device takes the dust off only where it passes, by the
+// share a pass earns (WipeTheCoat, the binding: the frame's contact and the surface's normal to DeviceGrime.Wipe), never
+// anywhere else and never by itself. The rub loop, the budge and the tool's press follow the coat's wipe as they follow a spot's.
 // ---------------------------------------------------------------------------
 public class ItemInspector : MonoBehaviour
 {
@@ -186,9 +188,17 @@ public class ItemInspector : MonoBehaviour
     // the tool was), the contact the tool sits on, the pad's in-place orbit.
     private readonly List<GrimeSpot> rubbing = new();
     private readonly List<GrimeSpot> rubbedLast = new();
+    // The device's spots, read when the close-up opens and every half second (8 Nov 2026: not found in the hierarchy every
+    // frame of a rub; a spot that came clean is a null in it, skipped).
+    private readonly List<GrimeSpot> rubSpots = new();
+    private JobBase rubSpotsFor;
+    private float rubSpotsAt = -10f;
     private Ray lastRay;
     private bool hasLastRay;
     private Vector3 rubContact, rubNormal;
+    // The coat under the tool this frame (8 Nov 2026): pressed on the device, where, and whether dust came off it.
+    private bool coatRubbing, coatCameOff, spotCameOff;
+    private Vector3 coatContact, coatNormal;
     private float orbit;
     private float padStillFor;   // how long the pad's cursor has been still on the rub (s)
     private bool padRubbingInPlace;
@@ -748,7 +758,9 @@ public class ItemInspector : MonoBehaviour
             else if (currentToolPickup != null && !currentToolPickup.Returning && IsRubTool(currentTool))
             {
                 rubbedThisFrame = Rub(ray, delta, dt);
-                WipeTheCoat(rubbedThisFrame, hitSomething, hit);
+                // The coat under the tool, wherever the pointer's ray meets the device (8 Nov 2026): on a spot and off it alike.
+                rubbedThisFrame |= WipeTheCoat(rubbedThisFrame, hitSomething, hit);
+                BenchFeel.Rubbing(currentTool, currentToolPickup != null ? currentToolPickup.transform : null, rubbing.Count > 0 || coatRubbing, spotCameOff || coatCameOff, dt);
             }
             else if (currentTool == ToolType.Hand && rotateGesture && !overBoard && flipping == null && !turning)
             {
@@ -779,10 +791,15 @@ public class ItemInspector : MonoBehaviour
 
         // The device budges under the rub (BenchFeel; Pose adds it), and lies where its pose says.
         BenchStage stage = BenchStage.Instance;
-        BenchFeel.Budge(cam, tableTop, stage != null ? stage.MatUp : Vector3.up, rubbing.Count > 0, dt);
+        BenchFeel.Budge(cam, tableTop, stage != null ? stage.MatUp : Vector3.up, rubbing.Count > 0 || coatRubbing, dt);
         if (flipping == null) Pose();
 
-        // The cloth or the brush home by itself once its last spot on this device is clean (§4.4.1).
+        // The cloth or the brush home by itself once its last spot on this device is clean (§4.4.1). Call 3 (8 Nov 2026, his
+        // decision): while the device's dust coat holds its Perfect back the rub tool stays; the frame the dust falls under the
+        // line, the tool in hand is looked at again (and goes home if its work is done).
+        bool coatHolds = focusedItem != null && DeviceGrime.HoldsPerfectBack(focusedItem);
+        if (coatHeldBefore && !coatHolds && IsRubTool(currentTool)) checkToolHome = true;
+        coatHeldBefore = coatHolds;
         if (checkToolHome) ToolHomeAfterLastSpot();
         StuckScrub(held, dt);
 
@@ -883,6 +900,12 @@ public class ItemInspector : MonoBehaviour
     {
         rubbing.Clear();
         bool cameOff = false;
+        if (rubSpotsFor != focusedItem || Time.unscaledTime - rubSpotsAt > .5f)
+        {
+            focusedItem.GetComponentsInChildren(rubSpots);
+            rubSpotsFor = focusedItem;
+            rubSpotsAt = Time.unscaledTime;
+        }
         // Held still on a pad means still for a moment, not for one frame: a stroke that steps (a thumb that pauses a frame at
         // 15 fps, the labs' hand) otherwise orbited and rubbed in place between its steps, and the first pass over grease took
         // 97 % instead of smearing (15 Oct, Bench 3).
@@ -891,8 +914,7 @@ public class ItemInspector : MonoBehaviour
         bool padStill = padNow && padStillFor >= BenchRules.PadStillSeconds;
         if (padStill) orbit += dt * BenchRules.PadOrbitTurns * 2f * Mathf.PI;
         float best = float.PositiveInfinity;
-        focusedItem.GetComponentsInChildren(spotsBuffer);
-        foreach (GrimeSpot spot in spotsBuffer)
+        foreach (GrimeSpot spot in rubSpots)
         {
             if (spot == null || !spot.isActiveAndEnabled || spot.IsClean || spot.Tool != currentTool) continue;
             if (spot.CoveredBy != null || !Facing(spot.Normal, spot.Centre)) continue;
@@ -915,34 +937,53 @@ public class ItemInspector : MonoBehaviour
             float d = (contact - spot.Centre).sqrMagnitude;
             if (d < best) { best = d; rubContact = contact; rubNormal = spot.Normal; }
         }
-        spotsBuffer.Clear();
         // A spot the footprint left this frame: its stroke is over.
         foreach (GrimeSpot spot in rubbedLast) if (spot != null && !rubbing.Contains(spot)) spot.EndStroke();
         rubbedLast.Clear();
         rubbedLast.AddRange(rubbing);
         padRubbingInPlace = padStill && rubbing.Count > 0;
-        BenchFeel.Rubbing(currentTool, currentToolPickup != null ? currentToolPickup.transform : null, rubbing.Count > 0, cameOff, dt);
+        spotCameOff = cameOff;
         return rubbing.Count > 0;
     }
 
-    // THE GRIME LAYER'S BINDING (7 Nov 2026, Round 5 B2; his D12 A: "a grime layer over the whole body that the first wipe sweeps
-    // off in one stroke's wake"). The cloth or the brush pressed on the device this frame, at the dirt it rubs or wherever the
-    // pointer's ray meets the device's own solid: DeviceGrime begins the sweep once the stroke has moved on it (a wipe, not a
-    // tap) and lets the wake follow it for a moment. Nothing else here changes: the rub, its sounds and the spots are as they were.
-    private void WipeTheCoat(bool rubbed, bool hitSomething, RaycastHit hit)
+    // THE DUST COAT'S BINDING (8 Nov 2026, Round 6 E; his 7 Nov verdict: "when i rubbed the cloth for literally a second, it went
+    // away entirely"). The cloth or the brush pressed on the device this frame, at the dirt it rubs (the spot's plane and normal)
+    // or wherever the pointer's ray meets something (the device's own solid: the physics ray): DeviceGrime.Wipe takes the tool's
+    // share of the dust under the footprint's path since last frame, on the coats it reaches, and nowhere else. True when the
+    // tool is pressed on the device (the rub loop, the budge and the tool's press follow); coatCameOff says dust came off.
+    private bool WipeTheCoat(bool rubbed, bool hitSomething, RaycastHit hit)
     {
-        if (focusedItem == null) return;
-        if (rubbed) DeviceGrime.Stroke(focusedItem, rubContact);
-        else if (hitSomething && hit.collider != null && hit.collider.transform.IsChildOf(focusedItem.transform)) DeviceGrime.Stroke(focusedItem, hit.point);
+        coatRubbing = false;
+        coatCameOff = false;
+        if (focusedItem == null) return false;
+        if (rubbed) { coatContact = rubContact; coatNormal = rubNormal; }
+        else if (hitSomething && hit.collider != null && OnTheDevice(hit.collider.transform)) { coatContact = hit.point; coatNormal = hit.normal; }
+        else return false;
+        coatRubbing = true;
+        coatCameOff = DeviceGrime.Wipe(focusedItem, coatContact, coatNormal, currentTool) > 0f;
+        return true;
+    }
+
+    // The thing under the ray is the device's own (a part of it, or a piece of it lying about the bench: a popped cover in its
+    // well, a plate), not the mat, the rest or a tool.
+    private bool OnTheDevice(Transform thing)
+    {
+        if (thing == null || focusedItem == null) return false;
+        if (thing.IsChildOf(focusedItem.transform)) return true;
+        foreach (GameObject piece in focusedItem.LooseParts) if (piece != null && thing.IsChildOf(piece.transform)) return true;
+        return false;
     }
 
     // Off the dirt, or let go: every stroke is over and the rub loop fades.
     private void EndRub()
     {
         foreach (GrimeSpot spot in rubbedLast) if (spot != null) spot.EndStroke();
-        bool was = rubbedLast.Count > 0 || rubbing.Count > 0;
+        bool was = rubbedLast.Count > 0 || rubbing.Count > 0 || coatRubbing;
         rubbedLast.Clear();
         rubbing.Clear();
+        coatRubbing = false;
+        coatCameOff = false;
+        spotCameOff = false;
         padRubbingInPlace = false;
         padStillFor = 0f;
         if (was || BenchFeel.RubPlaying) BenchFeel.NotRubbing();
@@ -963,6 +1004,8 @@ public class ItemInspector : MonoBehaviour
     // The cloth and the brush did after their last spot; 19 Oct, the reviewers: "at 'Fixed!' the last tool stays where it was
     // dropped" (the driver across the fixed phone's screen). A rub tool goes when none of its spots is left; any other when the
     // next step wants another tool, or the job is done.
+    bool coatHeldBefore;   // call 3: the focused device's dust held its Perfect back last frame
+
     private void ToolHomeAfterLastSpot()
     {
         checkToolHome = false;
@@ -975,6 +1018,12 @@ public class ItemInspector : MonoBehaviour
                 if (spot != null && spot.isActiveAndEnabled && !spot.IsClean && spot.Tool == currentTool) { left = true; break; }
             spotsBuffer.Clear();
             if (left) return;
+            // Call 3 (8 Nov 2026, his decision "Perfect needs it off": "While coat dust is left, the cloth/brush stays in hand after
+            // its last spot, so wiping on is natural"): every step done, but the dust coat still holds Perfect back, so the rub tool
+            // stays in the hand (another step still to do: it goes home as before, the card leads to the next tool).
+            RepairChecklist.Build(focusedItem, steps);
+            stepsAt = -10f;
+            if (RepairChecklist.Current(steps) == null && DeviceGrime.HoldsPerfectBack(focusedItem)) return;
         }
         else
         {
@@ -996,6 +1045,9 @@ public class ItemInspector : MonoBehaviour
     private void StuckScrub(bool held, float dt)
     {
         if (BenchWork.LastProgressAt != progressSeenAt) { progressSeenAt = BenchWork.LastProgressAt; scrubWithoutProgress = 0f; }
+        // Call 3 (Fix E3, 8 Nov 2026): fixed, the rub tool may stay in the hand for the dust coat, and wiping it is no spot's
+        // progress; "what's left" has nothing to show then (the card's own rule: BenchCards.Stuck is idle once the job is fixed).
+        if (focusedItem != null && focusedItem.IsFinished) { scrubWithoutProgress = 0f; return; }
         bool scrubbing = held && currentToolPickup != null && IsRubTool(currentTool) && BenchFeel.StrokeSpeed > 40f;
         if (!scrubbing) return;
         scrubWithoutProgress += dt;
@@ -1326,8 +1378,8 @@ public class ItemInspector : MonoBehaviour
 
     /// <summary>
     /// A thing is in the close-up's sight: nothing solid between the camera and the middle of what is drawn of it but the thing
-    /// itself (the tool in the hand doesn't count: it rides over the part being worked). UI/UX's glow draws a target that isn't
-    /// seen dashed (contracts §6).
+    /// itself (the tool in the hand doesn't count: it rides over the part being worked). (Until 7 Nov 2026 the bench's glow drew a
+    /// target that isn't seen dashed; since 8 Nov nothing is drawn on a target: his call 4. Labs still ask.)
     /// </summary>
     public bool IsSeen(Transform thing)
     {
@@ -1855,8 +1907,10 @@ public class ItemInspector : MonoBehaviour
             return;
         }
         tool.Rest();
-        // Pressed on its own dirt: the tip on the spot's plane at the cursor (or its orbit), pressing.
+        // Pressed on its own dirt: the tip on the spot's plane at the cursor (or its orbit), pressing. Pressed on the device's
+        // coat (8 Nov 2026): on the surface under the cursor, pressing the same.
         if (rubbing.Count > 0) { tool.HoldAt(rubContact, rubNormal, cam, true, true, dt); return; }
+        if (coatRubbing) { tool.HoldAt(coatContact, coatNormal, cam, true, true, dt); return; }
         if (target != null && !IsRubTool(currentTool))
         {
             // Over a cover it can pry (or one it has just popped), the pry waits in the seam nearest the cursor (playtest 4).

@@ -57,7 +57,8 @@ using UnityEngine.InputSystem;
 //     the help; a word costs tip;
 //   * while anything is in hand, Set down / Hand back wins over Reassure and Let me focus within reach (FindFloorTargetAmong):
 //     the two soft words only when no place to put it down and nobody to hand it to is there;
-//   * "Let me focus" is a HOLD (FocusHoldSeconds), a ring filling beside their head (HoldRing): a tap can't take it;
+//   * "Let me focus" is a HOLD (FocusHoldSeconds), a ring filling round the prompt's own button (HoldRing.OnPrompt; until 8 Nov
+//     2026 beside their head): a tap can't take it;
 //   * "Work on it" (R2 in first person, E from above) is never offered on a fixed device, nor on the thrift find while someone
 //     waits at the counter (CanWorkOn; ThriftShelf, N170);
 //   * a prompt that is a reason, not an action (Interactable.PromptIsReason: "Hands full", "Grace is waiting at the counter")
@@ -76,7 +77,7 @@ using UnityEngine.InputSystem;
 //     walking (CafeViewMode tells AimAssist);
 //   * the three wastes are HOLDS, through the base Interactable's NeedsHold / FinishHold (TrackHold took only "Let me focus"):
 //     pouring with no cup under the nozzle (BeverageControl), pouring a drink away and putting a cup back (BeverageCupSupply,
-//     CupStack). The ring sits on the thing itself (HoldRing.ShowAt).
+//     CupStack). The ring sat on the thing itself until 8 Nov 2026; it fills round the machine's own line's button now (HoldRing).
 //
 // FREEDOM WITH CONSEQUENCES (Round 3, his 6 Nov playtest; his pick N1 a). "I can't press another cup and get something else. I can
 // only grab whatever she ordered... I want players to make mistakes so that they reuse or they have to get more cups." So:
@@ -89,6 +90,13 @@ using UnityEngine.InputSystem;
 //   * from above, an offer they'd refuse (a drink that isn't theirs: CustomerInteractable's "Offer the Coffee") loses to someone in
 //     reach who wants what Ace holds (FindFloorTargetAmong), as a soft word loses to a hand-over; in first person the crosshair says
 //     who, and a wrong drink handed to Nina is hers to refuse.
+//
+// TALK TO ANYONE (Round 6, 8 Nov 2026; his 7 Nov words: "i have no idea why i can talk to certain customers and they all just tell me
+// about grace … the game when referring to npcs should feel alot like how it is in other rpg games"; his call 6). Look at a person,
+// their name shows (FocusName names a seated guest's talk too), press, they speak. From above the person Ace FACES within reach wins
+// E (FacedTalk, FindFloorTargetAmong: a guest's GossipChat or a waiting customer's small talk), after the hand-overs and with nothing
+// in hand that has a place to go; facing nobody, a talk ranks under every chore (-1). In first person the crosshair already finds the
+// talk's trigger on their chest, and the name sits under the crosshair.
 // ---------------------------------------------------------------------------
 public class PlayerInteractor : MonoBehaviour
 {
@@ -172,7 +180,7 @@ public class PlayerInteractor : MonoBehaviour
     public string WorkPrompt { get; private set; } = "";
     /// <summary>
     /// A hold in progress on the focused prompt ("Let me focus" needs one: 1 Nov 2026; the drinks machine's wastes too, Round 1),
-    /// 0 to 1; 0 when none. The ring fills with it (HoldRing: beside their head, or on the thing).
+    /// 0 to 1; 0 when none. The ring fills with it (HoldRing: round the prompt's button for a person, on the thing at the machine).
     /// </summary>
     public float HoldProgress => holdTarget != null ? Mathf.Clamp01(holdFor / HoldSeconds) : 0f;
     /// <summary>
@@ -969,6 +977,16 @@ public class PlayerInteractor : MonoBehaviour
             if (taker != null) best = taker;
         }
 
+        // Round 6 (8 Nov 2026; his 7 Nov words: "i have no idea why i can talk to certain customers and they all just tell me about
+        // grace"; his call 6: look at a person, their name shows, press, they speak). From above nothing aims, so a talk (priority -1)
+        // lost to any job in reach: a cup on their table, a device on the shelf behind them. Now the person Ace FACES wins E: a seated
+        // guest's talk, or a waiting customer's small talk, whose person is inside his forward cone (FacingDot) within reach, when his
+        // hands are empty or nothing in reach takes what he holds (N015 stands: a word never beats a place to set it down). The
+        // hand-overs (across the counter, the frustrated customer over the bench) are FindBest's and come first. Facing nobody, the -1
+        // keeps the chores first.
+        Interactable faced = FacedTalk(near, count);
+        if (faced != null && (carry == null || carry.Count == 0 || putDown == null)) return faced;
+
         // Override pickup only for a device that this reachable bench already
         // holds. Deliveries, intake, loose pickups and full benches are untouched.
         if (best is ItemInteractable)
@@ -986,6 +1004,45 @@ public class PlayerInteractor : MonoBehaviour
             if (placement != null) return placement;
         }
         return best;
+    }
+
+    /// <summary>Round 6: the cone a person must be in to be the one Ace faces, as the dot of his facing and the way to them (about 26
+    /// degrees either side).</summary>
+    public const float FacingDot = .9f;
+
+    // The talk whose person Ace faces within reach (a guest's GossipChat, or a seated customer with only small talk to offer), the
+    // nearest when two are in the cone; null for none. Round 6: see FindFloorTargetAmong.
+    private Interactable FacedTalk(Collider[] near, int count)
+    {
+        Vector3 forward = Facing();
+        Interactable best = null;
+        float bestDistance = float.PositiveInfinity;
+        for (int n = 0; n < count; n++)
+        {
+            if (near[n] == null) continue;
+            Interactable it = near[n].GetComponentInParent<Interactable>();
+            Transform person = it is GossipChat talk ? talk.Person
+                : it is CustomerInteractable who && who.Decide() == CustomerInteractable.Verb.SmallTalk ? who.transform : null;
+            if (person == null || !it.IsAvailable) continue;
+            Vector3 to = person.position - transform.position;
+            to.y = 0f;
+            float distance = to.magnitude;
+            if (distance < .05f || Vector3.Dot(forward, to / distance) < FacingDot) continue;
+            if (distance < bestDistance) { bestDistance = distance; best = it; }
+        }
+        return best;
+    }
+
+    private AceBody aceBody;
+
+    /// <summary>The way Ace faces from above: his body's (AceBody turns it to where he walks and stops), else his transform's. Flat.</summary>
+    public Vector3 Facing()
+    {
+        if (aceBody == null) aceBody = GetComponent<AceBody>();
+        if (aceBody != null && aceBody.Worn) return Quaternion.Euler(0f, aceBody.BodyYaw, 0f) * Vector3.forward;
+        Vector3 f = transform.forward;
+        f.y = 0f;
+        return f.sqrMagnitude > 1e-4f ? f.normalized : Vector3.forward;
     }
 
     // A place to put what Ace holds down (the bench, the intake tray: their Set down / Put it on the intake tray), or someone
@@ -1045,10 +1102,15 @@ public class PlayerInteractor : MonoBehaviour
     // ---------- a hold (1 Nov 2026) ----------
 
     // Anything that NeedsHold ("Let me focus"; since Round 1 the drinks machine's wastes: a pour with no cup, a drink poured
-    // away, a cup put back) takes a hold of ✕ / E for HoldSeconds, the ring filling with it (HoldRing: beside a customer's head,
-    // on the thing itself otherwise). A tap does nothing (the thing's Interact does nothing while it NeedsHold), and only a press
-    // that BEGAN on this prompt counts: one that began on anything else, or already took, counts for nothing until the button is
-    // let go.
+    // away, a cup put back) takes a hold of ✕ / E for HoldSeconds, the ring filling with it (HoldRing: on the thing itself at the
+    // machine). A tap does nothing (the thing's Interact does nothing while it NeedsHold), and only a press that BEGAN on this
+    // prompt counts: one that began on anything else, or already took, counts for nothing until the button is let go.
+    // 8 Nov 2026 (Round 6 fix C2; the director's §6: "a ring fills beside Grace's head during 'Hold to ask Grace for quiet'"; his 7 Nov
+    // "we literally are doing a highlighted circle on everything"): a hold on a person fills a ring round the prompt's own button at
+    // the bottom (HoldRing.OnPrompt), never beside them.
+    // 8 Nov 2026, after run 2 (Round 6 fix C3; the director's §7 item 4: "The table wipe's hold ring, drawn on the table ... two circles
+    // on one table. The prompt's own A has no ring, unlike Grace's hold"): every hold does the same now, the table's and the drinks
+    // machine's too (its own line's button): the only ring left anywhere is the one round the button.
     private void TrackHold(Interactable target)
     {
         bool wants = target != null && target.NeedsHold;
@@ -1066,8 +1128,7 @@ public class PlayerInteractor : MonoBehaviour
         holdFor += Time.deltaTime;
         if (holdFor < HoldSeconds)
         {
-            if (target is CustomerInteractable who) HoldRing.Show(who.transform, holdFor / HoldSeconds);
-            else HoldRing.ShowAt(target.HoldPoint, holdFor / HoldSeconds);
+            HoldRing.OnPrompt(target.transform, holdFor / HoldSeconds);
             return;
         }
         // Held long enough: it takes, once per press.
@@ -1240,7 +1301,9 @@ public class PlayerInteractor : MonoBehaviour
         {
             if (focused == null) return "";
             CustomerBrain b = focused.GetComponent<CustomerBrain>();
-            return b != null ? b.CustomerName : "";
+            if (b != null) return b.CustomerName;
+            // Round 6 (8 Nov 2026; his call 6: look at a person, their name shows): a seated guest's talk names the guest.
+            return focused is GossipChat talk ? GuestGossip.NameOf(talk.Person) : "";
         }
     }
 

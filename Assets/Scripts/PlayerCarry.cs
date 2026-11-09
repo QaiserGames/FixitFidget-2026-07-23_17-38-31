@@ -73,9 +73,13 @@ public class PlayerCarry : MonoBehaviour
     }
 
     /// <summary>
-    /// What's in hand, in words, for the HUD ("Phone · Cracked screen", "Coffee + Phone · Cracked screen"); "" with nothing.
-    /// 1 Nov 2026 (observer B: the label still named the fault after a Perfect fix, "Phone · Cracked Screen"): a device with
-    /// nothing left to fix says "Phone · Fixed" instead.
+    /// What's in hand, for the HUD's caption over the prompt: each thing's picture and at most three words, whose it is
+    /// ("[camera] Grace's camera", "[latte] Latte  +  [phone] Omar's phone"); "" with nothing. A picture is a sprite tag (NoteIcons:
+    /// the tickets' own); without the sheet the words alone.
+    /// 1 Nov 2026 (observer B: the label still named the fault after a Perfect fix, "Phone · Cracked Screen"): it said "Phone ·
+    /// Fixed" then. 8 Nov 2026 (Round 6 fix C2; the director's §6: "In hand reunion film camera · Dirty Lens and Film Path", eight
+    /// words under the camera in both views; his 7 Nov words: "More icons and less words are always better"): the fault went (the
+    /// ticket on the left carries it), and "· Fixed" with it; the thing is its picture and whose it is.
     /// </summary>
     public string Summary
     {
@@ -88,18 +92,27 @@ public class PlayerCarry : MonoBehaviour
             {
                 JobBase item = hands[i].item;
                 if (item == null) continue;
-                string one = item is DrinkJob cup ? (cup.Drink != null ? cup.Drink.drinkName : "Cup")
-                    : item.Record != null ? item.Record.Subject + (item.IsComplete && item.CanHandBack ? " · " + FixedWord
-                        : string.IsNullOrEmpty(item.Record.faultDescription) ? "" : " · " + item.Record.faultDescription)
-                    : item.name;
-                s += (s.Length > 0 ? "  +  " : "") + one;
+                s += (s.Length > 0 ? "  +  " : "") + Caption(item);
             }
             return s;
         }
     }
 
-    /// <summary>After the fault in the hand label once nothing is left to fix (1 Nov 2026): "Phone · Fixed".</summary>
-    public const string FixedWord = "Fixed";
+    // One thing in hand, for Summary: its picture (a drink's cup, a device's, as the tickets draw them; none where the sheet has
+    // none) and at most three words: a drink by its name ("Latte"), a device by whose it is ("Grace's camera", "The Officer's
+    // phone"), a find as the thrift's ("Thrift watch"), anything else by its name ("Used cups").
+    static string Caption(JobBase item)
+    {
+        if (item is DrinkJob cup)
+            return NoteIcons.Lead(JobTicket.DrinkIconName(cup.Drink)) + (cup.Drink != null ? cup.Drink.drinkName : "Cup");
+        if (item.Record == null) return item.name;
+        string subject = item.Record.Subject;
+        string thing = DayOneGuideUI.ShortDevice(subject);   // "camera", "watch", "phone": never empty
+        string words = item.Owner != null && Regulars.IsNamed(item.Owner.CustomerName)
+            ? DayOneGuideUI.Possessive(DayOneGuideUI.Called(item.Owner)) + " " + thing
+            : SideProject.Of(item) != null ? "Thrift " + thing : thing;
+        return NoteIcons.Lead(NoteIcons.ForDevice(subject)) + char.ToUpperInvariant(words[0]) + words.Substring(1);
+    }
 
     // From above, a thing in hand would be a few pixels at its real size, held at the waist beside a wide body: it is
     // carried high, bigger, with a slow bob, so you can see what you've got (Mansoor, 8 Oct: "literally impossible to

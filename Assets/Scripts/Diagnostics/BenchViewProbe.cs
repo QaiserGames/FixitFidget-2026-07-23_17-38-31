@@ -387,7 +387,9 @@ public sealed class BenchViewProbe : PlayLab
     // His 6 Nov at Day 1's find, M13: "I'm trying to clean the pocket watch, and I'm having issues on what", and his answer to a4:
     // "which tool, where the dirt was"; and M14: "zoom in so that we can zoom in on the pocket watch too". Opened by the lab's
     // hand (a find is worked on its corner; here the close-up is what is looked at), with its tag as Make shows it:
-    //   * the step's tool glows on the rest AND each of the step's spots wears its ring, at once (BenchGlow), photographed;
+    //   * the step's tool wears the one outline in its stand, and nothing is drawn on the step's spots (8 Nov 2026, Round 6, his
+    //     call 4: "where to work is shown by the item itself: the dirt is visible"; until 7 Nov a beacon and a ring on each spot),
+    //     photographed;
     //   * the help hint carries the zoom's words exactly when the rule says (the first two close-ups, after a Help press, never
     //     on a flip), then forced on for its photo: two lines, its keys an icon, inside U5;
     //   * the watch at the zoom's limit, measured and photographed as every bench device is (Framing).
@@ -412,7 +414,7 @@ public sealed class BenchViewProbe : PlayLab
         yield return AfterBlend();
         yield return Seconds(1.1f);
 
-        // Which tool, and where the dirt is: both marked while the tool still lies on the rest.
+        // Which tool: the outline on it while it lies in its stand; where the dirt is: the dirt itself (nothing drawn on it).
         RepairChecklist.Step step = BenchCards.CurrentStep;
         bool cleaning = step != null && (step.tool == ToolType.Brush || step.tool == ToolType.Cloth) && !step.under;
         if (!cleaning && step != null && step.under)
@@ -426,13 +428,14 @@ public sealed class BenchViewProbe : PlayLab
         Check(cleaning, $"thrift watch: its step is a clean, face up (\"{BenchCards.CurrentVerb}\", the {(step != null ? step.tool.ToString() : "no step")})");
         if (cleaning)
         {
-            int spots = 0, ringed = 0;
+            int spots = 0;
             foreach (Component target in step.targets)
-                if (target is GrimeSpot spot && !spot.IsClean) { spots++; if (BenchGlow.TryGetRing(spot, out _, out _)) ringed++; }
-            Check(BenchGlow.GlowingTool != null && BenchGlow.GlowingTool.tool == step.tool && !BenchGlow.GlowingTool.InHand && BenchGlow.SeatRinged,
-                $"thrift watch: the step's tool glows on the rest, with its beacon ({(BenchGlow.GlowingTool != null ? BenchGlow.GlowingTool.displayName : "nothing glows")})");
-            Check(spots > 0 && ringed == spots,
-                $"thrift watch: ...and at the same time the step's dirt is marked: {ringed} of {spots} spot(s) wear their ring (which tool, and where)");
+                if (target is GrimeSpot spot && !spot.IsClean) spots++;
+            bool ring = FindObjectsByType<BenchRing>(FindObjectsSortMode.None).Any(r => r != null && r.isActiveAndEnabled && r.color.a > .05f);
+            Check(BenchGlow.GlowingTool != null && BenchGlow.GlowingTool.tool == step.tool && !BenchGlow.GlowingTool.InHand && !BenchGlow.DeviceGlowing,
+                $"thrift watch: the step's tool wears the outline in its stand, and the watch doesn't ({(BenchGlow.GlowingTool != null ? BenchGlow.GlowingTool.displayName : BenchGlow.DeviceGlowing ? "the watch" : "nothing")})");
+            Check(spots > 0 && !ring,
+                $"thrift watch: ...and nothing is drawn on the step's dirt ({spots} spot(s) to clean, there to see; ring graphics: {(ring ? "UP" : "none")})");
         }
         yield return Photo("thrift-watch-1-which-tool-and-where");
 
@@ -472,10 +475,11 @@ public sealed class BenchViewProbe : PlayLab
     //     (DeviceGrime.LabHidden; every glow hidden in both, BenchGlow.LabHidden, so nothing else changes): inside the device's
     //     box on screen at least DirtyShare of the pixels change by more than PixelStep (the three channels' sum, of 765), and
     //     none of them turns the pink of a shader that didn't compile;
-    //   * CLEAN AFTER: swept by the labs' hand from the device's middle (DeviceGrime.Touched: what dirt coming off any spot
-    //     does), the coat is gone within 1.5 s with its meshes freed; of the box's pixels that hold still between two frames
-    //     with it drawn, under CleanShare change in the frame between them with it hidden (nothing of it lingers); and the
-    //     sweep took no dirt off the spots (the device is as it was with its coat hidden: the work is still theirs).
+    //   * CLEAN AFTER: wiped clean by the labs' whole-coat hand (DeviceGrime.WipeAll; 8 Nov 2026: a tool's pass takes dust off
+    //     only where it passes, so the hand that cleans a whole coat at once is the lab's), the coat fades and is gone within
+    //     1.5 s with its child renderers and bricks freed; of the box's pixels that hold still between two frames with it drawn,
+    //     under CleanShare change in the frame between them with it hidden (nothing of it lingers); and the wipe took no dirt
+    //     off the spots (the device is as it was with its coat hidden: the work is still theirs).
     //     Fix round 4 (7 Nov 2026, his Mac's second run): this compared the swept device with the FIRST hidden frame, 2.5 s
     //     earlier, and failed on 1.4-4.3 % of the box with nothing of the coat drawn (0.0 %). Frames seconds apart differ for
     //     more than the coat: CafeDaylight turns the sun with the clock every 0.1 s, and Grace's camera moved 1.7 % between two
@@ -487,19 +491,25 @@ public sealed class BenchViewProbe : PlayLab
     //     photographed beside the first;
     //   * THE PRINT: the smudge's grease is the real prints on a finer mask, drawn over the coat (one queue after it).
     // DirtyShare against the Blender review (Tools/Blender/review_bench_dirt.py, the same angle, the box made the same way):
-    // the coat alone changes 84 % of the phone's box, 52 % of the watch's and 33 % of Grace's camera's (its strap's loop puts
+    // the coat alone changed 84 % of the phone's box, 52 % of the watch's and 33 % of Grace's camera's (its strap's loop puts
     // the mat inside the box). A coat that isn't drawn, or is drawn ten times too faint, changes almost none.
-    const float DirtyShare = .20f, CleanShare = .01f;
+    // Fix E2 (8 Nov 2026; the director's review of run 1, §2a: the phone's coat was "a grey-mauve frost" over its glass, bezel and
+    // frame, Fail): the coat's weight now follows what each part is made of (DeviceGrime.SurfaceOf): glass carries a crisp
+    // sprinkle and almost no film, a hard body a light film, leather the attic dust. So the phone's and the watches' boxes change
+    // by a few per cent (the specks, the lint, the light film: DirtyShare, "drawn at all"), Grace's camera's by more (her leather:
+    // AtticShare). How it LOOKS is the dirt lab's to measure (DirtCheck: the glass between the marks, the specks, the bezel and
+    // the frame, the prints' ridges, against his target's numbers).
+    const float DirtyShare = .02f, AtticShare = .08f, CleanShare = .01f;
     const int PixelStep = 12, Draws = 24, LayoutsAtLeast = 8;
     Color32[] shot;
     int shotW, shotH;
 
     IEnumerator Dirt()
     {
-        Note("---------- the bench's dirt (D12 A) ----------");
-        Check(DeviceGrime.CanDraw, $"the grime layer's shader is in (\"{DeviceGrime.ShaderName}\": URP's Particles/Lit, or its Simple Lit)");
-        Check(DeviceGrime.DustFromFile, "the grime layer's dust is the drawn tile (Resources/Bench/BT_GrimeDust), not the stand-in");
-        Check(GrimeSpot.PrintsLoaded, "the smudges' prints are in (Resources/Bench/BT_Fingerprints)");
+        Note("---------- the bench's dirt (D12 A; Round 6 E) ----------");
+        Check(DeviceGrime.CanDraw && !DeviceGrime.FallbackInUse, $"the dust coat's own shader draws it (\"{DeviceGrime.ShaderInUse}\"; wanted \"{DeviceGrime.ShaderName}\"{(DeviceGrime.FallbackInUse ? ": THE FALLBACK is in use, it didn't compile or is missing" : "")})");
+        Check(DeviceGrime.TilesFromFiles, "the coat's three tiles are the files (Assets/Art/Grime/Resources/Grime: Dust_Fine, Lint, Grime_Tint), not a stand-in");
+        Check(GrimeSpot.PrintsLoaded && GrimeSpot.PatchesLoaded, "the spots' pictures are in (Assets/Art/Grime/Resources/Grime: Fingerprint_1..3, Dust_Patch_1..2, Grime_Caked_1..2)");
         yield return DirtyDevice(Phone, "phone-gunked", new[] { "gunk", "charge" }, 1);
         yield return DirtyDevice(Watch, "watch-debris", new[] { "debris" }, 1);
 #if UNITY_EDITOR
@@ -530,18 +540,18 @@ public sealed class BenchViewProbe : PlayLab
         DeviceGrime coat = DeviceGrime.Of(job);
         yield return Await(() => coat != null && coat.Built && coat.Coats > 0, 3f);
         Check(coat != null && coat.Whole && coat.Built && coat.Coats > 0 && coat.Unreadable == 0,
-            $"{name}: it wears its grime layer, whole ({(coat != null ? $"{coat.Coats} mesh(es) coated, {coat.Unreadable} that can't be read (Bench outline 1 makes them readable)" : "no coat")})");
+            $"{name}: it wears its dust coat, whole ({(coat != null ? $"{coat.Coats} part(s) coated as child renderers, {coat.Unreadable} that can't be read (Bench outline 1 makes them readable), {coat.Points} sample points" : "no coat")})");
         GrimeSpot grease = job.GetComponentsInChildren<GrimeSpot>().FirstOrDefault(s => s.What == GrimeSpot.Kind.Smudge);
         if (grease != null)
         {
             Renderer gr = grease.GetComponent<Renderer>();
-            Check(GrimeSpot.PrintsLoaded && grease.MaskTexels >= GrimeSpot.SmudgeTexelsMin && gr != null && gr.sharedMaterial != null
-                  && gr.sharedMaterial.renderQueue == GrimeSpot.Queue && GrimeSpot.Queue > DeviceGrime.Queue,
-                $"{name}: its smudge is real prints on a {grease.MaskTexels}-texel mask, drawn over the coat (queue {(gr != null && gr.sharedMaterial != null ? gr.sharedMaterial.renderQueue : 0)}, the coat's {DeviceGrime.Queue})");
+            Check(GrimeSpot.PrintsLoaded && grease.MaskFromFile && grease.MaskTexels >= GrimeSpot.SmudgeTexelsMin && gr != null && gr.sharedMaterial != null
+                  && gr.sharedMaterial == GrimeSpot.SharedMaterial(GrimeSpot.Kind.Smudge) && gr.sharedMaterial.renderQueue == GrimeSpot.Queue && GrimeSpot.Queue > DeviceGrime.Queue,
+                $"{name}: its smudge is real prints from the files on a {grease.MaskTexels}-texel mask, in the spots' shared grease material, drawn over the coat (queue {(gr != null && gr.sharedMaterial != null ? gr.sharedMaterial.renderQueue : 0)}, the coat's {DeviceGrime.Queue})");
         }
         if (coat == null || !coat.Whole) { Cleanup(device, job); yield break; }
         yield return Seconds(1.1f);   // past the close-up's re-measure and the cards' fade
-        BenchGlow.LabHidden = true;   // in every frame below: the rings breathe, and only the coat may change
+        BenchGlow.LabHidden = true;   // in every frame below: the outline breathes, and only the coat may change
         HoldTheLight(true);           // fix round 4: and the day's light holds still (the sun turns with the clock)
         yield return Frames(3);
         Rect box = OnScreen(job);
@@ -557,20 +567,23 @@ public sealed class BenchViewProbe : PlayLab
         DeviceGrime.LabHidden = false;
         PixelDiff reads = Compare(dirty, hidden, w, h, box);
         SaveDiff(dirty, hidden, w, h, box, Path.Combine(folder, $"dirt-{name}-1-coat-diff.png"));
-        Check(reads.counted > 0 && reads.share >= DirtyShare && reads.pink == 0,
-            $"{name}: dirty reads dirty: the coat drawn and hidden, {reads.share:P0} of its box's pixels change by more than {PixelStep} " +
-            $"(at least {DirtyShare:P0}; box {Px(box)}), {reads.pink} turn pink");
+        float atLeast = path == Camera_ ? AtticShare : DirtyShare;
+        Check(reads.counted > 0 && reads.share >= atLeast && reads.pink == 0,
+            $"{name}: dirty reads dirty: the coat drawn and hidden, {reads.share:P1} of its box's pixels change by more than {PixelStep} " +
+            $"(at least {atLeast:P0}: {(path == Camera_ ? "her leather's attic dust" : "a sprinkle on the glass")}; box {Px(box)}), {reads.pink} turn pink; " +
+            $"made of: {coat.Surfaces()}");
 
-        // Swept by the labs' hand from its middle, as dirt coming off any spot sweeps it. What its spots held, to compare after.
+        // Wiped clean by the labs' whole-coat hand (8 Nov 2026: in play a pass takes dust only where it passes; the hand that
+        // cleans a whole coat at once is the lab's). What its spots held, to compare after.
         GrimeSpot[] spots = job.GetComponentsInChildren<GrimeSpot>();
         float[] dirtWas = spots.Select(s => s.Progress).ToArray();
-        Vector3 middle = DeviceBounds.TryGet(job.gameObject, out Bounds b) ? b.center : job.transform.position;
-        DeviceGrime.Touched(job, middle);
-        Check(coat.Sweeping || coat.Gone, $"{name}: dirt off a spot begins the sweep (the labs' hand, from its middle)");
+        DeviceGrime.WipeAll(job);
+        yield return Frames(2);
+        Check(coat.Fading || coat.Gone, $"{name}: wiped clean, the coat fades out (the labs' hand: every point and every brick at once)");
         yield return Await(() => coat.Gone, 2.5f);
-        float swept = coat.GoneAt >= 0f && coat.StartedAt >= 0f ? coat.GoneAt - coat.StartedAt : -1f;
-        Check(coat.Gone && swept >= 0f && swept <= 1.5f, $"{name}: the coat is gone {swept:0.00} s after its sweep began (at most 1.5 s)");
-        yield return Seconds(1f);     // the sweep's dust puffs settle (they live 0.4-0.6 s)
+        float swept = coat.GoneAt >= 0f && coat.FirstWipeAt >= 0f ? coat.GoneAt - coat.FirstWipeAt : -1f;
+        Check(coat.Gone && swept >= 0f && swept <= 1.5f, $"{name}: the coat is gone {swept:0.00} s after the wipe (its fade: at most 1.5 s)");
+        yield return Seconds(1f);     // any dust puffs settle (they live 0.4-0.6 s)
         // Fix round 4: drawn, hidden, drawn again, so what the coat leaves is told from what moves by itself (CoatOnly).
         yield return Shot();
         Color32[] after = shot;
@@ -592,7 +605,7 @@ public sealed class BenchViewProbe : PlayLab
         for (int i = 0; i < spots.Length; i++)
             if (spots[i] != null && !spots[i].IsClean && Mathf.Abs(spots[i].Progress - dirtWas[i]) < 1e-4f) asDirty++;
         Check(spots.Length > 0 && asDirty == spots.Length,
-            $"{name}: ...and the sweep took no dirt off its spots, so the device is as it was with its coat hidden ({asDirty} of {spots.Length} spot(s) as dirty as before)");
+            $"{name}: ...and the wipe took no dirt off its spots, so the device is as it was with its coat hidden ({asDirty} of {spots.Length} spot(s) as dirty as before)");
         // The first hidden frame came seconds before: frames that far apart differ for more than the coat (his Mac's second run,
         // 1.4-4.3 % with the light moving), so this is said, not judged; the two checks above are the judgement.
         PixelDiff sinceFirst = Compare(afterHidden, hidden, w, h, box);

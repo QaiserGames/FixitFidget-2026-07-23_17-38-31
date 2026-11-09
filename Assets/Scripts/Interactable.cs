@@ -4,7 +4,9 @@ public abstract class Interactable : MonoBehaviour
 {
     [SerializeField] private int priority = 0;
 
-    public int Priority => priority;
+    /// <summary>With several in reach, the higher is offered first; equal, the nearer. Virtual since Round 6 (8 Nov 2026): a seated
+    /// customer's small talk ranks under every chore (-1) while their other verbs keep the authored rank (CustomerInteractable).</summary>
+    public virtual int Priority => priority;
 
     /// <summary>
     /// For things made in code (a night's zone, say), which have no Inspector: with several in reach,
@@ -39,7 +41,7 @@ public abstract class Interactable : MonoBehaviour
     /// <summary>Held long enough: the deed itself (a tap's Interact does nothing while NeedsHold). True when it took.</summary>
     public virtual bool FinishHold(PlayerInteractor player) => false;
 
-    /// <summary>Where the hold's ring sits while it fills: the thing's own middle (its collider's; a customer's head is HoldRing's own).</summary>
+    /// <summary>Where the hold's ring sits while it fills: the thing's own middle (its collider's; since 8 Nov 2026 a person's hold rings the prompt's button instead).</summary>
     public virtual Vector3 HoldPoint
     {
         get

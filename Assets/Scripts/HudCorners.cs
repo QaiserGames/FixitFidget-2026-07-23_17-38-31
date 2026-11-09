@@ -472,7 +472,7 @@ public sealed class HudCorners : MonoBehaviour
             UiSkin.Paint(chain, BrassDark, 1.5f);
             RectTransform link = Box("Link", sign, new Vector2(.5f, 1f), new Vector2(.5f, .5f), new Vector2(SignWidth * x, -StringLength + 1f), new Vector2(9f, 9f));
             Image linkImage = link.gameObject.AddComponent<Image>();
-            linkImage.sprite = HudArt.Ring(16, 2.2f);
+            linkImage.sprite = HudArt.SignChainLink();   // 8 Nov 2026: a file first (Icons/hud/hud-sign-chain-link), Ring(16, 2.2) its painter
             linkImage.color = Brass;
             linkImage.raycastTarget = false;
         }
@@ -524,7 +524,7 @@ public sealed class HudCorners : MonoBehaviour
         {
             RectTransform ring = Box("Ring", hanger, new Vector2(0f, 1f), new Vector2(.5f, .5f), new Vector2(x, RingGap * .5f + 1f), new Vector2(14f, 14f));
             Image r = ring.gameObject.AddComponent<Image>();
-            r.sprite = HudArt.Ring(16, 2.4f);
+            r.sprite = HudArt.MoneyHangingRing();   // 8 Nov 2026: a file first (Icons/hud/hud-money-hanging-ring), Ring(16, 2.4) its painter
             r.color = Brass;
             r.raycastTarget = false;
         }

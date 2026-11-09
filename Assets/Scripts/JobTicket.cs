@@ -250,11 +250,11 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         // The ring: the prefab's fill image, radial now, over a faint track; the face in a circle inside it.
         ring = RepairOverlayUI.Rect("Ring", transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(10f, -10f), new Vector2(RingSize, RingSize));
         ringTrack = RepairOverlayUI.Panel("Patience track", ring, Vector2.zero, new Vector2(RingSize, RingSize), UiSkin.Track);
-        ringTrack.sprite = HudArt.Ring((int)RingSize, RingStroke);
+        ringTrack.sprite = HudArt.PatienceRing();   // 8 Nov 2026: a file first (Icons/hud/hud-ticket-patience-ring), Ring(RingSize, RingStroke) its painter
         if (patienceFill != null)
         {
             patienceFill.transform.SetParent(ring, false);
-            patienceFill.sprite = HudArt.Ring((int)RingSize, RingStroke);
+            patienceFill.sprite = HudArt.PatienceRing();
             patienceFill.type = Image.Type.Filled;
             patienceFill.fillMethod = Image.FillMethod.Radial360;
             patienceFill.fillOrigin = (int)Image.Origin360.Top;

@@ -25,23 +25,15 @@ using UnityEngine;
 //   * RESTOCK BY HAND (Day 2): the machine at 3, the back shelf's crate in one hand ("Take cups and beans"), put back with one
 //     press, then "Refill the machine" on the machine fills it to 12 of each (from above, then in first person with a second
 //     crate); two full hands get "Hands full"; an order is never refused while the shelf has stock.
-//   * THE WAITING JOBS, MARKED (Day 3; Round 5, 7 Nov 2026): each waiting job wears a mark in the café while nobody needs Ace
-//     (below).
 // Report and photos: Logs/Days/waiting-<mode>-<time>/. The last console line: "[Waiting jobs] All N checks passed." or
 // "[Waiting jobs] N of M checks FAILED. <folder>".
 //
-// 7 NOV 2026 (Round 5, Builder T; his D4 A and D14 A of 1 Nov). THE WAITING JOBS, MARKED (Fixit Fidget > Days > Lab - The waiting
-// jobs, marked (Day 3)). His words: "I wouldn't know that now we can now work on other things" (N100); observer B: in 5 of 8 idle
-// stretches a job was on offer and he took it twice. The plan: "make the waiting jobs visible, not written". Day 3 has all three
-// (its find, its gossip, and a guest's cup the lab leaves): the day's first customer heard (today's teaching begun), then turned
-// away with the café's arrivals held, so nobody needs Ace. From above and in first person, each job is marked once: the one the
-// Now line names by its own ring (GuideMark), every other by a quiet ring (WaitingMarks), found in the photo's pixels (amber at
-// its stroke, gone with the rings' canvas off for a frame); the find lit on its shelf (in first person its box is brighter with
-// its lamp than without) and wearing its thrift tag; the table's mess badge; the gossip's "…" at the overhead size from above,
-// drawn. Then somebody new reaches the counter: the quiet rings fade and the Now line is theirs.
-// THE TABLES: with a second table's cup, one table is the Now line's and the other wears a quiet ring, none ringed twice; the second
-// is then cleared by the game's own calls, his hands empty after (fix round 4), and the cups in his hands wear no quiet ring.
-// THE FIND: fixed and back on its shelf, it is lit (in first person, in the pixels).
+// 8 NOV 2026 (Round 6, Builder A; his verdict of 7 Nov: "we literally are doing a highlighted circle on everything and it looks so
+// sooo ugly"). Round 5's quiet rings on the waiting jobs are gone, with the lab that proved them (Lab - The waiting jobs, marked):
+// the jobs are visible by their own objects (the find's lamp on its shelf, now ThriftShelf's; the mess badge over a table; the
+// cups), and a lab that photographed rings would be proving the thing he hated. THE TABLES keep a second table's leg: the second
+// table is cleared by the game's own calls, his hands empty after (fix round 4), and nothing is drawn on the screen over either
+// table but the mess badges. THE FIND: fixed and back on its shelf, it is lit (in first person, in the pixels: ThriftShelf's lamp).
 // THE CRATE: the back shelf's own stock stands on its top as H's sleeves and bags (one per RestockAdds, the last part-used), and it
 // visibly goes down: 9 of each is a sleeve and a bag, the refill in hand takes them, put back they return, and from the machine's
 // stand point in first person the shelf emptied changes the pixels. The first time the machine runs low the refill's card comes up
@@ -97,7 +89,7 @@ public sealed class WaitingJobsCheck : PlayLab
 {
     public const string PendingKey = "FixitFidget.Days.WaitingJobs.Check";
     public const string ModeKey = "FixitFidget.Days.WaitingJobs.Mode";
-    public enum Mode { Find, Table, Chat, Refill, Marks }
+    public enum Mode { Find, Table, Chat, Refill }
     public Mode mode = Mode.Find;
 
     protected override string Title => $"The things to do while waiting: {Words(mode)} - play check";
@@ -108,7 +100,6 @@ public sealed class WaitingJobsCheck : PlayLab
         Mode.Find => "the find gives way",
         Mode.Table => "clear the tables",
         Mode.Chat => "chat with a seated guest",
-        Mode.Marks => "the waiting jobs, marked",
         _ => "restock by hand",
     };
 
@@ -154,9 +145,8 @@ public sealed class WaitingJobsCheck : PlayLab
         viewTaken = null;
         if (heldSpawner != null) heldSpawner.enabled = spawnerWas;
         heldSpawner = null;
-        // 7 Nov 2026 (Round 5): a lamp or a canvas switched off for a photo's frame is back on, however the check ends.
-        WaitingMarks.LabLampOff = false;
-        if (WaitingMarks.RingsCanvas != null) WaitingMarks.RingsCanvas.enabled = true;
+        // 7 Nov 2026 (Round 5): the find's lamp switched off for a photo's frame is back on, however the check ends (ThriftShelf's since 8 Nov).
+        ThriftShelf.LabLampOff = false;
     }
 
     protected override IEnumerator Run()
@@ -175,7 +165,6 @@ public sealed class WaitingJobsCheck : PlayLab
             case Mode.Find: yield return FindGivesWay(); break;
             case Mode.Table: yield return ClearTheTables(); break;
             case Mode.Chat: yield return ChatWithAGuest(); break;
-            case Mode.Marks: yield return TheWaitingJobsMarked(); break;
             default: yield return RestockByHand(); break;
         }
     }
@@ -503,8 +492,8 @@ public sealed class WaitingJobsCheck : PlayLab
     }
 
     // 7 Nov 2026 (Round 5, Builder T; his D4 A: "the find lit on its shelf"): fixed and waiting to sell at closing, the find is lit in
-    // its cubby by its lamp (WaitingMarks), and it shows: in first person, a step in front of the crate and the view on the find,
-    // its drawn box is brighter with the lamp than with it off for one frame.
+    // its cubby by its lamp (ThriftShelf's since 8 Nov 2026), and it shows: in first person, a step in front of the crate and the view
+    // on the find, its drawn box is brighter with the lamp than with it off for one frame.
     IEnumerator TheFindLit(CafeViewMode view, ThriftShelf shelf)
     {
         JobBase find = shelf.Find;
@@ -513,8 +502,8 @@ public sealed class WaitingJobsCheck : PlayLab
             Note("the find's lamp isn't measured (no walking first person here, or the find isn't on its shelf)");
             yield break;
         }
-        Check(WaitingMarks.FindLit && Vector3.Distance(WaitingMarks.FindLightPoint, TopOf(find)) < .2f,
-            $"fixed and back on its shelf, the find is lit in its cubby (its lamp {(WaitingMarks.FindLit ? $"{Vector3.Distance(WaitingMarks.FindLightPoint, TopOf(find)) * 100f:0} cm over it" : "OFF")})");
+        Check(ThriftShelf.FindLit && Vector3.Distance(ThriftShelf.FindLightPoint, TopOf(find)) < .2f,
+            $"fixed and back on its shelf, the find is lit in its cubby (its lamp {(ThriftShelf.FindLit ? $"{Vector3.Distance(ThriftShelf.FindLightPoint, TopOf(find)) * 100f:0} cm over it" : "OFF")})");
         yield return StandBy(view, DeviceBounds.Centre(find.gameObject), shelf.transform.forward, .5f);
         yield return LitInThePixels(find, "in first person, a step from the crate", "03f-the-find-lit", true);
     }
@@ -555,7 +544,9 @@ public sealed class WaitingJobsCheck : PlayLab
     //      seats free up only now, one table counted cleared; the job points at the table again, for its wipe;
     //   3. back at the table, E is the wipe's ("Hold to wipe the table"), held with a pad's ✕ through the game's own hold: the
     //      arc runs under the hand as the ring fills, the spills fade, the cloth hisses; then the second pass, the wood's sheen,
-    //      the spills and the badge gone, and the Now line moves on.
+    //      the spills and the badge gone, and the Now line moves on. 8 Nov 2026 (Round 6 fix C3; the director's review of run 2,
+    //      §7 item 4: run 2's table-04 drew the ring on the table, "under the badge: two circles on one table. The prompt's own A
+    //      has no ring, unlike Grace's hold"): the ring fills round the prompt's own button at the bottom, nothing on the table.
     // Photos 01-05. Each step's sound is asked for by its own name (JuiceSounds; the bank's own file once the Juice sounds step
     // has run, its source file until then).
     // FIX ROUND 4 (7 Nov 2026; his Mac's second run: "one press gathers the table's 2 cup(s) into one hand, a small stack (1 in it;
@@ -607,17 +598,13 @@ public sealed class WaitingJobsCheck : PlayLab
             string line = guide.CardTitle.Length > 0 ? guide.CardText : guide.NowText;
             Check(line.Contains(expect) && !WordBudget.Over(guide.NowText.Length > 0 ? guide.NowText : expect, WordBudget.NowLine),
                 $"its words: \"{NoteSubjects.Plain(line)}\"");
-            Check(guide.PinLabel == DayOneGuideUI.TableName, $"its pin over the table: \"{guide.PinLabel}\"");
-            // 26 Oct 2026 (Icons on notes): the table chip before the words, and the same chip on its pin.
+            // 26 Oct 2026 (Icons on notes): the table chip before the words. (Its pin went on 8 Nov 2026 with every mark.)
             if (PadInput.IconsAvailable)
-            {
                 Check(guide.NowChip == NoteIcons.Table && guide.CardText.Contains(NoteIcons.Tag(NoteIcons.Table) + " <b>")
                       && NoteIcons.Tag(NoteIcons.Table).Length > 0, $"...with the table chip before it (drawn: \"{guide.NowChip}\")");
-                UiPins pins = UiPins.Instance;
-                if (pins != null && pins.GuideShowing) Check(pins.GuideIcon == NoteIcons.Table && pins.GuideText == DayOneGuideUI.TableName,
-                    $"...and its pin wears the same chip (\"{pins.GuideIcon}\" {pins.GuideText})");
-                else Note("the guide pin isn't up (not overhead?): its chip unchecked here");
-            }
+            // 8 Nov 2026 (Round 6): a table is a thing, not a place: no floor marker for it, and nothing else drawn over it.
+            Check(guide.PlaceKind == FloorMarker.Place.None && (FloorMarker.Instance == null || !FloorMarker.Instance.Showing),
+                $"...and no floor marker for a table (the line's place: {guide.PlaceKind})");
             Check(Downtime.NobodyNeedsAce, "nobody needed Ace while it showed");
             yield return Photo("01-the-table-on-the-now-line");
         }
@@ -699,12 +686,8 @@ public sealed class WaitingJobsCheck : PlayLab
         Check(next == Downtime.Job.Table && target is CupReturn && Downtime.InActivity == Downtime.Job.Table,
             $"the table's job now points at the machine's return tray ({next}, {(target != null ? target.name : "nothing")})");
         if (guide != null) Note($"the Now line with the cups in hand: \"{NoteSubjects.Plain(guide.CardTitle.Length > 0 ? guide.CardText : guide.NowText)}\" (its words for the tray are G's to add: J's report)");
-        // Fix round 4 (Round 5's quiet rings): a cup in his hands keeps its seat until the tray, and Downtime.WaitingNow had ringed it
-        // as a table with cups: the ring rode in his hand while the Now line named the tray. The cups in hand wear none.
-        yield return Seconds(WaitingMarks.LookEvery + WaitingMarks.FadeSeconds + .15f);
-        Vector3 inHand = stack != null ? DeviceBounds.Centre(stack.gameObject) : carry.transform.position;
-        Check(!WaitingMarks.TryGetTable(inHand, .6f, out _),
-            $"...and no quiet ring rides with them in his hand ({WaitingMarks.Count} quiet ring(s) up; alpha {WaitingMarks.Alpha:0.00})");
+        // 8 Nov 2026 (Round 6): nothing rides with the cups in his hand (Round 5's quiet ring did; every mark is gone now).
+        Check(NoRingsOnTheScreen(out string drawnRings), $"...and nothing is drawn round them on the screen ({drawnRings})");
         yield return Photo("02-the-cups-in-hand");
 
         // ---- the walk to the tray: at the machine's stand point, E sets them down ----
@@ -750,6 +733,17 @@ public sealed class WaitingJobsCheck : PlayLab
         float halfway = wipe != null ? wipe.Wiped01 : 0f;
         Check(halfway > .15f && halfway < .9f && Juice.WipeMotes > motes, $"held: the arc runs under the hand as the ring fills ({halfway:P0} across; {Juice.WipeMotes - motes} streak(s))");
         Check(JuiceSounds.Asked(JuiceSounds.Wipe) == wipeAsked + 1, $"...the cloth hisses ({JuiceSounds.Wipe}, a loop, played as \"{JuiceSounds.Playable(JuiceSounds.Wipe)}\")");
+        // 8 Nov 2026 (Round 6 fix C3): the ring round the prompt's own button at the bottom (as Grace's hold for quiet), never on the
+        // table: run 2's table-04 drew a grey ring with an orange arc on it, under the mess badge.
+        yield return new WaitForEndOfFrame();
+        Rect holdButton = HoldRing.Glyph, holdRing = HoldRing.OnScreen;
+        Vector3 tableMiddle = Camera.main != null && wipe != null ? Camera.main.WorldToScreenPoint(wipe.transform.position) : new Vector3(-1f, -1f, -1f);
+        float ringScale = Mathf.Sqrt(Mathf.Max(.1f, Screen.width / 1920f) * Mathf.Max(.1f, Screen.height / 1080f));
+        Check(HoldRing.OnThePrompt && wipe != null && HoldRing.For == wipe.transform && holdButton.width > 0f && holdRing.Contains(holdButton.center)
+              && holdButton.yMax <= Screen.height * .3f,
+            $"...the ring fills round the prompt's own button at the bottom (the button {holdButton.xMin:0}-{holdButton.xMax:0} x {holdButton.yMin:0}-{holdButton.yMax:0}, the ring {holdRing.width / ringScale:0} px at 1080p)");
+        Check(tableMiddle.z <= 0f || !holdRing.Overlaps(new Rect(tableMiddle.x - 80f * ringScale, tableMiddle.y - 80f * ringScale, 160f * ringScale, 160f * ringScale)),
+            $"...and nothing is drawn on the table (its middle at {tableMiddle.x:0}, {tableMiddle.y:0}; run 2: a ring on it, under the badge)");
         yield return Photo("04-the-wipe");
         yield return Until(() => table.Now == MessTable.Stage.Done || wipe == null || wipe.Finishing, PlayerInteractor.HoldSeconds + 1f, "the hold takes");
         PadRelease();
@@ -782,58 +776,41 @@ public sealed class WaitingJobsCheck : PlayLab
         forcedGuestsWas = PatronSpawner.ForceOpeningGuests;
         PatronSpawner.ForceOpeningGuests = true;
         forcedGuests = true;
-        // 26 Oct 2026 (Mac run fix): this line ran inside the lab's Start, before any Update, so GuestGossip had not had its
-        // morning yet (it deals the day's lines in its first Update) and read 0. Wait for the morning; still exactly two lines.
-        yield return Until(() => GuestGossip.Instance != null && GuestGossip.Instance.Untold.Count == 2, 3f, "today has two lines of gossip");
+        yield return Until(() => GuestGossip.Instance != null, 3f, "GuestGossip is in the café");
+        yield return Frames(3);   // its morning runs in its first Update of the day
         GuestGossip gossip = GuestGossip.Instance;
-        Note($"today's gossip: [{(gossip != null ? string.Join(", ", gossip.Untold) : "no GuestGossip")}]");
         if (gossip == null) yield break;
-        PatronSpawner.SeatOpeningGuestsNow();   // once a morning: a no-op when the spawner's open already seated them
+        Note($"today's clues: [{string.Join(", ", gossip.Untold)}]");
+        // 8 Nov 2026 (Round 6, C; his 7 Nov "they all just tell me about grace"): one clue, Walter's; a retired line deals nothing in
+        // its place; nobody wears a "…"; everyone has a name and a talk of their own.
+        Check(gossip.Untold.Count == 1 && gossip.Untold[0] == NotebookEntries.GossipGraceCups, "Day 2 has one clue to tell, Walter's; the retired lines deal nothing");
+        PatronSpawner.SeatOpeningGuestsNow();
         yield return Until(() => FindObjectsByType<PatronBrain>(FindObjectsInactive.Exclude).Any(p => p.IsSeated && !p.IsLeaving), 25f,
             "a guest is seated (Day 2's settled guests at the open, or a walk-in given 25 s to come in and sit)");
         if (!lastWait) yield break;
-        PatronSpawner spawner = FindAnyObjectByType<PatronSpawner>();
-        Note($"seated: {(spawner != null ? spawner.OpeningGuestsSeated.Count : 0)} settled guest(s) at the open, " +
-             $"{FindObjectsByType<PatronBrain>(FindObjectsInactive.Exclude).Count(p => p.IsSeated && !p.IsLeaving && !p.SettledGuest)} walk-in(s).");
-        Check(gossip.Holding == 0, "no gossip before the day's first customer is heard (it never competes with the day's first card)");
-        yield return Until(() => Downtime.AtTheCounter != null, 45f, "the day's first customer reaches the counter");
-        if (!lastWait) yield break;
-        CustomerBrain first = Downtime.AtTheCounter;
-        first.HearIntake();
-        if (first.CanAcceptJob) first.AcceptJob();
-        yield return Until(() => Downtime.TeachingStarted, 3f, "the day's teaching has begun");
+        yield return Seconds(GuestGossip.LookEvery + .2f);
         gossip.DealNow();
-        yield return Until(() => gossip.Holding >= 1, 5f, "a seated guest has a line");
-        if (!lastWait) yield break;
-        GossipChat chat = null;
-        string id = "";
-        foreach (string untold in gossip.Untold)
-        {
-            chat = gossip.ChatFor(untold);
-            if (chat != null) { id = untold; break; }
-        }
-        Check(chat != null && chat.Guest != null && chat.IsAvailable && chat.Prompt == GossipChat.Words, $"E on the guest: \"{(chat != null ? chat.Prompt : "")}\"");
+        var seated = FindObjectsByType<PatronBrain>(FindObjectsInactive.Exclude).Where(p => p.IsSeated && !p.IsLeaving).ToList();
+        Check(gossip.Holding == 0, "nobody holds the clue: Walter isn't here (it stays untold until he sits)");
+        Check(seated.All(p => gossip.HasSmallTalk(p) && Regulars.IsNamed(GuestGossip.NameOf(p))), "every seated guest has a name and a talk; no \"…\" anywhere");
+        PatronBrain guest = seated[0];
+        string name = GuestGossip.NameOf(guest);
+        GossipChat chat = gossip.SmallTalkChat(guest);
+        Check(chat != null && chat.IsAvailable && chat.Prompt == GossipChat.PromptFor(name), $"E on {name}: \"{(chat != null ? chat.Prompt : "")}\"");
         if (chat == null) yield break;
-        Check(Juice.MarksUp >= 1, "a \"…\" over them");
-        PatronBrain guest = chat.Guest;
         CafeLabDirector.Instance.MoveAce(guest.transform.position + guest.transform.forward * 1.1f, guest.transform.eulerAngles.y + 180f);
         yield return Seconds(.4f);
-        yield return Photo("01-a-guest-with-gossip");
-
+        yield return Photo("01-a-guest-to-talk-to");
         int chatsBefore = Downtime.Today.chats;
         chat.Interact(player);
         yield return Seconds(.3f);
-        Notebook book = SaveManager.Instance != null ? SaveManager.Instance.Notebook : null;
-        NotebookFactData fact = book != null ? book.Find(id) : null;
-        Check(Barks.TryGetShown(guest.transform, out _), "they say their line in a bubble");
-        Check(fact != null && fact.source == Notebook.Sources.Overheard && fact.sure == Notebook.Sureness.Likely,
-            $"the notebook learns it, overheard and likely: \"{(fact != null ? fact.text : "")}\"");
-        string key = fact != null ? NoteSubjects.KeyOf(fact) : "";
-        Check(key == NoteSubjects.Grace || key == NoteSubjects.Officer || key == NoteSubjects.Lodger, $"filed under who it's about ({key})");
-        Check(Downtime.Today.chats == chatsBefore + 1 && gossip.LastTold == id, "one chat counted");
+        Barks.TryGetShown(guest.transform, out Barks.Shown said);
+        Check(said.text.Length > 0 && said.text == gossip.LastSmallTalk && Regulars.CardFault(said.text).Length == 0,
+            $"they say a line of their own in the bubble, never about Grace: \"{said.text}\"");
+        Check(gossip.LastSpeaker == name, $"...as themselves (the speaker is \"{gossip.LastSpeaker}\")");
+        Check(Downtime.Today.chats == chatsBefore + 1, "one chat counted");
         Check(!ConversationController.AnyOpen && (ItemInspector.Instance == null || !ItemInspector.Instance.IsHoldingItem),
             "no conversation and no camera: Ace is free at once");
-        yield return Until(() => gossip.ChatFor(id) == null && !gossip.Holds(guest), 1f, "their \"…\" goes");
         yield return Photo("02-the-line-said");
     }
 
@@ -1196,263 +1173,25 @@ public sealed class WaitingJobsCheck : PlayLab
         yield return Photo("01c-a-full-refill");
     }
 
-    // ---------- the waiting jobs, marked in the world (7 Nov 2026, Round 5, Builder T; his D4 A) ----------
-
-    // See the header. Day 3: the find, the gossip and a cup on a table, nobody needing Ace; each marked once, from above and in first
-    // person; then a customer at the counter, and the quiet rings fade.
-    IEnumerator TheWaitingJobsMarked()
-    {
-        // Day 3's settled guests at the open, as the chat lab asks for them (before the lab's first frame yields; put back after).
-        forcedGuestsWas = PatronSpawner.ForceOpeningGuests;
-        PatronSpawner.ForceOpeningGuests = true;
-        forcedGuests = true;
-        yield return Until(() => GuestGossip.Instance != null && GuestGossip.Instance.Untold.Count >= 1, 3f, "today has gossip to give a guest (Day 3's lines)");
-        GuestGossip gossip = GuestGossip.Instance;
-        ThriftShelf shelf = ThriftShelf.Instance;
-        PatronSpawner.SeatOpeningGuestsNow();   // once a morning: a no-op when the spawner's open already seated them
-
-        // The day's first customer heard (the find and the gossip wait for today's teaching), then turned away; the café's arrivals
-        // held (Restore puts them back) and anyone already on the way turned away at the counter: nobody needs Ace.
-        yield return Until(() => Downtime.AtTheCounter != null, 45f, "the day's first customer reaches the counter");
-        if (!lastWait) yield break;
-        CustomerBrain first = Downtime.AtTheCounter;
-        heldSpawner = FindAnyObjectByType<CustomerSpawner>();
-        if (heldSpawner != null)
-        {
-            spawnerWas = heldSpawner.enabled;
-            heldSpawner.enabled = false;
-        }
-        first.HearIntake();
-        yield return Until(() => Downtime.TeachingStarted && (shelf == null || shelf.TeachingStarted), 3f, $"{first.CustomerName} heard: today's teaching has begun");
-        if (first.CanRefuse) first.RefuseJob();
-        yield return TurnAwayTheRest(45f);
-        Check(Downtime.NobodyNeedsAce, "nobody needs Ace now (the café's arrivals held; everyone on the way turned away at the counter)");
-
-        // The three jobs: the find on offer on its shelf, a guest's cup on a table, a seated guest with a line.
-        JobBase find = null;
-        if (shelf != null)
-        {
-            yield return Until(() => shelf.Find != null && shelf.Offered && shelf.OnTheShelf, 5f, "today's thrift find is on offer, on its shelf");
-            if (lastWait) find = shelf.Find;
-        }
-        else Check(false, "the thrift shelf is in the café (Fixit Fidget › Days › Props 1)");
-        yield return Until(() => FindObjectsByType<PatronBrain>(FindObjectsInactive.Exclude).Any(p => p.IsSeated && !p.IsLeaving), 25f,
-            "a guest is seated (Day 3's settled guests at the open, or a walk-in given 25 s to come in and sit)");
-        bool someoneSat = lastWait;
-        // The cup on the free table farthest from anyone seated, so its ring and a guest's don't share a table (nor their badges).
-        var sitting = FindObjectsByType<PatronBrain>(FindObjectsInactive.Exclude).Where(p => p != null && p.IsSeated && !p.IsLeaving)
-            .Select(p => p.transform.position).ToList();
-        DirtyCup cup = null;
-        TableSeat seat = null;
-        foreach (TableSeat s in FindObjectsByType<TableSeat>(FindObjectsInactive.Exclude)
-                     .Where(t => t != null && !t.RepairBar && t.IsAvailable)
-                     .OrderByDescending(t => sitting.Count == 0 ? 0f : sitting.Min(at => Flat(at - t.transform.position).magnitude)))
-        {
-            cup = DirtyCup.Place(s, guests: true);
-            if (cup != null) { seat = s; break; }
-        }
-        Check(cup != null, $"a guest's used cup is left on a table ({(seat != null ? SeatTags.ZoneOf(seat) : "no table took one")})");
-        PatronBrain guest = null;
-        if (someoneSat && gossip != null)
-        {
-            gossip.DealNow();
-            yield return Until(() => gossip.Holding >= 1, 5f, "a seated guest has a line (a \"…\" over them)");
-            guest = FindObjectsByType<PatronBrain>(FindObjectsInactive.Exclude).FirstOrDefault(p => p != null && !p.IsLeaving && gossip.Holds(p));
-        }
-        yield return Until(() => DayOneGuideUI.ShowingWaitingJob != Downtime.Job.None, 30f, "in the quiet moment the Now line names one of them");
-        Note($"the Now line names the {DayOneGuideUI.ShowingWaitingJob.ToString().ToLowerInvariant()}: \"{(guide != null ? NoteSubjects.Plain(guide.NowText) : "")}\"; " +
-             "the others are to wear quiet rings");
-        yield return Until(() => WaitingMarks.Alpha >= .99f, 2f, "the quiet rings are in (nobody needs Ace)");
-
-        CafeViewMode view = player.GetComponent<CafeViewMode>();
-        Check(view != null, "Ace's view is found");
-        if (view == null) yield break;
-        viewTaken = view;
-        viewWasFirstPerson = view.FirstPersonSelected;
-        if (view.FirstPersonSelected) { view.SetFirstPerson(false); yield return AfterBlend(); }
-        yield return EachJobMarked(view, "from above", shelf, find, cup, guest, gossip, "m");
-        view.SetFirstPerson(true);
-        yield return AfterBlend();
-        if (view.WalkingFirstPerson) yield return EachJobMarked(view, "in first person", shelf, find, cup, guest, gossip, "n");
-        else Note("no walking first person here: the marks in first person aren't checked");
-        if (view.FirstPersonSelected != viewWasFirstPerson) { view.SetFirstPerson(viewWasFirstPerson); yield return AfterBlend(); }
-        viewTaken = null;
-
-        // Somebody new reaches the counter: a customer always wins. The quiet rings fade, and the Now line is theirs.
-        CustomerSpawner spawner = heldSpawner;
-        if (spawner != null)
-        {
-            spawner.enabled = spawnerWas;
-            heldSpawner = null;   // given back: nothing for Restore to put back
-            typeof(CustomerSpawner).GetMethod("Spawn", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.Invoke(spawner, null);
-        }
-        int ringsBefore = WaitingMarks.Count;
-        yield return Until(() => Downtime.AtTheCounter != null, 60f, "somebody new walks in and reaches the counter");
-        if (!lastWait) yield break;
-        float reached = UiClock.Now;
-        yield return Until(() => WaitingMarks.Alpha <= .01f, 1.5f, $"...and the quiet rings ({ringsBefore} on the screen) fade: a customer always wins");
-        if (lastWait)
-            Check(UiClock.Now - reached <= WaitingMarks.LookEvery + WaitingMarks.FadeSeconds + .3f, $"...within {UiClock.Now - reached:0.00} s of their reaching it");
-        yield return Until(() => DayOneGuideUI.ShowingWaitingJob == Downtime.Job.None, 2f, "...and no waiting job on the Now line: it is theirs");
-        yield return Photo("m9-somebody-at-the-counter");
-    }
-
-    // Each job marked once, in one view: the find (from in front of its shelf), the table (a step from its cups), the guest (a step
-    // from them), Ace standing by each in turn (from above the camera frames him; in first person the view turned onto it). The Now
-    // line's job wears its ring (GuideMark), every other a quiet ring (WaitingMarks), never both; the quiet rings on the screen are
-    // still and found in the photo's pixels.
-    IEnumerator EachJobMarked(CafeViewMode view, string how, ThriftShelf shelf, JobBase find, DirtyCup cup, PatronBrain guest, GuestGossip gossip, string shot)
-    {
-        bool overhead = !view.FirstPersonSelected;
-        if (find != null && shelf != null)
-        {
-            yield return StandBy(view, DeviceBounds.Centre(find.gameObject), shelf.transform.forward, overhead ? 1f : .5f);
-            string mark = MarkOf(null, find.transform, Vector3.zero, out bool byLine, out bool quiet);
-            Check(byLine != quiet, $"{how}: the find on its shelf wears {mark}");
-            Check(WaitingMarks.FindLit && Vector3.Distance(WaitingMarks.FindLightPoint, TopOf(find)) < .2f,
-                $"{how}: ...and is lit in its cubby (its lamp {(WaitingMarks.FindLit ? $"{Vector3.Distance(WaitingMarks.FindLightPoint, TopOf(find)) * 100f:0} cm over it" : "OFF")})");
-            JobMarker thriftTag = find.GetComponentInChildren<JobMarker>(true);
-            Check(thriftTag != null && thriftTag.IsThrift && thriftTag.PriceMarkShowing,
-                $"{how}: ...and wears its thrift tag, the price mark on it ({(thriftTag == null ? "no tag" : !thriftTag.IsThrift ? "not a thrift tag" : thriftTag.PriceMarkShowing ? "up" : "not up")})");
-            yield return RingsHere(how, shot + "1-the-find");
-            yield return LitInThePixels(find, how, shot + "1b-the-find-lit", !overhead);
-        }
-        if (cup != null)
-        {
-            Vector3 at = DeviceBounds.Centre(cup.gameObject);
-            yield return StandBy(view, at, TowardTheCounter(at), 1.3f);
-            string mark = MarkOf(null, null, at, out bool byLine, out bool quiet);
-            Check(byLine != quiet, $"{how}: the table with the guest's cup wears {mark}");
-            Check(cup.table != null && cup.table.Badge != 0 && Juice.MarkShowing(cup.table.Badge, out _), $"{how}: ...and its mess badge is over it");
-            yield return RingsHere(how, shot + "2-the-table");
-        }
-        if (guest != null)
-        {
-            Vector3 head = Barks.HeadPointOf(guest.transform);
-            yield return StandBy(view, head, TowardTheCounter(guest.transform.position), 1.5f);
-            string mark = MarkOf(guest.transform, null, Vector3.zero, out bool byLine, out bool quiet);
-            Check(byLine != quiet, $"{how}: the guest with gossip ({guest.name}) wears {mark}");
-            if (overhead) yield return TheDotsFromAbove(gossip, guest, shot + "3b-the-dots-from-above");
-            yield return RingsHere(how, shot + "3-the-guest");
-        }
-    }
-
-    // The job's mark now, in words: the Now line's own ring (GuideMark: it names one job) or a quiet ring (WaitingMarks). A guest by
-    // their transform, the find by its transform, a table by its cups' middle (within TableReach).
-    static string MarkOf(Transform person, Transform thing, Vector3 table, out bool byLine, out bool quiet)
-    {
-        GuideMark mark = GuideMark.Instance;
-        bool showing = mark != null && mark.Showing;
-        if (person != null) byLine = showing && mark.Who == person;
-        else if (thing != null) byLine = showing && mark.Follow == thing;
-        else
-        {
-            Vector3 gap = showing ? mark.Point - table : Vector3.zero;
-            gap.y = 0f;
-            byLine = showing && mark.Who == null && mark.Follow == null && mark.Point != Vector3.zero && gap.magnitude <= Downtime.TableReach;
-        }
-        quiet = person != null ? WaitingMarks.TryGet(person, out _)
-              : thing != null ? WaitingMarks.TryGet(thing, out _)
-              : WaitingMarks.TryGetTable(table, Downtime.TableReach, out _);
-        return byLine && quiet ? "TWO rings (the Now line's and a quiet one)" : byLine ? "the Now line's ring (GuideMark)" : quiet ? "a quiet ring (WaitingMarks)" : "NO ring";
-    }
-
-    // The quiet rings on the screen here: still, and found in the pixels; or, when the one here is the Now line's, a photo.
-    IEnumerator RingsHere(string how, string photo)
-    {
-        if (WaitingMarks.Count == 0)
-        {
-            Note($"{how}: no quiet ring on the screen here");
-            yield return Photo(photo);
-            yield break;
-        }
-        yield return RingsStill(how);
-        yield return RingsInThePixels(how, photo);
-    }
-
-    // D5 stands, "nothing else bounces": the quiet rings don't breathe. Over half a second, nothing moving, each keeps its size.
-    IEnumerator RingsStill(string how)
-    {
-        List<float> sizes = WaitingMarks.DrawnNow.Select(d => d.radius).OrderBy(r => r).ToList();
-        float most = 0f;
-        float until = Time.realtimeSinceStartup + .5f;
-        while (Time.realtimeSinceStartup < until)
-        {
-            yield return null;
-            List<float> now = WaitingMarks.DrawnNow.Select(d => d.radius).OrderBy(r => r).ToList();
-            if (now.Count != sizes.Count) continue;
-            for (int i = 0; i < now.Count; i++) most = Mathf.Max(most, Mathf.Abs(now[i] - sizes[i]));
-        }
-        Check(most <= 1f, $"{how}: the quiet rings are still, no breath ({sizes.Count} ring(s); their size changed {most:0.0} px at most over half a second)");
-    }
-
-    // The quiet rings on the screen now, found in the photo's pixels: at the middle of each one's stroke, at twelve, three, six and
-    // nine o'clock, the frame with the rings' canvas is amber (the guide's rim, BenchOutline.Guide at RingAlpha) and differs from the
-    // frame without it (switched off for one frame), at the stroke or at the ink band just inside it. A point off the screen isn't
-    // counted, nor is a ring with fewer than three points on it (at the screen's edge); one under a badge drawn over it (the "…" over a
-    // head can sit on its top) may miss: three of four must show.
-    IEnumerator RingsInThePixels(string how, string photo)
-    {
-        Canvas canvas = WaitingMarks.RingsCanvas;
-        if (canvas == null || WaitingMarks.Count == 0) { Check(false, $"{how}: a quiet ring on the screen to find in the pixels"); yield break; }
-        var drawn = new List<WaitingMarks.Drawn>();
-        var shots = new Shots();
-        yield return WithAndWithout(off => canvas.enabled = !off, shots, () => drawn.AddRange(WaitingMarks.DrawnNow));
-        var found = new List<string>();
-        int measured = 0, shown = 0;
-        try
-        {
-            foreach (WaitingMarks.Drawn d in drawn)
-            {
-                int seen = 0, counted = 0;
-                float ink = d.middle - d.stroke * .5f - WaitingMarks.Inner * (d.stroke / WaitingMarks.Stroke) * .5f;
-                foreach (Vector2 dir in new[] { Vector2.up, Vector2.right, Vector2.down, Vector2.left })
-                {
-                    Vector2 p = d.centre + dir * d.middle;
-                    if (p.x < 2f || p.y < 2f || p.x > Screen.width - 3f || p.y > Screen.height - 3f) continue;
-                    counted++;
-                    Color best = Color.black;
-                    float moved = 0f;
-                    for (int k = -1; k <= 1; k++)   // a pixel either way across the stroke (a ring sits to a fraction of a pixel)
-                    {
-                        Vector2 q = d.centre + dir * (d.middle + k);
-                        Color a = shots.With(q);
-                        if (a.r - a.b > best.r - best.b) best = a;
-                        moved = Mathf.Max(moved, Diff(a, shots.Without(q)));
-                    }
-                    Vector2 inner = d.centre + dir * ink;
-                    moved = Mathf.Max(moved, Diff(shots.With(inner), shots.Without(inner)));
-                    if (Amber(best) && moved >= .1f) seen++;
-                }
-                if (counted < 3) { found.Add($"{d.job} at the edge"); continue; }
-                measured++;
-                if (seen >= 3) shown++;
-                found.Add($"{d.job} {seen}/{counted}");
-            }
-        }
-        finally { shots.Release(); }
-        Check(measured > 0 && shown == measured,
-            $"{how}: every quiet ring is drawn, in the photo's pixels: amber at its stroke and gone with the rings' canvas off ({shown} of {measured}: {string.Join(", ", found)})");
-        yield return Photo(photo);
-    }
+    // ---------- the find's lamp and the "…", in the pixels (7 Nov 2026, Round 5) ----------
 
     // The find lit on its shelf, in the photo's pixels: its drawn box on the screen is brighter with its lamp than with the lamp off for
-    // one frame (WaitingMarks.LabLampOff). From above the find sits low in its cubby behind the crate's board, so there it is a note.
+    // one frame (ThriftShelf.LabLampOff). From above the find sits low in its cubby behind the crate's board, so there it is a note.
     IEnumerator LitInThePixels(JobBase find, string how, string photo, bool asCheck)
     {
         Camera eye = Camera.main;
         Bounds b = default;
         bool boxed = find != null && DeviceBounds.TryGet(find.gameObject, out b);
         Rect box = eye != null && boxed ? ScreenBox(eye, b) : Rect.zero;
-        if (!WaitingMarks.FindLit || box.width < 6f || box.height < 6f)
+        if (!ThriftShelf.FindLit || box.width < 6f || box.height < 6f)
         {
-            string why = $"{how}: the find's light isn't measured (its lamp {(WaitingMarks.FindLit ? "lit" : "NOT lit")}; the find {box.width:0} x {box.height:0} px on the screen)";
+            string why = $"{how}: the find's light isn't measured (its lamp {(ThriftShelf.FindLit ? "lit" : "NOT lit")}; the find {box.width:0} x {box.height:0} px on the screen)";
             if (asCheck) Check(false, why);
             else Note(why);
             yield break;
         }
         var shots = new Shots();
-        yield return WithAndWithout(off => WaitingMarks.LabLampOff = off, shots);
+        yield return WithAndWithout(off => ThriftShelf.LabLampOff = off, shots);
         float gain = MeanGain(shots, box, 12, 8);
         shots.Release();
         string words = $"{how}: the find is lit, in the photo's pixels (its {box.width:0} x {box.height:0} px box {gain:+0.000;-0.000} brighter with its lamp than without)";
@@ -1465,81 +1204,40 @@ public sealed class WaitingJobsCheck : PlayLab
         yield return Photo(photo);
     }
 
-    // The gossip's "…" over the guest, from above (his D4 A: "readable from above"): up and on the screen, at the overhead badges'
-    // size (Juice.MarkerSizeOverhead: 64 px at 1080p since 2 Nov, from 46), and drawn: its middle differs with the badges' canvas and
-    // without (off for one frame).
-    IEnumerator TheDotsFromAbove(GuestGossip gossip, PatronBrain guest, string photo)
-    {
-        int id = DotsOf(gossip, guest);
-        bool up = Juice.MarkShowing(id, out Vector2 at);
-        Check(id != 0 && up && at.x >= 0f && at.y >= 0f && at.x <= Screen.width && at.y <= Screen.height,
-            $"from above: the \"…\" is up over {guest.name}, on the screen ({(id == 0 ? "its badge not found" : up ? $"at {at.x:0}, {at.y:0}" : "not up")})");
-        GameObject screen = GameObject.Find("Juice screen");
-        Canvas badges = screen != null ? screen.GetComponent<Canvas>() : null;
-        float scale = badges != null && badges.scaleFactor > 0f ? badges.scaleFactor : Screen.height / 1080f;
-        float size = Juice.MarkerSizeNow * scale;
-        Check(Juice.Overhead && Juice.MarkerSizeNow >= Juice.MarkerSizeOverhead - .5f,
-            $"from above: ...at the overhead badges' size, readable ({Juice.MarkerSizeNow:0} px at 1080p, {size:0} on this {Screen.height} px screen; {Juice.MarkerSizeOverhead:0} from above)");
-        if (!up || badges == null)
-        {
-            Note("the badges' canvas (\"Juice screen\") isn't found, or the \"…\" isn't up: it isn't measured in the pixels");
-            yield break;
-        }
-        float half = size * .35f;
-        Rect square = new Rect(at.x - half, at.y + size * .5f - half, 2f * half, 2f * half);   // (its foot is at its point: Juice's pivot)
-        var shots = new Shots();
-        yield return WithAndWithout(off => badges.enabled = !off, shots);
-        float diff = MeanDiff(shots, square, 8, 8);
-        shots.Release();
-        Check(diff >= .08f, $"from above: ...and drawn: its middle {2f * half:0} px square changes {diff:0.000} with the badges' canvas and without, in the photo's pixels");
-        yield return Photo(photo);
-    }
 
-    // The "…" badge's handle over a guest (GuestGossip keeps it with the line it deals them: MarkOf, since 7 Nov 2026; it was read
-    // by reflection on the private list until E's file could take the reading).
-    static int DotsOf(GuestGossip gossip, PatronBrain guest) => gossip != null && guest != null ? gossip.MarkOf(guest) : 0;
-
-    // Everyone still coming in is heard and turned away as they reach the counter (the game's own refusal), until every customer in
-    // the café is on their way out, or the time is up.
-    IEnumerator TurnAwayTheRest(float seconds)
-    {
-        float until = Time.realtimeSinceStartup + seconds;
-        while (Time.realtimeSinceStartup < until)
-        {
-            bool coming = false;
-            foreach (CustomerBrain c in FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude))
-            {
-                if (c == null || !c.isActiveAndEnabled || c.IsLeaving) continue;
-                if (c.CanHearIntake) c.HearIntake();
-                if (c.CanRefuse) c.RefuseJob();
-                if (!c.IsLeaving) coming = true;
-            }
-            if (!coming) yield break;
-            yield return null;
-        }
-        Note($"someone was still on the way in after {seconds:0} s: they may reach the counter during the checks");
-    }
-
-    // 7 Nov 2026 (Round 5, Builder T; his D4 A: "make the waiting jobs visible, not written"): a second guest's cup on a table at least
-    // 2.5 m from the first. From above, Ace between the two: the Now line names one table (its ring), the other wears a quiet ring
-    // (WaitingMarks), none ringed twice, found in the pixels; then Ace clears the second (the two trips by the game's own calls since
-    // fix round 4: below), and the lab goes on with the first, as before.
+    // 7 Nov 2026 (Round 5, Builder T; his D4 A): a second guest's cup on a table at least 2.5 m from the first. From above, Ace
+    // between the two: the Now line names one table, and (8 Nov 2026, Round 6: the quiet rings gone with every mark) nothing is drawn
+    // over either table but the mess badges, in the photo; then Ace clears the second (the two trips by the game's own calls since fix
+    // round 4: below), and the lab goes on with the first, as before.
     IEnumerator TheOtherTable(TableSeat seat, DirtyCup cup)
     {
         if (seat == null || cup == null) yield break;
         Vector3 here = seat.transform.position;
         TableSeat other = null;
         DirtyCup second = null;
+        // 8 Nov 2026 (run 1, Round 6): two seats 2.5 m apart can share one long table (the communal: "the communal table and the
+        // communal table"), and clearing "the second" then takes the first's cup with it (a destroyed DirtyCup, the lab stopped).
+        // So: another zone, and a cup that joined another MessTable, or it is put back and the next seat tried.
         foreach (TableSeat s in FindObjectsByType<TableSeat>(FindObjectsInactive.Exclude)
-                     .Where(t => t != null && !t.RepairBar && t.IsAvailable && Flat(t.transform.position - here).magnitude >= 2.5f * Downtime.TableReach)
+                     .Where(t => t != null && !t.RepairBar && t.IsAvailable && Flat(t.transform.position - here).magnitude >= 2.5f * MessTable.TableReach
+                                 && SeatTags.ZoneOf(t) != SeatTags.ZoneOf(seat))
                      .OrderBy(t => Flat(t.transform.position - here).magnitude))
         {
             second = DirtyCup.Place(s, guests: true);
-            if (second != null) { other = s; break; }
+            if (second == null) continue;
+            if (second.table != null && second.table == cup.table)
+            {
+                second.table.cups.Remove(second);
+                Destroy(second.gameObject);
+                second = null;
+                continue;
+            }
+            other = s;
+            break;
         }
         if (second == null)
         {
-            Note("no free table 2.5 m or more from the first: the quiet ring on a second table isn't checked");
+            Note("no free table 2.5 m or more from the first: the second table isn't checked");
             yield break;
         }
         CafeViewMode view = player.GetComponent<CafeViewMode>();
@@ -1555,14 +1253,13 @@ public sealed class WaitingJobsCheck : PlayLab
         float floor = player.CounterStation != null && player.CounterStation.StandPoint != null ? player.CounterStation.StandPoint.position.y : 0f;
         PutAce(new Vector3(mid.x, floor, mid.z), Quaternion.LookRotation(across.sqrMagnitude > 1e-6f ? across : Vector3.forward).eulerAngles.y);
         yield return AfterBlend();
-        yield return Seconds(WaitingMarks.LookEvery + WaitingMarks.FadeSeconds + .2f);
-        string atFirst = MarkOf(null, null, a, out bool firstLine, out bool firstQuiet);
-        string atOther = MarkOf(null, null, b, out bool otherLine, out bool otherQuiet);
-        Check(firstLine != firstQuiet && otherLine != otherQuiet && firstLine != otherLine,
-            $"two tables with cups: the Now line names one (its ring), the other wears a quiet ring, none ringed twice " +
-            $"(the {SeatTags.ZoneOf(seat)}: {atFirst}; the {SeatTags.ZoneOf(other)}: {atOther})");
-        if (WaitingMarks.Count > 0) yield return RingsInThePixels("two tables with cups", "01b-the-other-table-ringed");
-        else yield return Photo("01b-the-other-table-ringed");
+        yield return Seconds(.6f);
+        MessTable firstTable = cup.table, secondTable = second.table;
+        Check(firstTable != null && secondTable != null && Juice.MarkShowing(firstTable.Badge, out _) && Juice.MarkShowing(secondTable.Badge, out _),
+            $"two tables with cups: each wears its mess badge (the {SeatTags.ZoneOf(seat)} and the {SeatTags.ZoneOf(other)})");
+        Check(NoRingsOnTheScreen(out string rings) && (FloorMarker.Instance == null || !FloorMarker.Instance.Showing),
+            $"...and nothing else is drawn over them: no ring, no floor marker ({rings})");
+        yield return Photo("01b-the-other-table");
         // Fix round 4 (J, 7 Nov 2026; his Mac's second run: "...and Ace clears the second table, one press: its seat is free again"
         // FAILED, and every count of the first table's trips after it read two stacks). This leg was written on the one press of his
         // 6 Oct call (its base had no TableCups); since his n8 a ("Carry the cups to the tray, then wipe") a press gathers and the
@@ -1595,7 +1292,7 @@ public sealed class WaitingJobsCheck : PlayLab
         yield return Frames(4);
         yield return AfterBlend();
         if (view.WalkingFirstPerson) yield return LookAt(view, point);
-        yield return Seconds(Mathf.Max(.6f, WaitingMarks.LookEvery + .1f));
+        yield return Seconds(.6f);
     }
 
     // From a point toward the till (the room's side of a table or a guest, mostly), flattened.
@@ -1696,8 +1393,22 @@ public sealed class WaitingJobsCheck : PlayLab
 
     static float Diff(Color a, Color b) => (Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b)) / 3f;
     static float Luminance(Color c) => .2126f * c.r + .7152f * c.g + .0722f * c.b;
-    // The guide's rim over anything (BenchOutline.Guide, 1 .70 .22, at RingAlpha .8): red high, then green, then blue.
-    static bool Amber(Color c) => c.r > .55f && c.r >= c.g && c.g >= c.b && c.r - c.b > .3f;
+    // 8 Nov 2026 (Round 6): no ring of the guide's or the waiting jobs' is drawn on the screen any more: the screen canvases that
+    // drew them are gone, and the screen ring they were drawn with (BenchRing, read by name: Builder B may delete it with BenchGlow
+    // this round, and then there is none to find) is active, if at all, only in the bench's close-up. True when none is active.
+    static bool NoRingsOnTheScreen(out string drawn)
+    {
+        var rings = new List<string>();
+        Type ringType = Type.GetType("BenchRing");
+        if (ringType != null)
+            foreach (UnityEngine.Object o in UnityEngine.Object.FindObjectsByType(ringType, FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                if (o is Behaviour ring && ring.isActiveAndEnabled && ring.gameObject.activeInHierarchy)
+                    rings.Add(ring.transform.parent != null ? ring.transform.parent.name + "/" + ring.name : ring.name);
+        foreach (Canvas canvas in UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsInactive.Exclude))
+            if (canvas != null && (canvas.name.Contains("Guide mark") || canvas.name.Contains("Waiting jobs")) && canvas.enabled) rings.Add("canvas " + canvas.name);
+        drawn = rings.Count == 0 ? "no ring, no mark canvas" : string.Join(", ", rings);
+        return rings.Count == 0;
+    }
 
     static float MeanDiff(Shots shots, Rect r, int across, int down)
     {

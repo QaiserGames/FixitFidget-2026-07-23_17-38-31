@@ -77,8 +77,8 @@ using UnityEngine.InputSystem.LowLevel;
 // asserted them ("the stack offers no second cup", "on a pad the crosshair picks no nozzle", "the selection starts on that drink").
 // 1c now asserts the freedom, and the consequences, from above on Day 1 (where he met it, at Nina's hot chocolate):
 //   * with a cup in hand the stack is the crosshair's own ("Take another cup") and RB takes a SECOND CUP, nothing ordered; both
-//     hands full, a tap on the stack keeps both and a HOLD puts THE SPARE BACK on the stack (the ring on the stack, the machine's
-//     cups back by one);
+//     hands full, a tap on the stack keeps both and a HOLD puts THE SPARE BACK on the stack (the machine's cups back by one; its
+//     ring, since 8 Nov 2026 (Round 6 fix C3), round the button of the machine's own line at the bottom, never on the stack);
 //   * the selection STARTS ON THE NOZZLE NEAREST THE CROSSHAIR, with no order and with one (never on her drink just because it is
 //     hers), and the stack still offers a second cup with one drink ordered (his Nina moment);
 //   * PAD AIM SELECTS: the right stick pushed onto a cap selects it; the D-pad still steps from there;
@@ -750,9 +750,10 @@ public sealed class AimHelpCheck : PlayLab
         yield return Frames(3);
         Check(carry.Count == 2, $"a tap on the stack with both hands full keeps both cups (in hand: {carry.Summary})");
         yield return HoldSouth(PlayerInteractor.HoldSeconds * .5f, true);
-        Check(interactor.HoldProgress > .2f && interactor.HoldProgress < .95f && HoldRing.Fill > .2f && HoldRing.Who == null
-              && (HoldRing.At - stackPoint).magnitude < .3f,
-            $"half a hold: the ring fills on the stack itself ({interactor.HoldProgress:P0}; ring {HoldRing.Fill:P0}, {(HoldRing.At - stackPoint).magnitude:0.00} m from it)");
+        // 8 Nov 2026 (Round 6 fix C3): round the button of the machine's own line, never on the stack (RingRoundTheButton).
+        string stackRing = RingRoundTheButton(face.stack, stackPoint, out bool stackRingOk);
+        Check(interactor.HoldProgress > .2f && interactor.HoldProgress < .95f && HoldRing.Fill > .2f && HoldRing.Who == null && stackRingOk,
+            $"half a hold: the ring fills round the button of the machine's own line, not on the stack ({interactor.HoldProgress:P0}; ring {HoldRing.Fill:P0}; {stackRing})");
         PadRelease();
         yield return Frames(3);
         Check(carry.Count == 2 && interactor.HoldProgress == 0f, "let go half way: nothing happened");
@@ -864,9 +865,9 @@ public sealed class AimHelpCheck : PlayLab
         yield return Frames(3);
         Check(carry.Count == 1 && carry.Contains(first), $"a tap on the return keeps the cup (in hand: {carry.Summary})");
         yield return HoldSouth(PlayerInteractor.HoldSeconds * .5f, true);
-        Check(interactor.HoldProgress > .2f && interactor.HoldProgress < .95f && HoldRing.Fill > .2f && HoldRing.Who == null
-              && (HoldRing.At - trayPoint).magnitude < .3f,
-            $"half a hold: the ring fills on the tray itself ({interactor.HoldProgress:P0}; ring {HoldRing.Fill:P0}, {(HoldRing.At - trayPoint).magnitude:0.00} m from it)");
+        string trayRing = RingRoundTheButton(face.basin, trayPoint, out bool trayRingOk);
+        Check(interactor.HoldProgress > .2f && interactor.HoldProgress < .95f && HoldRing.Fill > .2f && HoldRing.Who == null && trayRingOk,
+            $"half a hold: the ring fills round the button of the machine's own line, not on the tray ({interactor.HoldProgress:P0}; ring {HoldRing.Fill:P0}; {trayRing})");
         yield return Photo("10-half-a-hold-at-the-tray");
         PadRelease();
         yield return Frames(3);
@@ -1368,6 +1369,22 @@ public sealed class AimHelpCheck : PlayLab
         if (keep) yield break;
         PadRelease();
         yield return Frames(3);
+    }
+
+    // 8 Nov 2026 (Round 6 fix C3; the director's review of run 2, §7 item 4: the table wipe's ring "drawn on the table ... two circles on
+    // one table"; the brief: "the drinks machine's too if its hold shows the bottom prompt ... a ring on it is the same complaint"): a
+    // hold at the machine fills a ring round the button of the machine's own line at the bottom (where the café's prompt line is), as
+    // Grace's hold for quiet does, and nothing on the thing held. `ok` when so; the words say where the button and the ring were.
+    static string RingRoundTheButton(Interactable thing, Vector3 at, out bool ok)
+    {
+        Rect button = HoldRing.Glyph, ring = HoldRing.OnScreen;
+        Vector3 there = Camera.main != null ? Camera.main.WorldToScreenPoint(at) : new Vector3(0f, 0f, -1f);
+        float sf = Mathf.Sqrt(Mathf.Max(.1f, Screen.width / 1920f) * Mathf.Max(.1f, Screen.height / 1080f));
+        bool onIt = there.z > 0f && ring.Overlaps(new Rect(there.x - 60f * sf, there.y - 60f * sf, 120f * sf, 120f * sf));
+        ok = HoldRing.OnThePrompt && thing != null && HoldRing.For == thing.transform && button.width > 0f && ring.Contains(button.center)
+             && button.yMax <= Screen.height * .3f && !onIt;
+        return $"the button {button.xMin:0}-{button.xMax:0} x {button.yMin:0}-{button.yMax:0}, the ring {ring.width / sf:0} px at 1080p, " +
+               (onIt ? "ON the thing held" : "nothing on the thing held");
     }
 
     // A customer who orders a drink: the opening's drink lesson spawns one (the spawner's own Spawn, as part 2 does for the

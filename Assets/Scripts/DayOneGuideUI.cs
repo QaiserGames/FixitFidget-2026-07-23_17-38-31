@@ -42,8 +42,8 @@ using UnityEngine.UI;
 //     toast that could never return: Grace waited unheard at the counter with no card on screen until she walked out.
 //   - At the bench (the close-up) the card sat over the bottom prompt, near the work. Since checklist v2 (14 Oct) there is
 //     no guide card at the bench: the bench's own card and the glow guide there (see "drawing the card").
-//   - In the overhead view a pin names the step's target over it (UiPins): Grace, the intake tray, the repair bench, the
-//     drinks machine, whoever to hand back to; and "You" over Ace for his first seconds.
+//   - (In the overhead view a pin named the step's target over it, and "You" stood over Ace for his first seconds, from 10 Oct
+//     to 8 Nov 2026: gone in Round 6 with every mark, see below.)
 //   - The first card says who you are. The Officer's coffee (the game's first drink) gets its cards too.
 //   - Day 1's controls strip says how to walk and use until Ace has walked a few metres and used E (MovementHintWanted,
 //     read by ShopUI).
@@ -84,30 +84,58 @@ using UnityEngine.UI;
 //     (ShortDevice: "camera", "watch", "phone"); a line with no button wears the thing's picture instead (the item icons, a
 //     drink's cup, the note chips: NowChip), so the icon carries the noun. The before → after of every line is in the Round 1
 //     report (M.md).
-//   - THE MARK (GuideMark): with the words, each step names the thing it is about (MarkWho / MarkPoint / MarkFollow) and the
-//     one ring on the screen sits on it, in both views: the device on the tray, the mat while a device is carried (where
-//     BenchGlow lights the mat itself), the owner while their fixed device or their drink is in hand, the machine, the shelf,
-//     the table, the guest, the find, whoever is impatient. The mark pops in with the badges' soft pop; the line's own tick
-//     stands aside for it that frame (one sound for one change).
-//   - THE PINS ARE AN ICON AND ONE WORD ("Bench", "Tray", "Counter", "Drinks" with the machine's chip, "Shelf", "Table",
-//     "Guest", "Thrift" with the thrift chip, a device's picture with the place it lies: "📷 Tray"), never a sentence, and they
-//     don't bob: the mark is the one thing that moves.
+//   - (THE MARK, a ring on the screen round the thing each step named, and THE PINS, an icon and one word over it, were built
+//     here on 2 Nov and went on 8 Nov 2026: below.)
 //
-// 6 NOV 2026 (his playtest; his pick N4 a: "Rings on things, discs on the floor at places, and the bench opens itself"). His words:
-// "like in Grand Theft Auto, the floor itself is highlighting in a circle ... So we then know where the bench is rather than just
-// saying bench" (Day 1); "just highlight on the floor where the player should have to go so that when the player is there, they
-// just know automatically, hey, you're at the right location" (Day 2). Each step names, beside its thing, the PLACE it sends Ace
-// to (PlaceKind, PlacePoint: GuideMark's floor disc where he stands to use it):
-//   - the counter ("Go behind the counter.": the till's stand; the ring that sat on the floor there is the disc now), the intake
-//     tray (a device on it, or the tray full: the counter's staff side across from that device's tray), the bench (carrying a
-//     device to it, a device on it), the drinks machine (every step at it), the back shelf (fetch, refill), the thrift shelf (the
-//     find on it; the find on the bench's corner is the bench);
-//   - a person is a thing, not a place (the ring on them, no disc), and so are a table and a guest; the rings stay as built;
-//   - the disc goes when Ace stands on it, and when the close-up opens (Builder B's bench opening itself; GuideMark listens).
-// And (Builder D's N1 a, the same round: the machine's selection starts where Ace looks, not on her drink): with an empty cup at the
-// machine the line names the goal, "Pour Latte for Nina." with the drink's picture (PourWords), not the button ("✕ Place the cup
-// under Latte." could stand beside the machine's own "✕ Pour Coffee"), and the ring follows her drink's cap (OverCap), the one ring
-// the drinks close-up shows.
+// 6 NOV 2026 (his playtest; his pick N4 a): each step names, beside its thing, the PLACE it sends Ace to (AtPlace: PlaceKind,
+// PlacePoint, where he stands to use it): the counter (the till's stand), the intake tray (the counter's staff side across from
+// the device's tray), the bench (carrying a device to it, a device on it), the drinks machine (every step at it), the back shelf
+// (fetch, refill), the thrift shelf (the find on it; the find on the bench's corner is the bench). A person is a thing, not a
+// place, and so are a table and a guest. And (Builder D's N1 a): with an empty cup at the machine the line names the goal, "Pour
+// Latte for Nina." with the drink's picture (PourWords), not the button ("✕ Place the cup under Latte." could stand beside the
+// machine's own "✕ Pour Coffee").
+//
+// 8 NOV 2026 (Round 6; his verdict of 7 Nov after playing it: "god we went backwards. when i say highlight, my vision really isn't
+// to hold the players hand. we literally are doing a highlighted circle on everything and it looks so sooo ugly, all i wanted was
+// that gta highlight where if a player dropped an item, the player knows where on the floor they must be on ... only in the
+// tutorial aspect of the game ... everything i say must LOOK exceptional on both first person and isometric ... More icons and
+// less words are always better"; his calls 1-3, approved). EVERY MARK OUT: the ring on things, the screen-space floor disc, the
+// pins ("Drinks" over the machine, "You" over Ace), the quiet rings. IN THEIR PLACE ONE THING IN THE ROOM: the floor marker
+// (FloorMarker), a gold ring on the floor under a column of light where Ace should stand, seen by whichever camera looks:
+//   - WHERE: the place each step names (AtPlace, as since 6 Nov), handed to FloorMarker.Show every frame the line draws
+//     (PointTheMarker); on Day 1 that is its four moments by themselves (behind the counter for the first customer, the tray for
+//     the first device, the bench for the first repair, the machine for the first drink), and after Day 1 each station the first
+//     time the line names it (the thrift shelf, the back shelf): once, ever (FloorMarker.Taught). Never on a person, a cup, a
+//     table, a thing. It goes as Ace arrives (0.45 m), with the one soft sound.
+//   - THE WORDS WHILE IT POINTS (his rule: one screen says a thing at most twice, the marker (where) and the button prompt on the
+//     thing in reach (what)): while the marker shows the way for a step (FloorMarker.PointsAt), the step is a picture and at most
+//     four words that name the goal, never the button and never a sentence that repeats the prompt: "Pick up Grace's camera."
+//     with the camera's picture (not "✕ Pick up Grace's camera."), "Camera to the bench.", "Make the coffee." with the drink's
+//     cup (not "Go to the drinks machine." / "Step closer to the machine." / "Look at the drinks machine." / "✕ Use the drinks
+//     machine."), "Fetch cups." (not "Low on cups. Fetch more."), "Clean your thrift watch." (not "Between customers: clean your
+//     thrift watch."). "Go behind the counter." is already four. Once the line moves on, the usual words.
+//   - THE TICK: the line's soft tick plays when its words change; a swapped picture alone (the same words) doesn't, and it stands
+//     aside in the frame the marker's arrival sounds (one sound for one change).
+//   - THE GOAL ONCE (8 Nov 2026, Fix A2; the director's review of run 1: "Five stars for a second Ace's" was in the Now card and
+//     in the HUD's plate at the right on one screen): while the HUD says it (HudSaysTheGoal), Day 1's first card leaves the goal
+//     to the HUD and its step is where to stand or who is on the way.
+//
+// SAID ONCE (8 Nov 2026, after run 2; Round 6 fix C3; the director's §7 item 7, "the same words twice on one screen"; the studio's
+// rule "nothing said twice on one screen"; his words "More icons and less words are always better" and "look → name → talk"). Run 2
+// showed the step twice: "Clean your thrift watch." over "E Work on your thrift watch" (bench3/00-placed, dirt/05), "Look at
+// Grace. [E] Talk." over "E Talk to Grace" (03b), and, at the drinks machine, "Pour Coffee for the Officer." over the machine's own
+// "E Pour Espresso" (12b), two lines that also disagreed (the Now line names the order, the machine's line the nozzle chosen). THE
+// RULE, applied once, where the words to draw are chosen (Present): the prompt at the bottom is the thing in reach; the Now line is
+// the next step when it isn't. Every step names its thing as its words are worked out (On: the person to talk to, serve, hand back
+// to, apologise to or reassure; the device to pick up, set on the bench or work on; the find; the table, the cups' tray, the wipe;
+// the back shelf; the drinks machine, its cup stack, the order's nozzle, the cup in hand). While the prompt at the bottom (the
+// café's line on the thing it offers, or the drinks machine's own line standing in its place: PromptIsOn) is on that thing, the Now
+// line steps aside, and the prompt says the step once; it comes back, without its tick, AsideHold after the prompt leaves the thing
+// (a crosshair slipping off for a moment doesn't flash it back). No word of either line changes for this. At the machine the two
+// can no longer disagree: while the nozzle chosen isn't the order's, the Now line names the order's button, "Look at the Coffee
+// button." (a pad: "Aim at"), the machine's own words for it since 26 Oct; once it is, the Now line steps aside for "E Pour Coffee".
+// (The bench's card says its finished step once too: BenchCards.) The floor marker is FloorMarker's and A's: stepping aside keeps it
+// exactly as if the line were drawn.
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public class DayOneGuideUI : MonoBehaviour
@@ -138,24 +166,22 @@ public class DayOneGuideUI : MonoBehaviour
     private float quietFullUntil = -10f;
     private static readonly HashSet<Downtime.Job> quietSeen = new();
 
-    // ---- what the card says now, and where its pin points (set as the step's words are worked out) ----
+    // ---- what the card says now, and the place it sends Ace to (set as the step's words are worked out) ----
     private bool guiding, fallback;
     private string cardTitle = "", cardStep = "", cardAlso = "", cardNow = "", stepAlso = "";
     private DayOneHintTimer.Kind stepKind = DayOneHintTimer.Kind.Step;
-    private Transform pinWho;
-    private Vector3 pinPoint;
-    private string pinLabel = "";
-    // 2 Nov 2026 (D5): the pin's chip (a sheet icon name, "" for none), the line's own picture when it has no button icon, and
-    // the mark: a person (its head), a thing to follow (its drawn middle), or a point with the thing's size (metres).
-    private string pinIcon = "", stepIcon = "";
-    private Transform markWho, markFollow;
-    private Vector3 markPoint;
-    private float markRadius = .25f;
-    // 6 Nov 2026 (N4 a): the place the step sends Ace to (GuideMark's floor disc there), and the disc's middle on the floor.
-    private GuideMark.Place place = GuideMark.Place.None;
+    // 2 Nov 2026 (D5): the line's own picture when it has no button icon (a sheet icon name, "" for none).
+    private string stepIcon = "";
+    // 8 Nov 2026 (fix C3, SAID ONCE: see the header): the thing the step's words are about, set with them (On), or null; and the
+    // thing the line last stepped aside for, until when (AsideHold after the prompt left it).
+    private object stepOn;
+    private object asideFor;
+    private float asideUntil = -10f;
+    private BeverageStation drinksMachine;
+    private BeverageCupSupply cupTake;
+    // 6 Nov 2026 (N4 a): the place the step sends Ace to (the floor marker there since 8 Nov 2026), and its middle on the floor.
+    private FloorMarker.Place place = FloorMarker.Place.None;
     private Vector3 placeAt;
-    // 6 Nov 2026 (N1 a, D's request): the ring is on her drink's cap, and may stay over the drinks close-up (OverCap).
-    private bool markOverDrinks;
     // The shelves' floor points, worked out once a place (they move only with Arrange: looked at again when they have).
     private readonly Dictionary<Transform, (Vector3 at, Vector3 floor)> shelfFloors = new();
     private CustomerBrain primary;
@@ -178,12 +204,9 @@ public class DayOneGuideUI : MonoBehaviour
     private readonly Dictionary<CustomerBrain, Vector2> lastPatience = new();
 
     // ---- Ace on his first day ----
-    private Vector3 aceLast, selfFrom;
-    private bool aceKnown, usedE, promptWas, selfDone;
-    private float walked, selfSince = -1f;
-
-    // ---- the stations' tops (they don't move: found once) ----
-    private Vector3 drinksTop, benchTop, trayTop;
+    private Vector3 aceLast;
+    private bool aceKnown, usedE, promptWas;
+    private float walked;
 
     /// <summary>Day 1's controls strip should say how to walk and use (ShopUI): until Ace has walked a few metres and used E.</summary>
     public static bool MovementHintWanted { get; private set; }
@@ -216,12 +239,9 @@ public class DayOneGuideUI : MonoBehaviour
     public const float SweatDropAt = .3f;
     /// <summary>Day 1's controls strip shows until Ace has walked this far (metres) and used E once.</summary>
     public const float WalkMetres = 3f;
-    const float SelfMetres = 1f, SelfSeconds = 15f, ImpatienceSeconds = 12f;
+    const float ImpatienceSeconds = 12f;
 
     public const string ImpatientTitle = "GETTING IMPATIENT";
-    public const string SelfWords = "You";
-    /// <summary>The pins' names (2 Nov 2026, D5: one word each). The counter's stand, the phone on the counter.</summary>
-    public const string BehindCounterName = "Counter", PhoneName = "Phone";
     /// <summary>The line once the café has closed and someone is still inside (the fallback, any day).</summary>
     public const string ClosingWords = "Closing time: serve who's inside.";
     /// <summary>The soft tick as the line changes (a SoundBank UI cue: "a soft tick").</summary>
@@ -230,12 +250,11 @@ public class DayOneGuideUI : MonoBehaviour
     // 24 Oct 2026 (Days): the quiet moments' words (P's §2.1-§2.5; PLACEHOLDER COPY, each within WordBudget.DayNowLine since 2 Nov).
     /// <summary>The full card's title, the first time each waiting job shows in a session.</summary>
     public const string QuietTitle = "WHILE YOU WAIT";
-    /// <summary>The pins' names over the back shelf, a dirty table, a guest with gossip and the thrift find (2 Nov 2026: one word each,
-    /// with the note chip before it where the sheet has one: NoteIcons.BackShelf, Table, Thrift).</summary>
-    public const string BackShelfName = "Shelf", TableName = "Table", GuestName = "Guest", ThriftName = "Thrift";
-    /// <summary>With the crate from the back shelf in hand: where it goes (with the machine's chip; the mark is on the machine).</summary>
+    /// <summary>The thrift find's one-word name (FocusNameUI shows it in first person only since 8 Nov 2026: from the roof only people are named).</summary>
+    public const string ThriftName = "Thrift";
+    /// <summary>With the crate from the back shelf in hand: where it goes (with the machine's chip).</summary>
     public const string CarryCrateWords = "Refill the drinks machine.";
-    /// <summary>A drink's step with the machine out and the back shelf not (with the back shelf's chip; the mark is on the shelf).</summary>
+    /// <summary>A drink's step with the machine out and the back shelf not (with the back shelf's chip).</summary>
     public const string NoCupsLeftWords = "No cups. Fetch more.", NoBeansLeftWords = "No beans. Fetch more.";
     /// <summary>Both hands full while the step wants one free (1 Nov 2026: said only then; it used to say it with one cup in one hand).</summary>
     public const string HandsFullWords = "Hands full. Set one down.";
@@ -294,25 +313,17 @@ public class DayOneGuideUI : MonoBehaviour
     public bool ImpatienceShowing => impatient != null && CardShowing;
     /// <summary>Whose steps the card follows (Grace, the Officer, the opening lesson's customer; the fallback's customer).</summary>
     public CustomerBrain GuidedCustomer => guiding ? primary : null;
-    /// <summary>What the step's pin says and where it points (overhead only; "" for none).</summary>
-    public string PinLabel => pinLabel;
-    public Transform PinWho => pinWho;
-    public Vector3 PinPoint => pinPoint;
-    /// <summary>2 Nov 2026 (D5): the chip the step's pin wears (a sheet icon name), or "".</summary>
-    public string PinIcon => pinIcon;
-    /// <summary>2 Nov 2026 (D5): the thing the step's mark sits on (GuideMark): a person, or a thing followed, or a point with its size.</summary>
-    public Transform MarkWho => impatient != null ? impatient.transform : markWho;
-    public Transform MarkFollow => impatient != null ? null : markFollow;
-    public Vector3 MarkPoint => impatient != null ? Vector3.zero : markPoint;
-    public float MarkRadius => markRadius;
     /// <summary>
-    /// 6 Nov 2026 (N4 a): the place the line sends Ace to (GuideMark's floor disc), None when it names only a thing or a person,
-    /// and the disc's middle on the floor (where Ace stands to use the place).
+    /// 6 Nov 2026 (N4 a): the place the line sends Ace to (the floor marker there, 8 Nov 2026), None when it names only a thing or
+    /// a person, and its middle on the floor (where Ace stands to use the place).
     /// </summary>
-    public GuideMark.Place PlaceKind => impatient != null ? GuideMark.Place.None : place;
+    public FloorMarker.Place PlaceKind => impatient != null ? FloorMarker.Place.None : place;
     public Vector3 PlacePoint => impatient != null ? Vector3.zero : placeAt;
-    /// <summary>6 Nov 2026 (N1 a): the ring is on her drink's cap (followed), the one ring the drinks close-up shows.</summary>
-    public bool MarkOverDrinks => impatient == null && markOverDrinks;
+    /// <summary>The job the Now line's step is about (the tray's device, the carried device, the ordered drink), or null.</summary>
+    public JobBase PlaceJob => impatient != null ? null : placeJob;
+    private JobBase placeJob;
+    /// <summary>8 Nov 2026 (Round 6): the step's words are the marker's short form (a picture and at most four words: the marker points).</summary>
+    public bool MarkerWords => impatient == null && markerWords;
     public float WalkedOnDayOne => walked;
     public bool UsedEOnDayOne => usedE;
 
@@ -327,13 +338,15 @@ public class DayOneGuideUI : MonoBehaviour
     private void LateUpdate()
     {
         ShowingWaitingJob = Downtime.Job.None;   // 24 Oct 2026 (Days): set again below while the line offers one (Present)
+        SteppedAside = false;                    // 8 Nov 2026 (fix C3): set again in Present while the line steps aside
         // The day intro (13 Oct 2026, Cinematics): the cards wait while it plays; the hints' clock (UiClock) is held with it.
-        if (UiPins.DayIntroPlaying) { Show(false); GuidePin(false); return; }
+        if (UiPins.DayIntroPlaying) { Show(false); PointTheMarker(false); return; }
         DayClock clock = DayClock.Instance;
         float now = UiClock.Now;
         if (clock != null && hintDay != clock.Day)
         {
             hintDay = clock.Day;
+            hintDayAt = now;   // 8 Nov 2026 (Fix A2): the card's first moment of the day (HudSaysTheGoal waits for the HUD's plate)
             toast.Reset();
             nextRefresh = 0f;
             primary = null;
@@ -362,7 +375,7 @@ public class DayOneGuideUI : MonoBehaviour
             if (clock == null || clock.DayOver) toast.Reset();
             else toast.Dismiss();
             Show(false);
-            GuidePin(false);
+            PointTheMarker(false);
             CarryingToBench = null;
             return;
         }
@@ -417,6 +430,7 @@ public class DayOneGuideUI : MonoBehaviour
     {
         CarryingToBench = null;   // set again below while the card says to carry a device to the bench
         cardNow = stepAlso = stepIcon = "";
+        stepOn = null;            // 8 Nov 2026 (fix C3): set with the words (On)
         replaceable = false; walker = null; waitLead = "";   // 24 Oct 2026 (Days): set by the waits below
         if (spawner == null) spawner = FindAnyObjectByType<CustomerSpawner>();
         CustomerProfile featured = spawner != null ? spawner.FeaturedHintProfile : null;
@@ -424,11 +438,11 @@ public class DayOneGuideUI : MonoBehaviour
             || (!clock.IsOpen && spawner.OpeningCustomer == null && spawner.FeaturedCustomer == null))
         {
             toast.Reset();
-            ClearPin();
+            ClearPlace();
             return false;
         }
 
-        ClearPin();
+        ClearPlace();
         CustomerBrain also = null;
         CustomerBrain customer = featured != null ? PickGuided(spawner.FeaturedCustomer, featured, out also) : spawner.OpeningCustomer;
         if (featured == null) primary = customer;
@@ -468,8 +482,9 @@ public class DayOneGuideUI : MonoBehaviour
     {
         CarryingToBench = null;
         cardNow = stepAlso = stepIcon = "";
+        stepOn = null;            // 8 Nov 2026 (fix C3): set with the words (On)
         replaceable = false; walker = null; waitLead = "";   // 24 Oct 2026 (Days): set by the waits below
-        ClearPin();   // (the guide's timer is left alone: a visit-over note it has shown must not come back)
+        ClearPlace();   // (the guide's timer is left alone: a visit-over note it has shown must not come back)
         string line = "";
         if (!clock.IsOpen)
         {
@@ -484,7 +499,7 @@ public class DayOneGuideUI : MonoBehaviour
         }
         // 24 Oct 2026 (Days): open, and nobody to say anything about: a quiet moment (QuietStep may offer a waiting job).
         if (clock.IsOpen && string.IsNullOrEmpty(line)) replaceable = true;
-        if (string.IsNullOrEmpty(line)) { ClearPin(); return false; }
+        if (string.IsNullOrEmpty(line)) { ClearPlace(); return false; }
         fallback = true;
         cardTitle = "";
         cardStep = line;
@@ -611,15 +626,39 @@ public class DayOneGuideUI : MonoBehaviour
     // The first card (the goal, said once), and its one line once it has settled: worked out every time the words are set,
     // so "Go behind the counter" is never said to someone standing there (the reviewers saw it at the till).
     // 2 Nov 2026 (D5): the goal is the step (six words), who is coming and where to stand the smaller line under it; the
-    // settled line is the one thing to do. Away from the counter the pin and the mark are on the counter's stand.
+    // settled line is the one thing to do. Away from the counter the marker stands at the till (Day 1's first moment).
     private string First(string name, CustomerBrain coming)
     {
         bool behind = StaffSide;
         cardNow = FirstNow(name, behind);
         stepAlso = FirstAlso(name, behind);
-        if (!behind) OverStand(CounterStand(), BehindCounterName, GuideMark.Place.Counter, CounterFloor(), null);
-        else if (coming != null) Over(coming, null);
+        if (!behind) AtPlace(FloorMarker.Place.Counter, CounterFloor());
+        // 8 Nov 2026 (Fix A2; the director's review of run 1, §6: "The goal said twice on one screen. 'Five stars for a second
+        // Ace's' appears in the Now card and again in a plate at the right (01a, 01b) ... Rule 6 says nothing twice on one
+        // screen"): while the HUD says the goal (its Day 1 plate, HudCorners.FranchiseLine), the card leaves it to the HUD. Its
+        // step is the settled line's words (where to stand, or who is on the way), its second line who is coming (or nothing).
+        if (HudSaysTheGoal())
+        {
+            stepAlso = behind ? "" : $"{Cap(name)}'s coming.";
+            return cardNow;
+        }
         return FirstCard(name, behind);
+    }
+
+    // The HUD says the goal now (its Day 1 plate: HudCorners.FranchiseLine), has said it today (so the card never takes it back
+    // when the plate fades), or is about to: Day 1's plate comes 0.6 s after the day opens, so for the card's first moments of
+    // Day 1 it waits for it rather than say the goal and flip. No HUD (an edit-mode check, a lab without one): the card says it.
+    private int hudGoalDay = -1;
+    private float hintDayAt = -10f;
+    private const float HudGoalWait = 1.5f;
+
+    private bool HudSaysTheGoal()
+    {
+        HudCorners hud = HudCorners.Instance;
+        if (hud == null || hintDay < 1) return false;
+        if (hudGoalDay == hintDay) return true;
+        if (hud.FranchiseLine.Contains(TheGoal.Words)) { hudGoalDay = hintDay; return true; }
+        return hintDay == 1 && UiClock.Now - hintDayAt < HudGoalWait;
     }
 
     // A guided visit's next step, once they're in.
@@ -647,20 +686,19 @@ public class DayOneGuideUI : MonoBehaviour
         if (!customer.WasAccepted)
         {
             string name = Called(customer);
-            // 2 Nov 2026 (D5): each line at most six words; the mark says where (the counter's stand, the tray, the person).
+            // 2 Nov 2026 (D5): each line at most six words. 8 Nov 2026: the counter is a place (the marker there, its first time).
             if (interactor == null || !interactor.BehindCounter)
-                return OverStand(CounterStand(), BehindCounterName, GuideMark.Place.Counter, CounterFloor(), "Go behind the counter.");
+                return AtPlace(FloorMarker.Place.Counter, CounterFloor(), "Go behind the counter.");
             if (customer.OutOfStock)
-                return Over(customer, $"No stock. {E} Apologise to {name}.");
+                return On(customer, $"No stock. {E} Apologise to {name}.");
             if (customer.ShelfFull)
-                return AtPlace(GuideMark.Place.Tray, TrayFloor(null),
-                    OverPlace(TrayPoint(), TrayPoint() - Vector3.up * .25f, .25f, FocusNameUI.TrayName, "", "Take a device off the tray."));
+                return "Take a device off the tray.";
             if (customer.CanHearIntake || customer.CanDecide)
-                return Over(customer, TalkWords(name, FirstPerson, IsDrinkVisit(customer)));
+                return On(customer, TalkWords(name, FirstPerson, IsDrinkVisit(customer)));
             // 24 Oct 2026 (Days): the wait in words: a waiting job may stand in, naming them first (QuietStep).
             replaceable = true;
             walker = customer;
-            return Waiting(Over(customer, OnTheWay(name)));
+            return Waiting(OnTheWay(name));
         }
         return drinkLesson ? DrinkAction(customer) : RepairAction(customer);
     }
@@ -680,19 +718,18 @@ public class DayOneGuideUI : MonoBehaviour
         if (carry != null)
             for (int i = 0; i < carry.Count; i++)
                 if (carry.GetItem(i) is DrinkJob ready && ready.CanHandBack && ready.Drink == wanted)
-                    return Over(customer, TakeDrinkWords(drink, name));
+                    return On(customer, TakeDrinkWords(drink, name));
         if (customer.CanApologiseForDrink)
-            return Over(customer, $"No stock. {E} Apologise to {name}.");
+            return On(customer, $"No stock. {E} Apologise to {name}.");
         if (FindAnyObjectByType<BeverageStation>() != null)
         {
-            Vector3 top = DrinksPoint();
-            // 6 Nov 2026 (N4 a): from here on the step is at the machine: the disc on the floor where Ace stands to use it (the
-            // ring stays on the machine, the thing he uses). A step that names the customer instead takes the place away (Over).
-            AtPlace(GuideMark.Place.Machine, MachineFloor());
+            // 6 Nov 2026 (N4 a): from here on the step is at the machine (the marker where Ace stands to use it, its first time). A
+            // step that names the customer instead takes the place away.
+            AtPlace(FloorMarker.Place.Machine, MachineFloor(), null, customer.ActiveJob);
             if (held != null && !held.IsEmpty && !held.CanHandBack)
-                return OverPlace(top, top - Vector3.up * .25f, .35f, FocusNameUI.DrinksName, NoteIcons.Machine, Pictured(cup, "That drink is cold. Discard it."));
+                return On(held, Pictured(cup, "That drink is cold. Discard it."));
             if (held != null && held.CanHandBack && held.Drink == wanted)
-                return Over(customer, TakeDrinkWords(drink, name));
+                return On(customer, ClearPlace(TakeDrinkWords(drink, name)));
             // 24 Oct 2026 (Days; restock by hand): the machine out of what this drink takes, the back shelf not.
             string fetch = FetchWords(wanted, held);
             if (fetch != null) return fetch;
@@ -701,49 +738,60 @@ public class DayOneGuideUI : MonoBehaviour
             // "You're at it" only when E is the close-up (15 Oct, Day 1 by hand: half a metre short of the machine the card
             // said "E brings it into view" while E said "Take empty cup", and took one; NearDrinks keeps half a metre more
             // than the offer, for the card's steadiness).
+            // 8 Nov 2026 (Round 6): while the marker shows the way to the machine, the goal with the drink's cup, "Make the coffee."
+            // (never "✕ Use the drinks machine." beside the close-up's own "✕ Prepare drinks": the rejected picture of 7 Nov).
             if (!inView)
-                return OverPlace(top, top - Vector3.up * .25f, .35f, FocusNameUI.DrinksName, NoteIcons.Machine,
-                    FirstPerson ? Pictured(NoteIcons.Machine, "Look at the drinks machine.")
+                return On(Machine(), MarkerPoints() ? Pictured(cup, MakeWords(drink))
+                    : FirstPerson ? Pictured(NoteIcons.Machine, "Look at the drinks machine.")
                     : interactor != null && interactor.Focused is StationCloseUp ? $"{E} Use the drinks machine."
                     : interactor != null && interactor.NearDrinks ? Pictured(NoteIcons.Machine, "Step closer to the machine.")
                     : Pictured(NoteIcons.Machine, "Go to the drinks machine."));
-            OverPlace(top, top - Vector3.up * .25f, .35f, FocusNameUI.DrinksName, NoteIcons.Machine, null);
             // 1 NOV 2026 (E1 B8): THE GUIDE NAMES THE BUTTON THE MACHINE'S OWN LINE USES. It said "Aim at the cup stack. L1 or R1
             // Take a cup." while the line under the machine said "(Cross) Take a cup" with "L1 left R1 right" beneath: two
             // instructions for one act. The machine's line puts E / Cross before every act (BeverageStation.IconFor, InteractButton),
             // with a mouse too (a click chooses the hand; E takes), so the guide says the same button, on either input. L1 / R1
             // stay where they mean which hand: the machine's hands line. A pad aims, a mouse looks (the machine's own words).
             string look = Pad ? "Aim" : "Look";
+            BeverageSlot order = null;   // 8 Nov 2026 (fix C3): the order's nozzle, the pour step's thing
             foreach (var section in FindObjectsByType<BeverageSlot>(FindObjectsInactive.Exclude))
             {
                 if (section.drink != wanted) continue;
-                if (section.IsPouring) return Waiting(Pictured(cup, $"{Cap(drink)} is pouring. Wait."));
+                order = section;
+                if (section.IsPouring) return On(section, Waiting(Pictured(cup, $"{Cap(drink)} is pouring. Wait.")));
                 if (section.Cup != null && section.Cup.IsEmpty)
-                    return OverCap(section, Pictured(cup, $"{look} at the {drink} button."));   // 26 Oct 2026 (Drink buttons): picture buttons now; the machine's own line says Pour
+                    return On(section, Pictured(cup, $"{look} at the {drink} button."));   // 26 Oct 2026 (Drink buttons): picture buttons now; the machine's own line says Pour
                 if (section.Cup != null && section.Cup.CanHandBack)
-                    return $"{Cap(drink)} is ready. {E} Take it.";
+                    return On(section, $"{Cap(drink)} is ready. {E} Take it.");
             }
             // 6 Nov 2026 (Round 3, Builder D's N1 a: "I can't press another cup and get something else. I can only grab whatever she
             // ordered"): the selection starts where Ace looks now, not on her drink, so "✕ Place the cup under Latte." could stand
             // beside the machine's own "✕ Pour Coffee": two ✕ for one press (E1 B8's rule). The Now line names the goal, her drink and
-            // who it's for, with its picture; the machine's line names the button. And her drink's cap wears the ring (OverCap), in
-            // the drinks close-up too: "her drink's cap wears the mark, like everything the Now line names" (the calls page, N1).
+            // who it's for, with its picture; the machine's line names the button.
+            // 8 Nov 2026 (fix C3, SAID ONCE; the director's §7 item 7: "'Pour Coffee for the Officer.' and 'E Pour Espresso'
+            // (12b-a-cup-in-hand), which also disagree with each other"). The machine's line names the nozzle chosen, and the Now line
+            // the order: while the nozzle chosen is another drink's, the Now line names the order's button, in the machine's own
+            // words for it ("Look at the Coffee button."; a pad: "Aim at"); once it is the order's, the machine's line says "E Pour
+            // Coffee" and the Now line, whose thing that nozzle is, steps aside (Present). The two drinks are never on one screen.
+            // The machine is Round 2's: only these words changed.
             if (held != null && held.IsEmpty)
-                return OverCap(SlotOf(wanted), Pictured(cup, PourWords(drink, name)));
+            {
+                BeverageSlot chosen = ChosenNozzle();
+                if (order != null && chosen != null && chosen.drink != wanted)
+                    return On(order, Pictured(cup, $"{look} at the {drink} button."));
+                return On(order, Pictured(cup, PourWords(drink, name)));
+            }
             if (carry != null && !carry.HasSpace)
-                return HandsFullWords;
-            return $"{E} Take a cup from the stack.";
+                return On(Machine(), HandsFullWords);
+            return On(CupTake(), $"{E} Take a cup from the stack.");
         }
         if (held != null && !held.IsEmpty && held.Drink == wanted)
-            return Over(customer, TakeDrinkWords(drink, name));
+            return On(customer, TakeDrinkWords(drink, name));
         // 1 Nov 2026 (verify q7): "Hands full" only when no hand is free (it read IsCarrying: one cup in one hand sent him away for 8.5 s).
         if (carry != null && !carry.HasSpace && (held == null || !held.IsEmpty))
             return HandsFullWords;
 
         if (machine == null) machine = FindAnyObjectByType<EspressoMachine>();
-        Vector3 machineTop = machine != null ? FocusNameUI.TopOf(machine.gameObject) + Vector3.up * .25f : Vector3.zero;
-        OverPlace(machineTop, machineTop - Vector3.up * .25f, .35f, FocusNameUI.DrinksName, NoteIcons.Machine, null);
-        AtPlace(GuideMark.Place.Machine, MachineFloor());
+        AtPlace(FloorMarker.Place.Machine, MachineFloor(), null, customer.ActiveJob);
         if (machine != null && machine.IsBrewing)
             return Waiting(Pictured(cup, "Brewing... wait for your drink."));
 
@@ -763,11 +811,14 @@ public class DayOneGuideUI : MonoBehaviour
         // 24 Oct 2026 (Days; restock by hand): the machine's own count (MachineCups); the back shelf's comes by FetchWords.
         if (customer.CanApologiseForDrink &&
             (stock == null || !stock.CanBrew(wanted) || (held == null && stock.MachineCups <= 0)))
-            return Over(customer, $"No stock. {E} Apologise to {name}.");
+            return On(customer, ClearPlace($"No stock. {E} Apologise to {name}."));
         string fetchHere = FetchWords(wanted, held);
         if (fetchHere != null) return fetchHere;
         if (stock != null && !stock.CanBrew(wanted))
             return Pictured(NoteIcons.Machine, "Not enough beans. Restock after closing.");
+        // 8 Nov 2026 (Round 6): while the marker shows the way to this machine too, the goal with the drink's cup.
+        if (MarkerPoints() && !(interactor != null && interactor.NearDrinks))
+            return Pictured(cup, MakeWords(drink));
         if (held != null && held.IsEmpty)
             return $"{E} Use the espresso machine.";
         if (stock != null && stock.MachineCups <= 0)
@@ -783,22 +834,21 @@ public class DayOneGuideUI : MonoBehaviour
         string device = ShortDevice(customer, job);
         string picture = NoteIcons.ForDevice(device);
         if (job == null)
-            return Waiting(AtPlace(GuideMark.Place.Tray, TrayFloor(null),
-                OverPlace(TrayPoint(), TrayPoint() - Vector3.up * .25f, .25f, FocusNameUI.TrayName, picture, Pictured(picture, $"The {device} goes on the tray."))));
+            return Waiting(Pictured(picture, $"The {device} goes on the tray."));
         bool inspecting = inspector != null && inspector.FocusedItem == job;
         bool carrying = carry != null && carry.Contains(job);
 
         if (customer.IsCounterRepair)
-            return Over(customer, job.IsComplete
+            return job.IsComplete
                 ? Pictured(picture, "Fixed. It goes back by itself.")
-                : $"{(Pad ? E : Use)} Flip the orange mute switch.");
+                : On(customer, $"{(Pad ? E : Use)} Flip the orange mute switch.");
         if (job is HoldCallJob call && !call.IsComplete)
         {
             // 24 Oct 2026 (Days): on hold there's nothing to do until it rings: a waiting job may stand in, "On hold." first.
             if (call.CurrentPhase == HoldCallRun.State.OnHold) { replaceable = true; waitLead = OnHoldLead; }
-            return OverJob(job, PhoneName, NoteIcons.ItemPhone, call.CurrentPhase == HoldCallRun.State.Ringing ? $"Support answered! {E} Pick up."
+            return call.CurrentPhase == HoldCallRun.State.Ringing ? On(call, $"Support answered! {E} Pick up.")
                 : call.CurrentPhase == HoldCallRun.State.OnHold ? Pictured(NoteIcons.ItemPhone, "On hold. Work on something else.")
-                : $"{E} Call support on the phone.");
+                : On(call, $"{E} Call support on the phone.");
         }
         if (job.IsComplete || (job.CanHandBack && job.Grade != JobGrade.Rejected && carrying))
         {
@@ -810,30 +860,27 @@ public class DayOneGuideUI : MonoBehaviour
             {
                 // Not Perfect: a second, smaller line says it can still be bettered (one step on the line itself).
                 if (job.Grade != JobGrade.Perfect) stepAlso = job.Grade + "." + StillFixableSuffix;
-                // 2 Nov 2026 (D5; observer A: 6 s looking for Omar): the mark is on the owner while their fixed device is in hand.
-                return Over(customer, $"{E} Hand it back to {name}.");
+                return On(customer, $"{E} Hand it back to {name}.");
             }
-            return OverJob(job, PlaceName(job), picture, $"{E} Pick up the fixed {device}.");
+            return On(job, AtJob(job, $"{E} Pick up the fixed {device}."));
         }
 
         if (inspector != null && inspector.IsHoldingItem && !inspecting)
             return $"Wrong item. {ControlHints.Cancel} Step back.";
         HumanFault human = job.GetComponentInChildren<HumanFault>();
         if (human != null && !human.Finished && !job.HasDetachedParts)
-            return Over(customer, $"{(Pad ? E : Use)} Flip the orange mute switch.");
+            return $"{(Pad ? E : Use)} Flip the orange mute switch.";
         if (carrying)
         {
             // While the card says this, the intake tray doesn't offer to take it back (CarryingToBench).
             CarryingToBench = job;
-            // 2 Nov 2026 (D5; N034 "we need to know where exactly to put it down"): the mark is the device's own place on the mat
-            // (BenchGlow lights the mat there in the world); the bench's top when the stage can't say.
-            Vector3 mat = BenchGlow.PutDownShowing ? BenchGlow.PutDownPoint : BenchPoint() - Vector3.up * .25f;
-            float size = BenchGlow.PutDownShowing ? BenchGlow.PutDownRadius : .2f;
-            // 6 Nov 2026 (N4 a; M07 "So we then know where the bench is rather than just saying bench"): the disc on the floor where
-            // Ace stands at the bench, the ring on the device's place on the mat. The disc goes when the close-up opens (B's
-            // bench opening itself as the device lands; GuideMark listens).
-            return AtPlace(GuideMark.Place.Bench, BenchFloor(),
-                OverPlace(BenchPoint(), mat, size, FocusNameUI.BenchName, "", $"{E} Set the {device} on the bench."));
+            stepOn = interactor != null ? interactor.BenchStation : null;   // 8 Nov 2026 (fix C3): the bench's "Set down" says it there
+            // 6 Nov 2026 (N4 a; M07 "So we then know where the bench is rather than just saying bench"): the bench is the place: the
+            // marker where Ace stands at it (Day 1's third moment; BenchGlow lights the device's own place on the mat in the world).
+            // It goes as the close-up opens (B's bench opening itself as the device lands; FloorMarker listens).
+            // 8 Nov 2026 (Round 6): while it points, the goal with the device's picture, "Camera to the bench." (four words).
+            AtPlace(FloorMarker.Place.Bench, BenchFloor(), null, job);
+            return MarkerPoints() ? Pictured(picture, $"{Cap(device)} to the bench.") : $"{E} Set the {device} on the bench.";
         }
         // 1 Nov 2026 (verify q7, "Hands full" with one cup): only when no hand is free. It read IsCarrying, and with one cup in one
         // hand it sent him to the back counter and back, 8.5 s, while "Pick up" worked all along (ItemInteractable reads HandFree).
@@ -844,8 +891,13 @@ public class DayOneGuideUI : MonoBehaviour
             return "";
 
         if (!OnBench(job))
-            return OverJob(job, PlaceName(job), picture, PickUpFromTray(name, device));
-        return OverJob(job, FocusNameUI.BenchName, picture, $"{(FirstPerson ? Use : E)} Work on the {device}.");
+        {
+            // 8 Nov 2026 (Round 6): the tray is Day 1's second moment: while the marker points, the goal with the device's picture
+            // ("Pick up Grace's camera."), not the button (the camera's own prompt says it once Ace is there).
+            PlaceOf(job);
+            return On(job, MarkerPoints() ? Pictured(picture, PickUpWords(name, device)) : PickUpFromTray(name, device));
+        }
+        return On(job, AtJob(job, $"{(FirstPerson ? Use : E)} Work on the {device}."));
     }
 
     // Button names follow the device in use (see ControlHints), as icons since 19 Oct (the icon contract: an icon needs no
@@ -903,8 +955,20 @@ public class DayOneGuideUI : MonoBehaviour
     /// </summary>
     public static string PourWords(string drink, string name) => $"Pour {Cap(drink)} for {name}.";
 
-    /// <summary>The device waits on the intake tray: "✕ Pick up Grace's camera." (the mark is on it; it said "from the intake tray").</summary>
+    /// <summary>The device waits on the intake tray: "✕ Pick up Grace's camera." (it said "from the intake tray").</summary>
     public static string PickUpFromTray(string name, string device) => $"{E} Pick up {Possessive(name)} {device}.";
+
+    /// <summary>
+    /// 8 Nov 2026 (Round 6): the same while the floor marker shows the way to the tray, with the device's picture and no button:
+    /// "Pick up Grace's camera." (four words; the camera's own prompt says the button once Ace is there). PLACEHOLDER COPY.
+    /// </summary>
+    public static string PickUpWords(string name, string device) => $"Pick up {Possessive(name)} {device}.";
+
+    /// <summary>
+    /// 8 Nov 2026 (Round 6; his rule, "an icon and at most four words"): the drink's step while the floor marker shows the way to
+    /// the machine, the goal with the drink's cup: "Make the coffee." (the machine's own line names the button). PLACEHOLDER COPY.
+    /// </summary>
+    public static string MakeWords(string drink) => $"Make the {(string.IsNullOrWhiteSpace(drink) ? "drink" : drink.Trim().ToLowerInvariant())}.";
 
     /// <summary>The impatience card: the first time someone waiting on Ace gets frustrated ("Grace is impatient. ✕ Reassure.").</summary>
     // 13 Oct 2026 (Systems): from behind the bench, E reaches a frustrated customer at a repair-bar stool over the counter, so the
@@ -928,9 +992,12 @@ public class DayOneGuideUI : MonoBehaviour
 
     // ---- 24 Oct 2026 (Days): the quiet moments' words (P's §2.1-§2.5; PLACEHOLDER COPY, within WordBudget.DayNowLine) ----
 
-    /// <summary>The machine low (3 or fewer) with stock on the back shelf: "Low on cups. Fetch more." (the shelf's chip before it, the mark on the shelf).</summary>
+    /// <summary>The machine low (3 or fewer) with stock on the back shelf: "Low on cups. Fetch more." (the shelf's chip before it).</summary>
     public static string RefillWords(bool cups, bool beans) => cups && beans ? "Cups and beans low. Fetch more."
         : beans ? "Low on beans. Fetch more." : "Low on cups. Fetch more.";
+
+    /// <summary>8 Nov 2026 (Round 6): the same while the floor marker shows the way to the back shelf (its first time): "Fetch cups." (four words at most).</summary>
+    public static string FetchShortWords(bool cups, bool beans) => cups && beans ? "Fetch cups and beans." : beans ? "Fetch beans." : "Fetch cups.";
 
     /// <summary>A guest's used cup on a table, by where it is (S's seat tags): "Clear the window table."</summary>
     /// <summary>7 Nov 2026 (Round 4): the chore's last step, back at the table with the cups gone.</summary>
@@ -957,13 +1024,19 @@ public class DayOneGuideUI : MonoBehaviour
     }
 
     /// <summary>A seated guest with gossip: "{E} Chat with the guest." (2 Nov 2026: the mark on them says where; the place words went).</summary>
-    public static string GossipWords(SeatTag tags) => $"{E} Chat with the guest.";
 
     /// <summary>The thrift find: Day 1's clean (his p1), then "Between customers: fix your thrift phone." (N100: it says when).</summary>
     public static string FindWords(int day, string thing)
     {
         thing = string.IsNullOrWhiteSpace(thing) ? "find" : thing;
         return day <= 1 ? $"Between customers: clean your thrift {thing}." : $"Between customers: fix your thrift {thing}.";
+    }
+
+    /// <summary>8 Nov 2026 (Round 6): the same while the floor marker shows the way to the thrift shelf (its first time): "Clean your thrift watch." (four words).</summary>
+    public static string FindShortWords(int day, string thing)
+    {
+        thing = string.IsNullOrWhiteSpace(thing) ? "find" : thing;
+        return day <= 1 ? $"Clean your thrift {thing}." : $"Fix your thrift {thing}.";
     }
 
     /// <summary>Whoever is on the way, said first when the line has room: "Nina's on the way."</summary>
@@ -988,32 +1061,25 @@ public class DayOneGuideUI : MonoBehaviour
     {
         quietJob = Downtime.Job.None;
         if (!replaceable || impatient != null || clock == null || clock.DayOver || !Downtime.NobodyNeedsAce) return;
-        Transform keepWho = pinWho, keepMarkWho = markWho, keepFollow = markFollow;
-        Vector3 keepPoint = pinPoint, keepMark = markPoint, keepPlaceAt = placeAt;
-        string keepLabel = pinLabel, keepIcon = pinIcon, keepStepIcon = stepIcon;
-        float keepRadius = markRadius;
-        GuideMark.Place keepPlace = place;
-        bool keepOverDrinks = markOverDrinks;
+        Vector3 keepPlaceAt = placeAt;
+        string keepStepIcon = stepIcon;
+        FloorMarker.Place keepPlace = place;
+        bool keepMarkerWords = markerWords;
+        object keepStepOn = stepOn;   // 8 Nov 2026 (fix C3)
         Vector3 ace = interactor != null ? interactor.transform.position : Vector3.zero;
         string words = QuietWords(clock, ace, out Downtime.Job job);
         if (job == Downtime.Job.None || string.IsNullOrEmpty(words))
         {
-            pinWho = keepWho;
-            pinPoint = keepPoint;
-            pinLabel = keepLabel;
-            pinIcon = keepIcon;
             stepIcon = keepStepIcon;
-            markWho = keepMarkWho;
-            markFollow = keepFollow;
-            markPoint = keepMark;
-            markRadius = keepRadius;
             place = keepPlace;
             placeAt = keepPlaceAt;
-            markOverDrinks = keepOverDrinks;
+            markerWords = keepMarkerWords;
+            stepOn = keepStepOn;
             return;
         }
+        // 2 Nov 2026: six words. 8 Nov 2026: and no lead while the marker shows the way (a picture and four words then).
         string lead = walker != null && Here(walker) ? OnTheWayWords(Called(walker)) : waitLead;
-        if (lead.Length > 0 && !WordBudget.Over(lead + " " + words, WordBudget.DayNowLine)) words = lead + " " + words;   // 2 Nov 2026: six words
+        if (lead.Length > 0 && !markerWords && !WordBudget.Over(lead + " " + words, WordBudget.DayNowLine)) words = lead + " " + words;
         // The first time each shows in a session: in full for the day's opening hint time, then the line.
         if (job != was) quietFullUntil = quietSeen.Add(job) ? now + Mathf.Clamp(spawner != null ? spawner.OpeningHintDuration : 6f, 3f, 10f) : now;
         quietJob = job;
@@ -1029,18 +1095,20 @@ public class DayOneGuideUI : MonoBehaviour
     private string QuietWords(DayClock clock, Vector3 ace, out Downtime.Job job)
     {
         job = Downtime.Job.None;
-        AtPlace(GuideMark.Place.None, Vector3.zero);   // 6 Nov 2026: a table or a guest is a thing, not a place (each case sets its own)
+        AtPlace(FloorMarker.Place.None, Vector3.zero);   // 6 Nov 2026: a table or a guest is a thing, not a place (each case sets its own)
+        // 8 Nov 2026 (fix C3): the waiting job's thing, for the prompt that says it (SAID ONCE): the crate's is the machine (every spot
+        // on it takes the crate and says so); the others' the job's own target, set below.
+        stepOn = Downtime.CarryingCrate ? Machine() : null;
         // The crate in hand: the refill under way, to the machine (any spot on it takes the crate since 1 Nov).
         if (Downtime.CarryingCrate)
         {
             job = Downtime.Job.Refill;
-            return AtPlace(GuideMark.Place.Machine, MachineFloor(),
-                OverPlace(DrinksPoint(), DrinksPoint() - Vector3.up * .25f, .35f, FocusNameUI.DrinksName, NoteIcons.Machine, Pictured(NoteIcons.Machine, CarryCrateWords)));
+            return AtPlace(FloorMarker.Place.Machine, MachineFloor(), Pictured(NoteIcons.Machine, CarryCrateWords));
         }
         Downtime.Job next = Downtime.Next(ace, out Component target);
         if (next == Downtime.Job.None || target == null) return "";
         job = next;
-        // 2 Nov 2026 (D5): each pin an icon and one word, the mark on the shelf, the cup's table, the guest's head, the find.
+        stepOn = target;   // 8 Nov 2026 (fix C3): the back shelf, the cups' tray, the wipe, the find (a table's cup: its table, below)
         switch (next)
         {
             case Downtime.Job.Refill:
@@ -1048,46 +1116,35 @@ public class DayOneGuideUI : MonoBehaviour
                 ShopInventory stock = ShopInventory.Instance;
                 bool cups = stock != null && stock.MachineCups <= Downtime.RefillAt && stock.ShelfCups > 0;
                 bool beans = stock != null && stock.MachineBeans <= Downtime.RefillAt && stock.ShelfBeans > 0;
-                Vector3 top = FocusNameUI.TopOf(target.gameObject);
-                return AtPlace(GuideMark.Place.BackShelf, ShelfFloor(target.transform),
-                    OverPlace(top + Vector3.up * .25f, DeviceBounds.Centre(target.gameObject), .3f, BackShelfName, NoteIcons.BackShelf,
-                        Pictured(NoteIcons.BackShelf, RefillWords(cups || !beans, beans))));
+                // 8 Nov 2026 (Round 6): the back shelf's first time has the marker: a picture and four words while it points.
+                AtPlace(FloorMarker.Place.BackShelf, ShelfFloor(target.transform));
+                return Pictured(NoteIcons.BackShelf, MarkerPoints() ? FetchShortWords(cups || !beans, beans) : RefillWords(cups || !beans, beans));
             }
             case Downtime.Job.Table:
             {
                 // 7 Nov 2026 (Round 4, J; his n8 pick "carry the cups to the tray, then wipe"): the chore's three steps each say
                 // their own thing: the cups (below), the return tray with the cups in hand, the wipe back at the table.
                 if (target is CupReturn)
-                {
-                    Vector3 rtop = FocusNameUI.TopOf(target.gameObject);
-                    return OverPlace(rtop + Vector3.up * .2f, DeviceBounds.Centre(target.gameObject), .2f, "Tray", NoteIcons.Table,
-                        Pictured(NoteIcons.Table, CupReturn.CarryWords));
-                }
+                    return Pictured(NoteIcons.Table, CupReturn.CarryWords);
                 if (target is TableWipe wipe)
                 {
                     DirtyCup first = wipe.Table != null ? wipe.Table.cups.Find(c => c != null && c.seat != null) : null;
                     SeatTag wtags = first != null ? SeatTags.Of(first.seat) : SeatTag.None;
-                    Vector3 wtop = FocusNameUI.TopOf(target.gameObject);
-                    return OverPlace(wtop + Vector3.up * .2f, DeviceBounds.Centre(target.gameObject), .12f, TableName, NoteIcons.Table,
-                        Pictured(NoteIcons.Table, WipeWords(wtags)));
+                    return Pictured(NoteIcons.Table, WipeWords(wtags));
                 }
                 DirtyCup cup = target as DirtyCup;
                 SeatTag tags = cup != null && cup.seat != null ? SeatTags.Of(cup.seat) : SeatTag.None;
-                Vector3 top = FocusNameUI.TopOf(target.gameObject);
-                return OverPlace(top + Vector3.up * .2f, DeviceBounds.Centre(target.gameObject), .12f, TableName, NoteIcons.Table,
-                    Pictured(NoteIcons.Table, TableWords(tags)));
-            }
-            case Downtime.Job.Gossip:
-            {
-                PatronBrain guest = target as PatronBrain;
-                TableSeat seat = guest != null ? guest.Seat as TableSeat : null;
-                return OverPerson(target.transform, GuestName, GossipWords(seat != null ? SeatTags.Of(seat) : SeatTag.None));
+                if (cup != null && cup.table != null) stepOn = cup.table;   // 8 Nov 2026 (fix C3): any of its cups' "Clear the table" says it
+                return Pictured(NoteIcons.Table, TableWords(tags));
             }
             case Downtime.Job.Find:
             {
                 JobBase find = target as JobBase;
                 SideProject marker = SideProject.Of(find);
-                return OverJob(find, ThriftName, NoteIcons.Thrift, Pictured(NoteIcons.Thrift, FindWords(clock.Day, marker != null ? marker.thing : "find")));
+                string thing = marker != null ? marker.thing : "find";
+                // 8 Nov 2026 (Round 6): the thrift shelf's first time has the marker: a picture and four words while it points.
+                PlaceOf(find);
+                return Pictured(NoteIcons.Thrift, MarkerPoints() ? FindShortWords(clock.Day, thing) : FindWords(clock.Day, thing));
             }
         }
         job = Downtime.Job.None;
@@ -1100,17 +1157,20 @@ public class DayOneGuideUI : MonoBehaviour
     {
         ShopInventory stock = ShopInventory.Instance;
         if (stock == null) return null;
+        // 8 Nov 2026 (fix C3): the step's thing, for the prompt that says it (SAID ONCE). The crate's is the machine (every spot on it
+        // takes the crate and its line says so); a fetch said at the machine is the machine's too (its own line says "No cups: refill
+        // from the back shelf" there), and away from it the back shelf's (its prompt says what it gives).
+        object keepStepOn = stepOn;
+        stepOn = Downtime.CarryingCrate || AtDrinks ? Machine() : (object)BackShelf.Instance;
         if (Downtime.CarryingCrate)
-            return AtPlace(GuideMark.Place.Machine, MachineFloor(),
-                OverPlace(DrinksPoint(), DrinksPoint() - Vector3.up * .25f, .35f, FocusNameUI.DrinksName, NoteIcons.Machine, Pictured(NoteIcons.Machine, CarryCrateWords)));
+            return AtPlace(FloorMarker.Place.Machine, MachineFloor(), Pictured(NoteIcons.Machine, CarryCrateWords));
         bool noCup = held == null && stock.MachineCups <= 0 && stock.ShelfCups > 0;
         bool noBeans = wanted != null && !stock.CanBrew(wanted) && stock.ShelfBeans > 0;
-        if (!noCup && !noBeans) return null;
+        if (!noCup && !noBeans) { stepOn = keepStepOn; return null; }
         GameObject back = BackShelf.Instance != null ? BackShelf.Instance.gameObject : null;
-        Vector3 shelf = back != null ? FocusNameUI.TopOf(back) + Vector3.up * .25f : Vector3.zero;
-        return AtPlace(GuideMark.Place.BackShelf, back != null ? ShelfFloor(back.transform) : Vector3.zero,
-            OverPlace(shelf, back != null ? DeviceBounds.Centre(back) : Vector3.zero, .3f, BackShelfName, NoteIcons.BackShelf,
-                Pictured(NoteIcons.BackShelf, noCup ? NoCupsLeftWords : NoBeansLeftWords)));
+        // ("No cups. Fetch more." is four words already: the same while the marker points.)
+        return AtPlace(FloorMarker.Place.BackShelf, back != null ? ShelfFloor(back.transform) : Vector3.zero,
+            Pictured(NoteIcons.BackShelf, noCup ? NoCupsLeftWords : NoBeansLeftWords));
     }
 
     /// <summary>A customer as a sentence says them: "Grace", "the Officer" (his name is his job).</summary>
@@ -1152,24 +1212,24 @@ public class DayOneGuideUI : MonoBehaviour
         return false;
     }
 
-    private string PlaceName(JobBase job) => OnBench(job) ? FocusNameUI.BenchName : FocusNameUI.TrayName;
+    // ------------------------------------------------------------------ the step's kind, its picture, its place (set with the words)
 
-    // ------------------------------------------------------------------ the pin and the mark (set with the words)
-
-    private void ClearPin()
+    private void ClearPlace()
     {
-        pinWho = null;
-        pinPoint = Vector3.zero;
-        pinLabel = "";
-        pinIcon = "";
         stepIcon = "";
-        markWho = markFollow = null;
-        markPoint = Vector3.zero;
-        markRadius = .25f;
-        place = GuideMark.Place.None;
+        place = FloorMarker.Place.None;
         placeAt = Vector3.zero;
-        markOverDrinks = false;
+        markerWords = false;
         stepKind = DayOneHintTimer.Kind.Step;
+    }
+
+    // A step that names a person (or a thing in hand) sends Ace nowhere: the place goes, the words stay.
+    private string ClearPlace(string words)
+    {
+        place = FloorMarker.Place.None;
+        placeAt = Vector3.zero;
+        markerWords = false;
+        return words;
     }
 
     private string Waiting(string words)
@@ -1191,149 +1251,105 @@ public class DayOneGuideUI : MonoBehaviour
         return words;
     }
 
-    // Over a person's head: their name (one word); the mark on their head.
-    private string Over(CustomerBrain who, string words) => who != null ? OverPerson(who.transform, who.CustomerName, words) : words;
-
-    private string OverPerson(Transform who, string label, string words)
+    // The device as the thing of the step, where it lies (PlaceOf: the tray, the bench, the thrift shelf), then the words.
+    private string AtJob(JobBase job, string words)
     {
-        if (who != null)
-        {
-            pinWho = who;
-            pinPoint = Vector3.zero;
-            pinLabel = label;
-            pinIcon = "";
-            markWho = who;
-            markFollow = null;
-            markPoint = Vector3.zero;
-            // 6 Nov 2026 (N4 a): a person is a thing to go to, not a place: the ring on them, no disc.
-            place = GuideMark.Place.None;
-            placeAt = Vector3.zero;
-            markOverDrinks = false;
-        }
-        return words;
-    }
-
-    // Over a place: the pin at <paramref name="pin"/> (a station's top) with its one word and its chip, the mark at
-    // <paramref name="mark"/> with the place's size (metres).
-    private string OverPlace(Vector3 pin, Vector3 mark, float size, string label, string icon, string words)
-    {
-        if (pin != Vector3.zero)
-        {
-            pinWho = null;
-            pinPoint = pin;
-            pinLabel = label;
-            pinIcon = icon ?? "";
-            markWho = markFollow = null;
-            markPoint = mark != Vector3.zero ? mark : pin;
-            markRadius = size;
-            markOverDrinks = false;   // a place's ring keeps out of a close-up (only her drink's cap stays: OverCap)
-        }
-        return words;
-    }
-
-    // Over the device itself, named for where it is, wearing its picture; the mark follows the device (its drawn middle).
-    // 6 Nov 2026 (N4 a): and the disc on the floor where Ace stands to take it (PlaceOf: the tray, the bench, the thrift shelf).
-    private string OverJob(JobBase job, string label, string icon, string words)
-    {
-        if (job == null) return words;
-        OverPlace(FocusNameUI.TopOf(job.gameObject) + Vector3.up * .12f, DeviceBounds.Centre(job.gameObject), .08f, label, icon, null);
-        markFollow = job.transform;
         PlaceOf(job);
         return words;
     }
 
-    // 6 Nov 2026 (Round 3, Builder D's N1 a; the calls page: "her drink's cap wears the mark, like everything the Now line names"):
-    // the ring on her drink's cap, following the paddle it rides on (it sinks as it pours); the only ring the drinks close-up shows
-    // (MarkOverDrinks). The pin and the disc stay the machine's. No paddle for the drink (another machine): the words alone.
-    private string OverCap(BeverageSlot slot, string words)
+    // 8 Nov 2026 (fix C3, SAID ONCE: see the header): the thing the step is about, set with its words; while the prompt at the bottom
+    // is on it, the prompt says the step and the Now line steps aside (Present). Returns the words, so a step can say it in its return.
+    private string On(object thing, string words)
     {
-        Transform cap = CapOf(slot);
-        if (cap == null) return words;
-        markWho = null;
-        markFollow = cap;
-        markPoint = Vector3.zero;
-        markOverDrinks = true;
+        stepOn = thing;
         return words;
     }
 
-    private readonly Dictionary<BeverageSlot, Transform> caps = new();
-
-    private static BeverageSlot SlotOf(DrinkDefinition drink)
+    // The drinks machine (Round 2's; found once, and again only once it's gone), and its cup stack: the take surface, not the return.
+    private BeverageStation Machine()
     {
-        if (drink == null) return null;
-        foreach (BeverageSlot s in FindObjectsByType<BeverageSlot>(FindObjectsInactive.Exclude))
-            if (s != null && s.drink == drink) return s;
-        return null;
+        if (drinksMachine == null) drinksMachine = FindAnyObjectByType<BeverageStation>();
+        return drinksMachine;
     }
 
-    // The paddle a nozzle's cap rides on (BeveragePaddleMotion: the cap is its child since Buttons 1), found once a nozzle.
-    private Transform CapOf(BeverageSlot slot)
+    private object CupTake()
     {
-        if (slot == null) return null;
-        if (caps.TryGetValue(slot, out Transform known) && known != null) return known;
-        Transform found = null;
-        foreach (BeveragePaddleMotion m in FindObjectsByType<BeveragePaddleMotion>(FindObjectsInactive.Exclude))
-            if (m != null && m.slot == slot) { found = m.transform; break; }
-        caps[slot] = found;
-        return found;
+        BeverageStation station = Machine();
+        if (station == null) return null;
+        if (cupTake == null)
+            foreach (BeverageCupSupply supply in station.GetComponentsInChildren<BeverageCupSupply>())
+                if (supply != null && !supply.discard) { cupTake = supply; break; }
+        return cupTake != null ? (object)cupTake : station;
     }
 
-    // ------------------------------------------------------------------ the places (6 Nov 2026, N4 a)
+    // The nozzle the drinks machine's own line names now ("E Pour Espresso"): the one chosen (NozzleSelection), or the paddle or pad
+    // under the crosshair; null on anything else (the stack, the return, nothing).
+    private BeverageSlot ChosenNozzle()
+    {
+        Interactable on = interactor != null ? interactor.Focused : null;
+        if (on == null) return null;
+        if (on is NozzleSelection selection) return selection.Selected;
+        BeverageControl control = on.GetComponentInParent<BeverageControl>();
+        return control != null ? control.slot : null;
+    }
+
+    // ------------------------------------------------------------------ the places (6 Nov 2026, N4 a; the marker, 8 Nov 2026)
     //
     // His words (M07, Day 2): "just highlight on the floor where the player should have to go so that when the player is there,
-    // they just know automatically, hey, you're at the right location". A step that sends Ace somewhere names the place, and
-    // GuideMark lays a disc on the floor where he stands to use it: a station's stand point (the till, the bench, the drinks
-    // machine), the counter's staff side across from the device on the intake tray, the floor in front of a shelf (the back
-    // shelf, the thrift shelf). A ring on a thing says "this"; the disc says "here" (his pick N4 a: both, kept apart).
+    // they just know automatically, hey, you're at the right location". A step that sends Ace somewhere names the place, and the
+    // floor marker stands where he stands to use it (FloorMarker: once a place, ever): a station's stand point (the till, the
+    // bench, the drinks machine), the counter's staff side across from the device on the intake tray, the floor in front of a
+    // shelf (the back shelf, the thrift shelf).
+    // 8 Nov 2026 (Fix A3, after run 2's photos): these stay the points where Ace stands to use the place (his arrival is measured
+    // from them); FloorMarker itself stands the marker back from them onto floor the roof camera sees (WhereItStands: from the
+    // roof the counter hides the floor at the stand points, and run 2's rings lay on the front counter). The thrift shelf's is its
+    // own (ThriftFloor): never beside another station's.
 
-    // The step's place and the disc's middle on the floor; a place with no floor point is no place. Returns the words, so a
-    // step can say it in its return.
-    private string AtPlace(GuideMark.Place kind, Vector3 floor, string words = null)
+    // 8 Nov 2026 (Round 6): the step's words are the marker's short form (a picture and at most four words). Set by AtPlace.
+    private bool markerWords;
+
+    // The step's place and its middle on the floor; a place with no floor point is no place. Returns the words, so a step can
+    // say it in its return. With it, whether the marker shows the way there for this step (MarkerPoints: the words follow).
+    private string AtPlace(FloorMarker.Place kind, Vector3 floor, string words = null, JobBase about = null)
     {
-        bool known = kind != GuideMark.Place.None && floor != Vector3.zero;
-        place = known ? kind : GuideMark.Place.None;
+        bool known = kind != FloorMarker.Place.None && floor != Vector3.zero;
+        place = known ? kind : FloorMarker.Place.None;
         placeAt = known ? floor : Vector3.zero;
+        // 9 Nov 2026 (the director's run 3: the marker back at the tray at 4:25 PM and the machine at 6:54 PM in the autopilot's day):
+        // the job the step is about (the device on the tray, the device carried to the bench, the drink a guest ordered) goes with the
+        // place, so FloorMarker counts the step done when that job is done or gone, however it got done (the lab's autopilot serves
+        // without Ace's hands; a player always uses them).
+        placeJob = known ? about : null;
+        markerWords = known && FloorMarker.PointsAt(place, placeAt);
         return words;
     }
 
-    // A place with no thing to take there (the till's stand: "Go behind the counter."): the pin over it and the disc on the
-    // floor; no ring (it marked the floor there until 6 Nov: the disc is that mark now).
-    private string OverStand(Vector3 pin, string label, GuideMark.Place kind, Vector3 floor, string words)
-    {
-        if (pin != Vector3.zero)
-        {
-            pinWho = null;
-            pinPoint = pin;
-            pinLabel = label;
-            pinIcon = "";
-            markWho = markFollow = null;
-            markPoint = Vector3.zero;
-        }
-        return AtPlace(kind, floor, words);
-    }
+    // The marker shows the way to the step's place (or will, the moment the line draws): the step's words are its short form.
+    private bool MarkerPoints() => markerWords;
 
     // Where a device is, as a place: in Ace's hands, none; the find on its shelf, the thrift shelf; on the bench (or the find on
-    // the bench's corner), the bench; anywhere else, the intake tray (the only other place a device lies: PlaceName).
+    // the bench's corner), the bench; anywhere else, the intake tray (the only other place a device lies).
     private void PlaceOf(JobBase job)
     {
-        if (job == null || carry != null && carry.Contains(job)) { AtPlace(GuideMark.Place.None, Vector3.zero); return; }
+        if (job == null || carry != null && carry.Contains(job)) { AtPlace(FloorMarker.Place.None, Vector3.zero); return; }
         ThriftShelf shelf = ThriftShelf.Instance;
         bool find = shelf != null && shelf.Find == job;
-        if (find && shelf.OnTheShelf) { AtPlace(GuideMark.Place.ThriftShelf, ShelfFloor(shelf.transform)); return; }
-        if (OnBench(job) || find && shelf.OnTheCorner) { AtPlace(GuideMark.Place.Bench, BenchFloor()); return; }
-        if (find) { AtPlace(GuideMark.Place.None, Vector3.zero); return; }   // flying between them
-        AtPlace(GuideMark.Place.Tray, TrayFloor(job));
+        if (find && shelf.OnTheShelf) { AtPlace(FloorMarker.Place.ThriftShelf, ThriftFloor(shelf)); return; }
+        if (OnBench(job) || find && shelf.OnTheCorner) { AtPlace(FloorMarker.Place.Bench, BenchFloor()); return; }
+        if (find) { AtPlace(FloorMarker.Place.None, Vector3.zero); return; }   // flying between them
+        AtPlace(FloorMarker.Place.Tray, TrayFloor(job), null, job);
     }
 
-    /// <summary>6 Nov 2026 (N4 a): the floor point of a place, as the Now line's disc puts it (labs; job: the device on the tray).</summary>
-    public Vector3 FloorOf(GuideMark.Place kind, JobBase job = null) => kind switch
+    /// <summary>6 Nov 2026 (N4 a): the floor point of a place, as the Now line puts the marker (labs; job: the device on the tray).</summary>
+    public Vector3 FloorOf(FloorMarker.Place kind, JobBase job = null) => kind switch
     {
-        GuideMark.Place.Counter => CounterFloor(),
-        GuideMark.Place.Tray => TrayFloor(job),
-        GuideMark.Place.Bench => BenchFloor(),
-        GuideMark.Place.Machine => MachineFloor(),
-        GuideMark.Place.BackShelf => BackShelf.Instance != null ? ShelfFloor(BackShelf.Instance.transform) : Vector3.zero,
-        GuideMark.Place.ThriftShelf => ThriftShelf.Instance != null ? ShelfFloor(ThriftShelf.Instance.transform) : Vector3.zero,
+        FloorMarker.Place.Counter => CounterFloor(),
+        FloorMarker.Place.Tray => TrayFloor(job),
+        FloorMarker.Place.Bench => BenchFloor(),
+        FloorMarker.Place.Machine => MachineFloor(),
+        FloorMarker.Place.BackShelf => BackShelf.Instance != null ? ShelfFloor(BackShelf.Instance.transform) : Vector3.zero,
+        FloorMarker.Place.ThriftShelf => ThriftShelf.Instance != null ? ThriftFloor(ThriftShelf.Instance) : Vector3.zero,
         _ => Vector3.zero,
     };
 
@@ -1361,17 +1377,20 @@ public class DayOneGuideUI : MonoBehaviour
         return machine != null ? ShelfFloor(machine.transform) : Vector3.zero;
     }
 
-    /// <summary>How far along the counter (metres, either way) the tray's disc slides from the till's stand to stand across
+    /// <summary>How far along the counter (metres, either way) the tray's marker slides from the till's stand to stand across
     /// from the device on its tray (the open trays reach 1.6 m either side of the middle).</summary>
     public const float TraySlide = 2.2f;
 
     // The intake tray as a place: the till's stand, slid along the counter (the stand's own right, flat) to stand across from
-    // the device (its tray), on the walkable floor; with no device, or no floor there, the stand itself.
+    // the device (its tray), on the walkable floor; with no floor there, the stand itself. With no device there is no place
+    // (8 Nov 2026: a tray with nothing on it is nowhere to send Ace, and Ace at the till would have taught the tray's marker
+    // before the first device was out).
     private Vector3 TrayFloor(JobBase job)
     {
+        if (job == null) return Vector3.zero;
         Vector3 stand = CounterFloor();
         Transform standPoint = interactor != null && interactor.CounterStation != null ? interactor.CounterStation.StandPoint : null;
-        if (stand == Vector3.zero || job == null || standPoint == null) return stand;
+        if (stand == Vector3.zero || standPoint == null) return stand;
         Vector3 across = standPoint.right;
         across.y = 0f;
         if (across.sqrMagnitude < 1e-6f) return stand;
@@ -1420,40 +1439,67 @@ public class DayOneGuideUI : MonoBehaviour
         return floor;
     }
 
-    private Vector3 DrinksPoint()
+    /// <summary>8 Nov 2026 (Fix A3): how far (metres, flat) the thrift shelf's floor point, and the marker drawn from it, stand from
+    /// every station's stand point: the brief's 1.5 m, and a tenth for the marker's own step back into the aisle.</summary>
+    public const float ThriftClear = 1.6f;
+    private const float ThriftMarkerClear = 1.5f, ThriftStep = .1f, ThriftReach = 3f;
+    private (Vector3 at, Vector3 floor) thriftFloor = (new Vector3(float.NaN, 0f, 0f), Vector3.zero);
+
+    // The thrift shelf as a place (8 Nov 2026, Fix A3; the director's review of run 2: the marker "rings Ace at the bench",
+    // bench3/00 and dirt/05). The crate sits on the bench's east end, so the floor in front of it (ShelfFloor) was a metre from the
+    // bench's stand point, and the ring lay round Ace while he worked there. From in front of the crate, step along the counter
+    // toward the till (the till's stand's own right, flat) on the walkable floor until the point stands ThriftClear from every
+    // station's stand point (the counter, the bench, the dispenser), and the marker FloorMarker draws for it (stood back onto the
+    // floor the roof sees) at least 1.5 m from each; the crate stays in reach from there (E reaches 2.2 m from above). With no
+    // such point within ThriftReach, the floor in front of the crate. Worked out again only when the crate has moved.
+    private Vector3 ThriftFloor(ThriftShelf shelf)
     {
-        if (drinksTop != Vector3.zero) return drinksTop;
-        GameObject station = interactor != null && interactor.DrinksStation != null ? interactor.DrinksStation.gameObject : null;
-        if (station == null)
+        if (shelf == null) return Vector3.zero;
+        Transform crate = shelf.transform;
+        if (!float.IsNaN(thriftFloor.at.x) && (thriftFloor.at - crate.position).sqrMagnitude < 1e-4f) return thriftFloor.floor;
+        Vector3 front = ShelfFloor(crate);
+        Vector3 till = CounterFloor();
+        Transform tillStand = interactor != null && interactor.CounterStation != null ? interactor.CounterStation.StandPoint : null;
+        if (front == Vector3.zero || till == Vector3.zero || tillStand == null) return front;
+        Vector3 along = tillStand.right;
+        along.y = 0f;
+        if (along.sqrMagnitude < 1e-6f) return front;
+        along.Normalize();
+        if (Vector3.Dot(till - front, along) < 0f) along = -along;
+        bool settled = true;
+        Vector3 found = front;
+        for (float d = 0f; d <= ThriftReach + 1e-3f; d += ThriftStep)
         {
-            BeverageStation found = FindAnyObjectByType<BeverageStation>();
-            station = found != null ? found.gameObject : null;
+            Vector3 probe = front + along * d;
+            if (d > 0f)
+            {
+                if (!NavMesh.SamplePosition(probe, out NavMeshHit hit, .3f, NavMesh.AllAreas)) continue;
+                probe = new Vector3(hit.position.x, front.y, hit.position.z);
+            }
+            if (!ClearOfStations(probe, ThriftClear)) continue;
+            // Where the marker will stand for it (FloorMarker stands it back where the roof sees the floor): clear too. Before the
+            // roof's camera is there to ask, the point is not kept (worked out again next time).
+            Vector3 drawn = FloorMarker.WhereItStands(FloorMarker.Place.ThriftShelf, probe);
+            if (FloorMarker.SeenFromTheRoof(FloorMarker.Place.ThriftShelf, probe) == 0) settled = false;
+            if (!ClearOfStations(drawn, ThriftMarkerClear)) continue;
+            found = probe;
+            break;
         }
-        drinksTop = station != null ? FocusNameUI.TopOf(station) + Vector3.up * .25f : Vector3.zero;
-        return drinksTop;
+        if (settled) thriftFloor = (crate.position, found);
+        return found;
     }
 
-    private Vector3 BenchPoint()
+    // At least `clear` metres (flat) from every station's stand point.
+    private static bool ClearOfStations(Vector3 at, float clear)
     {
-        if (benchTop != Vector3.zero) return benchTop;
-        DropSpot spot = FocusNameUI.SpotOf(DropSpot.SpotKind.Bench);
-        benchTop = spot != null ? FocusNameUI.TopOf(spot.gameObject) + Vector3.up * .25f : Vector3.zero;
-        return benchTop;
-    }
-
-    private Vector3 TrayPoint()
-    {
-        if (trayTop != Vector3.zero) return trayTop;
-        DropSpot spot = FocusNameUI.SpotOf(DropSpot.SpotKind.Counter);
-        trayTop = spot != null ? FocusNameUI.TopOf(spot.gameObject) + Vector3.up * .25f : Vector3.zero;
-        return trayTop;
-    }
-
-    // The floor behind the till, where Ace stands to take orders.
-    private Vector3 CounterStand()
-    {
-        Transform stand = interactor != null && interactor.CounterStation != null ? interactor.CounterStation.StandPoint : null;
-        return stand != null ? stand.position + Vector3.up * .2f : Vector3.zero;
+        foreach (StationInteractable station in StationInteractable.All)
+        {
+            if (station == null || station.StandPoint == null) continue;
+            Vector3 d = station.StandPoint.position - at;
+            d.y = 0f;
+            if (d.sqrMagnitude < clear * clear) return false;
+        }
+        return true;
     }
 
     // ------------------------------------------------------------------ the first impatient customer (any day)
@@ -1514,8 +1560,8 @@ public class DayOneGuideUI : MonoBehaviour
 
     // ------------------------------------------------------------------ Ace on his first day
 
-    // Day 1's controls strip (how to walk and use) until Ace has walked a few metres and used E; "You" over him for his first
-    // seconds, until he moves. (At night the night's own "You" is UiPins' to keep: HideSelf leaves it.)
+    // Day 1's controls strip (how to walk and use) until Ace has walked a few metres and used E. ("You" over him for his first
+    // seconds went on 8 Nov 2026 with every pin.)
     private void WatchAce(DayClock clock, bool night, float now)
     {
         bool dayOne = clock != null && clock.Day == 1 && !night && !clock.DayOver;
@@ -1523,7 +1569,6 @@ public class DayOneGuideUI : MonoBehaviour
         if (!dayOne || ace == null)
         {
             MovementHintWanted = false;
-            SelfPin(false);
             return;
         }
         Vector3 at = ace.position;
@@ -1541,76 +1586,19 @@ public class DayOneGuideUI : MonoBehaviour
         if (pressed && (promptWas || talking)) usedE = true;
         promptWas = interactor != null && !string.IsNullOrEmpty(interactor.CurrentPrompt);
         MovementHintWanted = !(walked >= WalkMetres && usedE);
-
-        if (!selfDone)
-        {
-            if (selfSince < 0f)
-            {
-                selfSince = now;
-                selfFrom = at;
-            }
-            Vector3 moved = at - selfFrom;
-            moved.y = 0f;
-            if (moved.magnitude >= SelfMetres || now - selfSince >= SelfSeconds || talking) selfDone = true;
-        }
-        SelfPin(!selfDone && view != null && view.OverheadShown);
     }
 
-    private void SelfPin(bool on)
+    // 8 Nov 2026 (Round 6): the floor marker at the place the line names, every frame the line draws (on); the line hidden for a
+    // moment (a talk, the recap: on false) keeps the step; a drawn line with no place forgets it. A close-up hides the marker by
+    // itself (FloorMarker.Hidden), and the bench's opening is its arrival (ItemInspector.CloseUpOpened).
+    private void PointTheMarker(bool on)
     {
-        UiPins pins = on ? UiPins.Ensure() : UiPins.Instance;
-        if (pins == null) return;
-        if (on && interactor != null) pins.ShowSelf(SelfWords, interactor.transform);
-        else pins.HideSelf();
+        bool names = on && PlaceKind != FloorMarker.Place.None && PlacePoint != Vector3.zero;
+        FloorMarker marker = names ? FloorMarker.Ensure() : FloorMarker.Instance;
+        if (marker == null) return;
+        if (names) marker.Show(PlaceKind, PlacePoint, PlaceJob);
+        else marker.Hide(on);
     }
-
-    private void GuidePin(bool on)
-    {
-        Transform who = null;
-        Vector3 point = Vector3.zero;
-        string label = "", icon = "";
-        bool pinOn = on, markOn = on, placeOn = on, namesAPlace = false, overDrinks = false;
-        if (on)
-        {
-            if (impatient != null)
-            {
-                who = impatient.transform;
-                label = impatient.CustomerName;
-            }
-            else
-            {
-                who = pinWho;
-                point = pinPoint;
-                label = pinLabel;
-                icon = pinIcon;
-            }
-            pinOn = view != null && view.OverheadShown && !string.IsNullOrEmpty(label) && (who != null || point != Vector3.zero);
-            // 2 Nov 2026 (D5): the mark in both views, never in a close-up (the bench has its glow, the machine its own light).
-            // 6 Nov 2026 (N1 a): but for the ring on her drink's cap in the drinks close-up (the selection no longer starts on it).
-            overDrinks = MarkOverDrinks && interactor != null && interactor.IsAtBeverageStation;
-            markOn = (MarkWho != null || MarkFollow != null || MarkPoint != Vector3.zero) && (!(interactor != null && interactor.InCloseUp) || overDrinks);
-            // 6 Nov 2026 (N4 a): the disc on the floor at the place the line names, in both views, never in a close-up.
-            namesAPlace = PlaceKind != GuideMark.Place.None && PlacePoint != Vector3.zero;
-            placeOn = namesAPlace && !(interactor != null && interactor.InCloseUp);
-        }
-        UiPins pins = pinOn ? UiPins.Ensure() : UiPins.Instance;
-        if (pins != null)
-        {
-            // 26 Oct 2026 (Icons on notes): the chip on its pin; 2 Nov 2026: the pin's own chip, one word after it.
-            if (pinOn) pins.ShowGuide(label, who, point, impatient == null ? icon : "");
-            else pins.HideGuide();
-        }
-        GuideMark mark = markOn || placeOn ? GuideMark.Ensure() : GuideMark.Instance;
-        if (mark == null) return;
-        if (markOn) markPopped |= mark.Show(MarkWho, MarkPoint, MarkRadius, MarkFollow, overDrinks);
-        else mark.Hide();
-        // The ring and the disc landing in one frame sound once (GuideMark.PopSound); either landing quiets the line's tick.
-        if (placeOn) markPopped |= mark.ShowPlace(PlaceKind, PlacePoint);
-        else mark.HidePlace(on && !namesAPlace);   // the line moved on to no place: forgotten; hidden for a moment: kept
-    }
-
-    // The mark landed on a new thing this frame (its pop sounded): the line's tick stands aside (one sound for one change).
-    private bool markPopped;
 
     // ------------------------------------------------------------------ drawing the card
 
@@ -1679,8 +1667,129 @@ public class DayOneGuideUI : MonoBehaviour
         }
         // The line: the step, or the first card's shorter words once it has settled.
         line = look == DayOneHintTimer.Look.Compact && cardNow.Length > 0 ? cardNow : step;
+        // SAID ONCE (8 Nov 2026, fix C3; see the header): while the prompt at the bottom is on the step's own thing it says the step,
+        // and the Now line steps aside (the impatience card's thing is the impatient customer). Never at the bench: there the café's
+        // prompt is gone and the bench's own card and box guide.
+        if (look != DayOneHintTimer.Look.Hidden && !bench && !string.IsNullOrEmpty(step)
+            && StepsAside(impatient != null ? impatient : stepOn, now))
+        {
+            StepAside(line);
+            return;
+        }
         Draw(look, title, step, also, line, bench, false, now);
     }
+
+    // ------------------------------------------------------------------ said once (8 Nov 2026, fix C3; see the header)
+
+    /// <summary>The Now line comes back this long (UiClock seconds) after the prompt has left its thing: a crosshair slipping off
+    /// for a moment doesn't flash it back.</summary>
+    public const float AsideHold = .3f;
+
+    /// <summary>For the labs: the Now line has stepped aside this frame, the prompt at the bottom saying its step.</summary>
+    public bool SteppedAside { get; private set; }
+    /// <summary>The words the line stepped aside with (the step it would say this frame), and its chip as it would draw it, or ""
+    /// (labs; and what the phone's first card could read while the line is aside: NowText stays the line as drawn).</summary>
+    public string AsideText => SteppedAside ? asideLine : "";
+    public string AsideChip => SteppedAside ? asideIcon : "";
+    private string asideLine = "", asideIcon = "";
+
+    // Whether the line steps aside now for this step's thing: the prompt is on it, or was within AsideHold (a new thing starts afresh).
+    private bool StepsAside(object thing, float now)
+    {
+        if (!ReferenceEquals(thing, asideFor)) { asideFor = thing; asideUntil = -10f; }
+        if (thing != null && PromptIsOn(thing)) asideUntil = now + AsideHold;
+        return now < asideUntil;
+    }
+
+    // Off the screen, but what it drew is kept: the same step comes back without its tick or its pulse (only new words tick, as
+    // ever). The floor marker goes on exactly as if the line were drawn (it is FloorMarker's, and A's).
+    private void StepAside(string line)
+    {
+        if (panel != null && panel.activeSelf) panel.SetActive(false);
+        SteppedAside = true;
+        asideLine = line;
+        asideIcon = NoteIcons.HasIcon(line) || impatient != null ? "" : stepIcon.Length > 0 ? stepIcon : NoteIcons.ForDayLine(line);
+        PointTheMarker(true);
+    }
+
+    // The prompt at the bottom is on the step's own thing now. The prompt is the café's line while it shows the interactor's words
+    // for a thing it offers (a reason, "Grace is waiting at the counter", offers nothing), or the drinks machine's own line while it
+    // stands in that line's place (BeverageStation.LineUp: the café's line gives way to it).
+    private bool PromptIsOn(object thing)
+    {
+        if (interactor == null) return false;
+        if (BeverageStation.LineUp)
+        {
+            BeverageStation station = Machine();
+            return station != null && Same(MachineLineOn(station), thing);
+        }
+        Interactable on = interactor.Focused;
+        string offered = interactor.CurrentPrompt;
+        if (on == null || interactor.PromptIsReason || string.IsNullOrEmpty(offered)) return false;
+        if (sourceText == null || !sourceText.isActiveAndEnabled || !sourceText.text.Contains(offered)) return false;
+        return Same(on, thing);
+    }
+
+    // What the drinks machine's own line is about now, read the way that line reads it (BeverageStation.Decide, Round 2's: only read
+    // here): the nozzle pouring or chosen (NozzleSelection); a filled cup in hand, that cup ("Take the Coffee to Officer", "This
+    // Coffee is cold: pour it away") wherever the crosshair is but the stack, the return or a filled cup in a pad; the stack or the
+    // return; the paddle or pad under the crosshair, or the cup standing there; with nothing of the machine's under it, the whole
+    // machine (its line says the next step there itself: "Look at the cup stack to take a cup").
+    private object MachineLineOn(BeverageStation station)
+    {
+        Interactable on = interactor.Focused;
+        DrinkJob inHand = carry != null ? carry.Carried as DrinkJob : null;
+        bool filledInHand = inHand != null && !inHand.IsEmpty;
+        if (on == null || !on.transform.IsChildOf(station.transform)) return filledInHand ? (object)inHand : station;
+        BeverageControl control = on.GetComponentInParent<BeverageControl>();
+        NozzleSelection selection = on as NozzleSelection;
+        BeverageSlot slot = control != null ? control.slot : selection != null ? selection.Selected : null;
+        if (slot != null && (slot.IsPouring || selection != null)) return slot;
+        BeverageCupSupply supply = on.GetComponentInParent<BeverageCupSupply>();
+        DrinkJob standing = on.GetComponentInParent<DrinkJob>();
+        if (filledInHand && supply == null)
+        {
+            DrinkJob under = standing != null ? standing : slot != null ? slot.Cup : null;
+            if (under == null || under.IsEmpty) return inHand;
+        }
+        if (supply != null) return supply;
+        if (slot != null) return slot;
+        if (standing != null) return standing;
+        return station;
+    }
+
+    // The prompt's thing is the step's: the same thing or a part of it (a person's own prompt, a device's, the machine's parts; and
+    // the machine's line with nothing of it under the crosshair stands for every part); or the way the step's thing is reached: the
+    // find by its shelf (the shelf's "Work on your thrift watch"), a table by its cups and its wipe, the bench by its set-down spot,
+    // the order's nozzle by the cup standing in its pad; or the cup in hand the machine's line is about, for whose drink it is
+    // ("Take the Coffee to Officer"), and at the return, which takes it ("Hold to pour away the Coffee").
+    private bool Same(object on, object thing)
+    {
+        if (Gone(on) || Gone(thing)) return false;
+        if (ReferenceEquals(on, thing)) return true;
+        if (on is Component part && thing is Component whole)
+        {
+            if (part.transform.IsChildOf(whole.transform)) return true;
+            if (part is BeverageStation && whole.transform.IsChildOf(part.transform)) return true;
+        }
+        if (on is ThriftShelf shelf) return ReferenceEquals(shelf.Find, thing);
+        if (thing is MessTable table) return on is DirtyCup cupOnIt && cupOnIt.table == table || on is TableWipe wipe && wipe.Table == table;
+        if (on is DropInteractable drop && thing is StationInteractable station && interactor != null && station == interactor.BenchStation)
+        {
+            DropSpot spot = drop.GetComponent<DropSpot>();
+            return spot != null && spot.Kind == DropSpot.SpotKind.Bench;
+        }
+        if (on is DrinkJob cup)
+        {
+            if (thing is BeverageSlot pad) return pad.Cup == cup;
+            if (thing is CustomerBrain who) return carry != null && carry.Carried == cup && cup.Drink != null && cup.Drink == who.WantedDrink;
+        }
+        if (on is BeverageCupSupply back && back.discard && thing is DrinkJob held) return carry != null && carry.Contains(held);
+        return false;
+    }
+
+    // Nothing, or a thing destroyed since the step was worked out (a guest who has gone: the step is read again within 0.15 s).
+    private static bool Gone(object thing) => thing == null || thing is UnityEngine.Object unityThing && unityThing == null;
 
     // The night's line (NightCycle.NowLine), hidden while a night card, the phone or a scene has the screen.
     private void PresentNight(float now)
@@ -1691,7 +1800,7 @@ public class DayOneGuideUI : MonoBehaviour
         if (blocked || string.IsNullOrEmpty(line))
         {
             Show(false);
-            GuidePin(false);
+            PointTheMarker(false);
             return;
         }
         Draw(DayOneHintTimer.Look.Compact, "", line, "", line, false, true, now);
@@ -1706,7 +1815,7 @@ public class DayOneGuideUI : MonoBehaviour
         if (look == DayOneHintTimer.Look.Hidden || string.IsNullOrEmpty(step))
         {
             Show(false);
-            GuidePin(false);
+            PointTheMarker(false);
             return;
         }
         if (panel == null && !CreatePanel()) return;
@@ -1733,11 +1842,12 @@ public class DayOneGuideUI : MonoBehaviour
             shownWanted = icon;
             shownIcon = chip.Length > 0 ? icon : "";
             Layout(text, look, bench);
-            // The line changed: one pulse and a soft tick (not for the same words drawn again in another look).
-            if (line != shownLine && !string.IsNullOrEmpty(shownLine) || shownText == null)
+            // The line changed: one pulse and a soft tick (not for the same words drawn again in another look). 8 Nov 2026: its
+            // words, not its picture: the marker's short form and the usual line swap a picture for a button over the same words.
+            if (PlainWords(line) != PlainWords(shownLine) && !string.IsNullOrEmpty(shownLine) || shownText == null)
             {
                 changedAt = now;
-                lineChanged = true;   // the tick waits for the mark: if the mark pops on a new thing this frame, the pop is the sound
+                lineChanged = true;
             }
             shownText = text;
             shownLook = look;
@@ -1759,14 +1869,19 @@ public class DayOneGuideUI : MonoBehaviour
         float s = bench ? 1f : 1f + .06f * pulse;
         panelRect.localScale = new Vector3(s, s, 1f);
         if (edge != null) edge.color = Color.Lerp(UiSkin.Gold, UiSkin.Paper, stuck);
-        markPopped = false;
-        GuidePin(!night);
-        // 2 Nov 2026 (D5): one sound for one change: the mark's pop when it landed on a new thing, else the line's tick.
-        if (lineChanged && !markPopped) Sfx.Play2D(ChangeCue);
+        PointTheMarker(!night);
+        // One sound for one change: the line's tick stands aside in the frame the marker's arrival sounded (8 Nov 2026).
+        FloorMarker marker = FloorMarker.Instance;
+        if (lineChanged && !(marker != null && marker.SoundedThisFrame)) Sfx.Play2D(ChangeCue);
         lineChanged = false;
     }
 
     private bool lineChanged;
+
+    // The line's words alone: its tags (a button's icon, a picture) dropped and its spaces squeezed, so a swapped icon over the same
+    // words isn't a change (8 Nov 2026).
+    private static string PlainWords(string rich) =>
+        System.Text.RegularExpressions.Regex.Replace(RecapPhone.Plain(rich ?? ""), @"\s+", " ").Trim();
 
     // The card's size for its words: full, the title and the step in a 560 px card (580 at the bench), as tall as they
     // need; the line, the step alone, as wide as it needs up to 800 px (a second line of words when it must).
@@ -1878,8 +1993,7 @@ public class DayOneGuideUI : MonoBehaviour
         toast.Dismiss();
         ShowingWaitingJob = Downtime.Job.None;   // 24 Oct 2026 (Days)
         Show(false);
-        GuidePin(false);
-        SelfPin(false);
+        PointTheMarker(false);
         CarryingToBench = null;
     }
 

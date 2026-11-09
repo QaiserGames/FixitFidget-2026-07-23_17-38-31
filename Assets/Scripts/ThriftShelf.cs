@@ -170,6 +170,22 @@ public sealed class ThriftShelf : Interactable
     /// <summary>How many times today E on the fixed find had Ace say it's done (fix 3.9).</summary>
     public int DoneSaidToday { get; private set; }
 
+    // ---- 8 Nov 2026 (Round 6, A): the find's lamp, moved here from Round 5's WaitingMarks (deleted with the quiet rings) ----
+    // His verdict of 7 Nov took every mark out ("we literally are doing a highlighted circle on everything"); the lamp stays because
+    // it is a thing in the world, not a mark (Round 5, T: "a thrift shop's display lamp: objects are objects"). The same look, the
+    // same rule: a small warm point light just over the find in its cubby while it waits on its shelf by day, on offer or fixed and
+    // waiting to sell at closing; off on the bench's corner, in the close-up, at night, once the day is over and once it has sold.
+    /// <summary>The lamp: warm, small, no shadows (inside the crate's cubby: it lights the find and the cubby, not the bench).</summary>
+    public static readonly Color LampColour = new Color(1f, .83f, .58f);
+    public const float LampRange = .45f, LampIntensity = 1.6f, LampAbove = .07f;
+    /// <summary>For a lab's photo: true keeps the lamp off (one frame, to see what it lights). Never set by the game.</summary>
+    public static bool LabLampOff;
+    private Light lamp;
+
+    /// <summary>The find's lamp is lit in its cubby now, and where it is (the labs).</summary>
+    public static bool FindLit => Instance != null && Instance.lamp != null && Instance.lamp.enabled && Instance.lamp.gameObject.activeInHierarchy;
+    public static Vector3 FindLightPoint => FindLit ? Instance.lamp.transform.position : Vector3.zero;
+
     /// <summary>
     /// "Done · sells at closing · $55": a fixed find's word by its tick, and its line under E (7 Nov 2026, fix 3.9: it answers "What
     /// do I do?"; it was "Sells tonight · $55" from 2 Nov, N103).
@@ -331,7 +347,11 @@ public sealed class ThriftShelf : Interactable
     // ------------------------------------------------------------------ the day
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() => Instance = null;
+    private static void ResetStatics()
+    {
+        Instance = null;
+        LabLampOff = false;   // 8 Nov 2026 (Round 6): the find's lamp
+    }
 
     // Priority 0, as the bench's own things: the shelf stands at the bench's end, inside the bench's reach, so anything higher
     // would take E from a customer's device on the bench. The find on the shelf offers nothing itself (ItemInteractable: a
@@ -345,6 +365,7 @@ public sealed class ThriftShelf : Interactable
         if (tickBadge != 0) Juice.Unmark(tickBadge);
         if (sellsCanvas != null) Destroy(sellsCanvas.gameObject);   // 2 Nov 2026: the tick's word
         if (ownPaper && tagPaper != null) Destroy(tagPaper);           // 7 Nov 2026: the price tag's card (the tag goes with the shelf)
+        if (lamp != null) Destroy(lamp.gameObject);                    // 8 Nov 2026: the find's lamp
     }
 
     // 2 Nov 2026 (N103): the tick's word is placed in the pass the tick is (Juice.Place), after every camera has moved.
@@ -354,6 +375,7 @@ public sealed class ThriftShelf : Interactable
     {
         Canvas.willRenderCanvases -= PlaceSells;
         ShowSells(false);
+        if (lamp != null) lamp.enabled = false;   // 8 Nov 2026: the find's lamp
     }
 
     private void Start() => Restore();
@@ -376,6 +398,7 @@ public sealed class ThriftShelf : Interactable
         if (!restored) Restore();
         if (clock.Day != day) Morning(clock);
         UpdatePriceTag(clock);   // 7 Nov 2026 (fix 3.9)
+        Lamp(clock);             // 8 Nov 2026 (Round 6): the find's lamp
         // 7 Nov 2026 (fix 3.12): offering the find, the bench's own things' priority (0); only a reason or the fixed find's word
         // (-1), so it never takes E from a thing that can be done within reach.
         SetPriority(Offering ? 0 : -1);
@@ -458,6 +481,34 @@ public sealed class ThriftShelf : Interactable
         giveWaySince = -1f;
         // 1 Nov 2026 (N170): say so for a moment, in Ace's own voice (it closed with no word; "Alright, that's a bug").
         Barks.SayAce(GaveWayWords(who, Thing), 3f);
+    }
+
+    // The find lit on its shelf (Round 5's lamp, moved here on 8 Nov 2026): while it waits there by day, on offer or fixed and waiting
+    // to sell at closing, a small warm lamp just over it in its cubby. Off on the bench's corner, in the close-up, at night, at the
+    // recap and once it has sold. Made while playing, as a root object (nothing in the scene changes).
+    private void Lamp(DayClock clock)
+    {
+        bool on = !LabLampOff && find != null && OnTheShelf && clock != null && !clock.DayOver
+                  && (NightWalk.Instance == null || !NightWalk.Instance.Active) && (Finished || Offered);
+        if (!on)
+        {
+            if (lamp != null && lamp.enabled) lamp.enabled = false;
+            return;
+        }
+        if (lamp == null)
+        {
+            var go = new GameObject("The thrift find's lamp (while playing)") { hideFlags = PlaySessionLeftovers.RuntimeFlags };
+            lamp = go.AddComponent<Light>();
+            lamp.type = LightType.Point;
+            lamp.color = LampColour;
+            lamp.range = LampRange;
+            lamp.intensity = LampIntensity;
+            lamp.shadows = LightShadows.None;
+            lamp.renderMode = LightRenderMode.Auto;
+        }
+        Vector3 top = DeviceBounds.TryGet(find.gameObject, out Bounds b) ? new Vector3(b.center.x, b.max.y, b.center.z) : find.transform.position;
+        lamp.transform.position = top + Vector3.up * LampAbove;
+        if (!lamp.enabled) lamp.enabled = true;
     }
 
     private void UpdateTick()

@@ -219,16 +219,16 @@ public static class BenchWordsChecks
         Check(WordBudget.Words(zoomHint) <= WordBudget.HelpHint + BenchCards.ZoomWordsMost && zoomHintRich.Split('\n').Length == 2
               && zoomHintRich.Contains(ControlHints.BenchZoom) && zoomHintRich.Contains(ControlHints.BenchHelp) && !zoomHintRich.Contains("["),
             $"{input}: the hint with the zoom's line \"{zoomHint}\", two lines, both keys icons ({WordBudget.Report(zoomHint, WordBudget.HelpHint + BenchCards.ZoomWordsMost)})");
-        foreach (string who in new[] { longest, "the Officer" })
-        {
-            string doneRich = BenchCards.FinishedWords(who, false), done = BenchCards.Plain(doneRich);
-            // 1 Nov 2026: the row says what the key does, "Pick it up for Grace" (it read "Take it to", the walk after the pick-up).
-            Check(WordBudget.Words(done) <= WordBudget.FinishedRow && doneRich.Contains(ControlHints.TakeFromBench) && !doneRich.Contains("[") && done.Contains(BenchCards.FinishedVerb + " for " + who),
-                $"{input}: the finished line \"{done}\", its key an icon ({WordBudget.Report(done, WordBudget.FinishedRow)})");
-        }
-        string full = BenchCards.Plain(BenchCards.FinishedWords(longest, true)), nobody = BenchCards.Plain(BenchCards.FinishedWords("", false));
-        Check(WordBudget.Words(full) <= WordBudget.FinishedRow && WordBudget.Words(nobody) <= WordBudget.FinishedRow,
-            $"{input}: hands full \"{full}\"; no owner \"{nobody}\"");
+        // 1 Nov 2026: the finished words say what the key does, "Pick it up" (they read "Take it to", the walk after the pick-up).
+        // 8 Nov 2026 (Round 6 fix C3; the director's review of run 2, §7 item 7: '"Pick it up" on the card and on the box'; "nothing
+        // said twice on one screen"): they are the box's alone; the card's row is its check alone (BenchCards, SAID ONCE), so the
+        // row's own words (FinishedWords, "Pick it up for Grace") went. With no hand free the box says why, once.
+        string boxRich = BenchCards.FinishedBoxWords(false), box = BenchCards.Plain(boxRich).Trim();
+        Check(WordBudget.Words(box) <= WordBudget.FinishedRow && boxRich.Contains(ControlHints.TakeFromBench) && !boxRich.Contains("[") && box == BenchCards.FinishedVerb,
+            $"{input}: the finished box \"{box}\", its key an icon ({WordBudget.Report(box, WordBudget.FinishedRow)})");
+        string full = BenchCards.Plain(BenchCards.FinishedBoxWords(true)).Trim();
+        Check(WordBudget.Words(full) <= WordBudget.FinishedRow && !full.Contains(BenchCards.FinishedVerb),
+            $"{input}: hands full \"{full}\" ({WordBudget.Report(full, WordBudget.FinishedRow)})");
     }
 
     // ------------------------------------------------------------------ 5. the impatience card at the bench

@@ -247,6 +247,8 @@ public class ShopUI : MonoBehaviour
             {
                 shownNightPrompt = nightPrompt; shownInteract = null;
                 shownPromptLine = string.IsNullOrEmpty(nightPrompt) ? "" : $"{Key(ControlHints.Interact)}  {nightPrompt}";
+                promptGlyphAfter = 0;
+                promptHasGlyph = !string.IsNullOrEmpty(nightPrompt);
                 promptText.text = shownPromptLine;
                 PopPrompt(shownPromptLine);
             }
@@ -346,7 +348,10 @@ public class ShopUI : MonoBehaviour
         bool holding = inspector != null && inspector.IsHoldingItem;
         string toolName = holding ? inspector.CurrentToolName : null;
         bool hand = holding && inspector.CurrentTool == ToolType.Hand;
-        // What's in hand, named, over the prompt (8 Oct: from above you couldn't tell you'd picked a phone up).
+        // What's in hand, named, over the prompt (8 Oct: from above you couldn't tell you'd picked a phone up). 8 Nov 2026 (Round 6
+        // fix C2; the director's §6: "In hand reunion film camera · Dirty Lens and Film Path", eight words under the camera in both
+        // views; his 7 Nov "More icons and less words are always better"): its picture and whose it is, "[camera] Grace's camera"
+        // (PlayerCarry.Summary), with no "In hand" before it: the picture says what it is, and the fault is the ticket's.
         if (carry == null) carry = interactor.GetComponent<PlayerCarry>();
         string inHand = carry != null && (inspector == null || !inspector.IsHoldingItem) ? carry.Summary : "";
         // Only when a word of it changes is the line built again (the debug line changes every frame).
@@ -356,7 +361,10 @@ public class ShopUI : MonoBehaviour
             shownInteract = interact; shownAction = action; shownPromptPad = pad; shownPromptHolding = holding;
             shownToolName = toolName; shownPromptHand = hand; shownPromptDebug = showDebug; shownNightPrompt = null; shownInHand = inHand;
             string line = "";
-            if (!string.IsNullOrEmpty(inHand)) line += $"<size=72%><color={UiSkin.HexOf(UiSkin.BrandBright)}>In hand</color>  {inHand}</size>\n";
+            if (!string.IsNullOrEmpty(inHand)) line += $"<size=72%>{inHand}</size>\n";
+            // The prompt's own button follows the caption's line (HoldRing's ring round it: TryGetPromptGlyph).
+            promptGlyphAfter = string.IsNullOrEmpty(inHand) ? 0 : 1;
+            promptHasGlyph = !string.IsNullOrEmpty(interact);
             // Keys follow the device in use: [E] / [Click] on a keyboard and mouse, the pad's
             // own labels once a controller is being used (see ControlHints). At the bench, X on a pad (12 Oct: A uses there).
             if (!string.IsNullOrEmpty(interact)) line += $"{Key(holding ? ControlHints.TakeFromBench : ControlHints.Interact)}  {interact}";
@@ -454,6 +462,79 @@ public class ShopUI : MonoBehaviour
         if (promptText != null && shownPromptLine != "") promptText.text = "";
         shownPromptLine = "";
         shownInteract = null; shownNightPrompt = null;
+        promptHasGlyph = false;
+    }
+
+    // ---------- the prompt's own button, for the hold's ring (8 Nov 2026, Round 6 fix C2) ----------
+    //
+    // The director's §6 on run 1: "a ring fills beside Grace's head during 'Hold to ask Grace for quiet' ... a ring on a person is the
+    // first thing on his 7 Nov list". A hold on a person fills a ring round the button this line already shows instead (HoldRing.OnPrompt),
+    // so the button being held is the one that fills. Where it is: the first icon on the prompt's own line (after the caption's line when
+    // something is in hand), as TextMesh Pro drew it; the button's word where the sheet has no icon.
+    // 8 Nov 2026, after run 2 (Round 6 fix C3; the director's §7 item 4: the table wipe's ring "drawn on the table ... two circles on one
+    // table"): every hold's ring is round its prompt's button now, the table's and the drinks machine's too; the machine draws its own
+    // line where this one is (BeverageStation, while this one steps aside), so the finding is TryGetGlyph, for any line of words.
+    private int promptGlyphAfter;     // line breaks before the prompt's own part (1 under the caption, else 0)
+    private bool promptHasGlyph;      // the line shows a button for E (its prompt isn't empty)
+
+    /// <summary>
+    /// The prompt's own button as drawn now (screen pixels from the bottom left): the first icon on the prompt's line, after the
+    /// caption's line; its word where the sheet has no icon. False when the line shows no button. HoldRing draws round it.
+    /// </summary>
+    public bool TryGetPromptGlyph(out Rect onScreen)
+    {
+        onScreen = default;
+        if (promptText == null || !promptText.isActiveAndEnabled || !promptHasGlyph || string.IsNullOrEmpty(shownPromptLine)) return false;
+        return TryGetGlyph(promptText, promptGlyphAfter, out onScreen);
+    }
+
+    /// <summary>
+    /// 8 Nov 2026 (Round 6 fix C3): the first button on a line of words as TextMesh Pro drew it (screen pixels from the bottom left):
+    /// its first icon after <paramref name="afterLines"/> line breaks, or its first word where the sheet has no icon. False when the
+    /// text shows none. TryGetPromptGlyph's finding for this line, and HoldRing's for the drinks machine's own line.
+    /// </summary>
+    public static bool TryGetGlyph(TMP_Text text, int afterLines, out Rect onScreen)
+    {
+        onScreen = default;
+        if (text == null || !text.isActiveAndEnabled || string.IsNullOrEmpty(text.text)) return false;
+        if (text.havePropertiesChanged) text.ForceMeshUpdate();
+        TMP_TextInfo info = text.textInfo;
+        if (info == null || info.characterInfo == null) return false;
+        int breaks = 0;
+        bool found = false;
+        Vector3 min = Vector3.zero, max = Vector3.zero;
+        for (int i = 0; i < info.characterCount && i < info.characterInfo.Length; i++)
+        {
+            TMP_CharacterInfo ch = info.characterInfo[i];
+            // Past the caption: its line break passed, or a character on a later line (the caption is one short line).
+            if (breaks < afterLines && ch.lineNumber < afterLines)
+            {
+                if (ch.character == '\n') breaks++;
+                continue;
+            }
+            if (ch.elementType == TMP_TextElementType.Sprite)
+            {
+                if (!ch.isVisible) continue;
+                if (!found) { min = ch.bottomLeft; max = ch.topRight; found = true; }
+                break;   // the button's icon (or the end of its word, when an icon follows the word)
+            }
+            if (!ch.isVisible || char.IsWhiteSpace(ch.character))
+            {
+                if (found) break;   // the end of the button's word
+                continue;
+            }
+            // No icon on the sheet: the button's word, its letters together.
+            if (!found) { min = ch.bottomLeft; max = ch.topRight; found = true; }
+            else { min = Vector3.Min(min, ch.bottomLeft); max = Vector3.Max(max, ch.topRight); }
+        }
+        if (!found) return false;
+        RectTransform rect = text.rectTransform;
+        Canvas onCanvas = text.canvas;
+        Camera eye = onCanvas != null && onCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? onCanvas.worldCamera : null;
+        Vector2 a = RectTransformUtility.WorldToScreenPoint(eye, rect.TransformPoint(min));
+        Vector2 b = RectTransformUtility.WorldToScreenPoint(eye, rect.TransformPoint(max));
+        onScreen = Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
+        return onScreen.width > 0f && onScreen.height > 0f;
     }
 
     // "Thursday night" (the night after Thursday's day: Day 1 is a Monday), or "Night" before the first day. Built when the

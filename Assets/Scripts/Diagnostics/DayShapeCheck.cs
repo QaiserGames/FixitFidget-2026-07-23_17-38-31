@@ -223,10 +223,6 @@ public sealed class DayShapeCheck : PlayLab
     readonly Dictionary<CustomerBrain, Arrival> people = new Dictionary<CustomerBrain, Arrival>();
     readonly List<Arrival> arrivals = new List<Arrival>();
     int fullCounterSamples, samples;
-    // One name per person (20 Oct, this lab's own photo "03-build": "Valerie" pinned twice, Day 1's green pin over her head
-    // and the name of what E acts on hanging under it, clear of Ace's head). Every look of the day counts it.
-    int pinLooks, doubledNames;
-    string firstDoubled = "";
     float closedAt = -1f, endedAt = -1f;
     bool firstPhoto;
     int lostAtEnd = -1;   // the day's storm-outs (DayClock.Lost) when it ended
@@ -380,15 +376,57 @@ public sealed class DayShapeCheck : PlayLab
         Check(stillInside == 0, $"the day ended only once everyone inside had been seen to ({stillInside} still waiting when it ended)");
         // 26 Oct 2026 (Readability, builder R's note): the closing photo waits (up to 2 s, real time) for the recap phone to
         // settle, so its lines are measured where the player reads them, not mid-rise (the gather's 1.1-1.8:1 "earned today").
-        RecapPhone settling = FindAnyObjectByType<RecapPhone>();
+        // 9 Nov 2026 (run 4's note: "2 recap phone(s) in the scene"; run 3's "$0 earned today" photo was taken before the count began):
+        // the phone that is up, the day's end's own, not the pause phone's.
+        RecapPhone settling = FindObjectsByType<RecapPhone>(FindObjectsInactive.Exclude).FirstOrDefault(p => p != null && p.Root != null && p.Root.activeInHierarchy)
+                              ?? FindAnyObjectByType<RecapPhone>();
         float settleFrom = Time.realtimeSinceStartup;
         while (settling != null && settling.Root != null && settling.Root.activeInHierarchy && !settling.Settled
                && Time.realtimeSinceStartup - settleFrom < 2f)
             yield return null;
+        // 9 Nov 2026 (the director's run 3, dayshape/07: "$0 earned today" on the day's-end phone after the HUD had read "today
+        // +$145"): the takings count up for 0.9 s from a quarter-second after the phone opens, so the photo waits for them to land
+        // (up to 3 s more, real time), and the figure they land on is the day's record: DayClock.Earned (the work and the café's
+        // guests) plus the find that sold at closing. The figure, the record and the split are noted whatever happens, so a wrong
+        // figure says which of them is wrong.
+        float countFrom = Time.realtimeSinceStartup;
+        while (settling != null && settling.Root != null && settling.Root.activeInHierarchy && settling.TakingsCounting
+               && Time.realtimeSinceStartup - countFrom < 3f)
+            yield return null;
+        if (settling != null && settling.Root != null && settling.Root.activeInHierarchy)
+        {
+            int finds = ThriftShelf.SoldFor(clock.Day);
+            int record = clock.Earned + finds;
+            Note($"The day's-end phone: the takings read \"{settling.TakingsText}\" (counting to ${settling.TakingsTotal}; "
+                 + $"{(settling.TakingsCounting ? "still counting" : "landed")} {Time.realtimeSinceStartup - countFrom:0.00} s after the settle), "
+                 + $"the day's record ${clock.Earned} (the café's guests ${clock.PatronIncome}) + the find's sale ${finds} = ${record}; "
+                 + $"the split \"{settling.TonightSplit}\" {(settling.TonightSplitShown ? "shown" : "not shown")}; "
+                 + $"the phone on {settling.Current}, built {settling.Builds} time(s), moving: \"{settling.MovingNow}\"; "
+                 + $"{FindObjectsByType<RecapPhone>(FindObjectsInactive.Include).Length} recap phone(s) in the scene.");
+            Check(!settling.TakingsCounting, $"the day's-end phone's takings landed within 3 s of the phone settling (read \"{settling.TakingsText}\")");
+            Check(settling.TakingsText == "$" + record, $"the day's-end phone's takings read the day's record, \"${record}\" (they read \"{settling.TakingsText}\"; the HUD's \"today +$\" line counts the till's rise, the same money)");
+        }
         yield return Photo($"{today.phases.Length + 3:00}-the-day-ends");
+        // 9 Nov 2026 (the director's run 3: the tray's marker back at 4:25 PM and the machine's at 6:54 PM in this very day): over a
+        // whole Day 1, the floor marker comes out at most once at each of its four places, however the step got done (the autopilot
+        // serves without Ace's hands: FloorMarker.StepDone's "job done or gone"). Any other day shows none.
+        if (dayNumber == 1)
+        {
+            var outs = new List<string>();
+            int most = 0;
+            foreach (FloorMarker.Place place in new[] { FloorMarker.Place.Counter, FloorMarker.Place.Tray, FloorMarker.Place.Bench, FloorMarker.Place.Machine })
+            {
+                int n = FloorMarker.CameOutAt(place), back = FloorMarker.ReturnsAt(place);
+                most = Mathf.Max(most, n);
+                outs.Add($"{place} {n}{(back > 0 ? $" (+{back} back)" : "")}");
+            }
+            Check(most <= 1, $"over Day 1 the floor marker came out at most once at each place, never again at a place already visited (the director's run 3: the tray at 4:25 PM, the machine at 6:54 PM): {string.Join(", ", outs)}");
+            // 9 Nov 2026 (run 4: "Counter 5, Tray 3, Bench 0, Machine 4"): the marker's own diary says when and why each time.
+            foreach (string line in FloorMarker.Diary) Note($"  marker: {line}");
+        }
 
-        Check(doubledNames == 0, $"one name per person: no look of the day had the same name pinned twice, Day 1's green pin and " +
-                                 $"the name of what E acts on ({doubledNames} of {pinLooks} looks{(doubledNames > 0 ? ", the first " + firstDoubled : "")})");
+        // (The "one name per person" check, Day 1's green pin against the name of what E acts on, went on 8 Nov 2026, Round 6: the
+        // green pin is gone with every mark; the name is the one word over a person now.)
         Report(today, day, spawner);
         // 24 Oct 2026 (Furniture): the half-finished café's evening (furniture-spec.md §5.5).
         if (halfFinished) yield return FurnitureCheck.AtClosing(dayNumber, Check, Note, Photo);
@@ -399,19 +437,6 @@ public sealed class DayShapeCheck : PlayLab
     // one is doing, kept up to date until they are gone.
     IEnumerator Watch(float now)
     {
-        UiPins pins = UiPins.Instance;
-        if (pins != null)
-        {
-            pinLooks++;
-            // 7 Nov 2026: judged by the words each pin DRAWS (FocusDrawnText), not the words wanted: the wanted word changes in
-            // Update and goes up where the pin is placed next (after this coroutine's look), so a look between the two saw
-            // "Grace" wanted by the name while the green pin still drew its "Grace" from the frame before (run 1, 19.6 s).
-            if (pins.FocusShowing && pins.GuideShowing && pins.FocusDrawnText.Length > 0 && pins.FocusDrawnText == pins.GuideDrawnText)
-            {
-                doubledNames++;
-                if (firstDoubled.Length == 0) firstDoubled = $"\"{pins.FocusDrawnText}\" at {now:0.0} s";
-            }
-        }
         foreach (CustomerBrain c in FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude))
         {
             if (c == null) continue;

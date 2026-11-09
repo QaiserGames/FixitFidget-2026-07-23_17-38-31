@@ -10,28 +10,36 @@
    "x": 16,
    "y": 16,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-ps-cross.png",
+   "drawn": "2f8a1c4a6082697cfff3f9e4ce5595429e9901b5"
   },
   {
    "name": "ps_circle",
    "x": 160,
    "y": 16,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-ps-circle.png",
+   "drawn": "eed24a7e18b8355ad7d100af8f4b7c4e173e5c3e"
   },
   {
    "name": "ps_square",
    "x": 304,
    "y": 16,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-ps-square.png",
+   "drawn": "f285d29146cd64a9851cc44fd6f99f36aeb5ede1"
   },
   {
    "name": "ps_triangle",
    "x": 448,
    "y": 16,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-ps-triangle.png",
+   "drawn": "80bdc0c6fea7a3577e307bff8cb7ed2f7e596854"
   },
   {
    "name": "ps_l1",
@@ -39,7 +47,9 @@
    "y": 16,
    "w": 176,
    "h": 112,
-   "label_h": 70.2
+   "label_h": 70.2,
+   "file": "glyph/glyph-ps-l1.png",
+   "drawn": "dd0b4ed278329e132506610a6d9185d6febf4b90"
   },
   {
    "name": "ps_r1",
@@ -47,7 +57,9 @@
    "y": 16,
    "w": 176,
    "h": 112,
-   "label_h": 71.0
+   "label_h": 71.0,
+   "file": "glyph/glyph-ps-r1.png",
+   "drawn": "a489d38119f7725ad1380f6833118548d6a1719b"
   },
   {
    "name": "ps_l2",
@@ -55,7 +67,9 @@
    "y": 16,
    "w": 176,
    "h": 112,
-   "label_h": 71.0
+   "label_h": 71.0,
+   "file": "glyph/glyph-ps-l2.png",
+   "drawn": "d9fefea7a0a0080466130b004dbe189288086e87"
   },
   {
    "name": "ps_r2",
@@ -63,14 +77,18 @@
    "y": 16,
    "w": 176,
    "h": 112,
-   "label_h": 71.0
+   "label_h": 71.0,
+   "file": "glyph/glyph-ps-r2.png",
+   "drawn": "d2d1ec61d20eb8ef5cf02c5a31300da8f567ec19"
   },
   {
    "name": "ps_touchpad",
    "x": 16,
    "y": 160,
    "w": 176,
-   "h": 112
+   "h": 112,
+   "file": "glyph/glyph-ps-touchpad.png",
+   "drawn": "d87256b4e6448ff17755d7031bdd9b05cbda7639"
   },
   {
    "name": "xb_a",
@@ -78,7 +96,9 @@
    "y": 160,
    "w": 128,
    "h": 128,
-   "label_h": 67.5
+   "label_h": 67.5,
+   "file": "glyph/glyph-xb-a.png",
+   "drawn": "bea18714ed8af8b36288c53bec7db5f8d7c9a194"
   },
   {
    "name": "xb_b",
@@ -86,7 +106,9 @@
    "y": 160,
    "w": 128,
    "h": 128,
-   "label_h": 68.5
+   "label_h": 68.5,
+   "file": "glyph/glyph-xb-b.png",
+   "drawn": "ce919c52a4ea2cbcccdff0e0cc979d3fbb0bc000"
   },
   {
    "name": "xb_x",
@@ -94,7 +116,9 @@
    "y": 160,
    "w": 128,
    "h": 128,
-   "label_h": 68.0
+   "label_h": 68.0,
+   "file": "glyph/glyph-xb-x.png",
+   "drawn": "298790104d4edcf2e1eb16ac5599acf2f89aa248"
   },
   {
    "name": "xb_y",
@@ -102,7 +126,9 @@
    "y": 160,
    "w": 128,
    "h": 128,
-   "label_h": 68.0
+   "label_h": 68.0,
+   "file": "glyph/glyph-xb-y.png",
+   "drawn": "9a9fb6262a8c4b46bd71435d378dc9609df13aef"
   },
   {
    "name": "xb_lb",
@@ -110,7 +136,9 @@
    "y": 160,
    "w": 176,
    "h": 112,
-   "label_h": 71.2
+   "label_h": 71.2,
+   "file": "glyph/glyph-xb-lb.png",
+   "drawn": "ed00dcc04501d30611500426f5983d096003a257"
   },
   {
    "name": "xb_rb",
@@ -118,7 +146,9 @@
    "y": 160,
    "w": 176,
    "h": 112,
-   "label_h": 71.2
+   "label_h": 71.2,
+   "file": "glyph/glyph-xb-rb.png",
+   "drawn": "bbfe5dae529af9be2f8a79ef4a78c3d9be93fc3a"
   },
   {
    "name": "xb_lt",
@@ -126,7 +156,9 @@
    "y": 160,
    "w": 176,
    "h": 112,
-   "label_h": 70.2
+   "label_h": 70.2,
+   "file": "glyph/glyph-xb-lt.png",
+   "drawn": "bd249a212397edfe7462fccab66b2bd8f237a2c8"
   },
   {
    "name": "xb_rt",
@@ -134,21 +166,27 @@
    "y": 160,
    "w": 176,
    "h": 112,
-   "label_h": 71.0
+   "label_h": 71.0,
+   "file": "glyph/glyph-xb-rt.png",
+   "drawn": "bc321cb3a40b8008fd44d62d8b0ad9a87dc395f3"
   },
   {
    "name": "xb_menu",
    "x": 1552,
    "y": 160,
    "w": 176,
-   "h": 112
+   "h": 112,
+   "file": "glyph/glyph-xb-menu.png",
+   "drawn": "6ecd319b9e7338a3c105de339b9d4d0b24df8a80"
   },
   {
    "name": "xb_view",
    "x": 1744,
    "y": 160,
    "w": 176,
-   "h": 112
+   "h": 112,
+   "file": "glyph/glyph-xb-view.png",
+   "drawn": "3b222eb4da60eff1e3a2ee0f9dbf8601bb5cb1c2"
   },
   {
    "name": "sw_a",
@@ -156,7 +194,9 @@
    "y": 304,
    "w": 128,
    "h": 128,
-   "label_h": 67.5
+   "label_h": 67.5,
+   "file": "glyph/glyph-sw-a.png",
+   "drawn": "d982ee29c025ef3bd5d5236d783c6673927364d1"
   },
   {
    "name": "sw_b",
@@ -164,7 +204,9 @@
    "y": 304,
    "w": 128,
    "h": 128,
-   "label_h": 68.5
+   "label_h": 68.5,
+   "file": "glyph/glyph-sw-b.png",
+   "drawn": "0a37ec6bdec6e272d5661a8060c02d1132701139"
   },
   {
    "name": "sw_x",
@@ -172,7 +214,9 @@
    "y": 304,
    "w": 128,
    "h": 128,
-   "label_h": 68.0
+   "label_h": 68.0,
+   "file": "glyph/glyph-sw-x.png",
+   "drawn": "87323639cfaa81f6291de230a9653d242724cb89"
   },
   {
    "name": "sw_y",
@@ -180,7 +224,9 @@
    "y": 304,
    "w": 128,
    "h": 128,
-   "label_h": 68.0
+   "label_h": 68.0,
+   "file": "glyph/glyph-sw-y.png",
+   "drawn": "fb41e33d1097804869ec0bac76013a7a0fc9db97"
   },
   {
    "name": "sw_l",
@@ -188,7 +234,9 @@
    "y": 304,
    "w": 176,
    "h": 112,
-   "label_h": 70.2
+   "label_h": 70.2,
+   "file": "glyph/glyph-sw-l.png",
+   "drawn": "d482330f713c8df474329fd771142fc694beaf66"
   },
   {
    "name": "sw_r",
@@ -196,7 +244,9 @@
    "y": 304,
    "w": 176,
    "h": 112,
-   "label_h": 71.0
+   "label_h": 71.0,
+   "file": "glyph/glyph-sw-r.png",
+   "drawn": "78c1f15e0b25b1769abc913681d53fc67e70ceb6"
   },
   {
    "name": "sw_zl",
@@ -204,7 +254,9 @@
    "y": 304,
    "w": 176,
    "h": 112,
-   "label_h": 70.2
+   "label_h": 70.2,
+   "file": "glyph/glyph-sw-zl.png",
+   "drawn": "ad03345cf1b734a1d809515b67843a205530068d"
   },
   {
    "name": "sw_zr",
@@ -212,63 +264,81 @@
    "y": 304,
    "w": 176,
    "h": 112,
-   "label_h": 71.0
+   "label_h": 71.0,
+   "file": "glyph/glyph-sw-zr.png",
+   "drawn": "51513302f0990d73d7540854d9448b27a1f5f6d7"
   },
   {
    "name": "sw_plus",
    "x": 1360,
    "y": 304,
    "w": 176,
-   "h": 112
+   "h": 112,
+   "file": "glyph/glyph-sw-plus.png",
+   "drawn": "9166109031a501c22f7ae20b3f37522d7edf4c72"
   },
   {
    "name": "sw_minus",
    "x": 1552,
    "y": 304,
    "w": 176,
-   "h": 112
+   "h": 112,
+   "file": "glyph/glyph-sw-minus.png",
+   "drawn": "c9f94ac517accb10097940e26a9ccfc83d46d16a"
   },
   {
    "name": "dpad_up",
    "x": 1744,
    "y": 304,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-dpad-up.png",
+   "drawn": "8c3ce865e57f7329a26d7fa1797fb2510ee9ca50"
   },
   {
    "name": "dpad_down",
    "x": 1888,
    "y": 304,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-dpad-down.png",
+   "drawn": "166a6e7827fd565756638d3fe63afc7ae58f00af"
   },
   {
    "name": "dpad_left",
    "x": 16,
    "y": 448,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-dpad-left.png",
+   "drawn": "9a55f23f0a360a4fad267d00a7d8b1a5ac94ceae"
   },
   {
    "name": "dpad_right",
    "x": 160,
    "y": 448,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-dpad-right.png",
+   "drawn": "f2060c675e94076e610424598a635d1f85e07bf6"
   },
   {
    "name": "dpad_updown",
    "x": 304,
    "y": 448,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-dpad-updown.png",
+   "drawn": "263a1117253019c77917ab03f84c608c65eecb9d"
   },
   {
    "name": "dpad_leftright",
    "x": 448,
    "y": 448,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-dpad-leftright.png",
+   "drawn": "4f578e5fba110715d816c983b0187c188564c584"
   },
   {
    "name": "ls",
@@ -276,7 +346,9 @@
    "y": 448,
    "w": 128,
    "h": 128,
-   "label_h": 67.5
+   "label_h": 67.5,
+   "file": "glyph/glyph-ls.png",
+   "drawn": "ee378f99b36c414db8aa5d86c508c5b16c073044"
   },
   {
    "name": "rs",
@@ -284,7 +356,9 @@
    "y": 448,
    "w": 128,
    "h": 128,
-   "label_h": 68.0
+   "label_h": 68.0,
+   "file": "glyph/glyph-rs.png",
+   "drawn": "d46a27643eb4b0664c91ae22fa0388428e9a9b73"
   },
   {
    "name": "ls_press",
@@ -292,7 +366,9 @@
    "y": 448,
    "w": 128,
    "h": 128,
-   "label_h": 67.5
+   "label_h": 67.5,
+   "file": "glyph/glyph-ls-press.png",
+   "drawn": "2005c4de0f8bf1b0af85cf058cc9cd3aa71a6f40"
   },
   {
    "name": "rs_press",
@@ -300,644 +376,834 @@
    "y": 448,
    "w": 128,
    "h": 128,
-   "label_h": 68.0
+   "label_h": 68.0,
+   "file": "glyph/glyph-rs-press.png",
+   "drawn": "0a8acdf076b33a5bba057a3dcf3fc94fb4bdd830"
   },
   {
    "name": "key_a",
    "x": 1168,
    "y": 448,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-a.png",
+   "drawn": "1f94404d04db90fde23b66704e714b22a0d0896a"
   },
   {
    "name": "key_b",
    "x": 1312,
    "y": 448,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-b.png",
+   "drawn": "fc15aa096740f46e0454648da51f4ed4d839831b"
   },
   {
    "name": "key_c",
    "x": 1456,
    "y": 448,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-c.png",
+   "drawn": "cebbd9c2477a654be4e2956bb148afb2b9c19153"
   },
   {
    "name": "key_d",
    "x": 1600,
    "y": 448,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-d.png",
+   "drawn": "59f7b42c26be98b7e7a06031cfff7836a41374cd"
   },
   {
    "name": "key_e",
    "x": 1744,
    "y": 448,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-e.png",
+   "drawn": "f578ca7b277af56aa62fc209e4e11a311a5133e2"
   },
   {
    "name": "key_f",
    "x": 1888,
    "y": 448,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-f.png",
+   "drawn": "ac99b742e81886243831c303b8a050d0f6973def"
   },
   {
    "name": "key_g",
    "x": 16,
    "y": 592,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-g.png",
+   "drawn": "8741dcb02f858e2a401ea4396da69c42f1d1fce1"
   },
   {
    "name": "key_h",
    "x": 160,
    "y": 592,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-h.png",
+   "drawn": "9d28a5c99705d37c246c1e0a67e104288f49a9c1"
   },
   {
    "name": "key_i",
    "x": 304,
    "y": 592,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-i.png",
+   "drawn": "d17dc2b1b74ffcebe6aa88b46d217d4bfd7437f8"
   },
   {
    "name": "key_j",
    "x": 448,
    "y": 592,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-j.png",
+   "drawn": "25bd954dbb3c792234b5e9bb2061043c0db9686d"
   },
   {
    "name": "key_k",
    "x": 592,
    "y": 592,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-k.png",
+   "drawn": "33ecb3e77c980e91d93adf692c6f21dbb086ec8b"
   },
   {
    "name": "key_l",
    "x": 736,
    "y": 592,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-l.png",
+   "drawn": "ad17a655425d37911d4210d0daadd5edc90dfc08"
   },
   {
    "name": "key_m",
    "x": 880,
    "y": 592,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-m.png",
+   "drawn": "015930536c171a5077feb3e4664fdfb664018194"
   },
   {
    "name": "key_n",
    "x": 1024,
    "y": 592,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-n.png",
+   "drawn": "683e5a45df8a6078263ce5cf2c1403af27b862bf"
   },
   {
    "name": "key_o",
    "x": 1168,
    "y": 592,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-o.png",
+   "drawn": "6525958bb25778c9284e7270d22ba4736a44809f"
   },
   {
    "name": "key_p",
    "x": 1312,
    "y": 592,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-p.png",
+   "drawn": "84f760cbf1dcd51564d1dd053221bd4c52df4317"
   },
   {
    "name": "key_q",
    "x": 1456,
    "y": 592,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-q.png",
+   "drawn": "201eee11d2804300ac4b45ababb12fa428d9351e"
   },
   {
    "name": "key_r",
    "x": 1600,
    "y": 592,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-r.png",
+   "drawn": "aa216392ee523f9121e453921026f8ba08fc6d5b"
   },
   {
    "name": "key_s",
    "x": 1744,
    "y": 592,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-s.png",
+   "drawn": "960a26269b0a443728d273098678c4f69107d013"
   },
   {
    "name": "key_t",
    "x": 1888,
    "y": 592,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-t.png",
+   "drawn": "69e58c4ca75ff7ec8b6cdbead4326a6df24d6662"
   },
   {
    "name": "key_u",
    "x": 16,
    "y": 736,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-u.png",
+   "drawn": "993c87b790fbe833510ac264694306386f164161"
   },
   {
    "name": "key_v",
    "x": 160,
    "y": 736,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-v.png",
+   "drawn": "aeb9bc9a488166527eb7a181255c23f0b0a5727e"
   },
   {
    "name": "key_w",
    "x": 304,
    "y": 736,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-w.png",
+   "drawn": "a79c289ee00e7d677ef0fe9952bda39a7cfe4e26"
   },
   {
    "name": "key_x",
    "x": 448,
    "y": 736,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-x.png",
+   "drawn": "629947aed5bff37c2a42c221f0c92e667aa87368"
   },
   {
    "name": "key_y",
    "x": 592,
    "y": 736,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-y.png",
+   "drawn": "96da2e5e5ac07cd569c036336c1c57b001e8ce3d"
   },
   {
    "name": "key_z",
    "x": 736,
    "y": 736,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-z.png",
+   "drawn": "d2fea7d71a38a8bfb031fa67ffd6200e87188abd"
   },
   {
    "name": "key_0",
    "x": 880,
    "y": 736,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-0.png",
+   "drawn": "db019c087f9c834833effeb6f239bebe00dadf32"
   },
   {
    "name": "key_1",
    "x": 1024,
    "y": 736,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-1.png",
+   "drawn": "35a6baaecc3d123020fd4d98922bccf33203b882"
   },
   {
    "name": "key_2",
    "x": 1168,
    "y": 736,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-2.png",
+   "drawn": "a68514141a04366f313f11f9bf5e7538bb5691e4"
   },
   {
    "name": "key_3",
    "x": 1312,
    "y": 736,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-3.png",
+   "drawn": "6a7ee6ec0c4c81dddeb3a6b92d20bad294430aa3"
   },
   {
    "name": "key_4",
    "x": 1456,
    "y": 736,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-4.png",
+   "drawn": "6e65fca481c194695fc32926ec02d57f088344a6"
   },
   {
    "name": "key_5",
    "x": 1600,
    "y": 736,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-5.png",
+   "drawn": "c9383d56b3b7511a57664a3b090ce2bc628e5721"
   },
   {
    "name": "key_6",
    "x": 1744,
    "y": 736,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-6.png",
+   "drawn": "ecc3307d6f11e509a031d8ed14935625ae3ccc5d"
   },
   {
    "name": "key_7",
    "x": 1888,
    "y": 736,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-7.png",
+   "drawn": "49a58d12e0862f76a9347df33329a9ccdd95f2e5"
   },
   {
    "name": "key_8",
    "x": 16,
    "y": 880,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-8.png",
+   "drawn": "f974e05b66de07fc0acfdee5c41bec485a5c3ff0"
   },
   {
    "name": "key_9",
    "x": 160,
    "y": 880,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-9.png",
+   "drawn": "831c5115ea89c889324ac6fe75c42388761b4253"
   },
   {
    "name": "key_esc",
    "x": 304,
    "y": 880,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-esc.png",
+   "drawn": "5e1f78a94c4045e1af160ac3a424f7b14bce4b6d"
   },
   {
    "name": "key_tab",
    "x": 448,
    "y": 880,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-tab.png",
+   "drawn": "fbae03c2917080d63f0f961328574a8d4e0a1b03"
   },
   {
    "name": "key_space",
    "x": 592,
    "y": 880,
    "w": 256,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-space.png",
+   "drawn": "dbbfffdbb89fe5ede905ea61e880407ae22b4610"
   },
   {
    "name": "key_ctrl",
    "x": 864,
    "y": 880,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-ctrl.png",
+   "drawn": "e700d5b6baf7ecda409b0608ff8277e477770941"
   },
   {
    "name": "key_shift",
    "x": 1008,
    "y": 880,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-shift.png",
+   "drawn": "0e5a24578cc31631c04b507495ca90e6ff4278b9"
   },
   {
    "name": "key_enter",
    "x": 1152,
    "y": 880,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-enter.png",
+   "drawn": "cfe350607014a773cef5d584237047d07eb386f2"
   },
   {
    "name": "key_up",
    "x": 1296,
    "y": 880,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-up.png",
+   "drawn": "a385ca1f496ffab667126a58b14524a7b37056c4"
   },
   {
    "name": "key_down",
    "x": 1440,
    "y": 880,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-down.png",
+   "drawn": "fc7f5f76dff629befdeac02f96ad56dd87b7e144"
   },
   {
    "name": "key_left",
    "x": 1584,
    "y": 880,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-left.png",
+   "drawn": "d3cd16353e4a0fd1e6a0cbf4feec702d6db82c63"
   },
   {
    "name": "key_right",
    "x": 1728,
    "y": 880,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-key-right.png",
+   "drawn": "7ba3368ab3995a72933cd8f627af7384051188b9"
   },
   {
    "name": "mouse_left",
    "x": 1872,
    "y": 880,
    "w": 112,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-mouse-left.png",
+   "drawn": "3fe59372d36e618eba02fe10d945e25b78f3fce7"
   },
   {
    "name": "mouse_right",
    "x": 16,
    "y": 1024,
    "w": 112,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-mouse-right.png",
+   "drawn": "158b2f5d12ee6a1afbeb264148078c0c574222ae"
   },
   {
    "name": "mouse_middle",
    "x": 144,
    "y": 1024,
    "w": 112,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-mouse-middle.png",
+   "drawn": "5bebbd4cf2adde8b319e560907d8d5e5f3305293"
   },
   {
    "name": "mouse_wheel",
    "x": 272,
    "y": 1024,
    "w": 112,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-mouse-wheel.png",
+   "drawn": "397c938779c138a227a7dc9e17b264fa1b6d29c6"
   },
   {
    "name": "mouse_drag",
    "x": 400,
    "y": 1024,
    "w": 112,
-   "h": 128
+   "h": 128,
+   "file": "glyph/glyph-mouse-drag.png",
+   "drawn": "f6fc28c20e5436b527c330936a6679820a390ea4"
   },
   {
    "name": "drink_latte",
    "x": 528,
    "y": 1024,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "drink/drink-latte.png",
+   "drawn": "db9e11bc501c8e0fe116ffe205bb93b63c4bb6d8",
+   "src": "db9e11bc501c8e0fe116ffe205bb93b63c4bb6d8"
   },
   {
    "name": "drink_coffee",
    "x": 672,
    "y": 1024,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "drink/drink-coffee.png",
+   "drawn": "43617f2e54f9dd6357d9dcf9785fc5e68b6c63c8",
+   "src": "43617f2e54f9dd6357d9dcf9785fc5e68b6c63c8"
   },
   {
    "name": "drink_tea",
    "x": 816,
    "y": 1024,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "drink/drink-tea.png",
+   "drawn": "e5db7131c43b9d2fd6c9176ebf11917bb7de20c2",
+   "src": "e5db7131c43b9d2fd6c9176ebf11917bb7de20c2"
   },
   {
    "name": "drink_espresso",
    "x": 960,
    "y": 1024,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "drink/drink-espresso.png",
+   "drawn": "8eef52e03021b11938ca460ced012a8371daf142",
+   "src": "8eef52e03021b11938ca460ced012a8371daf142"
   },
   {
    "name": "drink_hotchocolate",
    "x": 1104,
    "y": 1024,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "drink/drink-hot-chocolate.png",
+   "drawn": "2fc2b975374a3e6a791206ac53c230d2c044864a",
+   "src": "2fc2b975374a3e6a791206ac53c230d2c044864a"
   },
   {
    "name": "drink_americano",
    "x": 1248,
    "y": 1024,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "drink/drink-americano.png",
+   "drawn": "bbc355bdf1b6a4bb9dba4688aa7a8fa2fac0bf57",
+   "src": "bbc355bdf1b6a4bb9dba4688aa7a8fa2fac0bf57"
   },
   {
    "name": "note_back_shelf",
    "x": 1392,
    "y": 1024,
    "w": 208,
-   "h": 208
+   "h": 208,
+   "file": "note/note-back-shelf.png",
+   "drawn": "e8d503828e4ff170b2049b2b0a5041448985c3a7"
   },
   {
    "name": "note_table",
    "x": 1616,
    "y": 1024,
    "w": 208,
-   "h": 208
+   "h": 208,
+   "file": "note/note-table.png",
+   "drawn": "79361515666dd58e43a9d67dae8f99a6ddc53108"
   },
   {
    "name": "cafe_ace",
    "x": 1840,
    "y": 1024,
    "w": 176,
-   "h": 176
+   "h": 176,
+   "file": "app/app-franchise-cafe-ace.png",
+   "drawn": "8f8ef7b111ba87f6264d353d1650298724a125f1"
   },
   {
    "name": "note_thrift",
    "x": 16,
    "y": 1248,
    "w": 208,
-   "h": 208
+   "h": 208,
+   "file": "note/note-thrift.png",
+   "drawn": "c5e8135f01e9acd869fd37a67b958db9f0d189a4"
   },
   {
    "name": "note_gnome",
    "x": 240,
    "y": 1248,
    "w": 208,
-   "h": 208
+   "h": 208,
+   "file": "note/note-gnome.png",
+   "drawn": "4fdb40f9f32418ced6ac6020edad7ad01ff7ff9a"
   },
   {
    "name": "note_cups_sleeve",
    "x": 464,
    "y": 1248,
    "w": 208,
-   "h": 208
+   "h": 208,
+   "file": "note/note-cups-sleeve.png",
+   "drawn": "cc13828ea57703d207878c07c37608bfa57af59c"
   },
   {
    "name": "note_cones",
    "x": 688,
    "y": 1248,
    "w": 208,
-   "h": 208
+   "h": 208,
+   "file": "note/note-cones.png",
+   "drawn": "d0f7cfaed2e655493847fdd8ae553087015b7df8"
   },
   {
    "name": "note_door",
    "x": 912,
    "y": 1248,
    "w": 208,
-   "h": 208
+   "h": 208,
+   "file": "note/note-door.png",
+   "drawn": "bc1b3073f7279016ed642be6d808eeba04453b36"
   },
   {
    "name": "note_bins",
    "x": 1136,
    "y": 1248,
    "w": 208,
-   "h": 208
+   "h": 208,
+   "file": "note/note-bins.png",
+   "drawn": "c9d5999042a5a00dcbc624995eb396c3d3ddc987"
   },
   {
    "name": "note_house",
    "x": 1360,
    "y": 1248,
    "w": 208,
-   "h": 208
+   "h": 208,
+   "file": "note/note-house.png",
+   "drawn": "4d166587875a3e829ce7d9d56cb1566289bba189"
   },
   {
    "name": "note_machine",
    "x": 1584,
    "y": 1248,
    "w": 208,
-   "h": 208
+   "h": 208,
+   "file": "note/note-machine.png",
+   "drawn": "8230222b16f7a043268208a72d5b2e5b63cbe691"
   },
   {
    "name": "furn_bistro",
    "x": 1808,
    "y": 1248,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "furn/furn-bistro.png",
+   "drawn": "05908cbf8a635e38842a3a22118a8d5b7967fd76"
   },
   {
    "name": "furn_square",
    "x": 16,
    "y": 1472,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "furn/furn-square.png",
+   "drawn": "c31a3f721cf456c6d21be6828aed63b2148762a3"
   },
   {
    "name": "furn_plant",
    "x": 160,
    "y": 1472,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "furn/furn-plant.png",
+   "drawn": "0031315164cb20f8a47c0fa7acf40f4f1c5648ef"
   },
   {
    "name": "furn_banquette",
    "x": 304,
    "y": 1472,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "furn/furn-banquette.png",
+   "drawn": "2a704cc6733e565f39337c018ef11685becc48dd"
   },
   {
    "name": "furn_counter",
    "x": 448,
    "y": 1472,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "furn/furn-counter.png",
+   "drawn": "ca83c4a7f51238571171308f8dda3835605f329f"
   },
   {
    "name": "furn_lounge",
    "x": 592,
    "y": 1472,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "furn/furn-lounge.png",
+   "drawn": "c2368b109e71556a4ac9ee5c612cc168584b268e"
   },
   {
    "name": "furn_communal",
    "x": 736,
    "y": 1472,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "furn/furn-communal.png",
+   "drawn": "eedd99f35012345aa2e8d9fd671d11860a5dd49f"
   },
   {
    "name": "item_phone",
    "x": 880,
    "y": 1472,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "item/item-phone.png",
+   "drawn": "6a3d18960a2c5f9686ab08ba9dff2251a4c59e5c"
   },
   {
    "name": "item_watch",
    "x": 1024,
    "y": 1472,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "item/item-watch.png",
+   "drawn": "791dcde35b27207c5db9c788e06f77634c936501"
   },
   {
    "name": "item_camera",
    "x": 1168,
    "y": 1472,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "item/item-camera.png",
+   "drawn": "8b32647ae19921be2a0538369c32b702d390dd70"
   },
   {
    "name": "item_clock",
    "x": 1312,
    "y": 1472,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "item/item-clock.png",
+   "drawn": "451ca6cba9bc30c1826c5ea5d5a7149a67822c00"
   },
   {
    "name": "kind_where",
    "x": 1456,
    "y": 1472,
    "w": 144,
-   "h": 144
+   "h": 144,
+   "file": "kind/kind-where.png",
+   "drawn": "b5e441e09b873a780f4001ed9b5d402ded7a59a4"
   },
   {
    "name": "kind_owns",
    "x": 1616,
    "y": 1472,
    "w": 144,
-   "h": 144
+   "h": 144,
+   "file": "kind/kind-owns.png",
+   "drawn": "18a98c3efa541a62f81f43c4bc0ba9b2490dd84b"
   },
   {
    "name": "kind_when",
    "x": 1776,
    "y": 1472,
    "w": 144,
-   "h": 144
+   "h": 144,
+   "file": "kind/kind-when.png",
+   "drawn": "6302184ff2ccb07fd186bc822ce75f986b97d0ff"
   },
   {
    "name": "kind_said",
    "x": 16,
    "y": 1632,
    "w": 144,
-   "h": 144
+   "h": 144,
+   "file": "kind/kind-said.png",
+   "drawn": "1ff9f88df89eba4a7425b3f39e2412d7b4045e9c"
   },
   {
    "name": "kind_who",
    "x": 176,
    "y": 1632,
    "w": 144,
-   "h": 144
+   "h": 144,
+   "file": "kind/kind-who.png",
+   "drawn": "be460c47dd695fed8588d4860fcaf37fd3fe256e"
   },
   {
    "name": "kind_secret",
    "x": 336,
    "y": 1632,
    "w": 144,
-   "h": 144
+   "h": 144,
+   "file": "kind/kind-secret.png",
+   "drawn": "a7ec5da3991c0f1e2c4b6b9d1e3e185981bb4779"
   },
   {
    "name": "kind_where_his",
    "x": 496,
    "y": 1632,
    "w": 144,
-   "h": 144
+   "h": 144,
+   "file": "kind/kind-where-his.png",
+   "drawn": "6c1ee7f9c7f8c702cde0f9c1fc055d819edfe0ac"
   },
   {
    "name": "kind_owns_his",
    "x": 656,
    "y": 1632,
    "w": 144,
-   "h": 144
+   "h": 144,
+   "file": "kind/kind-owns-his.png",
+   "drawn": "31589ca6775cf0c95ab4f02799a702942150609c"
   },
   {
    "name": "kind_when_his",
    "x": 816,
    "y": 1632,
    "w": 144,
-   "h": 144
+   "h": 144,
+   "file": "kind/kind-when-his.png",
+   "drawn": "097888f9d48a2678d1a6c8ca0bc8233da4c97643"
   },
   {
    "name": "kind_said_his",
    "x": 976,
    "y": 1632,
    "w": 144,
-   "h": 144
+   "h": 144,
+   "file": "kind/kind-said-his.png",
+   "drawn": "336adb1e939e1b738d3395570e4a7f4bf1f952a0"
   },
   {
    "name": "kind_who_his",
    "x": 1136,
    "y": 1632,
    "w": 144,
-   "h": 144
+   "h": 144,
+   "file": "kind/kind-who-his.png",
+   "drawn": "15d2d293de747eecfb031f157b3558ce01882816"
   },
   {
    "name": "kind_secret_his",
    "x": 1296,
    "y": 1632,
    "w": 144,
-   "h": 144
+   "h": 144,
+   "file": "kind/kind-secret-his.png",
+   "drawn": "b182369fed2ff18cc5cc7259797d4ccac57e93e7"
   },
   {
    "name": "ps_options",
@@ -945,7 +1211,9 @@
    "y": 1632,
    "w": 432,
    "h": 112,
-   "label_h": 68.8
+   "label_h": 68.8,
+   "file": "glyph/glyph-ps-options.png",
+   "drawn": "de852eb51a6acbb70cc88e0ce378ded1daf8c55a"
   },
   {
    "name": "ps_share",
@@ -953,7 +1221,9 @@
    "y": 1792,
    "w": 346,
    "h": 112,
-   "label_h": 68.0
+   "label_h": 68.0,
+   "file": "glyph/glyph-ps-share.png",
+   "drawn": "53396427885af73d6c641680291ea04cd50192e6"
   },
   {
    "name": "ps_create",
@@ -961,56 +1231,72 @@
    "y": 1792,
    "w": 404,
    "h": 112,
-   "label_h": 68.5
+   "label_h": 68.5,
+   "file": "glyph/glyph-ps-create.png",
+   "drawn": "31659b991781f0781d63d9c59824c8d77c1cbfd4"
   },
   {
    "name": "note_second_cafe",
    "x": 798,
    "y": 1792,
    "w": 208,
-   "h": 208
+   "h": 208,
+   "file": "note/note-second-cafe.png",
+   "drawn": "5b87ccec3b803707bdf7896cc48fb35e17393d8a"
   },
   {
    "name": "app_reviews",
    "x": 1022,
    "y": 1792,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "app/app-reviews.png",
+   "drawn": "c3479c364a543a74aa149bf1971b7955d995dd65"
   },
   {
    "name": "app_franchise",
    "x": 1166,
    "y": 1792,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "app/app-franchise.png",
+   "drawn": "7caac8365818cff4c43c9cad91f7274c064c5808"
   },
   {
    "name": "app_shop",
    "x": 1310,
    "y": 1792,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "app/app-shop.png",
+   "drawn": "1b0f9a17b65994a993a19eabb711cd1c28563bcd"
   },
   {
    "name": "app_notes",
    "x": 1454,
    "y": 1792,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "app/app-notes.png",
+   "drawn": "88fbb1ab466aa7a993c42ab0f3dd76f90ea34d3d"
   },
   {
    "name": "app_cafe",
    "x": 1598,
    "y": 1792,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "app/app-cafe.png",
+   "drawn": "c84d98d95aa5b883c19a05bfe3509955ffc3b8bc"
   },
   {
    "name": "cafe_second",
    "x": 1742,
    "y": 1792,
    "w": 176,
-   "h": 176
+   "h": 176,
+   "file": "app/app-franchise-cafe-second.png",
+   "drawn": "49e5a8387857fdeab593d6e40d461145cbcba5d6"
   },
   {
    "name": "press_l3_ps",
@@ -1018,7 +1304,9 @@
    "y": 2016,
    "w": 176,
    "h": 128,
-   "label_h": 68.2
+   "label_h": 68.2,
+   "file": "glyph/glyph-press-l3-ps.png",
+   "drawn": "ec2fd2bab94a7e7175c82d26d3f079077a3ec711"
   },
   {
    "name": "press_r3_ps",
@@ -1026,7 +1314,9 @@
    "y": 2016,
    "w": 176,
    "h": 128,
-   "label_h": 68.2
+   "label_h": 68.2,
+   "file": "glyph/glyph-press-r3-ps.png",
+   "drawn": "51932e6e2494b3de10be84b2333e929902b3e708"
   },
   {
    "name": "press_ls_xb",
@@ -1034,7 +1324,9 @@
    "y": 2016,
    "w": 176,
    "h": 128,
-   "label_h": 68.5
+   "label_h": 68.5,
+   "file": "glyph/glyph-press-ls-xb.png",
+   "drawn": "1115a0c9b49a6238c4ee3f1a89b6b2302366c27d"
   },
   {
    "name": "press_rs_xb",
@@ -1042,7 +1334,9 @@
    "y": 2016,
    "w": 176,
    "h": 128,
-   "label_h": 68.5
+   "label_h": 68.5,
+   "file": "glyph/glyph-press-rs-xb.png",
+   "drawn": "6ede7d54212977b683e746874006af8460f391de"
   },
   {
    "name": "press_ls_sw",
@@ -1050,7 +1344,9 @@
    "y": 2016,
    "w": 176,
    "h": 128,
-   "label_h": 67.5
+   "label_h": 67.5,
+   "file": "glyph/glyph-press-ls-sw.png",
+   "drawn": "1e9a1d6c5c7dfe1141b0570bc6ca7894ae188847"
   },
   {
    "name": "press_rs_sw",
@@ -1058,140 +1354,180 @@
    "y": 2016,
    "w": 176,
    "h": 128,
-   "label_h": 68.0
+   "label_h": 68.0,
+   "file": "glyph/glyph-press-rs-sw.png",
+   "drawn": "6cc5f5902cec5745904c85f3b0f959bba849496a"
   },
   {
    "name": "pack_cups",
    "x": 1168,
    "y": 2016,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "pack/pack-cups.png",
+   "drawn": "1ce07d0a5bcfc2840165171d854e660b7329e9d1"
   },
   {
    "name": "pack_beans",
    "x": 1312,
    "y": 2016,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "pack/pack-beans.png",
+   "drawn": "38ee926c600236e7da4fb538642bde8403de70ea"
   },
   {
    "name": "upg_driver",
    "x": 1456,
    "y": 2016,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "upg/upg-driver.png",
+   "drawn": "9dcbc49629eda9fb0b3ac312b6e3a5643e3fb633"
   },
   {
    "name": "upg_machine",
    "x": 1600,
    "y": 2016,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "upg/upg-machine.png",
+   "drawn": "ac4e97bea139a5b6f26c6807201429c5c6155e0b"
   },
   {
    "name": "upg_bench",
    "x": 1744,
    "y": 2016,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "upg/upg-bench.png",
+   "drawn": "31e2c0e3d88e778938b6e478e172eedba8a9f5f2"
   },
   {
    "name": "upg_shelf",
    "x": 1888,
    "y": 2016,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "upg/upg-shelf.png",
+   "drawn": "6fa7aad7a649a9ddf922ba8259424d2521447064"
   },
   {
    "name": "upg_brush",
    "x": 16,
    "y": 2160,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "upg/upg-brush.png",
+   "drawn": "e511c7637d5fe3d17ec78ac7e1687295773cc387"
   },
   {
    "name": "upg_restock",
    "x": 160,
    "y": 2160,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "upg/upg-restock.png",
+   "drawn": "36e74ece79913e90b72b732b181fceeb8ea180d2"
   },
   {
    "name": "stat_work",
    "x": 304,
    "y": 2160,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "stat/stat-work.png",
+   "drawn": "4982700db36ba3cdbfdc3428601d92481e5bc085"
   },
   {
    "name": "stat_guests",
    "x": 448,
    "y": 2160,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "stat/stat-guests.png",
+   "drawn": "9c1f75957bc9b917ef02e8ab89955c2228a8d383"
   },
   {
    "name": "stat_finds",
    "x": 592,
    "y": 2160,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "stat/stat-finds.png",
+   "drawn": "2544d6d19c49c34437fd96350e762430dfb08000"
   },
   {
    "name": "stat_reviews",
    "x": 736,
    "y": 2160,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "stat/stat-reviews.png",
+   "drawn": "9e1f7508c698ce5a07187785f6fe024c2dc85c41"
   },
   {
    "name": "stat_reputation",
    "x": 880,
    "y": 2160,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "stat/stat-reputation.png",
+   "drawn": "056ada202c053c66b6907cfa9492052c9e36727c"
   },
   {
    "name": "app_today",
    "x": 1024,
    "y": 2160,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "app/app-today.png",
+   "drawn": "b418bdacee038c84df6560a68c4334a0424aa650"
   },
   {
    "name": "app_settings",
    "x": 1168,
    "y": 2160,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "app/app-settings.png",
+   "drawn": "c0219fc9bacb82ce6d266c92bd227d4089a05882"
   },
   {
    "name": "furn_rug",
    "x": 1312,
    "y": 2160,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "furn/furn-rug.png",
+   "drawn": "c6605c0e8fbf4a4fbe00f0db83396fef2def3932"
   },
   {
    "name": "furn_plantstand",
    "x": 1456,
    "y": 2160,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "furn/furn-plantstand.png",
+   "drawn": "523faf2823f287bb6a5785afc1d23f55103c5513"
   },
   {
    "name": "furn_lamp",
    "x": 1600,
    "y": 2160,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "furn/furn-lamp.png",
+   "drawn": "1d828a8e2c95ee23a06e61660e56d9bb0dac2a83"
   },
   {
    "name": "furn_bookshelf",
    "x": 1744,
    "y": 2160,
    "w": 128,
-   "h": 128
+   "h": 128,
+   "file": "furn/furn-bookshelf.png",
+   "drawn": "ae03910ba21934a535e6f0c91a428a00dd4c2193"
   }
  ]
 }

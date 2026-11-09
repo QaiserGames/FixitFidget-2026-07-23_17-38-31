@@ -48,7 +48,9 @@ MonoBehaviour:
     devicePrefab: {fileID: 4068417638479487646, guid: 37fd044e1625dd048b010ff5d14fba84, type: 3}
     faultIndex: 1
     storyEpisodeId: grace_reunion_camera_v1
-  storyVisits: []
+  storyVisits:
+  - who: {fileID: 11400000, guid: f16b0ad472f3345ad9ef246f3d5c3256, type: 2}
+    arrivesAt: 0.3
   walkInRepairs:
   - devicePrefab: {fileID: 8950338144923805853, guid: 3080e70a6a8242e46bd46e0ac6efd97e, type: 3}
     faultIndex: 0

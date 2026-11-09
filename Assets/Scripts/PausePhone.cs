@@ -193,8 +193,11 @@ public sealed class PausePhone : MonoBehaviour
     void ReadTheNowLine(bool night, out string words, out string icon)
     {
         if (guide == null) guide = FindAnyObjectByType<DayOneGuideUI>();
-        words = guide != null ? guide.NowText : "";
-        icon = guide != null ? guide.NowChip : "";
+        // 8 Nov 2026 (integrator, Fix C3's request): while the Now line steps aside for the prompt that names its own thing
+        // (DayOneGuideUI.SteppedAside, "nothing said twice on one screen"), the phone's task card reads the line it set aside,
+        // so Start pressed while looking at Grace still says the task.
+        words = guide == null ? "" : guide.NowText.Length > 0 ? guide.NowText : guide.AsideText;
+        icon = guide == null ? "" : guide.NowChip.Length > 0 ? guide.NowChip : guide.AsideChip;
         if (night && string.IsNullOrEmpty(words))
         {
             words = NightCycle.NowLine;

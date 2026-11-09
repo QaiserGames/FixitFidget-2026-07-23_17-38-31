@@ -8,7 +8,9 @@ using UnityEngine;
 //   * not its job tag (JobMarker, and everything under it): the phone's marker sat 70 cm along its length, a leftover from
 //     when its body was a stretched cube, and its old text's renderer, empty, still had a place there;
 //   * not sprites, lines, trails or particles (a tag, a ring, a dust puff: they float about the thing, they aren't it);
-//   * not a renderer that is switched off or has no mesh, and not a text.
+//   * not a renderer that is switched off or has no mesh, and not a text;
+//   * not the dust coat on a part (DustCoat, 8 Nov 2026: the part's own mesh drawn again, a child of it; its box is the part's,
+//     so counting it changed nothing, but the coat is dust, not a part).
 // With the marker counted, the bench measured a customer's phone as 77 cm long and laid it 31.5 cm off the middle of the
 // mat, off the screen, and every turn swung it round that far-away middle (the bench view probe, 12 Oct).
 // ---------------------------------------------------------------------------
@@ -20,7 +22,7 @@ public static class DeviceBounds
         if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) return false;
         if (r is SpriteRenderer || r is LineRenderer || r is TrailRenderer || r is ParticleSystemRenderer) return false;
         if (r.GetComponentInParent<JobMarker>(true) != null) return false;
-        if (r.GetComponent<TMPro.TMP_Text>() != null) return false;
+        if (r.GetComponent<TMPro.TMP_Text>() != null || r.GetComponent<DustCoat>() != null) return false;
         if (r is SkinnedMeshRenderer skinned) return skinned.sharedMesh != null;
         MeshFilter mesh = r.GetComponent<MeshFilter>();
         return mesh != null && mesh.sharedMesh != null;

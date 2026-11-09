@@ -261,7 +261,10 @@ public sealed class HudLabCheck : PlayLab
         Check(money.FigureShowing && stripFigure.width > 0f && stripFigure.xMin >= smallJar.xMax - 2f && stripFigure.xMax <= Screen.width - 1f
               && stripFigure.yMin >= 0f && stripFigure.yMax <= Screen.height && corners.TodayShown.Length == 0
               && corners.TakingsShown == "$" + ShopEconomy.Instance.Money,
-            $"at the bench the till's figure stays, {corners.TakingsShown}, inside the screen right of the small jar (words {Box(stripFigure)}, jar {Box(smallJar)}); today's line folds away");
+            $"at the bench the till's figure stays, {corners.TakingsShown}, inside the screen right of the small jar (words {Box(stripFigure)}, jar {Box(smallJar)}); today's line folds away" +
+            // 8 Nov 2026 (integrator): run 2 failed this with every box right; the line now says the two terms it couldn't show
+            // (the till may still be counting up to the money, or today's line still folding), so a FAIL names its own cause.
+            $" (the money ${ShopEconomy.Instance.Money}; today's line \"{corners.TodayShown}\")");
         Kept("the bench strip");
         yield return Shot("12-bench-strip");
         corners.LabFold(false);

@@ -11,15 +11,16 @@ using Object = UnityEngine.Object;
 // PLAYTEST 4: THE UI LEAD'S STEPS AND LAB (10 Oct 2026)
 //
 //   Fixit Fidget > Playtest 4 > UI > 0 - Check first (read-only)
-//     Nothing in the scene changes for the UI fixes: the pins over the café (names, patience bars, Day 1's pins), the
-//     guide's cards, the job colour tags and the HUD's words are all made or changed while playing. This survey says the
+//     Nothing in the scene changes for the UI fixes: the pins over the café (names, patience bars; Day 1's pins until
+//     8 Nov 2026), the guide's cards, the job colour tags and the HUD's words are all made or changed while playing. This survey says the
 //     scene and prefabs have what they hang from: the HUD's wiring, the scene's Day 1 (guided), its stations, the
 //     customer's patience bar and the devices' job markers. Since 12 Oct it also reports the patience bar's family (one
 //     number, UiPins.BarScale: the bar, the job's dot, the names over heads).
 //   Fixit Fidget > Playtest 4 > UI > 1 - Day 1 guide - play check (lab, drives itself)
 //     A fresh Day 1 in the lab (the lab's own save; your playtest save is not used), driven by Day1GuideCheck: the cards,
-//     the pins, the names and the bars at each step of Grace's visit (and the Officer's coffee, if he comes in time),
-//     photographed at 1920 x 1080, with close-ups of her head (name, bar, dot) since 12 Oct. About three minutes. Report and
+//     the names and the bars at each step of Grace's visit (and the Officer's coffee, if he comes in time), and since
+//     8 Nov 2026 (Round 6) the floor marker at Day 1's four moments, from above and in first person, photographed at
+//     1920 x 1080, with close-ups of her head (name, bar, dot) and of the marker. About three minutes. Report and
 //     photos: Logs/UI/day1-guide-<time>/. Play mode ends by itself when it reports.
 //   Fixit Fidget > Playtest 4 > UI > 2 - Settings: the bench's sticks and the morning (edit mode, instant)   (12-13 Oct)
 //     The two settings the other leads read, as the Producer's contract has them: GameSettings.SwapBenchSticks (off unless
@@ -88,11 +89,11 @@ public static class Playtest4UISteps
         // The patience bar's family (12 Oct, the findings' §4): one number sets it. Whole pixels, the dot standing out beside
         // the bar, the names over heads bigger than both, and the bar no smaller than it was on 10 Oct.
         run.Info($"the patience bar's family at 1080p: {UiPins.Family()}; 1.3 is 72 x 9, dot 12, name 20; 1.5 is 84 x 10, dot 14, name 22");
-        run.Check(Whole(UiPins.BarWidth) && Whole(UiPins.BarHeight) && Whole(UiPins.TagDot) && Whole(UiPins.NameSize) && Whole(UiPins.PinTextSize),
+        // 8 Nov 2026 (Round 6): Day 1's pins are gone (his verdict of 7 Nov), so the family is the bar, the dot and the name.
+        run.Check(Whole(UiPins.BarWidth) && Whole(UiPins.BarHeight) && Whole(UiPins.TagDot) && Whole(UiPins.NameSize),
             "every size in it is a whole pixel");
-        run.Check(UiPins.BarWidth >= 56f && UiPins.BarHeight >= 7f && UiPins.TagDot > UiPins.BarHeight && UiPins.NameSize > UiPins.TagDot
-                  && UiPins.PinTextSize < UiPins.NameSize && UiPins.NameSize - UiPins.PinTextSize <= 1f,
-            "the bar at least 10 Oct's 56 x 7; the dot taller than the bar; the name bigger than the dot; Day 1's pins a pixel under the name");
+        run.Check(UiPins.BarWidth >= 56f && UiPins.BarHeight >= 7f && UiPins.TagDot > UiPins.BarHeight && UiPins.NameSize > UiPins.TagDot,
+            "the bar at least 10 Oct's 56 x 7; the dot taller than the bar; the name bigger than the dot");
     });
 
     static bool Whole(float pixels) => Mathf.Abs(pixels - Mathf.Round(pixels)) < .001f;

@@ -264,40 +264,14 @@ public static class NoteIcons
 
     // ---------- 26 Oct 2026 (Icons 2): an icon as a Sprite, for an Image ----------
 
-    static readonly Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>(StringComparer.Ordinal);
-    static TMP_SpriteAsset spritesFrom;
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { sprites.Clear(); spritesFrom = null; }
-
     /// <summary>
     /// The icon <paramref name="name"/> cut from the sheet as a Sprite (for a uGUI Image: the strip's cards, the phone), or
     /// null without the sheet or the name. Cached per name; made again if TMP's default sprite asset changes (the step rebuilt it).
+    /// 8 Nov 2026 (Round 6, his call 7: icons as files, one registry): through IconLibrary.Packed, which cuts the same sheet the
+    /// same way (the sheet is packed from the icons' folder now, so an Image and a line of text show the one drawing), and finds
+    /// the icon's file when the sheet hasn't got it yet.
     /// </summary>
-    public static Sprite SpriteOf(string name)
-    {
-        if (string.IsNullOrEmpty(name)) return null;
-        TMP_SpriteAsset sheet = TMP_Settings.instance != null ? TMP_Settings.defaultSpriteAsset : null;
-        if (!ReferenceEquals(sheet, spritesFrom)) { sprites.Clear(); spritesFrom = sheet; }
-        if (sprites.TryGetValue(name, out Sprite made) && made != null) return made;
-        Sprite sprite = null;
-        Texture2D texture = sheet != null ? sheet.spriteSheet as Texture2D : null;
-        int index = texture != null ? sheet.GetSpriteIndexFromName(name) : -1;
-        if (index >= 0 && index < sheet.spriteCharacterTable.Count)
-        {
-            TMP_SpriteCharacter character = sheet.spriteCharacterTable[index];
-            Glyph glyph = character != null ? character.glyph : null;
-            if (glyph != null && glyph.glyphRect.width > 0 && glyph.glyphRect.height > 0)
-            {
-                var rect = new Rect(glyph.glyphRect.x, glyph.glyphRect.y, glyph.glyphRect.width, glyph.glyphRect.height);
-                sprite = UnityEngine.Sprite.Create(texture, rect, new Vector2(.5f, .5f), 100f);
-                sprite.name = "Icon - " + name;
-                sprite.hideFlags = HideFlags.DontSave;
-            }
-        }
-        sprites[name] = sprite;
-        return sprite;
-    }
+    public static Sprite SpriteOf(string name) => IconLibrary.Packed(name);
 
     /// <summary>His asks, by line id: the one line of each scene that names the errand (the README's table).</summary>
     public static readonly (string id, string icon)[] Asks =

@@ -86,6 +86,19 @@ using UnityEngine.UI;
 // READING (the same day; his D8 A's dyslexia-friendly text): the plates' and the replies' words take the reading set when
 // Settings' toggle is on (UiSkin.Reading: Open Sans, the BDA guide's spacing); every size is measured in the font in use.
 //
+// NEVER ON THE FACE (8 Nov 2026, Round 6 fix C3; the director's review of run 2, §5: "the bubble covers his eyes, so the turn can't be
+// seen"; his words: "look → name → talk", and of the whole round "everything i say must LOOK exceptional on both first person and
+// isometric"). In first person, a step and a half from a seated guest, the head point (the head bone and Head Clearance) is near the
+// top of the screen, so the plate over it ran into the clock; Inside and ClearOfHud then pushed it down under the clock, onto the
+// guest's forehead and eyes (talk-first-person: the plate at y 185-265 over Hector's face), with its arrow pointing back up at the
+// clock. The turn to Ace, made for exactly that moment, was hidden. Now, in first person, a person's line that would be pushed off
+// its place over their head and onto their face (FaceOnScreen: the head's box from its bone, generous) goes BESIDE the head instead,
+// on the side with more room (then the other), level with the mouth and clear of the HUD's top pieces and the Now card, its tail on
+// the plate's near edge pointing at the side of the head (ByTheFace); only if neither side has room, under the chin with its tail up.
+// Where the plate fits over the head it sits there as it always has (a far speaker, a head lower on the screen), its tail down at the
+// head point. From the roof nothing changes: Walter's clue over his head was a Match. The plate's width and its words' size are the
+// shared look, untouched.
+//
 // Built in code on a screen canvas of its own (nothing in the scene changes). One object per Play session.
 // The pinning (head point, edge clamp, arrow) is what chunk C's mark ("?" over Grace) will use too.
 // ---------------------------------------------------------------------------
@@ -136,7 +149,17 @@ public sealed class Barks : MonoBehaviour
         public float shownAt, holdUntil, alpha;
         public Vector2 size, anchor;
         public Rect placed;
+        // 8 Nov 2026 (fix C3; the header's NEVER ON THE FACE): in first person, the speaker's head on the screen (this canvas's units;
+        // empty when unknown), where the plate sits by it when it couldn't sit over it, the point its tail aims at, and the tail's tip.
+        public Rect face;
+        public Side side;
+        public Vector2 aim, tip;
+        public bool turned;        // its tail was moved to a side for a face (put back under the plate's middle when it isn't)
     }
+
+    // Where a plate sits by its speaker's head in first person (8 Nov 2026, fix C3): over the head point (as always), beside the head
+    // on its left or its right, or under the chin.
+    public enum Side { Over, LeftOf, RightOf, Under }
 
     sealed class ScenePlay
     {
@@ -390,7 +413,10 @@ public sealed class Barks : MonoBehaviour
                 arrow = v.arrowRect.gameObject.activeSelf,
                 anchor = v.anchor * s,
                 band = new Rect(v.placed.x * s, v.placed.y * s, v.placed.width * s, v.placed.height * s),
-                tip = new Vector2(v.placed.center.x, v.placed.y - (v.tailShown ? TailHeight : 0f)) * s,
+                tip = v.tip * s,
+                // 8 Nov 2026 (fix C3): by the face in first person (the header's NEVER ON THE FACE).
+                face = new Rect(v.face.x * s, v.face.y * s, v.face.width * s, v.face.height * s),
+                side = v.side, aim = v.aim * s,
                 drawn = v.text != null ? v.text.text : "", richText = v.text != null && v.text.richText,
                 truncated = v.text != null && v.text.isTextTruncated,
                 lines = v.text != null ? v.text.maxVisibleLines : 0, font = v.text != null && v.text.font != null ? v.text.font.name : "",
@@ -410,9 +436,18 @@ public sealed class Barks : MonoBehaviour
         public bool clamped, slotted, tail, arrow;
         /// <summary>The speaker's head point projected (screen pixels), or the slot for Ace in first person.</summary>
         public Vector2 anchor;
-        /// <summary>The band (screen pixels, from the bottom left) and the tail's tip under it.</summary>
+        /// <summary>The band (screen pixels, from the bottom left) and the tail's tip (under it; 8 Nov 2026: or at its near edge, beside a face).</summary>
         public Rect band;
         public Vector2 tip;
+        /// <summary>
+        /// 8 Nov 2026 (fix C3): in first person, the speaker's head as Barks reckons it on the screen (screen pixels; empty overhead,
+        /// for Ace's own lines, and for a speaker behind the camera); where the plate sits by it (Over: over the head point, as always;
+        /// LeftOf / RightOf: beside the head, level with the mouth; Under: under the chin); and the point its tail aims at (the head
+        /// point over it, the head's side beside it, the chin under it).
+        /// </summary>
+        public Rect face;
+        public Side side;
+        public Vector2 aim;
         /// <summary>1 Nov 2026 (the order-line check): the plate's text exactly as TextMesh Pro was given it, and whether it reads
         /// it as rich text (off: every "&lt;" in it is drawn as a letter).</summary>
         public string drawn;
@@ -462,8 +497,8 @@ public sealed class Barks : MonoBehaviour
     void OnDestroy()
     {
         if (Instance == this) Instance = null;
-        // The rounded sprite and the shadowed material are the UI skin's, shared: only the triangle is ours.
-        if (triangle != null) { Destroy(triangle.texture); Destroy(triangle); }
+        // The rounded sprite and the shadowed material are the UI skin's, shared. 8 Nov 2026: so is the triangle now (the icons'
+        // registry keeps it for the session, a file's or its painter's: IconLibrary), so nothing here is destroyed.
     }
 
     Transform Ace
@@ -513,6 +548,8 @@ public sealed class Barks : MonoBehaviour
             foreach (View x in views) if (!x.scene && (v == null || x.shownAt < v.shownAt)) v = x;
             if (v == null) foreach (View x in views) if (v == null || x.shownAt < v.shownAt) v = x;
         }
+        // 8 Nov 2026 (fix C3): a plate by a face keeps its place for the same speaker's next line; another speaker's starts over.
+        if (v.speaker != speaker) v.side = Side.Over;
         v.active = true;
         v.self = self;
         v.scene = scene;
@@ -858,9 +895,11 @@ public sealed class Barks : MonoBehaviour
                 keepOut[k] = new Rect(r.x / scale, r.y / scale, r.width / scale, r.height / scale);
             }
 
+        nearKeepOutBuilt = false;   // 8 Nov 2026 (fix C3): built on the first frame a plate needs a place by a face (ByTheFace)
         for (int i = 0; i < n; i++)
         {
             View v = order[i];
+            Side was = v.side;   // last frame's place (8 Nov 2026, fix C3: a plate by a face doesn't flap back and forth)
             v.slotted = v.self && (firstPerson || v.speaker == transform);
             bool behind = false;
             Vector2 anchor;
@@ -884,9 +923,25 @@ public sealed class Barks : MonoBehaviour
             if (!inside) band = Inside(band, safe);
             if (!v.slotted && ClearOfHud(ref band, safe)) v.clamped = true;
             v.placed = band;
+            v.side = Side.Over;
+            v.aim = anchor;
+            v.face = default;
+            // 8 Nov 2026 (fix C3; the header's NEVER ON THE FACE): in first person, a person's plate that couldn't stay over their head
+            // and was pushed onto their face (run 2: under the clock, over Hector's eyes) goes beside the head instead. Over the head,
+            // where it fits, it stays as it always was.
+            if (firstPerson && !v.slotted && !behind && FaceOnScreen(v.speaker, scale, out Rect face, out Vector2 mouth))
+            {
+                v.face = face;
+                // By the face last frame, it stays there until the place over the head fits with NearHold to spare (a seated head
+                // bobs a few pixels: the plate mustn't jump between the two with it).
+                bool onTheFace = v.clamped && band.Overlaps(face);
+                bool tight = was != Side.Over && !v.clamped && !Fits(new Rect(band.x, band.y + NearHold, band.width, band.height), safe);
+                if ((onTheFace || tight) && ByTheFace(v, face, mouth, safe, scale, was)) v.clamped = false;
+            }
         }
 
-        // Lines that would overlap stack upward, the lower one keeping its place.
+        // Lines that would overlap stack upward, the lower one keeping its place. 8 Nov 2026 (fix C3): a plate by a face keeps its
+        // place whatever (it was placed clear of the face, the HUD and the Now card; moved, it could land on the face).
         for (int i = 1; i < n; i++)
         {
             View v = order[i];
@@ -897,6 +952,7 @@ public sealed class Barks : MonoBehaviour
         for (int i = 1; i < n; i++)
         {
             View v = order[i];
+            if (v.side != Side.Over) continue;
             for (int j = 0; j < i; j++)
             {
                 Rect other = order[j].placed;
@@ -905,7 +961,7 @@ public sealed class Barks : MonoBehaviour
         }
         // A line stacked up into the HUD goes back under it (two lines at the top at once: they may then share a little).
         for (int i = 0; i < n; i++)
-            if (!order[i].slotted && ClearOfHud(ref order[i].placed, safe)) order[i].clamped = true;
+            if (!order[i].slotted && order[i].side == Side.Over && ClearOfHud(ref order[i].placed, safe)) order[i].clamped = true;
 
         // Ace's replies: beside the line they answer (to its right, or its left near the screen's edge), level with
         // its top. Never over Ace or the speaker: from the street's camera the two stand one behind the other.
@@ -920,7 +976,9 @@ public sealed class Barks : MonoBehaviour
             {
                 Rect line = asking.placed;
                 float x = line.xMax + ChipGap;
-                if (x + chips.x > safe.xMax) x = line.xMin - ChipGap - chips.x;
+                // 8 Nov 2026 (fix C3): beside a face, the replies go on the plate's far side from it, never over the face.
+                if (asking.side == Side.LeftOf) x = line.xMin - ChipGap - chips.x;
+                else if (x + chips.x > safe.xMax && asking.side != Side.RightOf) x = line.xMin - ChipGap - chips.x;
                 at = Inside(new Rect(x, line.yMax - chips.y, chips.x, chips.y), safe);
             }
             else at = Inside(new Rect(size.x * .5f - chips.x * .5f, selfLineY, chips.x, chips.y), safe);
@@ -931,9 +989,26 @@ public sealed class Barks : MonoBehaviour
         {
             View v = order[i];
             Rect band = v.placed;
-            // The tail shows when the band still sits right over its speaker's head.
-            v.tailShown = !v.clamped && !v.slotted && Mathf.Abs(band.y - (v.anchor.y + TailGap + TailHeight)) < .5f
-                          && Mathf.Abs(band.center.x - v.anchor.x) < .5f;
+            if (v.side != Side.Over)
+            {
+                // 8 Nov 2026 (fix C3): by a face, the tail on the plate's edge nearest the head, its tip at the head's side (or chin).
+                v.tailShown = true;
+                TailByTheFace(v, band);
+            }
+            else
+            {
+                // The tail shows when the band still sits right over its speaker's head.
+                v.tailShown = !v.clamped && !v.slotted && Mathf.Abs(band.y - (v.anchor.y + TailGap + TailHeight)) < .5f
+                              && Mathf.Abs(band.center.x - v.anchor.x) < .5f;
+                if (v.turned)
+                {
+                    // Back under the plate's middle, pointing down (it was by a face).
+                    v.tailRect.anchoredPosition = new Vector2(0f, -TailHeight * .5f + .5f);
+                    v.tailRect.localRotation = Quaternion.Euler(0f, 0f, -90f);
+                    v.turned = false;
+                }
+                v.tip = new Vector2(band.center.x, band.y - (v.tailShown ? TailHeight : 0f));
+            }
             v.root.anchoredPosition = new Vector2(band.center.x, band.y);
             v.tailRect.gameObject.SetActive(v.tailShown);
             v.arrowRect.gameObject.SetActive(v.clamped);
@@ -984,10 +1059,171 @@ public sealed class Barks : MonoBehaviour
         return moved;
     }
 
-    /// <summary>The point a line is pinned to: the head bone (a Humanoid's, or a POLYGON body's "Head") plus Head Clearance, else the top of what's drawn.</summary>
-    Vector3 HeadPoint(Transform speaker)
+    // ---------- by the face, in first person (8 Nov 2026, fix C3; the header's NEVER ON THE FACE) ----------
+
+    // The head's box in the world from its bone (FindHead): the chin FaceBelow under the bone, the top of the hair FaceAbove over it
+    // (Head Clearance, 0.32, is just over the hair), FaceHalf either side across the camera (the head's width on the screen whichever
+    // way it turns), and FaceMargin round it on the screen. Generous on purpose: run 2's talk-first-person had Hector's head 160 x 175 px
+    // a step and a half away, about 0.25 x 0.27 m; the box is 0.30 x 0.36 m, so a plate beside it never touches a cheek or a beard.
+    // The mouth MouthUp over the bone: where a tail beside the head points.
+    const float FaceBelow = .06f, FaceAbove = .30f, FaceHalf = .15f, MouthUp = .05f, FaceMargin = 6f;
+    // A tail on a plate's edge keeps this far from the plate's corners: their 10 px rounding and half the tail's 18 px across.
+    const float TailInset = 19f;
+    // A plate by a face goes back over the head only once that place fits with this much to spare (reference pixels).
+    const float NearHold = 12f;
+
+    // The plate fits here: inside the safe area, clear of the HUD's top pieces.
+    bool Fits(Rect band, Rect safe)
     {
-        if (speaker == null) return Vector3.zero;
+        if (band.xMin < safe.xMin || band.xMax > safe.xMax || band.yMin < safe.yMin || band.yMax > safe.yMax) return false;
+        foreach (Rect piece in keepOut)
+            if (band.Overlaps(piece)) return false;
+        return true;
+    }
+
+    // The HUD's top pieces and the Now card (this canvas's units): a plate by a face keeps clear of both. Built once a frame, and only
+    // on a frame a plate needs it (Place clears the flag).
+    readonly List<Rect> nearKeepOut = new List<Rect>();
+    bool nearKeepOutBuilt;
+    DayOneGuideUI nowCard;
+    float nowCardLookedAt = -10f;
+
+    /// <summary>
+    /// 8 Nov 2026 (fix C3): the speaker's head on the screen, in this canvas's units (FaceBelow / FaceAbove / FaceHalf from its head bone,
+    /// FaceMargin round it), and their mouth. A body with no head bone (a stand-in) has the top of what's drawn for the top of its hair.
+    /// False when any of it is behind the camera.
+    /// </summary>
+    bool FaceOnScreen(Transform speaker, float scale, out Rect face, out Vector2 mouth)
+    {
+        face = default;
+        mouth = default;
+        if (speaker == null || cam == null) return false;
+        Transform head = HeadOf(speaker);
+        // No bone: HeadPoint is the top of what's drawn plus 0.15 m, so the hair's top is 0.15 under it.
+        Vector3 bone = head != null ? head.position : HeadPoint(speaker) - Vector3.up * (.15f + FaceAbove);
+        Vector3 across = cam.transform.right * FaceHalf;
+        Vector3 low = bone - Vector3.up * FaceBelow, high = bone + Vector3.up * FaceAbove;
+        Vector3 a = cam.WorldToScreenPoint(low - across), b = cam.WorldToScreenPoint(low + across);
+        Vector3 c = cam.WorldToScreenPoint(high - across), d = cam.WorldToScreenPoint(high + across);
+        Vector3 m = cam.WorldToScreenPoint(bone + Vector3.up * MouthUp);
+        if (a.z <= 0f || b.z <= 0f || c.z <= 0f || d.z <= 0f || m.z <= 0f) return false;
+        float xMin = Mathf.Min(Mathf.Min(a.x, b.x), Mathf.Min(c.x, d.x)), xMax = Mathf.Max(Mathf.Max(a.x, b.x), Mathf.Max(c.x, d.x));
+        float yMin = Mathf.Min(Mathf.Min(a.y, b.y), Mathf.Min(c.y, d.y)), yMax = Mathf.Max(Mathf.Max(a.y, b.y), Mathf.Max(c.y, d.y));
+        face = Rect.MinMaxRect(xMin / scale - FaceMargin, yMin / scale - FaceMargin, xMax / scale + FaceMargin, yMax / scale + FaceMargin);
+        mouth = new Vector2(m.x / scale, m.y / scale);
+        return true;
+    }
+
+    // A place by the face for a plate pushed off its place over the head: beside the head, level with the mouth, on the side with more
+    // room first, then the other (never slid onto the face to fit, and moved down under a HUD piece or the Now card only while its tail
+    // can still reach the side of the head); with no room either side, under the chin. Sets the plate's place, its side and its tail's
+    // aim; false when nowhere will do (it keeps the place it had, with its arrow).
+    bool ByTheFace(View v, Rect face, Vector2 mouth, Rect safe, float scale, Side was)
+    {
+        BuildNearKeepOut(scale);
+        Vector2 size = v.size;
+        const float lift = TailGap + TailHeight;
+        // The side it had last frame first, while it still has room (the two sides' room can be much the same: no flapping).
+        bool rightFirst = was == Side.RightOf || was != Side.LeftOf && safe.xMax - face.xMax >= face.xMin - safe.xMin;
+        for (int k = 0; k < 2; k++)
+        {
+            bool right = k == 0 ? rightFirst : !rightFirst;
+            float x = right ? face.xMax + lift : face.xMin - lift - size.x;
+            if (x < safe.xMin || x + size.x > safe.xMax) continue;
+            var beside = new Rect(x, Mathf.Clamp(mouth.y - size.y * .5f, safe.yMin, Mathf.Max(safe.yMin, safe.yMax - size.y)), size.x, size.y);
+            if (!UnderTheTop(ref beside, safe)) continue;
+            float y = Mathf.Clamp(mouth.y, beside.yMin + TailInset, beside.yMax - TailInset);
+            if (y < face.yMin || y > face.yMax) continue;   // from there its tail couldn't reach the side of the head
+            v.placed = beside;
+            v.side = right ? Side.RightOf : Side.LeftOf;
+            v.aim = new Vector2(right ? face.xMax : face.xMin, y);
+            return true;
+        }
+        float ux = Mathf.Clamp(face.center.x - size.x * .5f, safe.xMin, Mathf.Max(safe.xMin, safe.xMax - size.x));
+        var under = new Rect(ux, face.yMin - lift - size.y, size.x, size.y);
+        float tx = Mathf.Clamp(face.center.x, under.xMin + TailInset, under.xMax - TailInset);
+        if (under.yMin < safe.yMin || Blocked(under) || tx < face.xMin || tx > face.xMax) return false;
+        v.placed = under;
+        v.side = Side.Under;
+        v.aim = new Vector2(tx, face.yMin);
+        return true;
+    }
+
+    // Moved down under any HUD piece or the Now card it overlaps, its x kept (as ClearOfHud moves a plate); false when that takes it
+    // under the safe area's floor, or it still overlaps one.
+    bool UnderTheTop(ref Rect band, Rect safe)
+    {
+        for (int pass = 0; pass < 3; pass++)
+        {
+            bool hit = false;
+            foreach (Rect piece in nearKeepOut)
+            {
+                if (!band.Overlaps(piece)) continue;
+                band.y = piece.yMin - HudGap - band.height;
+                hit = true;
+            }
+            if (!hit) break;
+        }
+        return band.yMin >= safe.yMin && !Blocked(band);
+    }
+
+    bool Blocked(Rect band)
+    {
+        foreach (Rect piece in nearKeepOut)
+            if (band.Overlaps(piece)) return true;
+        return false;
+    }
+
+    // The HUD's top pieces (keepOut, already in this canvas's units) and the Now card (DayOneGuideUI, found once, looked for again every
+    // 2 s while there is none).
+    void BuildNearKeepOut(float scale)
+    {
+        if (nearKeepOutBuilt) return;
+        nearKeepOutBuilt = true;
+        nearKeepOut.Clear();
+        nearKeepOut.AddRange(keepOut);
+        if (nowCard == null && Time.unscaledTime - nowCardLookedAt > 2f)
+        {
+            nowCardLookedAt = Time.unscaledTime;
+            nowCard = FindAnyObjectByType<DayOneGuideUI>();
+        }
+        if (nowCard == null || !nowCard.CardShowing) return;
+        Rect card = nowCard.CardOnScreen;
+        if (card.width > 0f) nearKeepOut.Add(new Rect(card.x / scale, card.y / scale, card.width / scale, card.height / scale));
+    }
+
+    // The tail of a plate by a face: on the plate's edge facing the head, its tip at the point it aims at (the triangle points right
+    // unturned: 0 points right, 180 left, 90 up).
+    void TailByTheFace(View v, Rect band)
+    {
+        Vector2 at;
+        float turn;
+        switch (v.side)
+        {
+            case Side.Under:
+                at = new Vector2(v.aim.x - band.center.x, band.height + TailHeight * .5f - .5f);
+                turn = 90f;
+                v.tip = new Vector2(v.aim.x, band.yMax + TailHeight);
+                break;
+            case Side.LeftOf:   // the plate on the head's left: its tail on its right edge, pointing right
+                at = new Vector2(band.width * .5f + TailHeight * .5f - .5f, v.aim.y - band.y);
+                turn = 0f;
+                v.tip = new Vector2(band.xMax + TailHeight, v.aim.y);
+                break;
+            default:            // RightOf: its tail on its left edge, pointing left
+                at = new Vector2(-band.width * .5f - TailHeight * .5f + .5f, v.aim.y - band.y);
+                turn = 180f;
+                v.tip = new Vector2(band.xMin - TailHeight, v.aim.y);
+                break;
+        }
+        v.tailRect.anchoredPosition = at;
+        v.tailRect.localRotation = Quaternion.Euler(0f, 0f, turn);
+        v.turned = true;
+    }
+
+    // The head bone of a speaker (FindHead), looked for again every 2 s while there is none, and when the one found is switched off.
+    Transform HeadOf(Transform speaker)
+    {
         bool known = heads.TryGetValue(speaker, out Transform head);
         if (!known || head == null && Time.unscaledTime - headSearched[speaker] > 2f || head != null && !head.gameObject.activeInHierarchy)
         {
@@ -995,6 +1231,14 @@ public sealed class Barks : MonoBehaviour
             heads[speaker] = head;
             headSearched[speaker] = Time.unscaledTime;
         }
+        return head;
+    }
+
+    /// <summary>The point a line is pinned to: the head bone (a Humanoid's, or a POLYGON body's "Head") plus Head Clearance, else the top of what's drawn.</summary>
+    Vector3 HeadPoint(Transform speaker)
+    {
+        if (speaker == null) return Vector3.zero;
+        Transform head = HeadOf(speaker);
         if (head != null) return head.position + Vector3.up * headClearance;
         if (!bodies.TryGetValue(speaker, out Renderer[] parts))
         {
@@ -1044,7 +1288,7 @@ public sealed class Barks : MonoBehaviour
         scaler.matchWidthOrHeight = .5f;
         canvasRect = canvasObject.GetComponent<RectTransform>();
         font = UiSkin.Font;
-        triangle = TriangleSprite();
+        triangle = IconLibrary.Get(TailPicture);   // 8 Nov 2026: a file first (Icons/bark/bark-bubble-tail), TriangleSprite its painter
         for (int i = 0; i < ViewCount; i++) views[i] = MakeView(i);
         MakeChips();
     }
@@ -1355,6 +1599,15 @@ public sealed class Barks : MonoBehaviour
         rect.pivot = pivot;
         return rect;
     }
+
+    /// <summary>
+    /// 8 Nov 2026 (Round 6; his call 7, icons as files): the bubble's tail and the choosing arrow, a file first in the icons'
+    /// folder (bark/bark-bubble-tail.png), TriangleSprite its painter (the fallback, and what Fixit Fidget › Art › Icons 1 writes).
+    /// </summary>
+    public static readonly IconLibrary.Entry TailPicture = new IconLibrary.Entry("bark-bubble-tail", 20, 20, TriangleSprite);
+
+    /// <summary>Barks' pictures (the icons' registry).</summary>
+    public static IconLibrary.Entry[] Pictures => new[] { TailPicture };
 
     // A triangle pointing right (the tail and the arrow turn it).
     static Sprite TriangleSprite()

@@ -216,6 +216,8 @@ public class CustomerSpawner : MonoBehaviour
     private CustomerProfile wordVisitor;
     private bool wordVisitorSpawned;
     private const float WordVisitorArrivesAt = .3f;
+    // Round 6 (8 Nov 2026): a regular a lab asked for by name, taken by the next Spawn (SpawnRegularNow).
+    private CustomerProfile forcedVisitor;
     private const float FirstThingWaitsAtMost = 60f;
     private readonly CustomerVisitRoster roster = new();
     // Days 1-3 (14 Oct 2026, specs/days-1-3.md §6): how many of today's authored walk-in repairs (DayDefinition.walkInRepairs)
@@ -393,13 +395,12 @@ public class CustomerSpawner : MonoBehaviour
     public int QuietNudges => quietNudges;
 
     // Awake (24 Oct 2026): the downtime meter rides on the spawner (no scene change), and so does the gossip at the tables.
-    // 7 Nov 2026 (Round 5, his D4 A and D14 A): and the waiting jobs' marks (WaitingMarks: each one marked in the world while Ace
-    // is free) and the refill's one lesson (RefillGuide), the same way.
+    // 7 Nov 2026 (Round 5, D14 A): and the refill's one lesson (RefillGuide), the same way. (Round 5's waiting jobs' marks rode here
+    // too; gone since 8 Nov 2026, Round 6, his verdict of 7 Nov: "we literally are doing a highlighted circle on everything".)
     private void Awake()
     {
         if (GetComponent<DowntimeMeter>() == null) gameObject.AddComponent<DowntimeMeter>();
         if (GetComponent<GuestGossip>() == null) gameObject.AddComponent<GuestGossip>();
-        if (GetComponent<WaitingMarks>() == null) gameObject.AddComponent<WaitingMarks>();
         if (GetComponent<RefillGuide>() == null) gameObject.AddComponent<RefillGuide>();
     }
 
@@ -766,7 +767,17 @@ public class CustomerSpawner : MonoBehaviour
         CustomerProfile profile = null;
         WhoIsDue(out bool featuredDue, out bool morningDue, out bool wordDue, out int storyDue);
 
-        if (featuredDue)
+        // Round 6 (8 Nov 2026): a lab brings a regular in now (SpawnRegularNow: the talk lab's Walter), ahead of anyone due.
+        bool forced = false;
+        if (forcedVisitor != null)
+        {
+            profile = forcedVisitor;
+            forcedVisitor = null;
+            forced = true;
+            featuredDue = morningDue = wordDue = false;
+            storyDue = -1;
+        }
+        else if (featuredDue)
         {
             profile = today.featuredRegular;
             featuredRegularSpawned = true;
@@ -824,7 +835,7 @@ public class CustomerSpawner : MonoBehaviour
         }
         // 24 Oct 2026 (Days): last orders for walk-in repairs (a repair takes about 90 s at human speed): a walk-in setting off
         // now comes for a drink. Named visits and the guided opening keep their own reasons.
-        bool named = featuredDue || morningDue || wordDue || storyDue >= 0;
+        bool named = featuredDue || morningDue || wordDue || storyDue >= 0 || forced;
         rollDrinksOnly = !named && !opening.IsActive && profile == null && LastOrdersForRepairs;
         if (rollDrinksOnly && repairLastOrdersCalledAt < 0f)
         {
@@ -959,6 +970,33 @@ public class CustomerSpawner : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Round 6 (8 Nov 2026; the talk lab): bring <paramref name="who"/> in now, straight through the door, as a story visit would
+    /// (their own profile, their own drink; the roster records them so they don't come twice today). The brain made, or null when
+    /// the spawner can't (no prefab, or the day isn't set). His scheduled Day 2 visit (NeighbourSteps) is the game's own way in;
+    /// this is for a lab that can't wait for mid-morning.
+    /// </summary>
+    public CustomerBrain SpawnRegularNow(CustomerProfile who)
+    {
+        if (who == null || customerPrefab == null || spawnPoint == null) return null;
+        if (!roster.CanVisit(who.PersistentId)) return null;
+        CafeArrivals arrivals = FindAnyObjectByType<CafeArrivals>();
+        bool arrivalsOn = arrivals != null && arrivals.enabled;
+        if (arrivals != null) arrivals.enabled = false;   // in at the door, not from the car park: the lab has no minute to spare
+        int before = FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude).Length;
+        forcedVisitor = who;
+        try { Spawn(); }
+        finally
+        {
+            forcedVisitor = null;
+            if (arrivals != null) arrivals.enabled = arrivalsOn;
+        }
+        CustomerBrain made = null;
+        foreach (CustomerBrain brain in FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude))
+            if (brain != null && brain.Identity != null && brain.Identity.Profile == who) made = brain;
+        return FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude).Length > before ? made : null;
+    }
+
     // The Night 1 slice: the first regular with something to tell Ace this morning (NightLedger),
     // found among the regulars or the schedule's featured ones. Today's featured regular is left
     // out: their authored visit brings them anyway.
@@ -1038,9 +1076,16 @@ public class CustomerSpawner : MonoBehaviour
         // Round 4 (7 Nov 2026; his n9 pick a): Grace's neighbour is Walter (NotebookEntries.GraceNeighbourName), a name from
         // this roster; kept off the walk-ins, as a regular's is, so the Walter who knows where her good cups are is only him.
         reserved.Add(NotebookEntries.GraceNeighbourName);
-        roster.Reset(firstNames, reserved);
+        // 8 Nov 2026 (Round 6 fix C3; the production audit's cafe-day1-04-rush: "Malcom" on the ticket, the name plate and the Now
+        // line, where his calls say "Malcolm"): his walk-in list spells him "Malcom", which the regulars' list keeps as an alias of
+        // Malcolm. The names are dealt in the regular's own spelling (Regulars.OwnSpelling), so every place a name is shown reads
+        // "Malcolm"; the roster's one-of-each and the body each name walks in wearing go by that same name (the sexes stay beside
+        // their names, index for index). His scene's list is left as he wrote it.
+        string[] dealt = firstNames != null ? new string[firstNames.Length] : System.Array.Empty<string>();
+        for (int i = 0; i < dealt.Length; i++) dealt[i] = Regulars.OwnSpelling(firstNames[i]);
+        roster.Reset(dealt, reserved);
         // Which body each name walks in wearing (NPC wave 2): PolygonNpcVisual deals named walk-ins their name's looks.
-        PolygonNpcVisual.RegisterNameSexes(firstNames, firstNameSexes);
+        PolygonNpcVisual.RegisterNameSexes(dealt, firstNameSexes);
     }
 
     private CustomerProfile PickAvailableRegular()

@@ -356,17 +356,21 @@ public sealed class NightPointer : MonoBehaviour
 
     // ---------- the dart's picture (drawn once, in code) ----------
 
-    static Sprite dartFill, dartRim;
+    // 8 Nov 2026 (Round 6; his call 7, icons as files): the dart and its rim are files first in the icons' folder
+    // (mark/mark-night-arrow.png, mark/mark-night-arrow-rim.png), found by name through IconLibrary, drawn below when there is
+    // no file (exactly as before); Fixit Fidget › Art › Icons 1 writes each painter's picture as its file.
+    public static readonly IconLibrary.Entry DartPicture = new IconLibrary.Entry("mark-night-arrow", 128, 128, () => PaintDart(false));
+    public static readonly IconLibrary.Entry RimPicture = new IconLibrary.Entry("mark-night-arrow-rim", 128, 128, () => PaintDart(true));
+
+    /// <summary>NightPointer's pictures (the icons' registry).</summary>
+    public static IconLibrary.Entry[] Pictures => new[] { DartPicture, RimPicture };
 
     // A navigation dart pointing up: its tip, a wing either side and a notch between them, edges smoothed; the rim is the same
     // shape grown by RimPixels, so it shows as an even ink line round the amber.
-    static Sprite Darts(bool rim)
-    {
-        if (dartFill == null || dartRim == null) MakeDarts();
-        return rim ? dartRim : dartFill;
-    }
+    static Sprite Darts(bool rim) => IconLibrary.Get(rim ? RimPicture : DartPicture);
 
-    static void MakeDarts()
+    // The dart, or (rim) its rim: each drawn alone (the registry keeps it), the same shape and pixels as when both were drawn at once.
+    static Sprite PaintDart(bool rimOnly)
     {
         const int Size = 128;
         const float RimPixels = 9f;
@@ -388,8 +392,7 @@ public sealed class NightPointer : MonoBehaviour
                 fill[y * Size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(.5f - d) * 255f));
                 rim[y * Size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(.5f - (d - RimPixels)) * 255f));
             }
-        dartFill = MakeSprite(fill, Size, "Night pointer - the dart");
-        dartRim = MakeSprite(rim, Size, "Night pointer - its rim");
+        return rimOnly ? MakeSprite(rim, Size, "Night pointer - its rim") : MakeSprite(fill, Size, "Night pointer - the dart");
     }
 
     static Sprite MakeSprite(Color32[] pixels, int size, string called)

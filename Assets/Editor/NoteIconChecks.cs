@@ -123,7 +123,7 @@ public static class NoteIconChecks
             {
                 DayOneGuideUI.FirstNow("Grace", true), DayOneGuideUI.TalkWords("Grace", false, false), DayOneGuideUI.TakeDrinkWords("latte", "Grace"),
                 DayOneGuideUI.PickUpFromTray("Grace", "film camera"), DayOneGuideUI.ReassureWords("Grace"), DayOneGuideUI.WalkOverReassureWords("Grace"),
-                DayOneGuideUI.GossipWords(SeatTag.Lounge), DayOneGuideUI.GossipWords(SeatTag.None), DayOneGuideUI.OnTheWayWords("Nina"),
+                DayOneGuideUI.OnTheWayWords("Nina"),   // 8 Nov 2026 (Round 6, C): the chat line is gone; the Now line never offers a chat
                 DayOneGuideUI.ClosingWords, DayOneGuideUI.OnHoldLead + " Work on another job.", "Walk to the drinks machine on the back bar.",
                 "Wait for Nina to reach the counter.",
             };

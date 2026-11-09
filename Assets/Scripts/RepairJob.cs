@@ -71,8 +71,16 @@ public class RepairJob : JobBase
     }
 
     // Kept for anything still asking the old question — the ticket rail, the
-    // "is this finished" badge. It now means PERFECT specifically.
+    // "is this finished" badge. It means every fault fixed, in one piece (since call 3, 8 Nov 2026, the grade Perfect also wants
+    // the dust coat mostly off: Grade; this stays the faults', so the hand-back is never blocked by dust).
     public override bool IsComplete => CanHandBack && Quality >= 0.999f;
+
+    // Call 3, his decision (8 Nov 2026, "Perfect needs it off"; the director's review of run 2: "'Fixed! · Perfect' lands on
+    // Grace's camera with every speck, lint hair and strap fleck still on"): with more than BenchRules.CoatPerfectAt of the dust it
+    // shows still on (DeviceGrime.HoldsPerfectBack: the face it shows on the mat, where a brush reaches, its glass and soft body),
+    // a repair whose faults are fixed grades Good, not Perfect. No coat (a clean device, edit mode, a coat wiped under the line):
+    // nothing held back.
+    protected override bool PerfectHeldBack => DeviceGrime.HoldsPerfectBack(this);
 
     /// <summary>
     /// What is still to do, by its verbs, for the words that say a step was missed (Juice's "Back together" line, 19 Oct

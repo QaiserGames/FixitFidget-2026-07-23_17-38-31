@@ -344,6 +344,17 @@ public sealed class LessonCard : MonoBehaviour
     static readonly Dictionary<string, Sprite> drawn = new Dictionary<string, Sprite>(System.StringComparer.Ordinal);
     const int Px = 256;
 
+    // 8 Nov 2026 (Round 6; his call 7, icons as files): the man's three lessons' badges and the no-picture star are files first in
+    // the icons' folder (mark/mark-lesson-*.png), found by name through IconLibrary, drawn below when there is no file (exactly
+    // as before); Fixit Fidget › Art › Icons 1 writes each painter's picture as its file.
+    public static readonly IconLibrary.Entry NervePicture = new IconLibrary.Entry("mark-lesson-nerve", Px, Px, () => Badge(StraightFace, UiSkin.Brand));
+    public static readonly IconLibrary.Entry FeetPicture = new IconLibrary.Entry("mark-lesson-feet", Px, Px, () => Badge(SoftFeet, UiSkin.Brand));
+    public static readonly IconLibrary.Entry DoorsPicture = new IconLibrary.Entry("mark-lesson-doors", Px, Px, () => Badge(Door, UiSkin.Brand));
+    public static readonly IconLibrary.Entry NoPicturePicture = new IconLibrary.Entry("mark-lesson-star", Px, Px, () => Badge(p => Letter(p), UiSkin.Brand));
+
+    /// <summary>LessonCard's pictures (the icons' registry).</summary>
+    public static IconLibrary.Entry[] Pictures => new[] { NervePicture, FeetPicture, DoorsPicture, NoPicturePicture };
+
     /// <summary>The picture for an icon name: drawn here for the man's lessons, else the icon sheet's, else the title's letter.</summary>
     public static Sprite PictureFor(string icon, string title)
     {
@@ -352,12 +363,12 @@ public sealed class LessonCard : MonoBehaviour
         Sprite sprite = null;
         switch (key)
         {
-            case "nerve": sprite = Badge(StraightFace, UiSkin.Brand); break;
-            case "feet": sprite = Badge(SoftFeet, UiSkin.Brand); break;
-            case "doors": sprite = Badge(Door, UiSkin.Brand); break;
+            case "nerve": sprite = IconLibrary.Get(NervePicture); break;
+            case "feet": sprite = IconLibrary.Get(FeetPicture); break;
+            case "doors": sprite = IconLibrary.Get(DoorsPicture); break;
         }
         if (sprite == null && key.Length > 0) sprite = NoteIcons.SpriteOf(icon.Trim());
-        if (sprite == null) sprite = Badge(p => Letter(p), UiSkin.Brand);
+        if (sprite == null) sprite = IconLibrary.Get(NoPicturePicture);
         drawn[key] = sprite;
         return sprite;
     }
