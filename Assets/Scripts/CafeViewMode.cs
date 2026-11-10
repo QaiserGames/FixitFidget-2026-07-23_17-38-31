@@ -496,7 +496,7 @@ public sealed class CafeViewMode : MonoBehaviour
                 {
                     Vector2 delta = mouse.delta.ReadValue();
                     if (delta != Vector2.zero) { turningAngle = false; steered = true; }   // steering ends the angle part only: the distance eases on
-                    isoYaw = Mathf.Repeat(isoYaw + delta.x * .18f * GameSettings.LookScale, 360);
+                    isoYaw = InArc(isoYaw + delta.x * .18f * GameSettings.LookScale);
                     isoPitch = Mathf.Clamp(isoPitch + delta.y * .12f * GameSettings.LookScale * GameSettings.YSign, PitchMin, PitchMax);
                 }
                 float scroll = mouse.scroll.ReadValue().y;
@@ -509,7 +509,7 @@ public sealed class CafeViewMode : MonoBehaviour
             {
                 turningAngle = false;   // the angle part only (14 Oct): the stick he steers with while walking can't strand the distance
                 steered = true;
-                isoYaw = Mathf.Repeat(isoYaw + orbit.x * padOrbitSpeed * GameSettings.PadLookScale * padDelta, 360);
+                isoYaw = InArc(isoYaw + orbit.x * padOrbitSpeed * GameSettings.PadLookScale * padDelta);
                 isoPitch = Mathf.Clamp(isoPitch - orbit.y * padTiltSpeed * GameSettings.PadLookScale * padDelta * GameSettings.YSign, PitchMin, PitchMax);
             }
             float zoom = PadInput.RightTrigger - PadInput.LeftTrigger;
@@ -547,9 +547,41 @@ public sealed class CafeViewMode : MonoBehaviour
         // A hard set, as before (labs and scripted views): no ease, both parts of any turn ended.
         turningAngle = turningDistance = false;
         openingHeld = false;   // 1 Nov 2026: whoever set it has the view now (the night's first view isn't taken back)
-        isoYaw = Mathf.Repeat(yawDegrees, 360);
+        isoYaw = InArc(yawDegrees);
         isoPitch = Mathf.Clamp(pitchDegrees, PitchMin, PitchMax);
         isoDistance = Mathf.Clamp(distance, DistanceMin, DistanceMax);
+        RefreshCameraPose();
+    }
+
+    // 10 Nov 2026 (the spine; CartChapter): the overhead orbit can be kept to an arc either side of a bearing (the cart is seen
+    // from the street: from behind the shop its roof hides it). A half arc of 180 or more is the whole turn, as the café's is.
+    float yawArcCentre, yawArcHalf = 360f;
+
+    /// <summary>The orbit's arc: its middle bearing and how far either side the view may turn (degrees; 180 or more: all the way round).</summary>
+    public Vector2 OverheadArc => new Vector2(yawArcCentre, yawArcHalf);
+
+    float InArc(float yawDegrees) => yawArcHalf >= 180f
+        ? Mathf.Repeat(yawDegrees, 360f)
+        : Mathf.Repeat(yawArcCentre + Mathf.Clamp(Mathf.DeltaAngle(yawArcCentre, yawDegrees), -yawArcHalf, yawArcHalf), 360f);
+
+    /// <summary>
+    /// 10 Nov 2026 (the spine; CartChapter): the overhead view framed on another place than the café's middle: what it looks
+    /// at, how close and how far it may go, and where it stands now, which is also where R3 brings it back to; and, if asked,
+    /// how far either side of that bearing the orbit may turn (<paramref name="yawArc"/>, degrees; left out: all the way round).
+    /// The café's own framing is the scene's, and comes back with the scene's reload. A cut (set as the scene comes in, under black).
+    /// </summary>
+    public void FrameOverhead(Vector3 focus, float distanceMin, float distanceMax, float yawDegrees, float pitchDegrees, float distance, float yawArc = 360f)
+    {
+        isometricFocus = focus;
+        minimumDistance = Mathf.Max(4f, distanceMin);
+        maximumDistance = Mathf.Max(minimumDistance + 1f, distanceMax);
+        turningAngle = turningDistance = false;
+        openingHeld = false;
+        yawArcCentre = Mathf.Repeat(yawDegrees, 360f);
+        yawArcHalf = Mathf.Max(1f, yawArc);
+        isoYaw = homeIsoYaw = Mathf.Repeat(yawDegrees, 360f);
+        isoPitch = homeIsoPitch = Mathf.Clamp(pitchDegrees, PitchMin, PitchMax);
+        isoDistance = homeIsoDistance = Mathf.Clamp(distance, DistanceMin, DistanceMax);
         RefreshCameraPose();
     }
 

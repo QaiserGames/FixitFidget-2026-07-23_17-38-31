@@ -161,8 +161,12 @@ public class RecapUI : MonoBehaviour
     private void Show()
     {
         Sfx.Play2D("recap.open");
+        // 10 Nov 2026 (the spine): the quests' log is current before the evening is drawn (the deposit's last dollar may have
+        // come with the morning's last hand-over), and the cart's button says where it leads: the keys, or another morning.
+        Quests.Tick();
         if (buttonLabel != null)
-            buttonLabel.text = !nightDone && NightCycle.FollowsTheDay ? NightLabel : openLabel;
+            buttonLabel.text = Spine.OnCart ? (Spine.KeysReady ? Spine.KeysLabel : Spine.CartTomorrowLabel)
+                : !nightDone && NightCycle.FollowsTheDay ? NightLabel : openLabel;
         // Return camera-reader ownership before the recap takes its snapshot.
         if (player != null) player.GetComponent<CounterRepairView>()?.Close();
         SuspendCameraInput(FindObjectsByType<CinemachineInputAxisController>(
@@ -304,6 +308,26 @@ public class RecapUI : MonoBehaviour
     {
         DayClock clock = DayClock.Instance;
         if (clock == null || !clock.DayOver) return;
+
+        // 10 Nov 2026 (the spine): on the cart with the deposit saved, the button is the keys: the café's first checkpoint is
+        // written and the scene reloads into its Day 1 (Spine.TakeTheKeys; the keys' card covers the phone meanwhile). If the
+        // checkpoint couldn't be written the evening stays as it is, its error said, and the button can be pressed again.
+        if (Spine.OnCart)
+        {
+            Quests.Tick();
+            if (Spine.KeysReady)
+            {
+                if (nextDayButton != null) nextDayButton.interactable = false;
+                if (Spine.TakeTheKeys())
+                {
+                    Sfx.Play2D("ui.confirm");
+                    return;
+                }
+                if (nextDayButton != null) nextDayButton.interactable = true;
+                RefreshText();
+                return;
+            }
+        }
 
         // The Night 1 slice: the night comes first (NightCycle), then tomorrow.
         if (!nightDone && NightCycle.FollowsTheDay)

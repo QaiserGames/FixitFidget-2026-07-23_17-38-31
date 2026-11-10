@@ -1064,7 +1064,7 @@ public class ItemInspector : MonoBehaviour
         get
         {
             DayClock clock = DayClock.Instance;
-            return clock != null && clock.Day == 1 && clock.Repairs == 0;
+            return Spine.FirstRepair(clock);
         }
     }
 

@@ -247,6 +247,9 @@ public sealed class FloorMarker : MonoBehaviour
     public static bool Taught(Place place)
     {
         if (place == Place.None) return true;
+        // 10 Nov 2026 (the spine): no marker on the cart. Its four places are an arm's length apart on one counter; the marker
+        // is the café's lesson (where to stand in a room), and Day 1 there still gives it, each place once.
+        if (Spine.OnCart) return true;
         // 8 Nov 2026 (Fix A2): a save past Day 1 never shows a Day 1 marker (a lab's memory starts empty, an older save has no keys).
         if (DayOnePlace(place) && DayClock.Instance != null && DayClock.Instance.Day >= 2) return true;
         if (CafeLab.Active) return taughtInLab.Contains(place);

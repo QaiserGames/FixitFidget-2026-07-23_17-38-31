@@ -80,6 +80,8 @@ public class SaveManager : MonoBehaviour
     {
         Instance = this;
         LoadFromDisk();
+        // 10 Nov 2026 (the spine): the chapter and the quests' record, read before any Start; a new game is put on the cart here.
+        Spine.Restore(Loaded, HasSave);
         RebuildRegularMemory();
         RebuildReputation();
         RebuildNotebook();
@@ -206,7 +208,27 @@ public class SaveManager : MonoBehaviour
         data.reputation = reputation.Reputation;
         data.starsEarned = reputation.StarsEarned;
         if (data.recap != null) reputation.WriteRecap(data.recap);
+        // 10 Nov 2026 (the spine): the chapter and the quests' record ride in every checkpoint.
+        Spine.Capture(data);
         return data;
+    }
+
+    /// <summary>
+    /// 10 Nov 2026 (the spine): the cart's last evening, the deposit saved: writes the café's first checkpoint (a new game's café
+    /// with what's left of the cart's money and the quests' record: Spine.TheCafeAfterTheCart) over the cart's. The scene then
+    /// reloads into it (Spine.TakeTheKeys). False, with the cart's recap still the checkpoint and the error said, if it can't.
+    /// </summary>
+    public bool TrySaveTheCafeAfterTheCart()
+    {
+        DayClock clock = DayClock.Instance;
+        if (clock == null || !clock.DayOver)
+            return FailSave("The cart's day has not finished.");
+        if (!Spine.OnCart) return FailSave("The keys are the cart's to get.");
+        SaveData next = Spine.TheCafeAfterTheCart(CaptureState(clock));
+        if (!Commit(next)) return false;
+        reputation.BeginDay(next.day);
+        reviewedToday.Clear();
+        return true;
     }
 
     private bool Commit(SaveData data)
@@ -319,6 +341,8 @@ public class SaveManager : MonoBehaviour
     /// one review per visit, counted into stars at closing.</summary>
     public void RecordReview(CustomerBrain customer, ReviewFacts facts)
     {
+        // 10 Nov 2026 (the spine): nobody reviews a cart. The stars are the café's (its quest's third step), and begin there.
+        if (Spine.OnCart) return;
         if (customer == null || !reviewedToday.Add(customer)) return;
         Judgement judgement = ReputationRules.Judge(facts);
         // Written now as well as at closing (the same line both times): the phone by day shows today's reviews live.
@@ -331,6 +355,7 @@ public class SaveManager : MonoBehaviour
     public void SettleReputation(int day)
     {
         if (reputation.Settled) return;
+        if (Spine.OnCart) { reputation.Settle(day, WriteQuote, WriteCard); return; }   // 10 Nov 2026: a cart's day settles with no reviews
 
         // Anyone still waiting when the day closes never reaches Depart.
         // Same rule as DayLog's sweep: they leave "still waiting at closing".

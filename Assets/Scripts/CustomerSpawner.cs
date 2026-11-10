@@ -355,7 +355,30 @@ public class CustomerSpawner : MonoBehaviour
     public float FirstWalkInCushion => Mathf.Min(firstWalkInCushionAtMost, Mathf.Max(0f, LeadSeconds - ShortestWalk));   // integration: at most 6 s
 
     /// <summary>True once no walk-in may set off any more today: less than the longest walk and a drink's service is left.</summary>
-    public bool LastOrdersForWalkIns => DayClock.Instance != null && DayClock.Instance.TimeRemaining <= LastOrdersLead;
+    public bool LastOrdersForWalkIns => DayClock.Instance != null && (DayClock.Instance.TimeRemaining <= LastOrdersLead || CartQuotaMet);
+
+    /// <summary>
+    /// 10 Nov 2026 (the spine; CartChapter): on the cart a morning is a number of people (three, four, five), not a length of
+    /// day: once that many have set off, last orders are called, and the morning ends when they are served (DayClock's own
+    /// rule, Downtime.WorkDone). False in the café, always.
+    /// </summary>
+    public bool CartQuotaMet => Spine.OnCart && spawnedToday >= CartChapter.Quota(Mathf.Max(1, lastSeenDay));
+    /// <summary>How many customers have set off for the counter today (the cart's quota counts them).</summary>
+    public int SpawnedToday => spawnedToday;
+    private int spawnedToday;
+    private readonly List<DrinkDefinition> cartDrinks = new List<DrinkDefinition>(6);
+
+    // Any drink on today's menu: the café's whole menu, or on the cart the few a cart morning sells (CartChapter.Sells).
+    private DrinkDefinition AnyDrink()
+    {
+        if (Spine.OnCart)
+        {
+            cartDrinks.Clear();
+            foreach (DrinkDefinition d in drinks) if (CartChapter.Sells(d, lastSeenDay)) cartDrinks.Add(d);
+            if (cartDrinks.Count > 0) return cartDrinks[Random.Range(0, cartDrinks.Count)];
+        }
+        return drinks[Random.Range(0, drinks.Length)];
+    }
 
     /// <summary>When today's last orders for walk-ins were called, seconds into the day; -1 until they are (reports).</summary>
     public float LastOrdersCalledAt => lastOrdersCalledAt;
@@ -460,6 +483,9 @@ public class CustomerSpawner : MonoBehaviour
     /// 24 Oct 2026, the thrift shelf's tomorrow).</summary>
     public DayDefinition AuthoredDay(int dayNumber)
     {
+        // 10 Nov 2026 (the spine): on the cart the days are the cart's own mornings (so "Tomorrow:" and the thrift shelf read
+        // those, never the café's Day 1 to 3, which come after the keys).
+        if (Spine.OnCart) return CartChapter.Day(dayNumber);
         if (schedule == null) return null;
         foreach (DayDefinition d in schedule) if (d != null && d.dayNumber == dayNumber) return d;
         return null;
@@ -473,6 +499,9 @@ public class CustomerSpawner : MonoBehaviour
     {
         today = null;
         escalation = 1f;
+
+        // 10 Nov 2026 (the spine): a cart morning (CartChapter.Day): who comes, and for what.
+        if (Spine.OnCart) { today = CartChapter.Day(dayNumber); return; }
 
         if (schedule == null || schedule.Length == 0) return;
 
@@ -516,6 +545,7 @@ public class CustomerSpawner : MonoBehaviour
             wordVisitor = ResolveWordVisitor(lastSeenDay);
             wordVisitorSpawned = false;
             walkInRepairsUsed = 0;
+            spawnedToday = 0;   // 10 Nov 2026 (the spine): the cart's quota counts from the morning
             firstThing = null;
             openingCustomer = null;
             openingDrink = ResolveOpeningDrink();
@@ -631,6 +661,12 @@ public class CustomerSpawner : MonoBehaviour
             // the day's authored time, read at the till, so it is normally in long before this).
             if (!named && LastOrdersForWalkIns)
             {
+                if (lastOrdersCalledAt < 0f && CartQuotaMet)
+                {
+                    lastOrdersCalledAt = SecondsNow;
+                    Debug.Log($"[Day {lastSeenDay}] the cart's morning is full: {spawnedToday} people have set off " +
+                              $"(its {CartChapter.Quota(lastSeenDay)}). Nobody new comes; the morning ends when they are served.");
+                }
                 if (lastOrdersCalledAt < 0f)
                 {
                     lastOrdersCalledAt = SecondsNow;
@@ -751,6 +787,7 @@ public class CustomerSpawner : MonoBehaviour
         }
 
         GameObject go = Instantiate(customerPrefab, ScatteredSpawn(), spawnPoint.rotation);
+        spawnedToday++;
 
         CustomerBrain brain = go.GetComponent<CustomerBrain>();
         CustomerIdentity id = go.GetComponent<CustomerIdentity>();
@@ -846,7 +883,7 @@ public class CustomerSpawner : MonoBehaviour
         if (job == null) job = RollJob(profile, forcedKind);
         // 7 Nov 2026 (Round 5, K: every regular has a story): a walk-in who carries a regular's name orders that regular's own drink
         // (Regulars: Malcolm "always gets coffee"); a profile's preferredDrink already does the same for the named visits.
-        if (job != null && job.kind == JobKind.Drink && profile == null && id != null && drinks != null)
+        if (job != null && job.kind == JobKind.Drink && profile == null && id != null && drinks != null && !Spine.OnCart)   // (a cart sells its own few)
         {
             Regulars.Regular regular = Regulars.ByName(id.DisplayName);
             if (regular != null && !string.IsNullOrEmpty(regular.drink))
@@ -1140,7 +1177,7 @@ public class CustomerSpawner : MonoBehaviour
         if (id != null && id.Profile != null && id.Profile.preferredDrink != null)
             return id.Profile.preferredDrink;
 
-        return drinks[Random.Range(0, drinks.Length)];
+        return AnyDrink();
     }
 
     // Today's allowed personalities, or all of them if the day doesn't say.
@@ -1193,6 +1230,9 @@ public class CustomerSpawner : MonoBehaviour
         if (forcedKind.HasValue) wantsDrink = forcedKind.Value == JobKind.Drink;
         // 24 Oct 2026 (Days): last orders for walk-in repairs (Spawn sets this for the one roll): a drink, whatever the day's mix.
         else if (rollDrinksOnly && profile == null && hasDrinks) wantsDrink = true;
+        // 10 Nov 2026 (the cart): a cart's morning is said, not rolled (CartChapter.BringsARepair): who brings a device is the
+        // morning's own order, so Wednesday always has its two repairs among its coffees.
+        else if (Spine.OnCart && profile == null) wantsDrink = hasDrinks && !CartChapter.BringsARepair(lastSeenDay, spawnedToday);
         // 26 Oct 2026 (integration): the day's taught repair always comes (see the field): close to repairs' last orders, a
         // walk-in brings today's next authored repair whatever their dice said.
         else if (profile == null && AuthoredRepairDue) wantsDrink = false;
@@ -1213,7 +1253,7 @@ public class CustomerSpawner : MonoBehaviour
             DrinkDefinition d = forcedKind == JobKind.Drink ? openingDrink
                 : profile != null && profile.preferredDrink != null
                 ? profile.preferredDrink
-                : drinks[Random.Range(0, drinks.Length)];
+                : AnyDrink();
             return new Job
             {
                 kind = JobKind.Drink,

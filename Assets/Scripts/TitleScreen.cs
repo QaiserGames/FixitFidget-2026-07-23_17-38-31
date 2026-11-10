@@ -214,6 +214,8 @@ public sealed class TitleScreen : MonoBehaviour
     public static string ContinueLine()
     {
         int day = SaveManager.Instance != null && SaveManager.Instance.Loaded != null ? Mathf.Max(1, SaveManager.Instance.Loaded.day) : 1;
+        // 10 Nov 2026 (the spine): a save still on the cart says its morning ("Tuesday · The cart"); it has no stars yet.
+        if (Spine.OnCart) return Weekdays.Label(day);
         return $"Day {day} · {ReputationRules.NameOf(StarsNow)}";
     }
 
@@ -1002,6 +1004,19 @@ public sealed class TitleScreen : MonoBehaviour
             SceneManager.LoadScene(active.name, LoadSceneMode.Single);
 #endif
         }
+    }
+
+    /// <summary>
+    /// 10 Nov 2026 (the spine; Spine.ReloadIntoTheChapter): a chapter changes the way the title leaves, by reloading the scene,
+    /// so the day boots from the checkpoint just written "as it always has" and nothing the old chapter moved (the cart's
+    /// counter on the pavement) can leak into the new one. The title never shows again in this Play session (it is passed).
+    /// </summary>
+    public static void ReloadForChapter()
+    {
+        passed = true;
+        upNow = false;
+        Time.timeScale = 1f;
+        Reload();
     }
 
     static List<MethodInfo> hooks;

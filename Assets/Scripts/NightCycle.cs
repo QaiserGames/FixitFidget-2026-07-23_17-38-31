@@ -296,6 +296,8 @@ public sealed class NightCycle : MonoBehaviour
     {
         get
         {
+            // 10 Nov 2026 (the spine): the cart's mornings have no night (the nights begin with the café and its back door).
+            if (Spine.OnCart) return false;
             NightWalk walk = NightWalk.Instance;
             return walk != null && walk.isActiveAndEnabled && walk.followsTheDay && !walk.Active;
         }

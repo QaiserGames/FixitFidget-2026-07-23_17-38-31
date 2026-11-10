@@ -91,6 +91,8 @@ public sealed class HudCorners : MonoBehaviour
     const float StarsTop = BoardTop + HudMoney.BoardH + HudMoney.TodayRoom + 26f;   // 258 (282 down the screen)
     const float StarSize = 22f, StarGap = 4f, RoadGap = 8f, FrontW = 26f, FrontH = 24f;
     const float ColumnBottom = StarsTop + FrontH + 4f;                    // 286: the column's bottom in the café (310 down the screen)
+    /// <summary>10 Nov 2026 (QuestHud): the column's foot, from the column's top: the quest's chip hangs under it.</summary>
+    public const float ColumnFoot = ColumnBottom;
     // The window, top centre.
     const float WindowTop = 4f;
     // The strip at the bench (zone U2: 18-110 px down, 324 wide from the right edge).
@@ -350,6 +352,8 @@ public sealed class HudCorners : MonoBehaviour
             if (c.width > 0f) into.Add(Rect.MinMaxRect(c.xMin, c.yMax - depth, c.xMax, c.yMax));
         }
         if (h.toast != null && h.toast.gameObject.activeInHierarchy && h.toastGroup != null && h.toastGroup.alpha > .5f) into.Add(ScreenRectOf(h.toast));
+        // 10 Nov 2026 (the spine): the quest's chip under the column (QuestHud), while it is up.
+        if (QuestHud.Instance != null && QuestHud.Instance.ChipShowing) into.Add(QuestHud.Instance.ChipRect);
         if (TicketRailUI.BottomEdge > 0f)
         {
             if (railFound == null && Time.unscaledTime - railSearched > 2f)
@@ -594,7 +598,8 @@ public sealed class HudCorners : MonoBehaviour
     // The toast under the column, in the Now line's family: the ink band with a gold bar; the title in amber over a cream line.
     void BuildToast(RectTransform parent)
     {
-        toast = Box("Toast (the goal)", parent, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-ColumnRight, -(ColumnTop + ColumnBottom + 10f)), new Vector2(ToastWidth, 64f));
+        // 10 Nov 2026 (the spine): the quest's chip hangs under the column now (QuestHud), and the toast under the chip.
+        toast = Box("Toast (the goal)", parent, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-ColumnRight, -(ColumnTop + ColumnBottom + 10f + QuestHud.ChipRoom)), new Vector2(ToastWidth, 64f));
         UiSkin.Paint(toast, UiSkin.Band, UiSkin.Radius);
         var shadow = toast.gameObject.AddComponent<Shadow>();
         shadow.effectColor = new Color(0f, 0f, 0f, .35f);
@@ -748,7 +753,7 @@ public sealed class HudCorners : MonoBehaviour
         float cafe = 1f - e;
         // The column's pieces fade with the café's form; the strip's with the bench's.
         signGroup.alpha = cafe;
-        starsGroup.alpha = cafe;
+        starsGroup.alpha = Spine.OnCart ? 0f : cafe;   // 10 Nov 2026 (the spine): a cart has no stars; its road is the quest chip's bar
         miniGroup.alpha = e * (1f - k);
         stripTime.alpha = e;
         stateChipGroup.alpha = k;
@@ -946,7 +951,8 @@ public sealed class HudCorners : MonoBehaviour
         // Day 1's hint, once: the goal said once, for 6 s, as the column first shows (his chosen set: Day 1's card, a 6 s
         // hint, the star toasts, the phone). 2 Nov 2026 (his D11): the same words and chip as Day 1's first card (TheGoal),
         // under the stars' road and its tiny Ace's: "[second café] Five stars for a second Ace's".
-        if (!hintShown && clock.Day == 1 && clock.IsOpen)
+        // 10 Nov 2026 (the spine): never on the cart (its Day 1 is a cart's morning: the quest's chip says its goal).
+        if (!hintShown && clock.Day == 1 && clock.IsOpen && !Spine.OnCart)
         {
             hintShown = true;
             Toast(now, TheGoal.Lead + TheGoal.Words, HintSeconds, .6f);
@@ -958,7 +964,8 @@ public sealed class HudCorners : MonoBehaviour
         float rise = UiTween.Eased(UiTween.Ease.OutBack, Mathf.Clamp01(t / .25f));
         float fade = t > toastLife - .3f ? Mathf.Clamp01((toastLife - t) / .3f) : 1f;
         toastGroup.alpha = Mathf.Min(rise, fade) * quietAlpha;
-        toast.anchoredPosition = new Vector2(-ColumnRight, -(ColumnTop + ColumnBottom + 10f) + 10f * (1f - rise));
+        // (10 Nov 2026, the spine: under the quest's chip, as BuildToast places it.)
+        toast.anchoredPosition = new Vector2(-ColumnRight, -(ColumnTop + ColumnBottom + 10f + QuestHud.ChipRoom) + 10f * (1f - rise));
         if (t >= toastLife) { toastShownAt = -10f; toast.gameObject.SetActive(false); toastGroup.alpha = 0f; }
     }
 

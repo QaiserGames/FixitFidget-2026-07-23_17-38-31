@@ -388,8 +388,9 @@ public sealed class StartScreenLab : PlayLab
             yield return Frames(3);
             string settings = pause.Phone.ContentText();
             int leaving = settings.LastIndexOf("Leaving", StringComparison.Ordinal), quit = settings.LastIndexOf("Quit", StringComparison.Ordinal);
-            Check(!pause.Phone.SettingsOnly && pause.Phone.DockApps.Count == 3 && leaving >= 0 && quit > leaving,
-                $"...its Settings ends with Leaving and Quit, the bar's three tiles under it ({pause.Phone.DockApps.Count})");
+            // (10 Nov 2026, the spine: four tiles by day, the Quests among them.)
+            Check(!pause.Phone.SettingsOnly && pause.Phone.DockApps.Count == 4 && leaving >= 0 && quit > leaving,
+                $"...its Settings ends with Leaving and Quit, the bar's four tiles under it ({pause.Phone.DockApps.Count})");
             pause.Resume();
             yield return Frames(3);
         }

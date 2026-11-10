@@ -155,6 +155,20 @@ public class ThriftSaveData
     public ThriftSaveData Copy() => (ThriftSaveData)MemberwiseClone();
 }
 
+// 10 Nov 2026 (the spine: the cart, the café, the next city; Quests): what the quests keep that the game's own state can't say
+// again. Additive, no version bump (the house way): an older save has none, and every step that reads live state (the stars, the
+// dust sheets, the man's favours) is worked out from that state as before. Steps and quests once done stay done (a deposit saved
+// stays saved after the money is spent); the counters are the few things nothing else counts (coffees sold on the cart).
+[Serializable]
+public class QuestSaveData
+{
+    public string[] doneSteps = new string[0];     // step ids ("cart.coffees"): SAVE IDENTITY, never rename
+    public string[] doneQuests = new string[0];    // quest ids ("cart.keys")
+    public string[] counterNames = new string[0];  // parallel arrays, as upgrades are (JsonUtility has no dictionaries)
+    public int[] counterValues = new int[0];
+    public int cartMornings;                       // how many mornings the cart took (the record; the café's days start at 1 again)
+}
+
 // A completed day's figures are a snapshot, not a replay of payouts/events.
 [Serializable]
 public class RecapSaveData
@@ -284,6 +298,14 @@ public class SaveData
     // scene has it, today's 28 seats; a new game (no save file) is told apart by SaveManager.HasSave (CafeLayout.Apply).
     public CafeLayoutData cafe = new CafeLayoutData();
 
+    // 10 Nov 2026 (the spine): which chapter this save is in (Spine: 0 the cart outside the shop, 1 Ace's in San Francisco, 2 the
+    // next city). Additive, no version bump: every save from before has none and reads 1, the café it was played in; a lab's
+    // save (new SaveData { ... }) reads 1 too. Only a NEW GAME (no save file) starts on the cart (SaveManager.LoadFromDisk).
+    // The day counts from 1 again in each chapter (the cart's Monday to Wednesday, then the café's Day 1 as it always was).
+    public int chapter = 1;
+    // ...and the quests' own record (Quests): additive the same way.
+    public QuestSaveData quests = new QuestSaveData();
+
     public void ValidateAndMigrate()
     {
         if (version > CurrentVersion)
@@ -336,6 +358,20 @@ public class SaveData
         cafe.nextId = Math.Max(1, cafe.nextId);
         reputation = Math.Max(0, reputation);
         starsEarned = Math.Max(0, Math.Min(5, starsEarned));
+        // 10 Nov 2026 (the spine): null guards and a known chapter (an unknown one reads as the café).
+        if (chapter < 0 || chapter > 2) chapter = 1;
+        quests ??= new QuestSaveData();
+        quests.doneSteps = quests.doneSteps == null ? new string[0] : Array.FindAll(quests.doneSteps, id => !string.IsNullOrEmpty(id));
+        quests.doneQuests = quests.doneQuests == null ? new string[0] : Array.FindAll(quests.doneQuests, id => !string.IsNullOrEmpty(id));
+        quests.counterNames ??= new string[0];
+        quests.counterValues ??= new int[0];
+        if (quests.counterNames.Length != quests.counterValues.Length)
+        {
+            int n = Math.Min(quests.counterNames.Length, quests.counterValues.Length);
+            Array.Resize(ref quests.counterNames, n);
+            Array.Resize(ref quests.counterValues, n);
+        }
+        quests.cartMornings = Math.Max(0, quests.cartMornings);
         if (recap != null)
         {
             recap.reviewQuotes ??= new string[0];

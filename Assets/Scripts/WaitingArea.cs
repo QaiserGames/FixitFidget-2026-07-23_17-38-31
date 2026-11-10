@@ -117,6 +117,9 @@ public class WaitingArea : MonoBehaviour
     // Each pass takes the best spot for this person (PickBest, 23 Oct 2026).
     public WaitingSpot Claim(Component occupant, WaitingSpot.SpotKind preferred)
     {
+        // 10 Nov 2026 (the spine): a cart has no seats and no room: the café's are behind its shut door. Whoever waits, waits
+        // where they stand at the cart (CustomerBrain keeps their place at the counter: "the queue really is full").
+        if (CartChapter.Active) return null;
         WaitingSpot chosen = PickBest(occupant, preferred, true);
         if (chosen == null) chosen = PickBest(occupant, preferred, false);
         return chosen;
@@ -143,6 +146,7 @@ public class WaitingArea : MonoBehaviour
 
     public WaitingSpot ClaimRepairBar(Component occupant, Vector3 benchPoint)
     {
+        if (CartChapter.Active) return null;   // 10 Nov 2026 (the spine): no stools at a cart (see Claim)
         scratch.Clear();
         for (int i = 0; i < registry.Count; i++)
         {

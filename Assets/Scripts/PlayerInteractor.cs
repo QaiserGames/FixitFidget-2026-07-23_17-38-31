@@ -926,6 +926,12 @@ public class PlayerInteractor : MonoBehaviour
         return distance <= reach;
     }
 
+    /// <summary>On the cart, a part of the drinks machine (a pad, a paddle, the cup stack): from above those are its
+    /// close-up's, never Ace's plain reach (see FindFloorTargetAmong). False in the café, always.</summary>
+    private bool OnTheCartsMachine(Interactable it) =>
+        CartChapter.Active && drinksStation != null && it != null && !(it is StationCloseUp) && !(it is StationInteractable)
+        && it.transform.IsChildOf(drinksStation.transform);
+
     private Interactable FindFloorTargetAmong(Collider[] near, int count)
     {
         Interactable best = null, putDown = null;
@@ -937,6 +943,12 @@ public class PlayerInteractor : MonoBehaviour
             Collider h = near[n];
             Interactable it = h.GetComponentInParent<Interactable>();
             if (it == null || !it.IsAvailable) continue;
+            // 10 Nov 2026 (the cart: CartChapter). A cart's machine is two metres from its till, inside Ace's reach, so from
+            // above "Take a cup" stood under the till from the morning's first second, before anyone had asked for anything
+            // (and a cup taken by mistake then offered the return tray). On the cart the machine's own parts (its pads, its
+            // paddles, its cup stack) are its close-up's from above (OverheadOffer, at the machine's end), as the till's end
+            // is the queue's and the mat's end the bench's. First person aims, so nothing changes there; nor in the café.
+            if (OnTheCartsMachine(it)) continue;
 
             // Customers used to be skipped out here entirely, because intake is
             // a counter conversation and shouldn't start from across the room.

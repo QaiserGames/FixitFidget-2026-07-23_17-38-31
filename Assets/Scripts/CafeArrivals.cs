@@ -134,6 +134,16 @@ public sealed class CafeArrivals : MonoBehaviour
     [SerializeField, Min(20f)] private float longestWalkSeconds = 120f;
 
     public static CafeArrivals Instance { get; private set; }
+    /// <summary>
+    /// 10 Nov 2026 (the spine; CartChapter): a route's points this says yes to are left out of every walk in and out, so the
+    /// walk goes straight from the point before them to the door point (and back the same way). On the cart the "door" is the
+    /// gate on the pavement behind the queue, and the routes' last metres (up the apron to the shop's door) run through where
+    /// the cart stands. Null (the café's own): every point is walked, as always. Never a crossing's point (they are on roads).
+    /// </summary>
+    public static System.Func<Vector3, bool> SkipPoint;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ForgetTheSkip() => SkipPoint = null;
     /// <summary>The player's body, for cars that give way to people.</summary>
     public static readonly List<CharacterController> Players = new List<CharacterController>();
 
@@ -1170,6 +1180,7 @@ public sealed class CafeArrivals : MonoBehaviour
         for (int k = 0; k < n; k++)
         {
             int i = reversed ? n - 1 - k : k;
+            if (SkipPoint != null && SkipPoint(route.points[i])) continue;   // 10 Nov 2026 (the cart): see SkipPoint
             if (path.Count > 0)
             {
                 // Segment from the previous point to this one: inside the route it may be

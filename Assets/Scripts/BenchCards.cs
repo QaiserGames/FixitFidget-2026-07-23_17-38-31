@@ -372,7 +372,7 @@ public sealed class BenchCards : MonoBehaviour
     {
         if (LabControls.HasValue) return LabControls.Value;
         DayClock clock = DayClock.Instance;
-        return clock != null && clock.Day == 1 && clock.Repairs == 0;
+        return Spine.FirstRepair(clock);
     }
 
     // ------------------------------------------------------------------ state

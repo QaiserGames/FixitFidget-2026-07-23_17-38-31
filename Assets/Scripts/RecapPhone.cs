@@ -210,7 +210,11 @@ public sealed class RecapPhone : MonoBehaviour
     // 2 Nov 2026 (THE HOME SCREEN): the Café is the home's fifth tile, Arrange the café; it is not a tab (it opens Arrange, which
     // puts the phone away), so it comes last and nothing that walks the tab bar ever lands on it.
     public enum App { Tonight, Reviews, Franchise, Shop, Notes, Settings, Cafe }
-    public static readonly string[] AppNames = { "Tonight", "Reviews", "Franchise", "Shop", "Notes", "Settings", "Café" };
+    // 10 Nov 2026 (the spine): the third app is the Quests (the Franchise picture is its café card: BuildFranchise). The enum keeps its
+    // name (the labs' and the dock's keys); only what the player reads changed.
+    public static readonly string[] AppNames = { "Tonight", "Reviews", QuestsTitle, "Shop", "Notes", "Settings", "Café" };
+    /// <summary>10 Nov 2026 (the spine): the third app's name as the player reads it.</summary>
+    public const string QuestsTitle = "Quests";
     public const int Apps = 7;
 
     /// <summary>What this phone is for: the closing recap, or the pause by day or at night (PausePhone).</summary>
@@ -219,10 +223,15 @@ public sealed class RecapPhone : MonoBehaviour
 
     // The apps each mode shows, in tab order.
     static readonly App[] RecapApps = { App.Tonight, App.Reviews, App.Franchise, App.Shop, App.Notes };
-    static readonly App[] DayPauseApps = { App.Reviews, App.Notes, App.Settings };
+    // 10 Nov 2026 (the spine): the Quests are on the pause phone by day too ("what am I doing?" is one press away); and a cart
+    // has no reviews, no shop and no room to arrange, so its evening is Tonight, the Quests and Notes.
+    static readonly App[] DayPauseApps = { App.Reviews, App.Franchise, App.Notes, App.Settings };
+    static readonly App[] CartRecapApps = { App.Tonight, App.Franchise, App.Notes };
+    static readonly App[] CartHomeApps = { App.Franchise, App.Notes };
     static readonly App[] NightPauseApps = { App.Notes, App.Settings };
     static readonly App[] SettingsAlone = { App.Settings };
-    App[] Visible => Kind == Mode.Recap ? RecapApps : SettingsOnly ? SettingsAlone : Kind == Mode.Pause ? DayPauseApps : NightPauseApps;
+    App[] Visible => Kind == Mode.Recap ? Spine.OnCart ? CartRecapApps : RecapApps
+        : SettingsOnly ? SettingsAlone : Kind == Mode.Pause ? DayPauseApps : NightPauseApps;
 
     /// <summary>
     /// 7 Nov 2026 (Round 5; his N005 on 1 Nov at the title: "So, like, why can I quit from the settings? You know?"; D7 A: "Quit only
@@ -245,7 +254,7 @@ public sealed class RecapPhone : MonoBehaviour
         {
             if (Kind != Mode.Recap) return SettingsOnly ? Array.Empty<App>() : Visible;   // 7 Nov 2026: no bar over the title's Settings
             var shown = new List<App>(HomeApps.Length);
-            foreach (App app in HomeApps) if (app != App.Cafe || CafeOnDock) shown.Add(app);
+            foreach (App app in Spine.OnCart ? CartHomeApps : HomeApps) if (app != App.Cafe || CafeOnDock) shown.Add(app);
             return shown;
         }
     }
@@ -1956,6 +1965,12 @@ public sealed class RecapPhone : MonoBehaviour
         DayClock clock = DayClock.Instance;
         ReputationLedger rep = Ledger;
         y = TonightCard(y, clock, rep);
+        // 10 Nov 2026 (the spine): a cart has no stars; where the star bar is, its quest (the deposit's bar, the steps ticked).
+        if (Spine.OnCart)
+        {
+            QuestCardsShown = 0;
+            return QuestCard(y, Quests.Main);
+        }
         y = StarCard(y, rep);
         List<ReviewCard> three = ReputationLedger.PickCards(CardsOf(rep));
         foreach (ReviewCard card in three)
@@ -2014,13 +2029,16 @@ public sealed class RecapPhone : MonoBehaviour
         // 24 Oct 2026 (Days): the thrift find that sold tonight, and what tomorrow brings (the next day's previewLine).
         cy = ThriftLines(card, clock, cy);
 
-        // The reviews, and what they did to the reputation.
-        cy += 12f;
-        Paint(Box("Rule", card, CardPadX, cy, ContentWidth - 2f * CardPadX, 1f), DarkLine, 0f);
-        cy += 10f;
-        int n = rep != null ? rep.ReviewCount : 0;
-        string reviews = n == 0 ? "No reviews today." : $"{n} review{(n == 1 ? "" : "s")} today  ·  {ReputationRecap.Signed(rep.TodayChange)} reputation";
-        cy = Bottom(Counted(Words(card, reviews, CardPadX, cy, ContentWidth - 2f * CardPadX, TypeBody, DarkText, rich: false)).rectTransform);
+        // The reviews, and what they did to the reputation. (10 Nov 2026, the spine: not on the cart; nobody reviews a cart.)
+        if (!Spine.OnCart)
+        {
+            cy += 12f;
+            Paint(Box("Rule", card, CardPadX, cy, ContentWidth - 2f * CardPadX, 1f), DarkLine, 0f);
+            cy += 10f;
+            int n = rep != null ? rep.ReviewCount : 0;
+            string reviews = n == 0 ? "No reviews today." : $"{n} review{(n == 1 ? "" : "s")} today  ·  {ReputationRecap.Signed(rep.TodayChange)} reputation";
+            cy = Bottom(Counted(Words(card, reviews, CardPadX, cy, ContentWidth - 2f * CardPadX, TypeBody, DarkText, rich: false)).rectTransform);
+        }
 
         string error = SaveManager.Instance != null ? SaveManager.Instance.LastSaveError : "";
         if (!string.IsNullOrEmpty(error))
@@ -2715,6 +2733,8 @@ public sealed class RecapPhone : MonoBehaviour
     /// <summary>"Tomorrow: a full house, and a cracked screen." (the next day's DayDefinition.previewLine), or "" when it has none.</summary>
     public static string TomorrowLine(int today)
     {
+        // 10 Nov 2026 (the spine): the evening the cart's deposit is saved, tomorrow is the café's (the button says so: the keys).
+        if (Spine.KeysReady) return "Tomorrow: Ace's opens.";
         CustomerSpawner spawner = Downtime.Spawner;
         DayDefinition next = spawner != null ? spawner.AuthoredDay(today + 1) : null;
         string line = next != null ? (next.previewLine ?? "").Trim() : "";
@@ -2729,10 +2749,154 @@ public sealed class RecapPhone : MonoBehaviour
     // reputation for your second star · 22 to go", read as days, N053a) and what changed today (the lesson is Reviews' now).
     float BuildFranchise(float y)
     {
-        y = AppHeader(y, house, AccentSoft, Accent, "Franchise", "");
+        y = AppHeader(y, house, AccentSoft, Accent, QuestsTitle, "");
         ReputationLedger rep = Ledger;
-        if (rep == null) return MessageCard(y, "No word from HQ yet.");
-        return FranchisePicture(y, rep);
+        // 10 Nov 2026 (the spine): the page is the Quests. In the café its first card is still the goal's picture (the two cafés
+        // and the five stars between them, his D11), which is the main quest's own picture; the quests in play follow it. On the
+        // cart there are no stars to draw, so the quests alone.
+        if (Spine.InCafe)
+        {
+            if (rep == null) return MessageCard(y, "No word from HQ yet.");
+            y = FranchisePicture(y, rep);
+        }
+        return BuildQuests(y);
+    }
+
+    // ------------------------------------------------------------------ the quests (10 Nov 2026, the spine: Quests, QuestHud)
+
+    // THE QUESTS PAGE. His words (10 Nov): "the whole checkpoint or the building up to whatever you're currently working on".
+    // Every quest in play is a card: its picture, its name (at most four words), who gave it or what it gets, how many of its
+    // steps are in, and the steps themselves, each a tick, a picture, at most four words and its count on a thin gold bar. The
+    // main quest first; the side quests under their heading. Read-only but for one button: the lease, at closing, once the five
+    // stars are in and the till holds it (Spine.SignTheLease). PLACEHOLDER COPY and pictures (the icon sheet's own).
+
+    /// <summary>How many quest cards the Quests page last drew (labs).</summary>
+    public int QuestCardsShown { get; private set; }
+    /// <summary>The key of the lease's button on the Quests page (labs press it by its key).</summary>
+    public const string LeaseKey = "quest:lease";
+
+    float BuildQuests(float y)
+    {
+        QuestCardsShown = 0;
+        bool sides = false;
+        foreach (Quest quest in Quests.InPlay())
+        {
+            if (quest.kind == QuestKind.Side && !sides)
+            {
+                sides = true;
+                y = Section(y, "Side quests");
+            }
+            y = QuestCard(y, quest);
+        }
+        if (QuestCardsShown == 0) y = MessageCard(y, "Nothing to do yet.");
+        return y;
+    }
+
+    float QuestCard(float y, Quest quest)
+    {
+        if (quest == null) return y;
+        QuestCardsShown++;
+        RectTransform card = CardBox("Quest: " + quest.id, y);
+        const float pic = 52f, top = 12f;
+        float x = CardPadX;
+        Sprite drawn = NoteIcons.SpriteOf(quest.icon);
+        if (drawn != null)
+        {
+            Picture(card, drawn, Color.white, x, top, pic, pic).preserveAspect = true;
+            x += pic + 12f;
+        }
+        bool done = Quests.Done(quest);
+        // How far along, at the right: "2 / 3", or Done in gold.
+        RectTransform tag = Tag(card, done ? "Done" : Quests.StepsDone(quest) + " / " + quest.steps.Length, 0f, 0f, done ? GoldSoft : Track,
+            done ? GoldInk : Soft, TypeLabel);
+        float tagWidth = tag.sizeDelta.x;
+        Place(tag, ContentWidth - CardPadX - tagWidth, top + 2f, tagWidth, tag.sizeDelta.y);
+        tag.name = "Steps";
+        float width = ContentWidth - x - CardPadX - tagWidth - 8f;
+        TMP_Text title = Words(card, quest.title, x, top - 2f, width, TypeBody + 2f, Ink, style: FontStyles.Bold, rich: false);
+        title.name = "Quest title";
+        string line = quest.note.Length > 0 ? quest.note : quest.from.Length > 0 ? "From " + quest.from : quest.prize.Length > 0 ? "For " + LowerThe(quest.prize) : "";
+        float bottom = Bottom(title.rectTransform);
+        if (line.Length > 0) bottom = Bottom(Words(card, line, x, bottom - 2f, ContentWidth - x - CardPadX, TypeLabel, Soft, rich: false).rectTransform);
+        float cy = Rule(card, Mathf.Max(bottom, top + pic) + 10f);
+        QuestStep next = Quests.Next(quest);
+        foreach (QuestStep step in quest.steps) cy = QuestRow(card, step, step == next, cy);
+        if (quest.id == Quests.SecondAces && next != null && next.id == Quests.StepLease) cy = LeaseButton(card, cy);
+        return FinishCard(card, cy + 4f, y);
+    }
+
+    // "The keys to Ace's" reads "For the keys to Ace's" under a title; a name keeps its capital ("For Ace's Seattle").
+    static string LowerThe(string prize) =>
+        prize.StartsWith("The ", StringComparison.Ordinal) ? "the " + prize.Substring(4) : prize;
+
+    // One step: its tick (gold once it is in), its picture, its words (bold while it is the next one), its count at the right,
+    // and under a counted step still to do, its bar.
+    float QuestRow(RectTransform card, QuestStep step, bool next, float cy)
+    {
+        bool done = Quests.Done(step);
+        const float disc = 26f, pic = 30f;
+        Image mark = Picture(card, circle, done ? Gold : Track, CardPadX, cy + 3f, disc, disc);
+        mark.name = done ? "Step done" : "Step to do";
+        if (done) Picture((RectTransform)mark.transform, tick, Color.white, 5f, 5f, disc - 10f, disc - 10f);
+        float x = CardPadX + disc + 10f;
+        Sprite drawn = NoteIcons.SpriteOf(step.icon);
+        if (drawn != null)
+        {
+            Picture(card, drawn, done ? new Color(1f, 1f, 1f, .55f) : Color.white, x, cy + 1f, pic, pic).preserveAspect = true;
+            x += pic + 8f;
+        }
+        string counted = Quests.CountWords(step);
+        float countWidth = 0f;
+        if (counted.Length > 0)
+        {
+            TMP_Text n = Words(card, counted, 0f, 0f, 0f, TypeLabel, done ? Soft : GoldText, wrap: false, style: FontStyles.Bold, rich: false);
+            n.name = "Step count";
+            countWidth = n.rectTransform.sizeDelta.x;
+            Place(n.rectTransform, ContentWidth - CardPadX - countWidth, cy + 3f, countWidth, n.rectTransform.sizeDelta.y);
+        }
+        TMP_Text words = Words(card, step.words, x, cy, ContentWidth - x - CardPadX - countWidth - 8f, TypeBody, done ? Soft : Ink,
+            style: next ? FontStyles.Bold : FontStyles.Normal, rich: false);
+        words.name = "Step";
+        float bottom = Mathf.Max(Bottom(words.rectTransform), cy + disc + 3f);
+        if (!done && step.target > 1)
+        {
+            float barWidth = ContentWidth - x - CardPadX;
+            Paint(Box("Step bar", card, x, bottom + 4f, barWidth, 8f), Track, 4f);
+            float share = Quests.Share(step);
+            if (share > 0f) Paint(Box("Step bar fill", card, x, bottom + 4f, Mathf.Max(8f, Mathf.Round(barWidth * share)), 8f), Gold, 4f);
+            bottom += 14f;
+        }
+        return bottom + 10f;
+    }
+
+    // The lease: the café's one quest step that is a press. At closing with the five stars in and the till holding it, a gold
+    // button; until then the same pill greyed, saying what is missing in two or three words (never "to go": he read Franchise's
+    // old "22 to go" as days, N053).
+    float LeaseButton(RectTransform card, float cy)
+    {
+        bool ready = Spine.LeaseReady && Kind == Mode.Recap;
+        ReputationLedger rep = Ledger;
+        int stars = rep != null ? rep.StarsEarned : 0;
+        int till = ShopEconomy.Instance != null ? ShopEconomy.Instance.Money : 0;
+        string label = ready ? "Sign · $" + Spine.Lease
+            : stars < ReputationRules.MaxStars ? "Five stars first"
+            : till < Spine.Lease ? "$" + (Spine.Lease - till) + " more"
+            : "Sign at closing";
+        const float height = 46f;
+        RectTransform pill = Box("Sign the lease", card, CardPadX, cy, ContentWidth - 2f * CardPadX, height);
+        Image face = Paint(pill, ready ? PriceOrange : ButtonOff, height / 2f);
+        TMP_Text words = Words(pill, label, 0f, 0f, 0f, TypeBody, ready ? Color.white : OffInk, TextAlignmentOptions.Center, wrap: false,
+            style: FontStyles.Bold, rich: false);
+        Place(words.rectTransform, 0f, 0f, pill.sizeDelta.x, height);
+        if (ready)
+            Pressable(pill, face, LeaseKey, () =>
+            {
+                if (!Spine.SignTheLease()) return;
+                Refresh();
+                // (The café's own picture, in colour: the sheet's second café is the greyed one, "to come".)
+                SpineCard.Show(NoteIcons.CafeAce, "Ace's " + Spine.NextCityName, "The lease is signed. To be continued.", 5f, null);
+            }, dark: true);
+        return cy + height + 8f;
     }
 
     float FranchisePicture(float y, ReputationLedger rep)
@@ -3390,6 +3554,13 @@ public sealed class RecapPhone : MonoBehaviour
     {
         y = TaskCard(y);   // 7 Nov 2026 (N5): Start's first card is the task, before the money
         y = LiveCard(y);
+        // 10 Nov 2026 (the spine): on the cart the day so far is the money and the quest (nobody reviews a cart).
+        if (Spine.OnCart)
+        {
+            ReviewCardsShown = 0;
+            QuestCardsShown = 0;
+            return QuestCard(y, Quests.Main);
+        }
         ReputationLedger rep = Ledger;
         IReadOnlyList<ReviewCard> cards = rep != null ? rep.TodayCards : null;
         ReviewCardsShown = 0;
@@ -3428,6 +3599,12 @@ public sealed class RecapPhone : MonoBehaviour
         TMP_Text money = Words(card, LiveTill, CardPadX, top, 0f, 40f, DarkText, wrap: false, style: FontStyles.Bold, rich: false);
         TMP_Text label = Words(card, LiveToday, CardPadX, Bottom(money.rectTransform) - 2f, 300f, TypeBody, DarkFaint, rich: false);
 
+        // 10 Nov 2026 (the spine): the cart's card is the till and today's line: no stars and no reviews there.
+        if (Spine.OnCart)
+        {
+            card.sizeDelta = new Vector2(ContentWidth, Bottom(label.rectTransform) + 14f);
+            return y + card.sizeDelta.y + CardGap;
+        }
         const float starSize = 20f, starGap = 3f;
         float starsWidth = 5f * starSize + 4f * starGap;
         int stars = rep != null ? Mathf.Clamp(rep.StarsEarned, 0, ReputationRules.MaxStars) : 0;

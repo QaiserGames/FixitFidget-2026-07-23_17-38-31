@@ -53,7 +53,8 @@ public class DayClock : MonoBehaviour
     public const float WorkDoneSettleSeconds = 2f;
     /// <summary>In a lab session the day ends when the work ends only when the lab asks (the Day labs set this; reset each session).</summary>
     public static bool LabEndWhenDone;
-    private static bool EndWhenDoneHere => !CafeLab.Active || LabEndWhenDone;
+    // (10 Nov 2026, the spine: and always on the cart, lab or not: a cart's morning is a number of people, CartChapter.Quota.)
+    private static bool EndWhenDoneHere => !CafeLab.Active || LabEndWhenDone || Spine.OnCart;
 
     // When the work was first seen done (Time.time; -1 while it isn't), whether the clock is running to closing, and how fast.
     private float doneSince = -1f;
@@ -212,6 +213,26 @@ public class DayClock : MonoBehaviour
         stoppedAt = -1f;
         dayStartedAt += stopped;
         closedAt += stopped;
+    }
+
+    /// <summary>
+    /// 10 Nov 2026 (the spine; CartChapter): the hours on the clock's face and how long a day lasts, for a chapter whose days
+    /// aren't the café's (the cart's mornings, 7 AM to noon). A day already running keeps its share of itself.
+    /// The café's own are the scene's (9 AM to 8 PM, 420 s) and come back with the scene's reload.
+    /// </summary>
+    public void SetHours(float opens, float closes, float lengthSeconds)
+    {
+        float was = dayLengthSeconds;
+        openingHour = Mathf.Clamp(opens, 0f, 23f);
+        closingHour = Mathf.Clamp(closes, openingHour + 1f, 24f);
+        dayLengthSeconds = Mathf.Max(30f, lengthSeconds);
+        if (was > 0f && !DayOver)
+        {
+            float share = Mathf.Clamp01(TimeRemaining / was);
+            float gone = (1f - share) * dayLengthSeconds;
+            TimeRemaining = share * dayLengthSeconds;
+            dayStartedAt = Time.time - gone;
+        }
     }
 
     public void StartDay()
@@ -588,6 +609,7 @@ public class DayClock : MonoBehaviour
 
         Tips += tip;
         Earned += basePay + tip;
+        Quests.Served(wasRepair);   // 10 Nov 2026 (the spine): on the cart, the quest's own counts (coffees sold, a first repair)
     }
 
     /// <summary>One human whose visit ended with them having got something.</summary>

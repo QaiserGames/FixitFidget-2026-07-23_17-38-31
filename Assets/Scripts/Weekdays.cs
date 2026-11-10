@@ -39,6 +39,8 @@ public static class Weekdays
     public static string Label(int day)
     {
         string name = Name(day);
+        // 10 Nov 2026 (the spine): on the cart the days are its mornings (the café's Day 1 comes after the keys).
+        if (Spine.OnCart) return name.Length == 0 ? "The cart" : name + " · The cart";
         return name.Length == 0 ? "Day " + day : name + " · Day " + day;
     }
 }

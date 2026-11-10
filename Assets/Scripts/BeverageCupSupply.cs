@@ -75,7 +75,22 @@ public sealed class BeverageCupSupply : Interactable
     // Round 3 (N1 a): the take surface is always there to use (a cup into a free hand; with no hand free one goes back, on a hold;
     // its words say why when neither can be: no cups at the machine, both hands full of other things). Until 6 Nov (Round 1, D16)
     // a second cup no order needed was refused here, and the crosshair fell through to the selection: ✕ "on the cups" poured.
-    public override bool IsAvailable => isActiveAndEnabled;
+    // 10 Nov 2026 (the spine): on the cart the return is an arm's length from the till, so from above its "Return or discard a
+    // cup" was E's whenever nobody was at the cart. There it is a thing to use only with something to give it (a cup, a drink,
+    // the refill's crate). In the café it is as it was: always there (its words teach what the tray is).
+    public override bool IsAvailable => isActiveAndEnabled && !(discard && CartChapter.Active && NothingForTheReturn);
+
+    static bool NothingForTheReturn
+    {
+        get
+        {
+            PlayerCarry carry = PlayerCarry.Current;
+            if (carry == null) return true;
+            if (StockCrate.InHand(carry) != null) return false;
+            for (int i = 0; i < carry.Count; i++) if (carry.GetItem(i) is DrinkJob) return false;
+            return true;
+        }
+    }
 
     /// <summary>
     /// A hold, never a tap: the return with a cup in hand (Round 1, D16), and the stack with no hand free, taking one back (Round 3,

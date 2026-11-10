@@ -309,8 +309,8 @@ public sealed class PauseCheck : PlayLab
         View held = ViewNow();
         RecapPhone phone = pause.Phone;
         Check(phone.Root.activeInHierarchy && phone.Current == RecapPhone.App.Reviews && phone.LabelOf(phone.Current) == "Today"
-            && string.Join(",", phone.VisibleApps) == "Reviews,Notes,Settings",
-            $"{when}: it opens on Today, with Notes and Settings (its apps: {string.Join(", ", phone.VisibleApps.Select(a => phone.LabelOf(a)))})");
+            && string.Join(",", phone.VisibleApps) == "Reviews,Franchise,Notes,Settings",   // 10 Nov 2026 (the spine): the Quests by day too
+            $"{when}: it opens on Today, with the Quests, Notes and Settings (its apps: {string.Join(", ", phone.VisibleApps.Select(a => phone.LabelOf(a)))})");
         yield return Frames(2);
         // 7 Nov 2026: the night phone's bar by day (no tab bar), and Start's first card is the task (his N5), before the money. Both
         // read once the phone has risen and its rows have arrived (Settle: the game is held, so the stillness below is untouched).
@@ -398,10 +398,18 @@ public sealed class PauseCheck : PlayLab
         Check(rising && phone.Settled && took <= .25f + 3f * longest + .001f,
             $"the phone rises as it comes up and reads still {took:0.000} s later: within 0.25 s (frames here up to {longest * 1000f:0} ms)");
         yield return Frames(2);
+        // 10 Nov 2026 (the spine): the next app after Today is the Quests now; Notes is the one after it.
+        yield return Key(UnityEngine.InputSystem.Key.E);
+        if (phone.Current != RecapPhone.App.Franchise) { Note("E didn't reach the game; the Quests opened directly."); phone.Open(RecapPhone.App.Franchise); }
+        yield return Frames(2);
+        Check(phone.Current == RecapPhone.App.Franchise && phone.ContentText().Contains(RecapPhone.QuestsTitle) && phone.QuestCardsShown > 0,
+            $"E opens the Quests ({phone.QuestCardsShown} quest card(s))");
+        yield return Settle();
+        yield return Shot("12b-phone-quests");
         yield return Key(UnityEngine.InputSystem.Key.E);
         if (phone.Current != RecapPhone.App.Notes) { Note("E didn't reach the game; Notes opened directly."); phone.Open(RecapPhone.App.Notes); }
         yield return Frames(2);
-        Check(phone.Current == RecapPhone.App.Notes && phone.ContentText().Contains("Notes"), "E opens Notes");
+        Check(phone.Current == RecapPhone.App.Notes && phone.ContentText().Contains("Notes"), "E again opens Notes");
         yield return Settle();
         bool notesBar = BarRight(phone, false, out string barOnNotes);
         Check(notesBar, "...the bar's plate went with it, Notes' tile lit: " + barOnNotes);
@@ -503,8 +511,9 @@ public sealed class PauseCheck : PlayLab
     bool BarRight(RecapPhone phone, bool night, out string what)
     {
         Looking("the bar on " + phone.Current);
+        // 10 Nov 2026 (the spine): by day the Quests have a tile too, between Today and Notes (RecapPhone.DayPauseApps).
         RecapPhone.App[] want = night ? new[] { RecapPhone.App.Notes, RecapPhone.App.Settings }
-                                      : new[] { RecapPhone.App.Reviews, RecapPhone.App.Notes, RecapPhone.App.Settings };
+                                      : new[] { RecapPhone.App.Reviews, RecapPhone.App.Franchise, RecapPhone.App.Notes, RecapPhone.App.Settings };
         var problems = new System.Collections.Generic.List<string>();
         var apps = phone.DockApps.ToList();
         if (!apps.SequenceEqual(want)) problems.Add("the tiles are " + string.Join(", ", apps));

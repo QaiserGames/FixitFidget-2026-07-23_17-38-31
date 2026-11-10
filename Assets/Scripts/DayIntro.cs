@@ -266,6 +266,9 @@ public sealed class DayIntro : MonoBehaviour
     {
         if (clock == null || !Application.isPlaying) return false;
         if (!WouldPlay) return false;
+        // 10 Nov 2026 (the spine): the morning's shots are the café's own (its sign, its counter, its pour); the cart's mornings
+        // open on the cart, with the bell.
+        if (Spine.OnCart) return false;
         if (Instance != null) return false;   // one morning at a time: a second start while one plays keeps the old bell
         return Begin(ModeNow(), clock, clock.Day, null);
     }
