@@ -435,7 +435,8 @@ public sealed class GuestGossip : MonoBehaviour
         if (ace == null) ace = FindAnyObjectByType<PlayerInteractor>();
         NpcSocial social = person.GetComponent<NpcSocial>();
         if (ace == null || social == null) return;
-        social.Glance(ace.transform, Vector3.up * AceEyeOffset, LookSeconds, 1f, 0f, NpcSocial.Beat.LookPlayer);
+        // (10 Nov 2026: LookAtSpeaker, not a plain glance: mid-chat with a table partner, the director's hold took a glance back.)
+        social.LookAtSpeaker(ace.transform, Vector3.up * AceEyeOffset, LookSeconds);
         if (social.LookAt != null) social.LookAt.TurnBodyFor(LookSeconds);
         social.Nod();
     }

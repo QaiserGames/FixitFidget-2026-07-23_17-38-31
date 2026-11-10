@@ -276,21 +276,37 @@ public class FocusNameUI : MonoBehaviour
         Rect dotNow = dot && pins.TryGetDot(person, out Rect dotRect) ? dotRect : default;
         float middle = (theirs.yMin + theirs.yMax) * .5f;
         bool leftFirst = ace.center.x >= head.x;
-        for (int k = 0; k < 2; k++)
+        // 10 Nov 2026: twice. First clear of his head and shoulders with the gap round them, as since run 2. Then, where neither
+        // side clears that (Ace straight behind them on the screen and a touch nearer: at the banquette's upper table the plate
+        // beside Jonah's head came 2 px inside the gap under Ace's chest on both sides, so the name went back over Jonah and
+        // sat on Ace's head, the very picture run 2 was sent back for), clear of his head and shoulders themselves: a name a few
+        // pixels nearer his shoulder is still beside their head and off his.
+        for (int pass = 0; pass < 2; pass++)
         {
-            bool left = k == 0 ? leftFirst : !leftFirst;
-            var plate = new Rect(left ? theirs.xMin - gap - drawn.width : theirs.xMax + gap, middle - drawn.height * .5f, drawn.width, drawn.height);
-            // Past their bar and its dot, where they are level with it.
-            PastIt(ref plate, bar, gap, left);
-            PastIt(ref plate, dotNow, gap, left);
-            if (plate.xMin < ScreenMargin * scale || plate.xMax > Screen.width - ScreenMargin * scale) continue;
-            if (plate.Overlaps(ace) || plate.Overlaps(aceBody)) continue;
-            beside = true;
-            wantX = plate.center.x - head.x;
-            wantDrop = foot - plate.yMin;
-            return;
+            Rect hisHead = pass == 0 ? ace : Inset(ace, gap), hisBody = pass == 0 ? aceBody : Inset(aceBody, gap);
+            for (int k = 0; k < 2; k++)
+            {
+                bool left = k == 0 ? leftFirst : !leftFirst;
+                var plate = new Rect(left ? theirs.xMin - gap - drawn.width : theirs.xMax + gap, middle - drawn.height * .5f, drawn.width, drawn.height);
+                // Past their bar and its dot, where they are level with it.
+                PastIt(ref plate, bar, gap, left);
+                PastIt(ref plate, dotNow, gap, left);
+                if (plate.xMin < ScreenMargin * scale || plate.xMax > Screen.width - ScreenMargin * scale) continue;
+                if (plate.Overlaps(hisHead) || plate.Overlaps(hisBody)) continue;
+                beside = true;
+                wantX = plate.center.x - head.x;
+                wantDrop = foot - plate.yMin;
+                return;
+            }
         }
         beside = false;
+    }
+
+    // A rectangle with its edges brought in by `by` on every side (never inside out).
+    private static Rect Inset(Rect r, float by)
+    {
+        float x = Mathf.Min(by, r.width * .5f), y = Mathf.Min(by, r.height * .5f);
+        return Rect.MinMaxRect(r.xMin + x, r.yMin + y, r.xMax - x, r.yMax - y);
     }
 
     // A plate beside a head moved out past something drawn level with it (their bar, its dot), a gap clear; nothing drawn: left as it is.

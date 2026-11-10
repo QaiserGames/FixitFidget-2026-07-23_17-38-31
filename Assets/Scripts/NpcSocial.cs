@@ -75,6 +75,9 @@ public sealed class NpcSocial : MonoBehaviour
     private Transform glanceTarget;
     private Vector3 glanceOffset, glancePoint;
     private float glanceFrom, glanceUntil, glanceWeight;
+    // 10 Nov 2026: spoken to by Ace, his is the look until then (LookAtSpeaker): a table partner's held look and any ambient
+    // glance wait until it is over.
+    private float spokenToUntil = -1f;
 
     // Beats and their pacing.
     private float nextBeatAt, beatUntil;
@@ -133,6 +136,7 @@ public sealed class NpcSocial : MonoBehaviour
             beat = Beat.None;
             beatUntil = 0f;
             glanceUntil = 0f;
+            spokenToUntil = -1f;
             bool setsOff = value == Situation.Walking || value == Situation.Leaving;
             if (beats != null && !(setsOff && beats.CanCarry)) beats.StopIdle();
             nextBeatAt = Time.time + FirstGap();
@@ -263,6 +267,7 @@ public sealed class NpcSocial : MonoBehaviour
     public void Glance(Transform target, Vector3 offset, float seconds, float weight = .85f, float delay = 0f, Beat kind = Beat.LookNeighbour)
     {
         if (target == null) return;
+        if (Time.time < spokenToUntil) return;   // spoken to by Ace: nothing ambient takes the look from him (LookAtSpeaker)
         glanceTarget = target;
         glanceOffset = offset;
         glanceWeight = Mathf.Clamp01(weight);
@@ -275,6 +280,7 @@ public sealed class NpcSocial : MonoBehaviour
 
     public void Glance(Vector3 point, float seconds, float weight = .8f, float delay = 0f, Beat kind = Beat.LookAround)
     {
+        if (Time.time < spokenToUntil) return;   // (as above)
         glanceTarget = null;
         glancePoint = point;
         glanceWeight = Mathf.Clamp01(weight);
@@ -285,9 +291,28 @@ public sealed class NpcSocial : MonoBehaviour
         NpcAttentionDirector.Count(kind);
     }
 
+    /// <summary>
+    /// 10 Nov 2026 (his N030: "He should look at me"): spoken to by Ace, they look round at him for <paramref name="seconds"/>
+    /// whatever else is going on. A guest mid-chat with their table partner never turned: the director's chat holds their eyes
+    /// on each other every frame (HoldLook), so the glance at Ace was taken back the frame after it was asked for (the Talk
+    /// lab met it on 10 Nov, the first time its guest was mid-chat: the look 90 degrees off him, the chest still). Until the
+    /// seconds are up the partner's hold, the chat's look-aways and any ambient glance leave the look alone; then they carry on.
+    /// </summary>
+    public void LookAtSpeaker(Transform speaker, Vector3 offset, float seconds)
+    {
+        if (speaker == null) return;
+        spokenToUntil = -1f;
+        Glance(speaker, offset, seconds, 1f, 0f, Beat.LookPlayer);
+        spokenToUntil = glanceUntil;
+    }
+
+    /// <summary>Spoken to by Ace and still looking round at him (LookAtSpeaker): the checks.</summary>
+    public bool LookingAtSpeaker => Time.time < spokenToUntil;
+
     /// <summary>Keep an ambient look alive this frame (a conversation partner); call every frame.</summary>
     public void HoldLook(Transform target, Vector3 offset, float weight, Beat kind)
     {
+        if (Time.time < spokenToUntil) return;   // spoken to by Ace: the partner's look waits (LookAtSpeaker)
         glanceTarget = target;
         glanceOffset = offset;
         glanceWeight = Mathf.Clamp01(weight);
@@ -299,6 +324,7 @@ public sealed class NpcSocial : MonoBehaviour
 
     public void StopGlance()
     {
+        if (Time.time < spokenToUntil) return;   // spoken to by Ace: a chat's look-away doesn't end it (LookAtSpeaker)
         glanceUntil = 0f;
         if (Time.time < beatUntil) beatUntil = Time.time;
     }

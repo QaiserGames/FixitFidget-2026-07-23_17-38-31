@@ -93,7 +93,7 @@ public sealed class TalkCheck : PlayLab
     readonly List<string> heard = new List<string>();   // every line said in this lab, for "never the same line twice"
     bool keepRing;                                        // the staged hold's ring, drawn again each frame while this is on
     static readonly Collider[] overlapBuffer = new Collider[16];
-    static readonly RaycastHit[] sightBuffer = new RaycastHit[16];
+    static readonly RaycastHit[] sightBuffer = new RaycastHit[48];   // (10 Nov 2026: 16 until triggers were counted too)
 
     protected override void Restore()
     {
@@ -209,6 +209,21 @@ public sealed class TalkCheck : PlayLab
             Check(gossip.LastSmallTalk != before, $"...another line, not the same ({pool} to draw from): \"{Short(gossip.LastSmallTalk)}\"");
         }
 
+        // ---------- every other seated guest's name from the roof, Ace straight behind them (10 Nov 2026) ----------
+        // Which guest the lab meets first is not the same from run to run, and a seat can have an edge of its own: at the
+        // banquette's upper table "Jonah" sat on Ace's head (FocusNameUI's second pass). So every seat in the room, every run.
+        foreach (PatronBrain other in guests.Where(g => g != null && g != guest))
+        {
+            string otherName = GuestGossip.NameOf(other);
+            yield return FaceFromAbove(other.transform, true);
+            if (names == null || names.PinnedOver != other.transform || names.PinnedName != otherName)
+            {
+                Note($"from straight behind {otherName} E isn't theirs ({Describe(player.Focused)}): their name's place from the roof wasn't checked");
+                continue;
+            }
+            yield return NameOverTheHead(other.transform, otherName);
+        }
+
         // ---------- in first person: the crosshair on them, the name under it ----------
         if (!viewTaken) { viewTaken = true; viewWasFirstPerson = view.FirstPersonSelected; }
         view.SetFirstPerson(true);
@@ -238,6 +253,9 @@ public sealed class TalkCheck : PlayLab
         else Note("no walking first person here: the first-person half isn't checked");
         view.SetFirstPerson(false);
         yield return AfterBlend();
+
+        // ---------- mid-chat with their table partner, spoken to, they still look round (10 Nov 2026) ----------
+        yield return MidChatLook(guest, guestName, talk, guests);
 
         // ---------- Walter: in, tea, a table, and the clue as himself ----------
         if (walter == null || spawner == null)
@@ -397,6 +415,59 @@ public sealed class TalkCheck : PlayLab
         if (!string.IsNullOrEmpty(photo)) yield return Photo(photo);
     }
 
+    // 10 Nov 2026: the lab's run of that morning met Dolores mid-chat with the guest across her table, and she never turned (the
+    // look 90 degrees off Ace, the chest still, three presses running): the director's chat holds a pair's eyes on each other
+    // every frame, so the glance at Ace was taken back the frame after it was asked for. Whether the first guest is mid-chat when
+    // the lab reaches them is the director's dice, so the lab makes it so: a chat between the guest and whoever sits nearest,
+    // then the press. Spoken to, Ace's is the look for its seconds (NpcSocial.LookAtSpeaker), then the chat's again.
+    IEnumerator MidChatLook(PatronBrain first, string firstName, GossipChat firstTalk, List<PatronBrain> guests)
+    {
+        // Whoever has someone seated within 2.5 m (a table partner): the lab's own guest if they do, else the first pair in the room
+        // (which guest the lab meets first is not the same from run to run, and some sit alone).
+        PatronBrain guest = null, partner = null;
+        float apart = 99f;
+        foreach (PatronBrain g in new[] { first }.Concat(guests.Where(x => x != first)))
+        {
+            if (g == null || g.GetComponent<NpcSocial>() == null) continue;
+            PatronBrain near = guests.Where(o => o != null && o != g && o.GetComponent<NpcSocial>() != null)
+                .OrderBy(o => (o.transform.position - g.transform.position).sqrMagnitude).FirstOrDefault();
+            float far = near != null ? (near.transform.position - g.transform.position).magnitude : 99f;
+            if (far > 2.5f) continue;
+            guest = g; partner = near; apart = far;
+            break;
+        }
+        if (guest == null)
+        {
+            Note("nobody in the room has someone seated within 2.5 m to be mid-chat with: the mid-chat look wasn't checked");
+            yield break;
+        }
+        string guestName = GuestGossip.NameOf(guest);
+        GossipChat talk = guest == first ? firstTalk : gossip.SmallTalkChat(guest);
+        NpcSocial me = guest.GetComponent<NpcSocial>(), them = partner.GetComponent<NpcSocial>();
+        if (talk == null) { Check(false, $"{guestName} has a talk to press (mid-chat)"); yield break; }
+        if (guest != first)
+        {
+            // Ace a step from them, in their view (the look at him is measured from where he stands).
+            Vector3 feet = InFrontOf(guest.transform, 1.5f, guest.transform.position + Vector3.up * GuestGossip.ChestHeight);
+            Vector3 toward = guest.transform.position - feet;
+            toward.y = 0f;
+            PutAce(feet, Quaternion.LookRotation(toward.normalized).eulerAngles.y);
+            yield return Frames(4);
+        }
+        yield return Until(() => talk != null && talk.IsAvailable, Downtime.ChatSeconds + 1f, $"...{guestName}'s talk is offered (before the mid-chat press)");
+        if (!lastWait) yield break;
+        if (!me.InChat) NpcAttentionDirector.ForceChat(me, them);
+        yield return Seconds(.6f);
+        if (!me.InChat)
+        {
+            Note($"no chat could be started between {guestName} and {GuestGossip.NameOf(partner)} ({apart:0.0} m apart; one of them busy): the mid-chat look wasn't checked");
+            yield break;
+        }
+        Note($"{guestName} is mid-chat with {GuestGossip.NameOf(partner)}, {apart:0.0} m away (the director holds their eyes on each other)");
+        yield return Said(guest, talk, "mid-chat with their table partner", null);
+        Check(me.LookingAtSpeaker || !me.InChat, $"...and Ace's is still the look a second and a half on ({GuestGossip.LookSeconds:0.0} s in all), the chat waiting");
+    }
+
     // Spoken to, they look round at Ace within a second and a half (the head on him within 15 degrees, or the chest turning).
     IEnumerator LooksAtAce(Transform who, string name)
     {
@@ -542,17 +613,22 @@ public sealed class TalkCheck : PlayLab
         return true;
     }
 
-    // Nothing solid between his eyes and their chest (his own body and theirs aside).
+    // Nothing solid between his eyes and their chest (his own body and theirs aside), and nothing else the crosshair would pick on
+    // the way. 10 Nov 2026: the crosshair takes the nearest thing to use along its ray, a trigger included (someone's talk is a
+    // 0.55 m sphere round their chest), and this looked at solid things only: with the lab's guest on the banquette, "in front of
+    // them" was past their table partner, the ray to Yolanda's chest ran through Dev's talk, and E was Dev's (5 checks fell with it).
     bool InSight(Vector3 eye, Vector3 chest, Transform person)
     {
         Vector3 d = chest - eye;
         float far = d.magnitude;
         if (far < .01f) return true;
-        int n = Physics.RaycastNonAlloc(eye, d / far, sightBuffer, far, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        int n = Physics.RaycastNonAlloc(eye, d / far, sightBuffer, far, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
         for (int i = 0; i < n; i++)
         {
-            Transform hit = sightBuffer[i].collider.transform;
+            Collider c = sightBuffer[i].collider;
+            Transform hit = c.transform;
             if (hit.IsChildOf(player.transform) || hit.IsChildOf(person)) continue;
+            if (c.isTrigger && c.GetComponentInParent<Interactable>() == null) continue;   // a zone: the crosshair passes through it
             return false;
         }
         return true;

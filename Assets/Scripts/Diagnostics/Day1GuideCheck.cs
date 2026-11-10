@@ -1205,6 +1205,11 @@ public sealed class Day1GuideCheck : PlayLab
         _ => 40.4f,
     };
     public const float RoofPxTolerance = .15f;
+    /// <summary>The roof scale the model's sizes (RoofModelPx) were worked out at, by place: the till 1.05x, the rest 1x.</summary>
+    static float RoofModelScale(FloorMarker.Place place) => place == FloorMarker.Place.Counter ? 1.05f : 1f;
+    /// <summary>How far a place's own roof scale in this scene may be from the model's and still be the model's ring (1.2: the
+    /// drinks machine's 1.15x against the model's 1x).</summary>
+    const float RoofScaleDrift = 1.2f;
     /// <summary>And at least this many pixels of the column that change when the marker is undrawn (a faint column: a low bar).</summary>
     public const int MarkerColumnPixels = 24;
 
@@ -1353,7 +1358,13 @@ public sealed class Day1GuideCheck : PlayLab
         // on the counters; the target's about 97 x 66 needs a ring 2.7 m across, and the aisle the roof sees is 1.2 m deep.
         if (overhead)
         {
-            float wantPx = RoofModelPx(place), acrossPx = 2f * hw / sf;
+            // 10 Nov 2026: the model's size is for the model's own roof scale at the place (RoofModelScale: the till 1.05x, the rest
+            // 1x); where the scene's own pieces give a place another (the drinks machine draws at 1.15x here: the counter's lowered
+            // section is its own renderer in this scene, the model's "only were"), the model's size goes with it. Compared flat, the
+            // machine's 46.5 px stood 15.1 % over the model's 40.4 against a 15 % allowance, so the ring's own breath (3 % either
+            // way) decided the check: it passed on 9 Nov at 46.2 px and failed on 10 Nov at 47.6, with nothing about the marker changed.
+            // (Only as far as RoofScaleDrift either way: a ring at A2's 2.33x still fails here, as it should.)
+            float wantPx = RoofModelPx(place) * Mathf.Clamp(marker.RoofScale / RoofModelScale(place), 1f / RoofScaleDrift, RoofScaleDrift), acrossPx = 2f * hw / sf;
             Check(Mathf.Abs(acrossPx - wantPx) <= wantPx * RoofPxTolerance,
                 $"...from the roof its foot is {acrossPx:0.0} x {2f * hh / sf:0.0} px at 1080p at the {Words(place)}'s roof scale {marker.RoofScale:0.00}x (the model's {wantPx:0.0} px, within {RoofPxTolerance * 100f:0} %; the target's about 97 x 66)");
         }
