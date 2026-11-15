@@ -1,0 +1,413 @@
+{
+ "version": 1,
+ "kit": "cart_kit",
+ "note": "Unity (x, y, z) = Blender (-x, z, -y); 'at' and the empties are in Unity's frame, under the piece's root. Built by Tools/Blender/cart_kit.py to storyboard 1 (14 Nov 2026); textures by cart_kit_textures.py with the cafe's sign painter. CT_Cart: show Parasol_Open or Parasol_Furled, never both; Glow_Lantern and Glow_Lamp are the lit glasses; the Seat_ empties are where the game's own stage, basket, tin, saucer, cups and machine sit (the machine turned 180 degrees so it faces Ace); the Stand_ empties are where people stand.",
+ "pieces": [
+  {
+   "name": "CT_Cart",
+   "what": "Ace's barrow, 2.20 x 0.80 m top at 0.92 m: framed cabinet on a steel chassis, two 26 in spoked wheels at the repair end, legs and ash handles at the coffee end, the painted name board and the price slate on the customers' side, Ace's shelf (water, beans, toolbox, parts drawers), the parasol's pole, the lantern, the bench lamp",
+   "tris": 6360,
+   "size": [
+    3.091,
+    2.5,
+    0.96
+   ],
+   "origin": "bottom centre",
+   "front": "the customers' side faces Unity +Z",
+   "materials": [
+    "CC_Wood_Counter",
+    "CC_Wood_Espresso",
+    "CF_Black",
+    "CF_Kraft",
+    "CT_Ash",
+    "CT_CanvasCream",
+    "CT_CanvasGreen",
+    "CT_Cream",
+    "CT_Glow",
+    "CT_Green",
+    "CT_GreenDark",
+    "CT_NameBoard",
+    "CT_Slate",
+    "CT_Water",
+    "DC_Steel",
+    "DC_SteelDark",
+    "LI_MugGreen",
+    "LI_RadioRed",
+    "LI_Rubber",
+    "T2_Brass"
+   ],
+   "children": [
+    {
+     "name": "Glow_Lamp",
+     "tris": 44,
+     "at": [
+      -0.0,
+      0.0,
+      -0.0
+     ]
+    },
+    {
+     "name": "Glow_Lantern",
+     "tris": 76,
+     "at": [
+      -1.395,
+      0.0,
+      -0.22
+     ]
+    },
+    {
+     "name": "Parasol_Furled",
+     "tris": 296,
+     "at": [
+      -1.135,
+      0.0,
+      -0.22
+     ]
+    },
+    {
+     "name": "Parasol_Open",
+     "tris": 548,
+     "at": [
+      -1.135,
+      0.0,
+      -0.22
+     ]
+    },
+    {
+     "name": "Wheel_A",
+     "tris": 812,
+     "at": [
+      -0.7,
+      0.33,
+      0.43
+     ]
+    },
+    {
+     "name": "Wheel_B",
+     "tris": 812,
+     "at": [
+      -0.7,
+      0.33,
+      -0.43
+     ]
+    }
+   ],
+   "empties": {
+    "Light_Lamp": [
+     -0.74,
+     1.22,
+     0.14
+    ],
+    "Light_Lantern": [
+     -1.395,
+     1.06,
+     -0.22
+    ],
+    "Seat_Basket": [
+     -0.06,
+     0.92,
+     0.22
+    ],
+    "Seat_Cups": [
+     0.45,
+     0.92,
+     -0.24
+    ],
+    "Seat_Machine": [
+     0.76,
+     0.92,
+     -0.03
+    ],
+    "Seat_Saucer": [
+     0.2,
+     0.92,
+     0.27
+    ],
+    "Seat_Stage": [
+     -0.64,
+     0.92,
+     -0.05
+    ],
+    "Seat_Tin": [
+     0.2,
+     0.92,
+     -0.16
+    ],
+    "Stand_Ace": [
+     -0.0,
+     0.0,
+     -0.92
+    ],
+    "Stand_Guest_1": [
+     0.2,
+     0.0,
+     1.0
+    ],
+    "Stand_Guest_2": [
+     0.95,
+     0.0,
+     1.05
+    ],
+    "Stand_Guest_3": [
+     1.7,
+     0.0,
+     1.02
+    ],
+    "Stand_Guest_4": [
+     2.45,
+     0.0,
+     1.06
+    ]
+   }
+  },
+  {
+   "name": "CT_LeverMachine",
+   "what": "a one-group lever espresso machine, 200 x 270 mm on the top: enamel base with the brass line, chrome boiler, gauge, sight glass, group, steam wand; the lever and the portafilter are children",
+   "tris": 1420,
+   "size": [
+    0.213,
+    0.358,
+    0.278
+   ],
+   "origin": "bottom centre",
+   "front": "the operator side faces Unity +Z",
+   "materials": [
+    "CF_Black",
+    "CF_Enamel",
+    "CT_Water",
+    "DC_Steel",
+    "DC_SteelDark",
+    "LI_Chrome",
+    "LI_RadioRed",
+    "LI_Rubber",
+    "T2_Brass"
+   ],
+   "children": [
+    {
+     "name": "Lever",
+     "tris": 84,
+     "at": [
+      -0.0,
+      0.3,
+      0.095
+     ]
+    },
+    {
+     "name": "Portafilter",
+     "tris": 112,
+     "at": [
+      -0.0,
+      0.157,
+      0.095
+     ]
+    }
+   ],
+   "empties": {
+    "Seat_Cup": [
+     -0.0,
+     0.095,
+     0.095
+    ]
+   }
+  },
+  {
+   "name": "CT_Tin",
+   "what": "the cash tin, 200 x 140 x 94 mm: enamel green, a brass lid on its hinge with a coin slot",
+   "tris": 244,
+   "size": [
+    0.2,
+    0.081,
+    0.15
+   ],
+   "origin": "bottom centre",
+   "front": "the operator side faces Unity +Z",
+   "materials": [
+    "CF_Black",
+    "CT_TinGold",
+    "LI_MugGreen",
+    "T2_Brass"
+   ],
+   "children": [
+    {
+     "name": "Lid",
+     "tris": 116,
+     "at": [
+      -0.0,
+      0.078,
+      -0.07
+     ]
+    }
+   ],
+   "empties": {}
+  },
+  {
+   "name": "CT_CoinSaucer",
+   "what": "a brass saucer with three coins, 116 mm",
+   "tris": 244,
+   "size": [
+    0.116,
+    0.013,
+    0.113
+   ],
+   "origin": "bottom centre",
+   "front": "the operator side faces Unity +Z",
+   "materials": [
+    "LI_Chrome",
+    "T2_Brass"
+   ],
+   "children": [],
+   "empties": {}
+  },
+  {
+   "name": "CT_Basket",
+   "what": "a wire basket, 300 x 230 x 66 mm, with a felt pad: where a broken thing waits",
+   "tris": 1188,
+   "size": [
+    0.3,
+    0.066,
+    0.23
+   ],
+   "origin": "bottom centre",
+   "front": "the operator side faces Unity +Z",
+   "materials": [
+    "CF_Enamel",
+    "CT_Felt"
+   ],
+   "children": [],
+   "empties": {
+    "Seat_Device": [
+     -0.0,
+     0.013,
+     -0.0
+    ]
+   }
+  }
+ ],
+ "materials": {
+  "CT_Ash": {
+   "hex": "C9A878",
+   "smoothness": 0.3,
+   "metallic": 0.0
+  },
+  "CT_CanvasCream": {
+   "hex": "EFE6D2",
+   "smoothness": 0.06,
+   "metallic": 0.0
+  },
+  "CT_CanvasGreen": {
+   "hex": "2E7D5B",
+   "smoothness": 0.06,
+   "metallic": 0.0
+  },
+  "CT_Cream": {
+   "hex": "EFE8D8",
+   "smoothness": 0.28,
+   "metallic": 0.0
+  },
+  "CT_Felt": {
+   "hex": "47604F",
+   "smoothness": 0.04,
+   "metallic": 0.0
+  },
+  "CT_Glow": {
+   "hex": "FFD9A0",
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "emission": "FFC978"
+  },
+  "CT_Green": {
+   "hex": "2E7D5B",
+   "smoothness": 0.32,
+   "metallic": 0.0
+  },
+  "CT_GreenDark": {
+   "hex": "1F5A41",
+   "smoothness": 0.32,
+   "metallic": 0.0
+  },
+  "CT_NameBoard": {
+   "hex": "F2EBDD",
+   "smoothness": 0.22,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/Cart/CT_NameBoard.png"
+  },
+  "CT_Slate": {
+   "hex": "2B2B28",
+   "smoothness": 0.08,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/Cart/CT_Slate.png"
+  },
+  "CT_TinGold": {
+   "hex": "D4A63C",
+   "smoothness": 0.34,
+   "metallic": 0.0
+  },
+  "CT_Water": {
+   "hex": "6E9FC2",
+   "smoothness": 0.7,
+   "metallic": 0.0
+  }
+ },
+ "existing_materials": {
+  "CC_Wood_Counter": {
+   "hex": "8F5B32",
+   "smoothness": 0.71,
+   "metallic": 0.0
+  },
+  "CC_Wood_Espresso": {
+   "hex": "4A3422",
+   "smoothness": 0.38,
+   "metallic": 0.0
+  },
+  "CF_Black": {
+   "hex": "2B2724",
+   "smoothness": 0.35,
+   "metallic": 0.0
+  },
+  "CF_Enamel": {
+   "hex": "F2EFE8",
+   "smoothness": 0.6,
+   "metallic": 0.0
+  },
+  "CF_Kraft": {
+   "hex": "B08A5E",
+   "smoothness": 0.15,
+   "metallic": 0.0
+  },
+  "DC_Steel": {
+   "hex": "93908A",
+   "smoothness": 0.5,
+   "metallic": 0.0
+  },
+  "DC_SteelDark": {
+   "hex": "4E4B47",
+   "smoothness": 0.5,
+   "metallic": 0.0
+  },
+  "LI_Chrome": {
+   "hex": "CBC8C1",
+   "smoothness": 0.8,
+   "metallic": 0.0
+  },
+  "LI_MugGreen": {
+   "hex": "2E7D5B",
+   "smoothness": 0.6,
+   "metallic": 0.0
+  },
+  "LI_RadioRed": {
+   "hex": "8E2F2A",
+   "smoothness": 0.35,
+   "metallic": 0.0
+  },
+  "LI_Rubber": {
+   "hex": "232120",
+   "smoothness": 0.22,
+   "metallic": 0.0
+  },
+  "T2_Brass": {
+   "hex": "B8933F",
+   "smoothness": 0.6,
+   "metallic": 0.0
+  }
+ }
+}
