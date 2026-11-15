@@ -437,6 +437,16 @@ internal static class ShutShopSteps
                 Shoot(folder, "21-dusk-south-west-corner", new Vector3(-13f, 1.7f, -6.5f), new Vector3(-6.5f, 1.8f, 3f), 55f);
                 Shoot(folder, "22-dusk-over-the-cart", OverTheCart, OverTheCartLook, OverTheCartFov);
             }
+            // 14 Nov 2026 (step 3: "dusk is late enough for the windows to glow warm; the hour is picked from photographs"): the
+            // same three looks at two later hours, beside 18:36's (17, 18, 19). The game's own is CartChapter.DuskHour.
+            foreach ((float later, string tag) in new[] { (CartChapter.DuskHour, "23-dusk-at-the-games-hour"), (19.9f, "26-dusk-at-19-54") })
+                using (var hour = new HourPreview(later, 1f))
+                {
+                    said.Add("dusk at " + F(later) + " h: " + hour.Said);
+                    Shoot(folder, tag + "-first-person", eye, p + new Vector3(1.1f, 1.0f, 5.5f), 58f);
+                    Shoot(folder, tag + "-the-shop-from-the-cart", eye, new Vector3(0f, 1.7f, 0f), 30f);
+                    Shoot(folder, tag + "-roof-view", RoofEye, RoofLook, RoofFov);
+                }
             said.Add("the cart: " + cartNotes);
             done = true;
         }
@@ -496,7 +506,7 @@ internal static class ShutShopSteps
 
     // An orthographic photograph to scale: the camera at eye looks along forward; width and height in metres; only what lies
     // between near and far metres from the eye is drawn; magenta where nothing is.
-    static void Elevation(string path, Vector3 eye, Vector3 forward, float width, float height, float near, float far, int pixelsPerMetre = PixelsPerMetre)
+    internal static void Elevation(string path, Vector3 eye, Vector3 forward, float width, float height, float near, float far, int pixelsPerMetre = PixelsPerMetre)
     {
         int w = Mathf.RoundToInt(width * pixelsPerMetre), h = Mathf.RoundToInt(height * pixelsPerMetre);
         var host = new GameObject("Temporary shop survey camera") { hideFlags = HideFlags.HideAndDontSave };

@@ -14,20 +14,23 @@ using UnityEngine;
 // now it's in San Francisco. The next one will be Seattle ... 5 locations total. So like 5 chapters."
 //
 // So the game is CHAPTERS, and each chapter has one main quest (Quests):
-//   0  THE CART    outside the shop Ace wants, on its pavement: a counter, the intake tray, the repair mat and the coffee machine,
-//                  the café's own, in five metres (CartChapter). "Get the keys": sell coffees, fix a first thing, save the deposit.
-//                  Short mornings, no night, no stars, no fail state: the cart stays out until the deposit is saved.
+//   0  THE CART    across the street from the shop Ace wants, at the foot of its zebra crossing: his barrow, with the café's
+//                  own till, repair mat and coffee slot seated on it (CartChapter). "Get the keys". ONE MORNING, played once
+//                  (14 Nov 2026, storyboard 1; his words on the first cut: "the idea was to start of on a cart, not a counter
+//                  thats right infront of the cafe"): push it to its pitch, sell a coffee, fix a broken thing, and a deposit
+//                  the till can't reach, until HQ's scout pays it. No night, no stars, no recap, no fail state; nothing is
+//                  saved until the keys.
 //   1  ACE'S       San Francisco, the café as it has always played (Day 1 is still Day 1: his guided opening, Grace's camera).
 //                  "A second Ace's": open, lift the dust sheets, five stars, the lease. Its people give the side quests.
 //   2  THE NEXT CITY  Seattle (the HUD's placeholder next city since 26 Oct): an arrival card for now (SeattleStub).
 //
 // WHAT A CHAPTER CHANGES, AND HOW LITTLE. The save says which chapter it is in (SaveData.chapter, additive: every save from
 // before reads 1, the café it was played in, and so does every lab's). Only a NEW GAME (no save file) starts on the cart; a lab
-// session never does unless its menu asks (LabCartKey). The day counts from 1 again in each chapter: the cart's mornings are
-// Days 1, 2, 3 (Monday to Wednesday) to everything that counts days, and the café's Day 1 is the Day 1 it always was. A chapter
-// changes by RELOADING THE SCENE, as the start screen's Continue does (TitleScreen: "Leaving: the scene reloads and the day
-// boots as it always has"), so nothing the cart moved can leak into the café: the café after the cart is a new game's café
-// (SaveData's own defaults) with what's left of the cart's money and the quests' record.
+// session never does unless its menu asks (LabCartKey). The day counts from 1 again in each chapter: the cart's morning is
+// Day 1 (Monday) to everything that counts days, and the café's Day 1 is the Day 1 it always was. A chapter changes by
+// RELOADING THE SCENE, as the start screen's Continue does (TitleScreen: "Leaving: the scene reloads and the day boots as it
+// always has"), so nothing the cart moved can leak into the café: the café after the cart is a new game's café (SaveData's own
+// defaults) with the cart's money and the quests' record.
 //
 // MONEY HAS NO FAIL STATE HERE (my take, told to him on 10 Nov; his to overrule): the deposit and the lease are goal bars the
 // player fills at their own pace, never a bill that can be missed.
@@ -36,17 +39,17 @@ public static class Spine
 {
     public const int Cart = 0, Cafe = 1, NextCity = 2;
 
-    /// <summary>The cart's goal: the deposit that gets the shop's keys. THREE MORNINGS' TAKINGS, for nearly everyone (his 6 Nov
-    /// words: "day one, day two, day 3 on a cart"). Measured on his Mac by the spine's lab (10 Nov): with no tips at all,
-    /// Monday's three coffees are $9, Tuesday's phone to clean ($45) and three coffees $54, Wednesday's phone and pocket watch
-    /// ($45 and $75) among its coffees $135: $198. With quick hands and full tips the same three mornings made about $360
-    /// ($15, $94 to $105, $250). So $150 is out of reach on Tuesday (at most about $120 by its evening) and in on Wednesday
-    /// even for slow hands and a clumsy repair; at $200 a newcomer with thin tips needed a fourth morning with nothing new in
-    /// it. What is over goes to the café with Ace ($50 to $200). PLACEHOLDER NUMBER (his to tune).</summary>
-    public const int Deposit = 150;
+    /// <summary>The cart's goal: the deposit that gets the shop's keys. OUT OF REACH ON PURPOSE (14 Nov 2026, storyboard 1,
+    /// frame 6: "the deposit bar at $38 of $4,000"): the cart's one morning takes about $130 with no tips (four coffees at $3,
+    /// the phone at $45, the pocket watch at $75) and about $250 with quick hands and full tips, so the bar shows a few
+    /// hundredths until HQ's scout fills it in one stroke (CartChapter: Quests.Latch). Nothing is taken from the till for it:
+    /// what the cart made goes into the café with Ace. (The first cut's was $150, saved over three mornings.)
+    /// PLACEHOLDER NUMBER (his to tune).</summary>
+    public const int Deposit = 4000;
 
     /// <summary>The café's last step: the second café's lease, paid from the till once the five stars are in. PLACEHOLDER NUMBER
-    /// (the café's economy by five stars hasn't been measured yet).</summary>
+    /// (the café's economy by five stars hasn't been measured yet; and it is less than the deposit HQ paid, which the story
+    /// may want to look at: his to tune).</summary>
     public const int Lease = 1500;
 
     /// <summary>The next city's name (the HUD's placeholder since 26 Oct: "Seattle stays the placeholder next city").</summary>
@@ -118,17 +121,17 @@ public static class Spine
 
     // ------------------------------------------------------------------ the keys (the cart's end)
 
-    /// <summary>The cart's quest is done and the day is closed: the recap's button reads "Get the keys".</summary>
-    public static bool KeysReady =>
-        OnCart && Quests.Done(Quests.CartKeys) && DayClock.Instance != null && DayClock.Instance.DayOver;
+    /// <summary>The cart's quest is done (14 Nov 2026: its last step is his own door, at dusk; no recap, no closing).</summary>
+    public static bool KeysReady => OnCart && Quests.Done(Quests.CartKeys) && DayClock.Instance != null;
 
-    /// <summary>What the recap's button says on the cart: the keys once the deposit is saved, else tomorrow's morning.</summary>
+    /// <summary>What a recap's button would say on the cart (the first cut's evenings; a cart's one morning has no recap now:
+    /// the keys are his at his own door, CartChapter.TowardTheDoor).</summary>
     public const string KeysLabel = "Get the keys", CartTomorrowLabel = "Pack up for today";
 
     /// <summary>
     /// The café's first checkpoint after the cart: a new game's café (SaveData's own defaults: Day 1, its stock, nobody met,
-    /// nothing bought, the half-finished room the cart's save already holds), with what the deposit leaves of the cart's
-    /// money and the quests' record. Pure (the Spine rules check it).
+    /// nothing bought, the half-finished room the cart's save already holds), with the cart's money (all of it: HQ pays the
+    /// deposit) and the quests' record. Pure (the Spine rules check it).
     /// </summary>
     public static SaveData TheCafeAfterTheCart(SaveData cart)
     {
@@ -138,7 +141,7 @@ public static class Spine
         next.dayCompleted = false;
         next.recap = null;
         if (cart == null) return next;
-        next.money = Math.Max(0, cart.money - Deposit);
+        next.money = Math.Max(0, cart.money);   // 14 Nov 2026: HQ pays the deposit; what the cart took comes with Ace, all of it
         if (cart.cafe != null && cart.cafe.format > 0) next.cafe = cart.cafe;
         next.quests = cart.quests ?? new QuestSaveData();
         next.quests.cartMornings = Math.Max(next.quests.cartMornings, cart.day);
@@ -146,16 +149,17 @@ public static class Spine
     }
 
     /// <summary>
-    /// The recap's button on the cart with the deposit saved: the café's first checkpoint is written, and the scene reloads
-    /// into the café's Day 1. False, with the recap still up and its error said, when the checkpoint couldn't be written.
+    /// At the shop's door, the cart's quest done (CartChapter.TowardTheDoor): the café's first checkpoint is written, and after
+    /// the chapter's card the scene reloads into the café's Day 1. False, with the error kept (SaveManager.LastSaveError), when
+    /// the checkpoint couldn't be written.
     /// </summary>
     public static bool TakeTheKeys()
     {
         if (!KeysReady || SaveManager.Instance == null) return false;
         if (!SaveManager.Instance.TrySaveTheCafeAfterTheCart()) return false;
-        Debug.Log($"[Spine] The keys: the cart's deposit (${Deposit}) is paid; the café's Day 1 opens after the reload.");
+        Debug.Log($"[Spine] The keys: HQ has paid the deposit (${Deposit}); the café's Day 1 opens after the reload.");
         ChapterChanges++;
-        CartChapter.KeysCard();   // the world holds still under it (the recap's); the reload sets it going again
+        CartChapter.KeysCard();   // the dusk street stands behind its curtain; the reload cuts from it
         return true;
     }
 

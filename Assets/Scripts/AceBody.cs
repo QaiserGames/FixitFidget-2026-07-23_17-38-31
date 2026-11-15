@@ -278,7 +278,132 @@ public sealed class AceBody : MonoBehaviour
     {
         if (!Worn) return;
         Place(Time.deltaTime);
+        posedFrame = Time.frameCount;
+        if (holdAsked == Time.frameCount) ApplyHold();
         Draw(Shown());
+    }
+
+    // ------------------------------------------------------------------ a hold (the barrow's grips, 14 Nov 2026)
+    //
+    // The cart's morning opens with Ace pushing his barrow to its pitch (storyboard 1, frame 1; the build list: "Ace's hands
+    // on the handles"). There is no pushing clip, so the arms are posed over the walk: each frame it is asked for, once the
+    // clips have posed the body and the body stands where Ace is, each arm is bent at its elbow so the fist closes on its
+    // place, the hand following the forearm. The Sidekick body on its own Humanoid arm bones; the stand-in through its city
+    // look's reach (PolygonNpcVisual.ReachHand, the one a guest's sip uses). It lapses the frame it is not asked for.
+
+    Transform[] armBones;   // the Sidekick's: upper arm, forearm, hand; left then right (null on the stand-in)
+    readonly float[] palm = new float[2];
+    readonly Vector3[] holdGoal = new Vector3[2];
+    float holdWeight;
+    int holdAsked = -1, posedFrame = -1;
+
+    /// <summary>For the checks: how far each fist's middle was from its place when a hold was last applied on the Sidekick
+    /// body, metres (-1: never).</summary>
+    public float HoldGapLeft { get; private set; } = -1f;
+    public float HoldGapRight { get; private set; } = -1f;
+    /// <summary>For the checks: the Sidekick body's shoulder height over its feet and its reach from the shoulder to the
+    /// fist's middle, metres, as it was put on (0: the stand-in, or no arm bones).</summary>
+    public float ShoulderHeight { get; private set; }
+    public float ArmReach { get; private set; }
+    /// <summary>For the checks: frames a hold has been applied since the body was put on.</summary>
+    public int HoldFrames { get; private set; }
+
+    /// <summary>
+    /// For this frame: both fists close on two places in the world (the left hand's, the right's), by
+    /// <paramref name="weight"/> (0-1). Ask every frame the hold lasts, from Update or LateUpdate, in any order with this
+    /// body's own.
+    /// </summary>
+    public void HoldWith(Vector3 left, Vector3 right, float weight)
+    {
+        holdGoal[0] = left;
+        holdGoal[1] = right;
+        holdWeight = Mathf.Clamp01(weight);
+        holdAsked = Time.frameCount;
+        if (posedFrame == Time.frameCount) ApplyHold();   // asked after this frame's pose was placed: now
+    }
+
+    void ApplyHold()
+    {
+        holdAsked = -1;
+        if (holdWeight <= 0f || rigRoot == null) return;
+        HoldFrames++;
+        if (!WearsSidekick)
+        {
+            // The city look is asked for its wrist: a palm short of the place (the arm hangs to a barrow's grip).
+            if (visual == null) return;
+            for (int side = 0; side < 2; side++) visual.ReachHand(side == 0, holdGoal[side] + Vector3.up * .08f, holdWeight);
+            return;
+        }
+        if (armBones == null) return;
+        for (int side = 0; side < 2; side++)
+        {
+            Transform upper = armBones[side * 3], lower = armBones[side * 3 + 1], hand = armBones[side * 3 + 2];
+            if (upper == null || lower == null || hand == null) continue;
+            // The fist's middle is a palm past the wrist, along the forearm: the wrist stops that far short of the place.
+            // Where "along the forearm" points is known only once the arm is bent, so it is bent twice: first as if the
+            // forearm lay on the line from the shoulder, then with the wrist moved by what the fist missed by.
+            Vector3 walked = hand.position;
+            Vector3 back = upper.position - holdGoal[side];
+            Vector3 wrist = holdGoal[side] + (back.sqrMagnitude > 1e-6f ? back.normalized : Vector3.up) * palm[side];
+            // An elbow bends one way: behind the line from shoulder to hand, and a little out from the body (never kept
+            // where the walk's swing has it: swung forward, that is an arm bent backwards).
+            Vector3 elbowSide = -rigRoot.forward + rigRoot.right * (side == 0 ? -.35f : .35f);
+            Vector3 fist = hand.position;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                BendArm(upper, lower, hand, Vector3.Lerp(walked, wrist, holdWeight), elbowSide);
+                Vector3 along = hand.position - lower.position;
+                fist = hand.position + (along.sqrMagnitude > 1e-8f ? along.normalized : Vector3.down) * palm[side];
+                if (pass == 0 && holdWeight >= 1f) wrist += holdGoal[side] - fist;
+            }
+            float gap = Vector3.Distance(fist, holdGoal[side]);
+            if (side == 0) HoldGapLeft = gap; else HoldGapRight = gap;
+        }
+    }
+
+    // Two bones and a hand: the upper arm and the forearm turned so the wrist is at a place (or as near as the arm is long),
+    // the elbow on the side asked for.
+    static void BendArm(Transform upper, Transform lower, Transform hand, Vector3 wristGoal, Vector3 elbowSide)
+    {
+        Vector3 a = upper.position, b = lower.position, c = hand.position;
+        float l1 = Vector3.Distance(a, b), l2 = Vector3.Distance(b, c);
+        if (l1 < 1e-5f || l2 < 1e-5f) return;
+        Vector3 toGoal = wristGoal - a;
+        if (toGoal.sqrMagnitude < 1e-10f) return;
+        float d = Mathf.Clamp(toGoal.magnitude, Mathf.Abs(l1 - l2) + 1e-4f, l1 + l2 - 1e-4f);
+        Vector3 n = toGoal.normalized;
+        Vector3 bend = elbowSide - Vector3.Dot(elbowSide, n) * n;
+        if (bend.sqrMagnitude < 1e-8f) bend = (b - a) - Vector3.Dot(b - a, n) * n;
+        if (bend.sqrMagnitude < 1e-8f) return;
+        bend.Normalize();
+        float x = (l1 * l1 - l2 * l2 + d * d) / (2f * d);
+        float h = Mathf.Sqrt(Mathf.Max(0f, l1 * l1 - x * x));
+        Vector3 elbow = a + n * x + bend * h;
+        upper.rotation = Quaternion.FromToRotation(b - a, elbow - a) * upper.rotation;
+        lower.rotation = Quaternion.FromToRotation(hand.position - lower.position, a + n * d - lower.position) * lower.rotation;
+    }
+
+    // The Sidekick's arms, by the Humanoid's own names for them, and how far past each wrist a fist's middle is.
+    void BindArms(Animator animator)
+    {
+        armBones = new Transform[6];
+        HumanBodyBones[] names =
+        {
+            HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand,
+            HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand,
+        };
+        for (int i = 0; i < names.Length; i++) armBones[i] = animator.GetBoneTransform(names[i]);
+        for (int side = 0; side < 2; side++)
+        {
+            Transform hand = armBones[side * 3 + 2];
+            Transform knuckle = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
+            // Where the fingers begin (the middle finger's knuckle); with no finger bones, a hand's breadth.
+            palm[side] = hand != null && knuckle != null ? Vector3.Distance(hand.position, knuckle.position) : .09f * rigRoot.lossyScale.y;
+        }
+        ShoulderHeight = ArmReach = 0f;
+        if (armBones[0] == null || armBones[1] == null || armBones[2] == null) return;
+        ShoulderHeight = armBones[0].position.y - rigRoot.position.y;
+        ArmReach = Vector3.Distance(armBones[0].position, armBones[1].position) + Vector3.Distance(armBones[1].position, armBones[2].position) + palm[0];
     }
 
     // ------------------------------------------------------------------ on and off
@@ -324,6 +449,7 @@ public sealed class AceBody : MonoBehaviour
         crouchSpeedNow = sidekickCrouchSpeed;
         crouchLeftNow = sidekickCrouchLeftForward;
         BuildGraph(animator, sidekickFootIK);
+        BindArms(animator);
 
         ownRenderers = body.GetComponentsInChildren<Renderer>(true);
         // The face: blinks and glances, and in any case the jaw held shut (the clips have no jaw; see AceFace).
@@ -435,6 +561,7 @@ public sealed class AceBody : MonoBehaviour
         rigRoot = null;
         visual = null;
         ownRenderers = null;
+        armBones = null;
         face = null;
         crouchIdleNow = crouchWalkNow = null;
         drawnInstance = null;

@@ -79,6 +79,8 @@ public static class Quests
     // ---- ids (SAVE IDENTITY) ----
     public const string CartKeys = "cart.keys", SecondAces = "cafe.second", NextCity = "city.next";
     public const string StepCoffees = "cart.coffees", StepRepair = "cart.repair", StepDeposit = "cart.deposit";
+    /// <summary>14 Nov 2026 (storyboard 1): the cart's first step (the barrow pushed to its pitch) and its last (his own door).</summary>
+    public const string StepPitch = "cart.pitch", StepHome = "cart.home";
     public const string StepOpen = "cafe.open", StepSheets = "cafe.sheets", StepStars = "cafe.stars", StepLease = "cafe.lease";
     public const string StepArrive = "city.arrive";
     public const string SideCamera = "side.grace.camera", SideBins = "side.bins", SideThrift = "side.thrift";
@@ -86,7 +88,7 @@ public static class Quests
     public const string CountCartDrinks = "cart.drinks", CountCartRepairs = "cart.repairs";
 
     /// <summary>The cart's first step: this many coffees sold.</summary>
-    public const int CoffeesToSell = 3;
+    public const int CoffeesToSell = 1;
     /// <summary>The most words a title or a step may have (the Quests rules check every one).</summary>
     public const int TitleWords = 4, StepWords = 4;
 
@@ -123,20 +125,23 @@ public static class Quests
     {
         var list = new List<Quest>
         {
-            // CHAPTER 0, THE CART: the shop's keys. A checklist (any order): the first morning is coffees, the second brings the
-            // first repair, and the deposit fills all the while.
+            // CHAPTER 0, THE CART: the shop's keys. One morning (storyboard 1, 14 Nov 2026): the barrow to its pitch, the first
+            // coffee, the first fix, a deposit the till can't reach, and his own door at dusk.
             new Quest
             {
                 id = CartKeys, kind = QuestKind.Main, chapter = Spine.Cart, title = "Get the keys", icon = NoteIcons.CafeAce,
                 prize = "The keys to Ace's",
                 steps = new[]
                 {
-                    new QuestStep { id = StepCoffees, words = "Sell " + CoffeesToSell + " coffees", icon = "drink_coffee", target = CoffeesToSell,
+                    new QuestStep { id = StepPitch, words = "Push to the pitch", icon = NoteIcons.CafeAce, target = 1, byHand = true },
+                    new QuestStep { id = StepCoffees, words = "Sell a coffee", icon = "drink_coffee", target = CoffeesToSell,
                                     count = () => Counter(CountCartDrinks) },
                     new QuestStep { id = StepRepair, words = "Fix a broken thing", icon = NoteIcons.ItemPhone, target = 1,
                                     count = () => Counter(CountCartRepairs) },
+                    // (The till never gets there: the scout fills it in one stroke, by hand. CartChapter.Morning.)
                     new QuestStep { id = StepDeposit, words = "Save the deposit", icon = NoteIcons.Door, target = Spine.Deposit, money = true,
-                                    count = () => Spine.OnCart ? Till : 0 },
+                                    byHand = true, count = () => Spine.OnCart ? Till : 0 },
+                    new QuestStep { id = StepHome, words = "Open your shop", icon = NoteIcons.CafeAce, target = 1, byHand = true },
                 },
             },
             // CHAPTER 1, ACE'S: the premise. Five stars for a second Ace's (TheGoal's own words since 2 Nov), with the room and the
@@ -344,7 +349,9 @@ public static class Quests
     {
         if (step == null || step.target <= 1) return "";
         int n = Count(step);
-        return step.money ? "$" + n + " / $" + step.target : n + " / " + step.target;
+        // (14 Nov 2026: "$38 / $4,000", as storyboard 1 draws it.)
+        return step.money ? "$" + n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " / $" + step.target.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
+                          : n + " / " + step.target;
     }
 
     /// <summary>A step's count as a share of its target, 0 to 1.</summary>

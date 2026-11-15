@@ -976,9 +976,15 @@ public sealed class HudCorners : MonoBehaviour
         // Last orders: the café's last hour, by its own clock.
         float lastHour = Mathf.Max(0f, clock.ClosingHour - 1f);
         State want = !clock.IsOpen ? State.Closed : clock.CurrentHour >= lastHour ? State.LastOrders : State.Open;
+        // 14 Nov 2026 (the cart's one morning): a barrow's sign is its parasol. CLOSED through the push, OPEN from the press that
+        // opens it, CLOSED again when the scout steps up and at dusk; never last orders (nothing closes a cart's morning but its
+        // work being done, and the dusk's hour would read as the last of a day).
+        bool cart = Spine.OnCart && CartChapter.Active;
+        if (cart) want = CartChapter.Trading ? State.Open : State.Closed;
         if (!stateKnown || want != state)
         {
-            bool animate = waitedForTheIntro || stateKnown && !(state == State.Closed && want != State.Closed);   // a new morning just turns back (after the intro: it flips)
+            // A new morning just turns back (after the intro: it flips). The cart's opening is the player's own press: it flips.
+            bool animate = waitedForTheIntro || stateKnown && (cart || !(state == State.Closed && want != State.Closed));
             waitedForTheIntro = false;
             State was = state;
             state = want;
@@ -1093,7 +1099,7 @@ public sealed class HudCorners : MonoBehaviour
                 f.word.fontSize = 36f;
                 f.word.characterSpacing = 8f;
                 f.word.color = UiSkin.Paper;
-                f.sub.text = "See you tomorrow";
+                f.sub.text = Spine.OnCart && CartChapter.Active ? "" : "See you tomorrow";   // (a barrow at dawn isn't saying goodbye)
                 f.sub.color = new Color(UiSkin.Paper.r, UiSkin.Paper.g, UiSkin.Paper.b, .85f);
                 f.cup.enabled = false;
                 f.word.rectTransform.anchoredPosition = new Vector2(0f, 6f);
@@ -1105,7 +1111,7 @@ public sealed class HudCorners : MonoBehaviour
                 f.word.fontSize = 40f;
                 f.word.characterSpacing = 10f;
                 f.word.color = UiSkin.Brand;
-                f.sub.text = "Come in";
+                f.sub.text = Spine.OnCart && CartChapter.Active ? "" : "Come in";   // (a barrow has no inside to come into)
                 // 20 Oct (Review 2): the brand green at 85 % on the paper was 3.5:1 for 20 px words; the deep green is 7:1.
                 f.sub.color = UiSkin.BrandDeep;
                 f.cup.enabled = true;

@@ -571,7 +571,7 @@ public class CustomerSpawner : MonoBehaviour
             // Playtest 4: the day's first arrival is already on the street when the café opens (TryArriveNearTheDoor),
             // so the till sees them about 12 s in instead of 40. Without the arrivals system they would appear at the
             // door in view, and the guided Day 1 lesson paces itself: both keep the old quiet opening.
-            openerPending = openerMetresOut > 0f && !opening.IsActive
+            openerPending = openerMetresOut > 0f && !opening.IsActive && !Spine.OnCart   // (the cart's first comes round the shop's corner, in view: Spawn)
                             && CafeArrivals.Instance != null && CafeArrivals.Instance.isActiveAndEnabled;
             timer = openerPending ? OpenerDelay : Random.Range(openingGraceMin, openingGraceMax);
 
@@ -598,6 +598,9 @@ public class CustomerSpawner : MonoBehaviour
         LearnTheWalk();
 
         if (DayClock.Instance != null && !DayClock.Instance.IsOpen) return;
+        // 14 Nov 2026 (the cart across the street): nobody sets off until the barrow is on its pitch with its parasol open, nor once
+        // the scout has stepped up (CartChapter.Trading).
+        if (Spine.OnCart && !CartChapter.Trading) return;
 
         // Someone coming in to tell Ace about last night is still on their way over: the next
         // arrival's countdown waits for them to reach the door (the Night 1 slice).
@@ -645,6 +648,9 @@ public class CustomerSpawner : MonoBehaviour
         }
 
         int cap = today != null ? today.maxCustomers : maxCustomers;
+        // 14 Nov 2026 (the cart): the first coffee and the first repair have the barrow to themselves; the rush is three.
+        bool cartCap = Spine.OnCart;
+        if (cartCap) cap = CartChapter.Cap(spawnedToday);
         if (opening.IsActive) cap = 1;
         else
         {
@@ -654,7 +660,7 @@ public class CustomerSpawner : MonoBehaviour
             // Never past six in the café (occupancy-and-pacing.md), and never without a place at the counter (below).
             WhoIsDue(out bool featuredDue, out bool morningDue, out bool wordDue, out int storyDue);
             bool named = featuredDue || morningDue || wordDue || storyDue >= 0;
-            if (named) cap = Mathf.Max(cap, MostCustomersEver);
+            if (named && !cartCap) cap = Mathf.Max(cap, MostCustomersEver);
 
             // Last orders for walk-ins (12 Oct, #9): with less than the longest walk left on the clock, a walk-in setting
             // off now would reach the till after closing, so none does. A named visit keeps its own rule (it is due by
@@ -725,7 +731,7 @@ public class CustomerSpawner : MonoBehaviour
         if (!capHoldPending || opening.IsActive) return;
         if (Time.time < capCheckAt) return;
         capCheckAt = Time.time + .25f;
-        int cap = today != null ? today.maxCustomers : maxCustomers;
+        int cap = Spine.OnCart ? CartChapter.Cap(spawnedToday) : today != null ? today.maxCustomers : maxCustomers;   // (the cap Update holds by)
         int living = FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude).Length;
         if (living >= cap) { capFreedAt = -1f; return; }
         if (capFreedAt >= 0f) return;                     // already freed and timed
@@ -856,7 +862,9 @@ public class CustomerSpawner : MonoBehaviour
         {
             CustomerArchetype a = PickArchetype();
             int nameIndex = roster.RemainingNames > 0 ? Random.Range(0, roster.RemainingNames) : 0;
-            id.SetupWalkIn(a, roster.TakeName(nameIndex));
+            // 14 Nov 2026 (the cart): the morning names its second person (storyboard 1, frame 3).
+            string said = Spine.OnCart ? CartChapter.NameOf(spawnedToday) : null;
+            id.SetupWalkIn(a, said != null ? roster.TakeNamed(said) : roster.TakeName(nameIndex));
         }
 
         // What are they bringing, and what's wrong with it?
@@ -912,9 +920,13 @@ public class CustomerSpawner : MonoBehaviour
         // it opens, a few metres short of the door, and walks straight to the
         // counter (no look round the room): at the till about 12 s in.
         bool walkingOver = false;
+        if (Spine.OnCart) CartChapter.Dress(spawnedToday, id);   // 14 Nov 2026: the morning's own words for its first two
         if (!opening.IsActive)
         {
-            if (opener)
+            // 14 Nov 2026 (the cart): its first of the morning walks a whole public route, never out of a car.
+            if (Spine.OnCart && spawnedToday == 1)
+                walkingOver = CafeArrivals.TryArriveByRoute(go, CafeArrivals.Kind.Customer, () => brain.Init(counterQueue, exitPoint, job, wish));
+            else if (opener)
             {
                 brain.StraightToCounter = true;
                 walkingOver = CafeArrivals.TryArriveNearTheDoor(go, CafeArrivals.Kind.Customer, openerMetresOut,
@@ -1005,6 +1017,27 @@ public class CustomerSpawner : MonoBehaviour
             for (int i = 0; i < visits.Length && i < storySpawned.Length; i++)
                 if (visits[i] != null && visits[i].who != null && !storySpawned[i]) yield return visits[i].who;
         }
+    }
+
+    /// <summary>14 Nov 2026 (the cart): whoever is next sets off within half a second (the barrow has just opened; the rush has
+    /// just begun), if the day's own rules let anyone come at all.</summary>
+    public void BringTheNextNow() => timer = Mathf.Min(timer, .4f);
+
+    /// <summary>
+    /// 14 Nov 2026 (the cart's scout): a body of the customers' own kind who is nobody's customer: their own profile's look and
+    /// name, no brain, no queue place, no patience, nothing to press. Walked by whoever made them (NpcJourney). Null without a prefab.
+    /// </summary>
+    public GameObject MakeBystander(CustomerProfile who, Vector3 at)
+    {
+        if (customerPrefab == null) return null;
+        // Made where everyone is made (on the walkable floor: a customer's own navigation complains anywhere else), stripped of
+        // it there, and only then stood where they were asked for. Nothing is drawn in between.
+        GameObject go = Instantiate(customerPrefab, spawnPoint != null ? spawnPoint.position : at, Quaternion.identity);
+        CustomerIdentity id = go.GetComponent<CustomerIdentity>();
+        if (id != null && who != null) id.SetupRegular(who, null);
+        CafeArrivals.RetireForTheStreet(go);
+        go.transform.position = at;
+        return go;
     }
 
     /// <summary>

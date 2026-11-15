@@ -86,6 +86,14 @@ public sealed class NozzleSelection : Interactable
         Gather();
     }
 
+    /// <summary>14 Nov 2026 (the cart): the machine's nozzles have changed since this was made (a barrow pours one drink: the
+    /// others are switched off after every Awake has run): gathered again.</summary>
+    public void Regather()
+    {
+        index = -1;
+        Gather();
+    }
+
     private void Gather()
     {
         if (station == null) return;

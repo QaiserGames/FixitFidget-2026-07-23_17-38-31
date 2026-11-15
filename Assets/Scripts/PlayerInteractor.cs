@@ -603,6 +603,15 @@ public class PlayerInteractor : MonoBehaviour
             return;
         }
 
+        // 14 Nov 2026 (the cart's dawn): his hands are on the barrow's grips until it stands on its pitch. Nothing is offered
+        // meanwhile (the machine's stand point rides a metre and a half ahead of him: its close-up would be E's).
+        if (CartChapter.HandsOnTheGrips)
+        {
+            ClearFocus();
+            DropNozzleSelection();
+            return;
+        }
+
         if (viewMode != null && viewMode.SuppressWalkingInteraction)
         {
             ClearFocus();
@@ -824,10 +833,36 @@ public class PlayerInteractor : MonoBehaviour
         {
             Vector3 d = transform.position - drinksStation.StandPoint.position;
             d.y = 0f;
-            if (d.magnitude <= stationEnterRange) return drinksOffer;
+            // 14 Nov 2026 (the cart across the street): a barrow's three places are inside one another's range, so its
+            // machine's close-up is offered only at the machine's end (CartPlace), and only from behind it (15 Nov: the first
+            // whole run offered "Prepare drinks" to Ace at the handles' end, on the pavement). In the café, as it was.
+            if (d.magnitude <= stationEnterRange && (!CartChapter.Active || BehindCounter && CartPlace() == drinksStation)) return drinksOffer;
         }
         if (BehindCounter) return QueueHead();
         return null;
+    }
+
+    /// <summary>
+    /// 14 Nov 2026 (the cart; storyboard 1: "three places an arm apart. Fix, pay, pour"): which of the barrow's three places Ace
+    /// stands at, by the nearest stand point: the bench's, the till's or the machine's (null off the cart, or with none found).
+    /// From above, E is that place's: the bench at the bench end, the queue in the middle, the machine's close-up at its end.
+    /// </summary>
+    public StationInteractable CartPlace()
+    {
+        if (!CartChapter.Active) return null;
+        StationInteractable nearest = null;
+        float best = float.PositiveInfinity;
+        Nearer(counterStation, ref nearest, ref best);
+        Nearer(benchStation, ref nearest, ref best);
+        Nearer(drinksStation, ref nearest, ref best);
+        return nearest;
+    }
+
+    private void Nearer(StationInteractable place, ref StationInteractable nearest, ref float best)
+    {
+        if (place == null || place.StandPoint == null) return;
+        float d = Flat(transform.position - place.StandPoint.position).sqrMagnitude;
+        if (d < best) { best = d; nearest = place; }
     }
 
     // PLAYTEST 4 (10 Oct 2026, "[E] Talk to Walter" while the Officer was first in line, Day 1 at 8 PM): the Officer had
@@ -949,6 +984,9 @@ public class PlayerInteractor : MonoBehaviour
             // paddles, its cup stack) are its close-up's from above (OverheadOffer, at the machine's end), as the till's end
             // is the queue's and the mat's end the bench's. First person aims, so nothing changes there; nor in the café.
             if (OnTheCartsMachine(it)) continue;
+            // 14 Nov 2026: ...and the till's and the bench's own surfaces are offered only at their own end of the barrow (their
+            // reach is wider than it is long; from the bench end "Set down" is the mat's, in the middle the till's).
+            if (CartChapter.Active && it is StationInteractable surface && (surface == counterStation || surface == benchStation) && surface != CartPlace()) continue;
 
             // Customers used to be skipped out here entirely, because intake is
             // a counter conversation and shouldn't start from across the room.

@@ -380,6 +380,50 @@ internal static class BarkSteps
                 if (scene.lines.SequenceEqual(was)) { scene.lines = now.ToArray(); dealNote += " " + note; }
                 else dealNote += $" Scene '{id}' has been reshaped since, so it was left alone ({note.TrimEnd('.')} would have been applied).";
             }
+            // 14 Nov 2026 (storyboard 1, frames 7 and 8; CartChapter.Morning): the scout at the cart and the agreement, from the
+            // chapter's own words (one place to change them until his sister writes them here). Added if missing, never changed.
+            int cart = 0;
+            if (!speakerList.Any(x => x != null && x.id == CartChapter.ScoutSpeaker))
+            {
+                speakerList.Add(new NightLines.Speaker { id = CartChapter.ScoutSpeaker, name = "HQ's scout (placeholder)", colour = ColourFor(CartChapter.ScoutSpeaker, "9AA3AD"), sound = "" });
+                cart++;
+            }
+            void CartLine(string lineId, string who, string situation, string words)
+            {
+                if (lineList.Any(x => x != null && x.id == lineId)) return;
+                lineList.Add(new NightLines.Line { id = lineId, speaker = who, situation = situation, text = words });
+                cart++;
+            }
+            foreach (var each in CartChapter.ScoutLines) CartLine(each.id, each.speaker, CartChapter.ScoutScene, each.text);
+            foreach (var each in CartChapter.AgreementLines) CartLine(each.id, each.speaker, CartChapter.AgreementScene, each.text);
+            foreach (var each in CartChapter.AgreementReplies)
+            {
+                CartLine(each.id, "ace", CartChapter.AgreementScene + ".reply", each.text);
+                CartLine(each.backId, CartChapter.ScoutSpeaker, CartChapter.AgreementScene + ".reply", each.back);
+            }
+            if (!sceneList.Any(x => x != null && x.id == CartChapter.ScoutScene))
+            {
+                sceneList.Add(new NightLines.Scene { id = CartChapter.ScoutScene, holdAce = true, lines = CartChapter.ScoutLines.Select(x => x.id).ToArray(), choices = new NightLines.Choice[0] });
+                cart++;
+            }
+            if (!sceneList.Any(x => x != null && x.id == CartChapter.AgreementScene))
+            {
+                sceneList.Add(new NightLines.Scene
+                {
+                    id = CartChapter.AgreementScene, holdAce = true, lines = CartChapter.AgreementLines.Select(x => x.id).ToArray(),
+                    choices = new[]
+                    {
+                        new NightLines.Choice
+                        {
+                            after = CartChapter.ChoiceAfter,
+                            first = new NightLines.Reply { line = CartChapter.AgreementReplies[0].id, answer = CartChapter.AgreementReplies[0].backId, warmth = 0 },
+                            second = new NightLines.Reply { line = CartChapter.AgreementReplies[1].id, answer = CartChapter.AgreementReplies[1].backId, warmth = 0 },
+                        },
+                    },
+                });
+                cart++;
+            }
+            if (cart > 0) dealNote += $" The cart's two scenes (the scout, the agreement): {cart} thing(s) added.";
             asset.speakers = speakerList.ToArray();
             asset.lines = lineList.ToArray();
             asset.scenes = sceneList.ToArray();

@@ -33,6 +33,10 @@ MonoBehaviour:
     name: A neighbour
     colour: {r: 0.56078434, g: 0.6509804, b: 0.78431374, a: 1}
     sound: 
+  - id: scout
+    name: HQ's scout (placeholder)
+    colour: {r: 0.6039216, g: 0.6392157, b: 0.6784314, a: 1}
+    sound: 
   lines:
   - id: lodger.night0.01
     speaker: lodger
@@ -382,6 +386,58 @@ MonoBehaviour:
     speaker: lodger
     situation: night0.deal
     text: "Grace walked out. Caf\xE9 owners who talk don't last."
+  - id: scout.cart.01
+    speaker: scout
+    situation: cart.scout
+    text: I watched you fix that phone.
+  - id: scout.cart.02
+    speaker: scout
+    situation: cart.scout
+    text: We back people like you.
+  - id: ace.cart.03
+    speaker: ace
+    situation: cart.scout
+    text: Who's 'we'?
+  - id: scout.cart.04
+    speaker: scout
+    situation: cart.scout
+    text: HQ.
+  - id: scout.cart.05
+    speaker: scout
+    situation: cart.scout
+    text: The shop across the street. Call it yours.
+  - id: scout.cart.06
+    speaker: scout
+    situation: cart.agreement
+    text: Forty pages. You sign the last one.
+  - id: scout.cart.07
+    speaker: scout
+    situation: cart.agreement
+    text: Your name. There.
+  - id: ace.cart.08
+    speaker: ace
+    situation: cart.agreement
+    text: ...Ace.
+  - id: scout.cart.09
+    speaker: scout
+    situation: cart.agreement
+    text: Monday. Nine sharp.
+  - id: ace.cart.sign
+    speaker: ace
+    situation: cart.agreement.reply
+    text: Sign.
+  - id: scout.cart.06a
+    speaker: scout
+    situation: cart.agreement.reply
+    text: Good. Nobody reads it.
+  - id: ace.cart.read
+    speaker: ace
+    situation: cart.agreement.reply
+    text: Read it first.
+  - id: scout.cart.06b
+    speaker: scout
+    situation: cart.agreement.reply
+    text: Take all night. The keys won't wait.
   scenes:
   - id: night0.deal
     holdAce: 1
@@ -523,4 +579,30 @@ MonoBehaviour:
       second:
         line: ace.night0.10
         answer: lodger.night0.11
+        warmth: 0
+  - id: cart.scout
+    holdAce: 1
+    lines:
+    - scout.cart.01
+    - scout.cart.02
+    - ace.cart.03
+    - scout.cart.04
+    - scout.cart.05
+    choices: []
+  - id: cart.agreement
+    holdAce: 1
+    lines:
+    - scout.cart.06
+    - scout.cart.07
+    - ace.cart.08
+    - scout.cart.09
+    choices:
+    - after: scout.cart.06
+      first:
+        line: ace.cart.sign
+        answer: scout.cart.06a
+        warmth: 0
+      second:
+        line: ace.cart.read
+        answer: scout.cart.06b
         warmth: 0

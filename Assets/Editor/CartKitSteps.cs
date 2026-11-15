@@ -39,13 +39,14 @@ internal static class CartKitSteps
     const string ToolRest = "Assets/Art/Models/BenchTools/BT_ToolRest.fbx";
 
     /// <summary>
-    /// The pitch: the south pavement at the zebra outside the shop, 13 m from its door, in the one gap of the car park's bollards
-    /// that takes a 2.2 m cart (the bollards stand at x -3.0 and -0.45, z -13.45). Storyboard 1 drew it 4.6 m further east; the
-    /// first photographs (14 Nov, 20:08) showed a street lamp at Ace's elbow there and a bollard between him and the machine. Here
-    /// nothing stands behind him, the zebra and the door are ahead on his right, and the queue forms along the kerb to the east.
-    /// The cart's front (its lettered board) faces +Z, the shop; Ace works from its south side, in the car park's first bay.
+    /// The pitch: the south pavement at the foot of the zebra outside the shop, 13 m from its door, in front of the one 2.6 m gap
+    /// in the car park's bollards (they stand at x -2.01 and 0.59 on z -13.55: Cart 0's plan, 14 Nov 21:47). The cart's front (its
+    /// lettered board) faces +Z, the shop; Ace works from its south side, in that gap, on the car park's edge; the queue stands on
+    /// the pavement between the cart and the kerb (z -10.94). Y is the pavement's top.
+    /// (Steps 1 and 2 photographed it a metre west, at x -1.72, on bollard positions read off a perspective photo: there the
+    /// bollard at -2.01 stood against the cart's back, between Ace and his bench. Storyboard 1 drew it at x 2.9: a street lamp.)
     /// </summary>
-    internal static readonly Vector3 Pitch = new Vector3(-1.72f, 0f, -12.95f);
+    internal static readonly Vector3 Pitch = CartChapter.Pitch;
 
     // ------------------------------------------------------------------ Cart 1: the import
 
@@ -136,6 +137,120 @@ internal static class CartKitSteps
         AssetDatabase.CreateFolder(parent, Path.GetFileName(folder));
     }
 
+    // ------------------------------------------------------------------ Cart 3: the set the game stands on the pitch
+
+    const string SetFolder = "Assets/Data/Resources/Chapter 0";
+    internal const string SetPath = SetFolder + "/Cart.prefab";
+
+    [MenuItem(Menu + "Cart 3 - Make the cart's set (the prefab the game stands on the pitch)")]
+    static void MakeSet()
+    {
+        try { Debug.Log(Tag + "Set done: " + BuildSet()); }
+        catch (Exception e) { Debug.LogError(Tag + "Set FAILED: " + e); }
+    }
+
+    /// <summary>The kit's five models put together as the game uses them (AceCart on the root says which piece is which): the
+    /// barrow, the lever machine and the tin turned to face Ace, the saucer, the basket; a solid box for Ace and a hole in the
+    /// walkable floor for everyone else; the lantern's and the bench lamp's lights. Saved with the parasol furled and the
+    /// lantern lit: dawn, as the game opens.</summary>
+    internal static string BuildSet()
+    {
+        var missing = new List<string>();
+        EnsureFolder(SetFolder);
+        var root = new GameObject("Cart");
+        try
+        {
+            GameObject Piece(string file, Transform seat, float turn)
+            {
+                GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/" + file);
+                if (asset == null) throw new FileNotFoundException("The kit's models are not in the project yet: Cart 1 first (" + Models + "/" + file + ").");
+                var piece = (GameObject)PrefabUtility.InstantiatePrefab(asset);
+                piece.transform.SetParent(root.transform, false);
+                piece.transform.localScale = Vector3.one;
+                piece.transform.SetPositionAndRotation(seat != null ? seat.position : Vector3.zero, Quaternion.Euler(0f, turn, 0f) * asset.transform.rotation);
+                return piece;
+            }
+            Transform In(GameObject piece, string name)
+            {
+                Transform found = piece != null ? piece.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name) : null;
+                if (found == null) missing.Add(name);
+                return found;
+            }
+
+            GameObject cart = Piece("CT_Cart.fbx", null, 0f);
+            GameObject machine = Piece("CT_LeverMachine.fbx", In(cart, "Seat_Machine"), 180f);
+            GameObject tin = Piece("CT_Tin.fbx", In(cart, "Seat_Tin"), 180f);
+            GameObject saucer = Piece("CT_CoinSaucer.fbx", In(cart, "Seat_Saucer"), 0f);
+            GameObject basket = Piece("CT_Basket.fbx", In(cart, "Seat_Basket"), 0f);
+
+            // Solid for Ace (the body, and the handles' end so he cannot stand between the shafts), and a hole in the walkable
+            // floor for everyone else. A kinematic body: the set is moved while he pushes it to its pitch.
+            var body = root.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            BoxCollider box = root.AddComponent<BoxCollider>();
+            // (It stops 2 cm under the worktop: what lies on the top, a phone 8 mm thick, is what a crosshair finds, never the box.)
+            // (The kit's own numbers: the game stands the set a tenth bigger, AceCart.Scale, and these with it.)
+            box.center = new Vector3(0f, (AceCart.KitTop - .02f) * .5f, 0f);
+            box.size = new Vector3(AceCart.KitLength + .04f, AceCart.KitTop - .02f, .92f);
+            // Along the handles to where a body passing their ends clears the grips: nobody walks through the shafts. Ace
+            // stands inside it while his hands are on the grips; it is solid once he has stepped out (CartChapter).
+            BoxCollider shafts = root.AddComponent<BoxCollider>();
+            float from = AceCart.KitLength * .5f + .01f;
+            shafts.center = new Vector3((from + AceCart.KitShaftsEnd) * .5f, .45f, 0f);
+            shafts.size = new Vector3(AceCart.KitShaftsEnd - from, .9f, AceCart.KitShaftsHalfDepth * 2f);
+            NavMeshObstacle hole = root.AddComponent<NavMeshObstacle>();
+            hole.shape = NavMeshObstacleShape.Box;
+            hole.center = new Vector3(.22f, .5f, 0f);
+            hole.size = new Vector3(3.0f, 1f, 1.0f);
+            hole.carving = true;
+
+            Light Lit(string name, Transform at, Color colour, float intensity, float range)
+            {
+                var go = new GameObject(name);
+                go.transform.SetParent(root.transform, false);
+                if (at != null) go.transform.position = at.position;
+                Light light = go.AddComponent<Light>();
+                light.type = LightType.Point;
+                light.color = colour;
+                light.intensity = intensity;
+                light.range = range;
+                light.shadows = LightShadows.None;
+                return light;
+            }
+            // The street's own lanterns are #FFBA6E at 2.2 over 6.3 m; a barrow's is a smaller pool of the same light.
+            Light lantern = Lit("Lantern light", In(cart, "Light_Lantern"), new Color32(0xFF, 0xBA, 0x6E, 0xFF), 2.4f, 4.2f);
+            Light lamp = Lit("Bench lamp light", In(cart, "Light_Lamp"), new Color32(0xFF, 0xE2, 0xB8, 0xFF), 1.1f, 1.3f);
+
+            var guests = new List<Transform>();
+            for (int i = 1; i <= 4; i++)
+            {
+                Transform stand = In(cart, "Stand_Guest_" + i);
+                if (stand != null) guests.Add(stand);
+            }
+            Transform a = In(cart, "Wheel_A"), b = In(cart, "Wheel_B");
+            Transform open = In(cart, "Parasol_Open"), furled = In(cart, "Parasol_Furled"), glowLantern = In(cart, "Glow_Lantern"), glowLamp = In(cart, "Glow_Lamp");
+            AceCart set = root.AddComponent<AceCart>();
+            set.Wire(cart.transform, open != null ? open.gameObject : null, furled != null ? furled.gameObject : null,
+                     glowLantern != null ? glowLantern.gameObject : null, glowLamp != null ? glowLamp.gameObject : null, lantern, lamp,
+                     a, b, machine.transform, In(machine, "Lever"), tin.transform, saucer.transform, basket.transform,
+                     In(cart, "Seat_Stage"), In(basket, "Seat_Device"), In(cart, "Seat_Cups"), In(machine, "Seat_Cup"), In(cart, "Stand_Ace"), guests.ToArray());
+            // The lit glasses and the open parasol throw no shadow of their own worth having twice.
+            foreach (Transform glass in new[] { glowLantern, glowLamp })
+                if (glass != null) foreach (Renderer r in glass.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            set.SetParasol(false);
+            set.SetLantern(true);
+            set.SetLamp(false);
+
+            PrefabUtility.SaveAsPrefabAsset(root, SetPath, out bool saved);
+            if (!saved) throw new InvalidOperationException("The prefab could not be saved at " + SetPath);
+            UnityEngine.Bounds all = BoundsOf(root);
+            return $"{SetPath}: {root.GetComponentsInChildren<Renderer>(true).Length} renderers, {all.size.x:0.00} x {all.size.y:0.00} x {all.size.z:0.00} m, " +
+                   $"{guests.Count} places to stand" + (missing.Count == 0 ? "; every piece found." : "; NOT FOUND in the kit: " + string.Join(", ", missing) + ".");
+        }
+        finally { Object.DestroyImmediate(root); }
+    }
+
     // ------------------------------------------------------------------ Cart 2: the look, on his street
 
     [MenuItem(Menu + "Cart 2 - Photograph the cart on its pitch (read-only)")]
@@ -190,8 +305,6 @@ internal static class CartKitSteps
         var said = new List<string>();
         var set = new GameObject("Cart on its pitch (temporary)") { hideFlags = HideFlags.HideAndDontSave };
         Vector3 at = Pitch;
-        if (NavMesh.SamplePosition(Pitch + Vector3.up, out NavMeshHit hit, 3f, NavMesh.AllAreas)) at.y = hit.position.y;
-        else said.Add("no walkable ground found near the pitch: stood at y 0");
         set.transform.position = at;
         said.Add($"the pitch at ({at.x:0.00}, {at.y:0.00}, {at.z:0.00})");
 
@@ -214,6 +327,9 @@ internal static class CartKitSteps
             if (rest != null) rest.transform.position += new Vector3(-(b.extents.x + BoundsOf(rest).extents.x + .02f), 0f, 0f);
         }
         Show(set, furled: false);
+        // As the game stands it: a tenth bigger than the kit (AceCart.Scale), about its pitch. (The café's own mat with it,
+        // which the game leaves its own size: a look's difference only.)
+        set.transform.localScale = Vector3.one * AceCart.Scale;
         var away = new List<string>();
         foreach (Renderer r in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude))
         {

@@ -112,7 +112,10 @@ public class PlayerMovement : MonoBehaviour
     /// <summary>How far the first-person eye is lowered right now, metres.</summary>
     public float EyeDrop => Crouch * crouchedEyeDrop;
     /// <summary>The speed Ace walks at right now, m/s: Move Speed standing, Sneak Speed crouched, eased with the crouch.</summary>
-    public float TopSpeed => Mathf.Lerp(moveSpeed, sneakSpeed, Crouch);
+    public float TopSpeed => PaceLimit > 0f ? Mathf.Min(PaceLimit, Mathf.Lerp(moveSpeed, sneakSpeed, Crouch)) : Mathf.Lerp(moveSpeed, sneakSpeed, Crouch);
+    /// <summary>14 Nov 2026 (the cart's dawn): the most Ace walks at while something he pushes sets his pace (a loaded barrow by
+    /// its handles), m/s. 0: nothing does. Whoever sets it takes it away again (CartChapter).</summary>
+    public float PaceLimit { get; set; }
     /// <summary>Diagnostics: while set, it stands in for the sneak key (the checks sneak on their own).</summary>
     public bool? ScriptedSneak { get; set; }
     /// <summary>The settings, for checks: walking and sneaking speed (m/s), and how far the eye drops crouched (m).</summary>

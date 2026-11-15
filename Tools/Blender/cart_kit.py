@@ -356,6 +356,10 @@ def glow_lamp():
 
 
 # ----------------------------------------------------------------------------------------------- the machine
+RISE = 0.105     # how far the works stand above a home machine's, so the game's paper cup fits under the spout
+CUP_SEAT = (0.0, -0.095, 0.095)
+
+
 def lever_machine():
     p = fb.Prop('CT_LeverMachine')
     EN, BR, CH, SD, ST, BK = M('CF_Enamel'), M('T2_Brass'), M('LI_Chrome'), M('DC_SteelDark'), M('DC_Steel'), M('CF_Black')
@@ -370,30 +374,34 @@ def lever_machine():
         p.add('grate slat', fb.zbox(-0.072, 0.072, y, y + 0.009, 0.089, 0.095), ST)
     p.add('switch', fb.rbox(0.050, 0.080, -0.150, -0.143, 0.028, 0.046, 0.002), M('LI_RadioRed'))
     by = 0.052                                                    # the boiler, on the back half
+    # The game's cup is a 100 mm paper cup, and it stands on the grate (0.095) under the spout. The first build drew a
+    # home machine's 15 mm of room there; R lifts everything above the base so the spout clears the cup's rim by 22 mm
+    # (a one-group commercial lever is this tall: the boiler 275 mm, the group 320 mm off the counter).
+    R = RISE
     p.add('boiler ring', fb.cylinder((0, by, 0.092), 0.066, 0.014, 16), BR)
-    p.add('boiler', fb.cylinder((0, by, 0.172), 0.058, 0.170, 16), CH)
-    cap = fb.lathe([(0.060, 0.255), (0.054, 0.270), (0.030, 0.280), (0.012, 0.283)], 16)
+    p.add('boiler', fb.cylinder((0, by, 0.172 + R / 2), 0.058, 0.170 + R, 16), CH)
+    cap = fb.lathe([(0.060, 0.255 + R), (0.054, 0.270 + R), (0.030, 0.280 + R), (0.012, 0.283 + R)], 16)
     fb.move(cap, (0, by, 0)); p.add('boiler cap', cap, BR)
-    p.add('cap knob', fb.ellipsoid((0, by, 0.295), (0.016, 0.016, 0.014), 8, 6), BK)
-    p.add('gauge stem', fb.strut((0.070, by - 0.008, 0.318), (0.040, by, 0.262), 0.006, 0.007, 6), BR)
-    p.add('gauge', fb.cylinder((0.072, by - 0.012, 0.330), 0.028, 0.020, 14, rot=(90, 0, 0)), BR)
-    p.add('gauge face', fb.cylinder((0.072, by - 0.0225, 0.330), 0.023, 0.003, 14, rot=(90, 0, 0)), EN)
-    p.add('gauge needle', fb.box((0.003, 0.002, 0.020), (0.076, by - 0.0245, 0.336), (0, 35, 0)), BK)
-    p.add('sight glass', fb.cylinder((-0.064, by - 0.004, 0.175), 0.006, 0.120, 6), M('CT_Water'))
-    for z in (0.112, 0.238):
+    p.add('cap knob', fb.ellipsoid((0, by, 0.295 + R), (0.016, 0.016, 0.014), 8, 6), BK)
+    p.add('gauge stem', fb.strut((0.070, by - 0.008, 0.318 + R), (0.040, by, 0.262 + R), 0.006, 0.007, 6), BR)
+    p.add('gauge', fb.cylinder((0.072, by - 0.012, 0.330 + R), 0.028, 0.020, 14, rot=(90, 0, 0)), BR)
+    p.add('gauge face', fb.cylinder((0.072, by - 0.0225, 0.330 + R), 0.023, 0.003, 14, rot=(90, 0, 0)), EN)
+    p.add('gauge needle', fb.box((0.003, 0.002, 0.020), (0.076, by - 0.0245, 0.336 + R), (0, 35, 0)), BK)
+    p.add('sight glass', fb.cylinder((-0.064, by - 0.004, 0.175 + R / 2), 0.006, 0.120 + R, 6), M('CT_Water'))
+    for z in (0.112, 0.238 + R):
         p.add('sight fitting', fb.strut((-0.050, by, z), (-0.070, by - 0.005, z), 0.008, 0.008, 6), BR)
     gy = -0.095                                                   # the group, out over the tray
-    p.add('group neck', fb.strut((0, by - 0.050, 0.212), (0, gy + 0.020, 0.212), 0.023, 0.023, 10), CH)
-    p.add('group', fb.cylinder((0, gy, 0.208), 0.032, 0.094, 12), CH)
-    p.add('group flange', fb.cylinder((0, gy, 0.163), 0.038, 0.012, 12), CH)
-    p.add('cylinder', fb.cylinder((0, gy, 0.272), 0.024, 0.036, 10), CH)
+    p.add('group neck', fb.strut((0, by - 0.050, 0.212 + R), (0, gy + 0.020, 0.212 + R), 0.023, 0.023, 10), CH)
+    p.add('group', fb.cylinder((0, gy, 0.208 + R), 0.032, 0.094, 12), CH)
+    p.add('group flange', fb.cylinder((0, gy, 0.163 + R), 0.038, 0.012, 12), CH)
+    p.add('cylinder', fb.cylinder((0, gy, 0.272 + R), 0.024, 0.036, 10), CH)
     for sx in (-0.019, 0.019):
-        p.add('fork', fb.rbox(sx - 0.004, sx + 0.004, gy - 0.014, gy + 0.014, 0.272, 0.312, 0.002), CH)
-    p.add('steam knob', fb.cylinder((0.070, by, 0.222), 0.017, 0.024, 10, rot=(0, 90, 0)), BK)
-    p.add('wand out', fb.strut((0.098, by - 0.070, 0.205), (0.056, by - 0.010, 0.212), 0.005, 0.005, 6), CH)
-    p.add('wand down', fb.strut((0.098, by - 0.070, 0.207), (0.104, by - 0.105, 0.118), 0.005, 0.005, 6), CH)
-    p.add('wand tip', fb.cylinder((0.1045, by - 0.108, 0.112), 0.007, 0.016, 6, rot=(-20, 0, 0)), BK)
-    return p, (0.0, gy, 0.300)
+        p.add('fork', fb.rbox(sx - 0.004, sx + 0.004, gy - 0.014, gy + 0.014, 0.272 + R, 0.312 + R, 0.002), CH)
+    p.add('steam knob', fb.cylinder((0.070, by, 0.222 + R), 0.017, 0.024, 10, rot=(0, 90, 0)), BK)
+    p.add('wand out', fb.strut((0.098, by - 0.070, 0.205 + R), (0.056, by - 0.010, 0.212 + R), 0.005, 0.005, 6), CH)
+    p.add('wand down', fb.strut((0.098, by - 0.070, 0.207 + R), (0.104, by - 0.105, 0.118 + R * 0.45), 0.005, 0.005, 6), CH)
+    p.add('wand tip', fb.cylinder((0.1045, by - 0.108, 0.112 + R * 0.45), 0.007, 0.016, 6, rot=(-20, 0, 0)), BK)
+    return p, (0.0, gy, 0.300 + R)
 
 
 def lever():
@@ -482,8 +490,8 @@ def build():
     mprop, pivot = lever_machine()
     m = mprop.finish()
     child(lever(), m, pivot)
-    child(portafilter(), m, (0.0, -0.095, 0.157))
-    empty('Seat_Cup', (0.0, -0.095, 0.095), m)
+    child(portafilter(), m, (0.0, -0.095, 0.157 + RISE))
+    empty('Seat_Cup', CUP_SEAT, m)
     out['CT_LeverMachine'] = m
     t = tin().finish()
     child(tin_lid(), t, (0.0, 0.070, 0.078))

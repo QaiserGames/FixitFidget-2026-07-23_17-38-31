@@ -385,6 +385,17 @@ public class CustomerIdentity : MonoBehaviour
         profile != null ? profile.drinkWishChance :
         archetype != null ? archetype.drinkWishChance : 0f;
 
+    // 14 Nov 2026 (the cart's morning): a line the day itself gives this person for a beat (the Officer's own talk of a window
+    // and a room; Nina's first line is the storyboard's). Said in place of the pool's, with the beat's own face.
+    private readonly System.Collections.Generic.Dictionary<Beat, string> saidInstead = new System.Collections.Generic.Dictionary<Beat, string>();
+
+    /// <summary>This person says <paramref name="line"/> at <paramref name="beat"/>, whatever their pool holds (null or empty: the pool's again).</summary>
+    public void SayInstead(Beat beat, string line)
+    {
+        if (string.IsNullOrWhiteSpace(line)) saidInstead.Remove(beat);
+        else saidInstead[beat] = line;
+    }
+
     public string Say(Beat beat)
     {
         lastBeat = beat;
@@ -397,6 +408,8 @@ public class CustomerIdentity : MonoBehaviour
             Beat.Reassured => PortraitExpression.Surprised,
             _ => PortraitExpression.Neutral
         };
+
+        if (saidInstead.TryGetValue(beat, out string own)) return own;
 
         // Round 4 (D13 A): the day after she caught Ace, the line that says why and what she came in for, nothing more; taking it
         // gets a word. Her face says the rest (the annoyed portrait).

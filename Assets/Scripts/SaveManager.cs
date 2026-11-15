@@ -221,9 +221,10 @@ public class SaveManager : MonoBehaviour
     public bool TrySaveTheCafeAfterTheCart()
     {
         DayClock clock = DayClock.Instance;
-        if (clock == null || !clock.DayOver)
-            return FailSave("The cart's day has not finished.");
+        if (clock == null) return FailSave("The cart's day has not begun.");
         if (!Spine.OnCart) return FailSave("The keys are the cart's to get.");
+        // 14 Nov 2026: a cart's morning has no closing; the keys are his at his own door, the quest done.
+        if (!Spine.KeysReady) return FailSave("The keys are not Ace's yet.");
         SaveData next = Spine.TheCafeAfterTheCart(CaptureState(clock));
         if (!Commit(next)) return false;
         reputation.BeginDay(next.day);

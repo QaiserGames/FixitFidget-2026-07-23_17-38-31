@@ -162,11 +162,11 @@
   },
   {
    "name": "CT_LeverMachine",
-   "what": "a one-group lever espresso machine, 200 x 270 mm on the top: enamel base with the brass line, chrome boiler, gauge, sight glass, group, steam wand; the lever and the portafilter are children",
+   "what": "a one-group lever espresso machine, 200 x 270 mm on the top, 390 mm to the boiler cap (a 100 mm cup stands under its spout): enamel base with the brass line, chrome boiler, gauge, sight glass, group, steam wand; the lever and the portafilter are children",
    "tris": 1420,
    "size": [
     0.213,
-    0.358,
+    0.463,
     0.278
    ],
    "origin": "bottom centre",
@@ -188,7 +188,7 @@
      "tris": 84,
      "at": [
       -0.0,
-      0.3,
+      0.405,
       0.095
      ]
     },
@@ -197,7 +197,7 @@
      "tris": 112,
      "at": [
       -0.0,
-      0.157,
+      0.262,
       0.095
      ]
     }

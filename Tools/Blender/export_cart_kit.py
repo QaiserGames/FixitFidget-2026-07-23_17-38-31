@@ -25,7 +25,7 @@ import cart_kit as ck  # noqa: E402
 MODELS = os.path.join(REPO, 'Assets', 'Art', 'Models', 'Cart')
 WHAT = {
     'CT_Cart': "Ace's barrow, 2.20 x 0.80 m top at 0.92 m: framed cabinet on a steel chassis, two 26 in spoked wheels at the repair end, legs and ash handles at the coffee end, the painted name board and the price slate on the customers' side, Ace's shelf (water, beans, toolbox, parts drawers), the parasol's pole, the lantern, the bench lamp",
-    'CT_LeverMachine': 'a one-group lever espresso machine, 200 x 270 mm on the top: enamel base with the brass line, chrome boiler, gauge, sight glass, group, steam wand; the lever and the portafilter are children',
+    'CT_LeverMachine': 'a one-group lever espresso machine, 200 x 270 mm on the top, 390 mm to the boiler cap (a 100 mm cup stands under its spout): enamel base with the brass line, chrome boiler, gauge, sight glass, group, steam wand; the lever and the portafilter are children',
     'CT_Tin': "the cash tin, 200 x 140 x 94 mm: enamel green, a brass lid on its hinge with a coin slot",
     'CT_CoinSaucer': 'a brass saucer with three coins, 116 mm',
     'CT_Basket': 'a wire basket, 300 x 230 x 66 mm, with a felt pad: where a broken thing waits',
@@ -191,6 +191,11 @@ def review(folder, width=960, which=None):
         bm = fb.cylinder((cu.x, cu.y, cu.z + 0.045 + k * 0.012), 0.036, 0.09, 10, radius_top=0.044)
         me = bpy.data.meshes.new('cup'); bm.to_mesh(me); bm.free(); me.materials.append(fb.material('REVIEW_cup', '#E8D9B3', 0.9))
         bpy.context.scene.collection.objects.link(bpy.data.objects.new('cup', me))
+    # ...and the game's 100 mm paper cup on the machine's grate, under the spout (the machine is turned half round)
+    mc = m.location + Vector((-ck.CUP_SEAT[0], -ck.CUP_SEAT[1], ck.CUP_SEAT[2]))
+    bm = fb.cylinder((mc.x, mc.y, mc.z + 0.050), 0.030, 0.100, 12, radius_top=0.041)
+    me = bpy.data.meshes.new('cup under the group'); bm.to_mesh(me); bm.free(); me.materials.append(fb.material('REVIEW_cup', '#E8D9B3', 0.9))
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new('cup under the group', me))
     floor = standin('floor', (-30, -30, -0.02), (30, 30, 0.0), '#B9AE9C')
     _textured(); _world('#DCE6EE', 0.9); _sun(215, 42, 3.2, '#FFF3E0')
     h = int(width * 9 / 16)
@@ -199,7 +204,8 @@ def review(folder, width=960, which=None):
         '2-aces-side': ((2.6, 4.3, 2.3), (0.2, 0.0, 1.10), 30),
         '3-first-person': ((0.05, 1.02, 1.72), (0.0, -1.6, 0.86), 62),
         '4-overhead': ((0.2, 9.6, 7.6), (0.2, -0.6, 0.7), 22),
-        '5-machine': ((-0.50, 0.95, 1.42), (-0.76, 0.03, 1.10), 34),
+        '5-machine': ((-0.50, 0.95, 1.46), (-0.76, 0.03, 1.14), 34),
+        '8-machine-side': ((-1.75, 0.16, 1.16), (-0.76, 0.10, 1.13), 20),
         '6-board': ((-0.35, -2.9, 0.95), (-0.35, 0.0, 0.66), 26),
         '7-handle-end': ((-4.6, -1.5, 1.7), (-0.6, 0.0, 0.95), 24),
     }

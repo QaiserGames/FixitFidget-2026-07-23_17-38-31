@@ -10,16 +10,19 @@ using UnityEngine.SceneManagement;
 //
 // TO PLAY IT BY HAND, in a lab session on the lab's own save (your playtest save is never used):
 //   Fixit Fidget > Spine > Play the cart from the start (lab session)
-//     No save: a new game, which starts on the cart. Three short mornings to the deposit, then "Get the keys" and the café's
-//     Day 1. Stop Play whenever you like.
+//     No save: a new game, which starts on the cart. One morning across the street from the shop: push the barrow to its
+//     pitch, open up, six people, the scout, the keys at dusk, then the café's Day 1. Stop Play whenever you like (a cart's
+//     morning saves nothing until the keys).
 //   Fixit Fidget > Spine > Carry on where the cart's lab session left off (lab session)
-//     The same lab save, as it was last saved (a cart morning, or the café after the keys).
+//     The same lab save, as it was last saved (the café after the keys).
 //   Fixit Fidget > Spine > Play the café at five stars with the lease's money (lab session)
 //     A made-up Day 3 recap with five stars and $2,000: the phone's Quests page offers "Sign · $1500".
 // (The real new game is the same thing: Fixit Fidget > Playtest > Fresh game 1, then Play. Fresh game 2 brings your save back.)
 //
 // THE LABS, which drive themselves (SpineLab says what each checks):
-//   Fixit Fidget > Spine > Lab 1 - The cart to the keys (lab, drives itself)          about six minutes
+//   Fixit Fidget > Spine > Lab 1 - The cart to the keys, from the roof view (lab, drives itself)       about eight minutes
+//   Fixit Fidget > Spine > Lab 1b - The cart to the keys, in first person (lab, drives itself)         about eight minutes
+//   Fixit Fidget > Spine > Lab 1c - The cart, the first customer turned away (lab, drives itself)      about five minutes
 //   Fixit Fidget > Spine > Lab 2 - The café's quests and the lease (lab, drives itself)   about one minute
 //   Fixit Fidget > Spine > Lab 3 - The start screen - New Game lands on the cart (lab, drives itself)   about a minute and a half
 //
@@ -31,7 +34,9 @@ static class SpineLabMenu
     const string PlayCart = Menu + "Play the cart from the start (lab session)";
     const string CarryOn = Menu + "Carry on where the cart's lab session left off (lab session)";
     const string PlayLease = Menu + "Play the café at five stars with the lease's money (lab session)";
-    const string LabCart = Menu + "Lab 1 - The cart to the keys (lab, drives itself)";
+    const string LabCart = Menu + "Lab 1 - The cart to the keys, from the roof view (lab, drives itself)";
+    const string LabCartFirstPerson = Menu + "Lab 1b - The cart to the keys, in first person (lab, drives itself)";
+    const string LabCartTurnedAway = Menu + "Lab 1c - The cart, the first customer turned away (lab, drives itself)";
     const string LabLadder = Menu + "Lab 2 - The café's quests and the lease (lab, drives itself)";
     const string LabTitle = Menu + "Lab 3 - The start screen - New Game lands on the cart (lab, drives itself)";
     const string Tag = "[Spine] ";
@@ -39,13 +44,19 @@ static class SpineLabMenu
     static string LabSave => Path.Combine(Application.persistentDataPath, CafeLab.SaveFileName);
 
     [MenuItem(PlayCart, false, 10)]
-    static void PlayTheCart() => StartTheCart(false);
+    static void PlayTheCart() => StartTheCart(0);
 
     [MenuItem(LabCart, false, 30)]
-    static void LabTheCart() => StartTheCart(true);
+    static void LabTheCart() => StartTheCart(SpineLab.CartMode);
+
+    [MenuItem(LabCartFirstPerson, false, 31)]
+    static void LabTheCartInFirstPerson() => StartTheCart(SpineLab.CartFirstPersonMode);
+
+    [MenuItem(LabCartTurnedAway, false, 32)]
+    static void LabTheCartTurnedAway() => StartTheCart(SpineLab.CartTurnedAwayMode);
 
     // The real game's way in: the start screen in a lab session of its own (TitleScreen.LabKey), no save, the cart's new game.
-    [MenuItem(LabTitle, false, 32)]
+    [MenuItem(LabTitle, false, 34)]
     static void LabTheTitle()
     {
         if (!Ready()) return;
@@ -91,13 +102,15 @@ static class SpineLabMenu
     [MenuItem(PlayLease, false, 12)]
     static void PlayTheLease() => StartTheLadder(false);
 
-    [MenuItem(LabLadder, false, 31)]
+    [MenuItem(LabLadder, false, 33)]
     static void LabTheLadder() => StartTheLadder(true);
 
     [MenuItem(PlayCart, true)]
     [MenuItem(CarryOn, true)]
     [MenuItem(PlayLease, true)]
     [MenuItem(LabCart, true)]
+    [MenuItem(LabCartFirstPerson, true)]
+    [MenuItem(LabCartTurnedAway, true)]
     [MenuItem(LabLadder, true)]
     [MenuItem(LabTitle, true)]
     static bool CanPlay() => !EditorApplication.isPlayingOrWillChangePlaymode;
@@ -114,7 +127,8 @@ static class SpineLabMenu
     }
 
     // A lab session with no save file at all: a new game, and this lab's new game starts on the cart (Spine.LabCartKey).
-    static void StartTheCart(bool check)
+    // lab: 0 to play it by hand, or which of the cart's labs drives it.
+    static void StartTheCart(int lab)
     {
         if (!Ready()) return;
         try
@@ -127,13 +141,20 @@ static class SpineLabMenu
             Debug.LogError(Tag + "The lab's save couldn't be taken away (" + e.Message + "): the cart needs a new game.");
             return;
         }
-        Begin(check ? SpineLab.CartMode : 0, true);
-        Debug.Log(Tag + (check
-            ? "Lab 1: a new game on the cart, played by a virtual pad and the lab's own hand until the deposit is saved, then the keys and the " +
-              "café's Day 1 (about six minutes). Keep the Game view in front and leave the mouse, keyboard and pad alone until it reports."
-            : "A new game on the cart (a lab session). Monday is coffees, Tuesday brings the first repair; the deposit is $" + Spine.Deposit +
-              ", then \"Get the keys\" opens the café. To carry on another time: Fixit Fidget > Spine > Carry on where the cart's lab session left off.")
-            + $" Lab save {LabSave}; your playtest save is not used.");
+        Begin(lab, true);
+        string what = lab == SpineLab.CartMode
+            ? "Lab 1: a new game on the cart, its one morning played from the roof view by a virtual pad (and, for two coffees of the rush, the lab's own hand) " +
+              "to the scout, the keys and the café's Day 1 (about eight minutes)."
+            : lab == SpineLab.CartFirstPersonMode
+            ? "Lab 1b: a new game on the cart, its one morning played in first person by a virtual pad (and, for two coffees of the rush, the lab's own hand) " +
+              "to the scout, the keys and the café's Day 1 (about eight minutes)."
+            : lab == SpineLab.CartTurnedAwayMode
+            ? "Lab 1c: a new game on the cart; the Officer's coffee is turned away by pad, and the morning must still reach the scout, the keys and the " +
+              "café's Day 1 (about five minutes)."
+            : "A new game on the cart (a lab session). Push the barrow to its pitch, open up, serve the morning's six, talk to the scout, cross to your " +
+              "shop at dusk. Nothing is saved until the keys. To carry on in the café another time: Fixit Fidget > Spine > Carry on where the cart's lab session left off.";
+        Debug.Log(Tag + what + (lab != 0 ? " Keep the Game view in front and leave the mouse, keyboard and pad alone until it reports." : "")
+                  + $" Lab save {LabSave}; your playtest save is not used.");
         EditorApplication.EnterPlaymode();
     }
 

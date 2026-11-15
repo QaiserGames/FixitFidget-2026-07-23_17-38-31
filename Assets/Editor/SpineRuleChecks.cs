@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
@@ -17,11 +18,14 @@ using Object = UnityEngine.Object;
 //     with an empty quest record; a cart save and its quest record go to a file and come back the same; the next day's
 //     checkpoint keeps the chapter and the record.
 //   * THE KEYS: the café's first checkpoint after the cart (Spine.TheCafeAfterTheCart) is a new game's café (Day 1, its stock,
-//     no stars, nobody met) with the cart's money less the deposit (never under zero), the cart's room and the quests' record,
-//     the cart's mornings counted.
-//   * THE CART'S MORNINGS (in the café's scene): three, four, then five people; Monday coffees only, Tuesday the phone to clean
-//     and then coffees, from Wednesday the phone and the pocket watch among them; never more than two at the cart; the devices
-//     and faults it asks for are on the prefabs; what it sells each morning; and which of a route's points are on the apron.
+//     no stars, nobody met) with all of the cart's money (14 Nov 2026: HQ pays the deposit; never under zero), the cart's room
+//     and the quests' record, the cart's mornings counted.
+//   * THE CART'S MORNING (14 Nov 2026, storyboard 1; in the café's scene): one morning of six people, the Officer's coffee
+//     first, then Nina's phone, then a rush with the pocket watch in it; who brings a device is said, never rolled; the first
+//     two have the barrow to themselves; the devices and faults it asks for are on the prefabs and are things to clean; it
+//     sells coffee; its words keep to their budgets.
+//   * WHERE IT STANDS: the barrow on the south pavement in the car park's gate at the foot of the zebra, Ace's yard deep
+//     enough to walk round his barrow's handles, the gate and the scout's place on the pavement, the push inside the strip.
 // ---------------------------------------------------------------------------
 static class SpineRuleChecks
 {
@@ -70,8 +74,13 @@ static class SpineRuleChecks
                 Check(opens != null, $"Chapter {chapter} has a main quest from its first morning.");
             }
             Quest keys = Quests.Find(Quests.CartKeys), second = Quests.Find(Quests.SecondAces);
-            Check(keys != null && keys.steps.Length == 3 && keys.steps[2].id == Quests.StepDeposit && keys.steps[2].target == Spine.Deposit && keys.steps[2].money,
-                $"The cart's quest ends on the deposit, ${Spine.Deposit}.");
+            Check(keys != null && keys.steps.Length == 5 && keys.steps[0].id == Quests.StepPitch && keys.steps[0].byHand
+                  && keys.steps[1].id == Quests.StepCoffees && keys.steps[1].target == Quests.CoffeesToSell && Quests.CoffeesToSell == 1 && !keys.steps[1].byHand
+                  && keys.steps[2].id == Quests.StepRepair && keys.steps[2].target == 1 && !keys.steps[2].byHand,
+                "The cart's quest: the barrow to its pitch (by hand), one coffee sold, one thing fixed...");
+            Check(keys.steps[3].id == Quests.StepDeposit && keys.steps[3].target == Spine.Deposit && keys.steps[3].money && keys.steps[3].byHand
+                  && keys.steps[4].id == Quests.StepHome && keys.steps[4].byHand && keys.steps[4].target == 1,
+                $"...the deposit, ${Spine.Deposit}, which only a hand fills (the till never gets there: the scout), and his own door (by hand).");
             Check(second != null && second.steps[second.steps.Length - 1].id == Quests.StepLease && second.steps[second.steps.Length - 1].byHand
                   && second.steps[second.steps.Length - 1].target == Spine.Lease,
                 $"The café's quest ends on the lease, ${Spine.Lease}, signed by hand.");
@@ -134,76 +143,144 @@ static class SpineRuleChecks
             // ---------- the keys ----------
             SaveData next = Spine.TheCafeAfterTheCart(cart);
             Check(next != null && next.chapter == Spine.Cafe && next.day == 1 && !next.dayCompleted && next.recap == null, "After the keys: the café's Day 1, its morning.");
-            Check(next.money == 268 - Spine.Deposit, $"...with the cart's money less the deposit (${next.money}).");
+            Check(next.money == 268, $"...with all of the cart's money (${next.money}): HQ pays the deposit, nothing is taken off.");
             Check(next.cups == fresh.cups && next.beans == fresh.beans && next.reputation == 0 && next.starsEarned == 0 && next.regularMemories.Length == 0 && next.upgradeNames.Length == 0,
                 "...a new game's café otherwise: its stock, no stars, nobody met, nothing bought.");
             Check(next.cafe == cart.cafe && next.cafe.sheetsLeft.Length == 2, "...in the room the cart's save holds (the half-finished café, its dust sheets lying).");
-            Check(next.quests != null && next.quests.doneSteps.Length == 2 && next.quests.cartMornings == 3, "...with the quests' record, and the cart's three mornings counted.");
-            SaveData poor = Spine.TheCafeAfterTheCart(new SaveData { chapter = Spine.Cart, day = 2, money = Spine.Deposit - 30 });
+            Check(next.quests != null && next.quests.doneSteps.Length == 2 && next.quests.cartMornings == 3, "...with the quests' record, and the cart's mornings counted (three, for a save from the first cut).");
+            SaveData one = Spine.TheCafeAfterTheCart(new SaveData { chapter = Spine.Cart, day = 1, money = 131 });
+            Check(one.money == 131 && one.quests != null && one.quests.cartMornings == 1, "The one morning's takings come with Ace, and it is counted as one.");
+            SaveData poor = Spine.TheCafeAfterTheCart(new SaveData { chapter = Spine.Cart, day = 1, money = -30 });
             Check(poor.money == 0, "...and never a till under zero.");
             Check(Spine.TheCafeAfterTheCart(null) != null && Spine.TheCafeAfterTheCart(null).chapter == Spine.Cafe, "...even from nothing.");
-            Check(Spine.Deposit > 0 && Spine.Lease > Spine.Deposit, $"The deposit (${Spine.Deposit}) is less than the lease (${Spine.Lease}).");
+            Check(Spine.Deposit >= 2000 && Spine.Lease > 0,
+                $"The deposit (${Spine.Deposit}) is far out of a morning's reach (the cart takes about $130 to $250): the bar is hopeless until the scout fills it. The lease is ${Spine.Lease}.");
 
-            // ---------- the cart's mornings ----------
-            Check(CartChapter.Quota(1) == 3 && CartChapter.Quota(2) == 4 && CartChapter.Quota(3) == 5 && CartChapter.Quota(9) == 5, "The cart's mornings bring three, four, then five people.");
-            // Who brings a device is said, not rolled: nobody on Monday, Tuesday's first, from Wednesday the second and the fourth.
-            int[] devices = new int[5];
-            for (int day = 1; day <= 4; day++)
-                for (int nth = 1; nth <= CartChapter.Quota(day); nth++)
-                    if (CartChapter.BringsARepair(day, nth)) devices[day]++;
-            Check(devices[1] == 0 && devices[2] == 1 && devices[3] == 2 && devices[4] == 2,
-                $"Monday brings no device, Tuesday one, every morning after two ({devices[1]}, {devices[2]}, {devices[3]}, {devices[4]}).");
-            Check(CartChapter.BringsARepair(2, 1) && !CartChapter.BringsARepair(3, 1) && CartChapter.BringsARepair(3, 2) && CartChapter.BringsARepair(3, 4)
-                  && !CartChapter.BringsARepair(3, 5) && !CartChapter.BringsARepair(1, 1) && !CartChapter.BringsARepair(0, 1),
-                "Tuesday's device comes first; Wednesday's come second and fourth, a coffee before, between and after them.");
-            Check(CartChapter.OnTheApron(new Vector3(0f, 0f, -2f)) && CartChapter.OnTheApron(new Vector3(-6f, 0f, -3.5f)) && CartChapter.OnTheApron(new Vector3(0f, 0f, 0f)),
-                "A route's points on the apron (in front of the shop, and its doorway) are left out on the cart.");
-            Check(!CartChapter.OnTheApron(new Vector3(0f, 0f, -4.2f)) && !CartChapter.OnTheApron(new Vector3(8f, 0f, -2f)) && !CartChapter.OnTheApron(new Vector3(0f, 0f, -5.3f)),
-                "...and the pavement's edge and the street beyond it are walked as always.");
-            Check(CartChapter.Gate.z < CartChapter.QueueZ && CartChapter.Gate.z > -3.56f && CartChapter.QueueZ < CartChapter.Front - .3f && CartChapter.AisleZ > CartChapter.Back + .3f && CartChapter.AisleZ < -.45f,
-                "The gate is behind the queue on the walkable floor, the queue stands clear of the cart's face, and the aisle has room for Ace between the cart and the window.");
-            DrinkDefinition coffee = ScriptableObject.CreateInstance<DrinkDefinition>(), latte = ScriptableObject.CreateInstance<DrinkDefinition>(), tea = ScriptableObject.CreateInstance<DrinkDefinition>(),
-                cocoa = ScriptableObject.CreateInstance<DrinkDefinition>();
+            // ---------- the cart's morning ----------
+            Check(CartChapter.People == 6 && CartChapter.Quota(1) == 6 && CartChapter.Quota(3) == 6, "The cart's morning brings six people (the scout apart).");
+            // Who brings a device is said, not rolled: the second (the phone) and the fifth (the pocket watch).
+            var brings = new List<int>();
+            for (int nth = 1; nth <= CartChapter.People; nth++) if (CartChapter.BringsARepair(1, nth)) brings.Add(nth);
+            Check(brings.Count == 2 && brings[0] == 2 && brings[1] == 5 && !CartChapter.BringsARepair(1, 0) && !CartChapter.BringsARepair(1, 7),
+                $"The second and the fifth bring a device; a coffee first, two between them, one after ({string.Join(", ", brings)}).");
+            Check(CartChapter.NameOf(1) == null && CartChapter.NameOf(2) == CartChapter.SecondName && CartChapter.NameOf(3) == null && Regulars.ByName(CartChapter.SecondName) != null,
+                $"The second is {CartChapter.SecondName}, one of the regulars' own cards (her thanks for the phone are the card's).");
+            Check(CartChapter.Cap(0) == 1 && CartChapter.Cap(1) == 1 && CartChapter.Cap(2) == 1 && CartChapter.Cap(5) == 1,
+                "Until the rush opens (the cart's own word, while playing) one person at a time has the barrow.");
+            DrinkDefinition coffee = ScriptableObject.CreateInstance<DrinkDefinition>(), latte = ScriptableObject.CreateInstance<DrinkDefinition>(), tea = ScriptableObject.CreateInstance<DrinkDefinition>();
             try
             {
-                coffee.drinkName = "Coffee"; latte.drinkName = "Latte"; tea.drinkName = "Tea"; cocoa.drinkName = "Hot Chocolate";
-                Check(CartChapter.Sells(coffee, 1) && !CartChapter.Sells(latte, 1) && !CartChapter.Sells(tea, 1), "Monday the cart sells coffee.");
-                Check(CartChapter.Sells(coffee, 2) && CartChapter.Sells(latte, 2) && !CartChapter.Sells(tea, 2), "Tuesday, coffee and latte.");
-                Check(CartChapter.Sells(tea, 3) && !CartChapter.Sells(cocoa, 3) && !CartChapter.Sells(null, 3), "From Wednesday tea too, and never what the cart doesn't carry.");
+                coffee.drinkName = "Coffee"; latte.drinkName = "Latte"; tea.drinkName = "Tea";
+                Check(CartChapter.Sells(coffee) && CartChapter.Sells(coffee, 1) && !CartChapter.Sells(latte) && !CartChapter.Sells(tea, 3) && !CartChapter.Sells(null),
+                    "A cart sells coffee, and only coffee (one lever, one group).");
             }
             finally
             {
-                Object.DestroyImmediate(coffee); Object.DestroyImmediate(latte); Object.DestroyImmediate(tea); Object.DestroyImmediate(cocoa);
+                Object.DestroyImmediate(coffee); Object.DestroyImmediate(latte); Object.DestroyImmediate(tea);
             }
             CustomerSpawner spawner = Object.FindAnyObjectByType<CustomerSpawner>();
-            if (spawner == null) notes.Add("no customer spawner in the open scene: the cart's mornings weren't read (open the café scene)");
+            if (spawner == null) notes.Add("no customer spawner in the open scene: the cart's morning wasn't read (open the café scene)");
             else
             {
-                DayDefinition monday = CartChapter.Day(1), tuesday = CartChapter.Day(2), wednesday = CartChapter.Day(3), later = CartChapter.Day(6);
-                Check(monday != null && tuesday != null && wednesday != null && later != null, "The cart's mornings can be made.");
-                Check(Mathf.Approximately(monday.drinkOnlyChance, 1f) && monday.walkInRepairs.Length == 0, "Monday is coffees only.");
-                Check(Mathf.Approximately(tuesday.drinkOnlyChance, 0f) && tuesday.walkInRepairs.Length == 1, "Tuesday opens with one repair, then coffees.");
-                Check(wednesday.walkInRepairs.Length == 2 && later.walkInRepairs.Length == 2 && later.dayNumber == 6, "From Wednesday, two repairs among the coffees, every morning.");
-                foreach (DayDefinition d in new[] { monday, tuesday, wednesday, later })
+                DayDefinition d = CartChapter.Day(1);
+                Check(d != null && d.dayNumber == 1 && d.walkInRepairs != null && d.walkInRepairs.Length == 2, "The cart's morning can be made, with its two repairs.");
+                Check(d.storyVisits != null && d.storyVisits.Length == 1 && d.storyVisits[0].who != null && d.storyVisits[0].who.PersistentId == OfficerStory.ProfileId
+                      && Mathf.Approximately(d.storyVisits[0].arrivesAt, 0f),
+                    "Its first is the Officer's own visit (his profile, found in the café's authored days), due from the first second.");
+                CustomerProfile officer = d.storyVisits.Length > 0 ? d.storyVisits[0].who : null;
+                Check(officer != null && officer.primaryVisitKind == RegularVisitKind.DrinkOnly && officer.preferredDrink != null && CartChapter.Sells(officer.preferredDrink),
+                    $"...and what he comes for is a coffee, always ({(officer != null && officer.preferredDrink != null ? officer.preferredDrink.drinkName : "nothing")}).");
+                Check(d.maxCustomers == 3 && d.patienceMultiplier >= 3f && !d.guidedOpening && d.featuredRegular == null && Mathf.Approximately(d.regularChance, 0f) && d.suppressRepairDrinkWishes,
+                    "Three at the barrow at most, very patient, nobody else Ace knows, no lesson of the café's, no coffee wished for while a repair waits.");
+                Check(d.phases != null && d.phases.Length == 1 && d.phases[0].spawnInterval >= 6f, "One unhurried phase.");
+                string[] subjects = { "the phone", "the pocket watch" };
+                for (int i = 0; i < d.walkInRepairs.Length; i++)
                 {
-                    Check(d.maxCustomers == (d == tuesday ? 1 : 2) && d.patienceMultiplier >= 3f && !d.guidedOpening && d.featuredRegular == null && d.storyVisits.Length == 0 && Mathf.Approximately(d.regularChance, 0f),
-                        $"{d.name}: {(d == tuesday ? "one person at a time (the first repair has the cart to itself)" : "two people at most")}, very patient, nobody Ace knows, no lesson of the café's.");
-                    Check(d.phases != null && d.phases.Length == 1 && d.phases[0].spawnInterval >= 15f, $"{d.name}: one unhurried phase.");
-                    foreach (FeaturedRepairRequest r in d.walkInRepairs)
-                    {
-                        Check(r != null && r.devicePrefab != null, $"{d.name}: its repair has a device.");
-                        DeviceDefinition device = r.devicePrefab.GetComponent<DeviceDefinition>();
-                        Check(device != null && device.faults != null && r.faultIndex >= 0 && r.faultIndex < device.faults.Length,
-                            $"{d.name}: {r.devicePrefab.name} has fault {r.faultIndex}.");
-                        DeviceFault fault = device.faults[r.faultIndex];
-                        Check(fault.type == FaultType.Cleaning, $"{d.name}: {r.devicePrefab.name}'s fault {r.faultIndex} (\"{fault.description}\") is one to clean: the cart teaches the cloth and the brush, as the café's Day 1 does.");
-                        notes.Add($"{d.name}: {device.displayName}, \"{fault.description}\", pays ${fault.payout} (Perfect ${Mathf.RoundToInt(fault.payout * JobBase.PayMultiplier(JobGrade.Perfect))})");
-                    }
+                    FeaturedRepairRequest r = d.walkInRepairs[i];
+                    Check(r != null && r.devicePrefab != null, $"The cart's repair {i + 1} ({subjects[Mathf.Min(i, subjects.Length - 1)]}) has a device.");
+                    DeviceDefinition device = r.devicePrefab.GetComponent<DeviceDefinition>();
+                    Check(device != null && device.faults != null && r.faultIndex >= 0 && r.faultIndex < device.faults.Length,
+                        $"{r.devicePrefab.name} has fault {r.faultIndex}.");
+                    DeviceFault fault = device.faults[r.faultIndex];
+                    Check(fault.type == FaultType.Cleaning, $"{r.devicePrefab.name}'s fault {r.faultIndex} (\"{fault.description}\") is one to clean: the cart teaches the cloth and the brush, as the café's Day 1 does.");
+                    notes.Add($"the cart's repair {i + 1}: {device.displayName}, \"{fault.description}\", pays ${fault.payout} (Perfect ${Mathf.RoundToInt(fault.payout * JobBase.PayMultiplier(JobGrade.Perfect))})");
                 }
+                Check(d.walkInRepairs[0].devicePrefab.name == "PhoneRepair" && d.walkInRepairs[1].devicePrefab.name == "PocketWatch", "The phone comes first (Nina's), the pocket watch in the rush.");
             }
-            Check(Weekdays.Name(1).Length > 0 && Weekdays.Name(3).Length > 0, "The cart's mornings have their weekdays.");
+            Check(Weekdays.Name(1).Length > 0, "The cart's morning has its weekday.");
 
-            Debug.Log(Tag + $"PASS: {n} assertions over {questIds.Count} quests and {steps} steps, the save, the keys and the cart's mornings. No scene, save or asset changes." +
+            // ---------- its words ----------
+            Check(Regulars.Words(CartChapter.OpeningLine) <= 7 && Regulars.Words(CartChapter.KeysLine) <= 7 && Regulars.Words(CartChapter.HomeLine) <= 7,
+                $"Each chapter card's line is within seven words (\"{CartChapter.OpeningLine}\", \"{CartChapter.KeysLine}\", \"{CartChapter.HomeLine}\").");
+            foreach (string line in new[] { CartChapter.PushLine, CartChapter.OpenLine, CartChapter.ScoutLine, CartChapter.CrossLine })
+                Check(!WordBudget.Over(line, WordBudget.DayNowLine), $"A Now line of the cart's is within {WordBudget.DayNowLine} words: \"{line}\" ({WordBudget.Words(line)}).");
+            Check(Regulars.Words(CartChapter.FinishWords) <= Quests.StepWords && Regulars.Words(CartChapter.OpenWords) <= 2 && Regulars.Words(CartChapter.ScoutWords) <= 2,
+                $"The chip's last words and the two prompts are short (\"{CartChapter.FinishWords}\", \"{CartChapter.OpenWords}\", \"{CartChapter.ScoutWords}\").");
+            Check(CartChapter.ScoutLines.Length <= WordBudget.Scene && CartChapter.AgreementLines.Length <= WordBudget.Scene,
+                $"Each of the two scenes is within {WordBudget.Scene} lines ({CartChapter.ScoutLines.Length} and {CartChapter.AgreementLines.Length}; Ace's reply and what is said back aren't counted).");
+            var lineIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach ((string id, string speaker, string text) in CartChapter.ScoutLines.Concat(CartChapter.AgreementLines))
+            {
+                Check(lineIds.Add(id) && (speaker == CartChapter.ScoutSpeaker || speaker == Barks.AceId), $"Line '{id}' is there once, said by the scout or by Ace.");
+                Check(!WordBudget.Over(text, WordBudget.SceneLine) && text.Length <= BarkRules.LengthRule,
+                    $"Line '{id}' is within {WordBudget.SceneLine} words and {BarkRules.LengthRule} characters: \"{text}\".");
+            }
+            Check(CartChapter.AgreementReplies.Length == 2 && Array.Exists(CartChapter.AgreementLines, l => l.id == CartChapter.ChoiceAfter),
+                "The agreement asks for one of two replies, after one of its own lines.");
+            foreach ((string id, string text, string answerId, string answer) in CartChapter.AgreementReplies)
+            {
+                Check(lineIds.Add(id) && lineIds.Add(answerId), $"Reply '{id}' and what is said back ('{answerId}') are there once.");
+                Check(text.Length <= NightLines.ReplyRule && !WordBudget.Over(text, WordBudget.Bark), $"Reply '{id}' fits its chip ({text.Length} characters; a chip holds {NightLines.ReplyRule}): \"{text}\".");
+                Check(!WordBudget.Over(answer, WordBudget.Bark) && answer.Length <= BarkRules.LengthRule, $"What is said back to it is within {WordBudget.Bark} words: \"{answer}\" ({WordBudget.Words(answer)}).");
+            }
+            foreach (string said in new[] { CartChapter.OfficerIntake, CartChapter.OfficerTaken, CartChapter.NinaIntake, CartChapter.NinaTaken })
+                Check(!string.IsNullOrWhiteSpace(said) && said.Length <= 60 && said.IndexOf('\n') < 0, $"A line of the morning's first two is one short line: \"{said}\".");
+
+            // ---------- where it stands ----------
+            Vector3 pitch = CartChapter.Pitch;
+            float cartWest = pitch.x - AceCart.Length * .5f, cartEast = pitch.x + AceCart.Length * .5f, cartFront = pitch.z + AceCart.Depth * .5f, cartBack = pitch.z - AceCart.Depth * .5f;
+            Check(Mathf.Approximately(pitch.y, CartChapter.PavementY) && cartBack > CartChapter.PavementBackZ && cartFront < CartChapter.KerbZ - 1.2f,
+                $"The barrow stands on the south pavement (its z {cartBack:0.00} to {cartFront:0.00}; the pavement's {CartChapter.PavementBackZ:0.00} to {CartChapter.KerbZ:0.00}), with room in front of it for its queue.");
+            float gateWest = float.NegativeInfinity, gateEast = float.PositiveInfinity;
+            foreach (float x in CartChapter.Bollards)
+            {
+                if (x < pitch.x && x > gateWest) gateWest = x;
+                if (x > pitch.x && x < gateEast) gateEast = x;
+            }
+            // (A bollard is 0.16 m across. At the people's scale the top is 2.42 m in a 2.6 m gate: its ends a finger inside the
+            // bollards' faces, the bollards themselves 8 cm behind its back edge and its wheels' outer faces.)
+            const float bollard = .08f;
+            Check(cartWest > gateWest + bollard && cartEast < gateEast - bollard && gateEast - gateWest > 2.4f && cartBack > CartChapter.BollardZ + bollard + .05f
+                  && pitch.z - AceCart.Scale * .455f > CartChapter.BollardZ + bollard + .01f,
+                $"...in the car park's own gate: its top ({cartWest:0.00} to {cartEast:0.00}) between the bollards at {gateWest:0.00} and {gateEast:0.00}, and in front of their line (its back edge {cartBack:0.00}, its wheels' faces {pitch.z - AceCart.Scale * .455f:0.00}; theirs {CartChapter.BollardZ + bollard:0.00}): none stands against it.");
+            Check(pitch.x > CartChapter.ZebraWest && pitch.x < CartChapter.ZebraEast && Mathf.Abs(CartChapter.ZebraX - (CartChapter.ZebraWest + CartChapter.ZebraEast) * .5f) < .01f,
+                $"...at the foot of the zebra (x {CartChapter.ZebraWest:0.0} to {CartChapter.ZebraEast:0.0}; the barrow's middle {pitch.x:0.00}).");
+            Check(CartChapter.Gate.x > CartChapter.ZebraWest && CartChapter.Gate.x < CartChapter.ZebraEast && CartChapter.Gate.z > cartFront + .9f && CartChapter.Gate.z < CartChapter.KerbZ - .2f,
+                $"The gate (where people step onto the pavement's floor, and off it) is at the zebra's landing, behind the queue ({CartChapter.Gate.x:0.00}, {CartChapter.Gate.z:0.00}).");
+            // Ace's body is 0.77 m across as the game runs it (PlayerMovement.BodyRadius; the yard was measured for a metre) and a
+            // bollard 0.16: to pass one he walks half a metre from its middle.
+            Check(CartChapter.YardSouth < CartChapter.BollardZ - 1.25f && CartChapter.YardSouth > CartChapter.BollardZ - 1.9f,
+                $"Ace's yard is deep enough behind the bollards to walk round his barrow's handles ({CartChapter.BollardZ - CartChapter.YardSouth:0.00} m: he needs 1.1 and a little), and no deeper than the empty bays behind it.");
+            Check(CartChapter.YardNorth < CartChapter.KerbZ - .1f && CartChapter.YardNorth > cartFront + 1.2f && CartChapter.YardWest < cartWest - 2f && CartChapter.YardEast > cartEast + AceCart.GripX - AceCart.Length * .5f + 2f,
+                "...it keeps him on the pavement by day (the kerb is fenced), with room either end of the barrow and in front of it.");
+            Check(CartChapter.ScoutWatches.z > cartFront + .5f && CartChapter.ScoutWatches.z < CartChapter.KerbZ - .3f && CartChapter.ScoutWatches.x > pitch.x + 1.7f + .6f && CartChapter.ScoutWatches.x < CartChapter.YardEast,
+                $"The scout watches from the pavement, past the queue's last place ({CartChapter.ScoutWatches.x:0.00}, {CartChapter.ScoutWatches.z:0.00}).");
+            float pushFrom = pitch.x + CartChapter.PushMetres, aceFrom = pushFrom + CartChapter.HandsBehind;
+            Check(CartChapter.PushMetres >= 4f && aceFrom + 1.1f < CartChapter.StripEast + .3f && CartChapter.HandsBehind >= AceCart.GripX && CartChapter.HandsBehind < AceCart.GripX + .3f && CartChapter.Glide > .05f && CartChapter.Glide < .6f && CartChapter.PushPace > 1f && CartChapter.PushPace < 3f,
+                $"The push: {CartChapter.PushMetres:0.0} m at a walk ({CartChapter.PushPace:0.0} m/s), Ace {CartChapter.HandsBehind - AceCart.GripX:0.00} m behind the grips, from x {aceFrom:0.00}, on the pavement all the way (it ends at {CartChapter.StripEast:0.0}).");
+            foreach (float side in new[] { -1f, 1f })
+                foreach (bool far in new[] { false, true })
+                {
+                    Vector3[] way = CartChapter.WayOver(side, far);
+                    Vector3 from = way[0], to = way[way.Length - 1];
+                    bool begins = far ? from.z > 18.5f && Mathf.Abs(from.x) < 7f : Mathf.Abs(from.x) > 7.6f && Mathf.Abs(from.x) < 9.4f && from.z > 4.6f;
+                    bool kerbs = Mathf.Approximately(way[way.Length - 2].y, CartChapter.RoadY) && Mathf.Approximately(way[way.Length - 3].y, CartChapter.RoadY)
+                                 && Mathf.Approximately(way[way.Length - 4].y, CartChapter.PavementY);
+                    Check(begins && kerbs && Mathf.Abs(to.x - CartChapter.ZebraX) < .01f && to.z < CartChapter.KerbZ && to.z > CartChapter.KerbZ - .1f && Mathf.Sign(from.x) == side,
+                        $"The way over from the shop's {(side < 0f ? "west" : "east")} side{(far ? ", from behind it" : "")}: it begins where the shop hides it ({from.x:0.0}, {from.z:0.0}), its last three steps are kerb to kerb, it ends on the zebra's south landing.");
+                }
+
+            Debug.Log(Tag + $"PASS: {n} assertions over {questIds.Count} quests and {steps} steps, the save, the keys, the cart's morning, its words and where it stands. No scene, save or asset changes." +
                       (notes.Count > 0 ? "\n" + notes.Count + " note(s):\n  " + string.Join("\n  ", notes) : ""));
         }
         catch (Exception e)

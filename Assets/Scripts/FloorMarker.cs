@@ -146,6 +146,8 @@ public sealed class FloorMarker : MonoBehaviour
     /// <summary>Never a wall across his view (8 Nov 2026, Fix A3, the director's dirt/02: "the column covers the left 40 % of the
     /// screen"): full while its drawn share of the screen is ShareFull or less, gone at ShareGone.</summary>
     public const float ShareFull = .10f, ShareGone = .15f;
+    /// <summary>Its size in first person on the cart (of its own): seen whole from anywhere in Ace's yard.</summary>
+    public const float CartFirstPerson = .6f;
     /// <summary>Never round a person (Fix A3): the fade while anyone's feet are inside its rim, and how fast Ace must be walking
     /// toward its middle to count as walking into it (metres a second).</summary>
     public const float FeetFadeSeconds = .25f, WalkingIn = .25f;
@@ -249,7 +251,9 @@ public sealed class FloorMarker : MonoBehaviour
         if (place == Place.None) return true;
         // 10 Nov 2026 (the spine): no marker on the cart. Its four places are an arm's length apart on one counter; the marker
         // is the café's lesson (where to stand in a room), and Day 1 there still gives it, each place once.
-        if (Spine.OnCart) return true;
+        // 14 Nov 2026 (storyboard 1: "The one floor marker shows where to stand for the first coffee, then never again"): on the
+        // cart only Ace's place behind it, until he has stood on it or sold that coffee.
+        if (Spine.OnCart) return place != Place.Counter || cartPlaceTaught || Quests.Counter(Quests.CountCartDrinks) > 0;
         // 8 Nov 2026 (Fix A2): a save past Day 1 never shows a Day 1 marker (a lab's memory starts empty, an older save has no keys).
         if (DayOnePlace(place) && DayClock.Instance != null && DayClock.Instance.Day >= 2) return true;
         if (CafeLab.Active) return taughtInLab.Contains(place);
@@ -262,9 +266,16 @@ public sealed class FloorMarker : MonoBehaviour
     /// <summary>Day 1's four places (the counter, the tray, the bench, the machine): taught by Day 1 itself (Taught).</summary>
     public static bool DayOnePlace(Place place) => place == Place.Counter || place == Place.Tray || place == Place.Bench || place == Place.Machine;
 
+    static bool cartPlaceTaught;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ForgetTheCartsPlace() => cartPlaceTaught = false;
+
     static void Teach(Place place)
     {
         if (place == Place.None) return;
+        // 14 Nov 2026: the cart's one marker is the cart's own to remember (the café's Day 1 teaches its counter again, there).
+        if (Spine.OnCart) { cartPlaceTaught = true; return; }
         Note($"{place} taught{(CafeLab.Active ? " (the lab's memory)" : "")}");
         if (CafeLab.Active) { taughtInLab.Add(place); return; }
         if (taughtKnown.TryGetValue(place, out bool known) && known) return;
@@ -348,6 +359,11 @@ public sealed class FloorMarker : MonoBehaviour
     static (Vector3 at, int seen, float scale, string note) Where(Place place, Vector3 stand)
     {
         if (place == Place.None || stand == Vector3.zero) return (stand, 0, 1f, "");
+        // 15 Nov 2026 (the cart): where he stands, its own size. A barrow's three places are an arm apart and the eye over the
+        // car park is three times nearer than the café's roof: grown to be seen from a roof (2.33) and kept its rim and a step
+        // clear of the other places' stand points, it stood a metre and a half out in the car park, past Ace's own fence, and
+        // so big so near the eye that the never-a-wall rule drew none of it (the morning's second whole run: "showing False").
+        if (Spine.OnCart) return (stand, RimSamples, 1f, "on the cart: at the stand point, its own size");
         var key = (place, Vector3Int.RoundToInt(stand * 100f));
         if (placed.TryGetValue(key, out var known)) return known;
         if (!RoofHome(out Vector3 roof)) return (stand, 0, 1f, "");
@@ -1462,8 +1478,12 @@ public sealed class FloorMarker : MonoBehaviour
         float popOut = state == State.Arriving ? (1f - leaving * leaving) * (1f + .2f * Mathf.Sin(leaving * Mathf.PI)) : 1f;
         bool overhead = view != null && view.OverheadShown;
         SetView(overhead);
-        float scale = (overhead ? roofScale : 1f) * breath * landing * popOut;   // the place's own from above (Grow), the drum's shape kept
-        float tall = (overhead ? roofScale : 1f) * breath * landing * popOut;
+        // 15 Nov 2026 (the cart, in first person): Ace's yard is three metres across, so the marker is never more than a few
+        // steps from his eyes; its own size two metres off is a sixth of the screen, and the never-a-wall rule below drew none
+        // of it (the first-person lab: "showing False" from the handles). There it stands at CartFirstPerson of its size.
+        float own = overhead ? roofScale : Spine.OnCart ? CartFirstPerson : 1f;
+        float scale = own * breath * landing * popOut;   // the place's own from above (Grow), the drum's shape kept
+        float tall = own * breath * landing * popOut;
         Camera cam = Camera.main;
 
         // Never a wall across his view (Fix A3, item 5): its drawn share of the screen, full at ShareFull, gone at ShareGone.

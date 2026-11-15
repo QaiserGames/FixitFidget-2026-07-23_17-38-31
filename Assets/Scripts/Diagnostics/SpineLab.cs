@@ -11,22 +11,31 @@ using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.UI;
 
 // ---------------------------------------------------------------------------
-// THE SPINE: A PLAY CHECK (10 Nov 2026; Spine, Quests, QuestHud, CartChapter, SpineCard)
+// THE SPINE: A PLAY CHECK (10 Nov 2026; Spine, Quests, QuestHud, CartChapter, SpineCard; the cart's labs rewritten 14 Nov 2026
+// for storyboard 1's one morning across the street: claude/cart-morning-spec-2026-11-14.md §7)
 //
-// Fixit Fidget > Spine > Lab 1 - The cart to the keys (lab, drives itself)
-//   A lab session with NO save file whose new game starts on the cart (Spine.LabCartKey), as the real game's does. It checks
-//   the cart's set-up (the café's own counter, mat and machine on the pavement; the shop shut; the gate, the queue and the
-//   walkable floor; the morning's hours; the HUD's chip and its words), photographs it from above and in first person, and
-//   then PLAYS the mornings until the deposit is saved:
-//     Monday     coffees. The first by a virtual gamepad from above (talk across the cart, the machine's close-up, the
-//                hand-over across the cart); the second the same way in first person; the rest by the lab's own hand.
-//     Tuesday    the first repair by pad from above (off the tray, onto the mat, the close-up that opens by itself, the
-//                lab's hand on the screws, Square to pick it up, back across the cart); then coffees.
-//     Wednesday  the first repair by pad in first person; the rest by the lab's hand; and so on until the deposit is in.
-//   Each evening it reads the phone (Tonight is the money and the quest; no stars, no reviews), the button's words ("Pack up
-//   for today", then "Get the keys") and the save on disk. Then the keys: the card, the café's first checkpoint on disk, the
-//   scene's reload, and the café's Day 1 as it has always been, with what the deposit left of the cart's money, the stations
-//   back in the café, the patio dressed again, and the café's quest on the HUD and the phone.
+// Fixit Fidget > Spine > Lab 1 - The cart to the keys, from the roof view (lab, drives itself)
+// Fixit Fidget > Spine > Lab 1b - The cart to the keys, in first person (lab, drives itself)
+//   A lab session with NO save file whose new game starts on the cart (Spine.LabCartKey), as the real game's does. A virtual
+//   gamepad plays the storyboard's frames 1 to 9 in the one view (1) or the other (1b), and each frame is photographed in
+//   BOTH (the view is changed for the second photo and put back):
+//     1  Dawn         the chapter's card; Ace at the barrow's handles; the stick rolls it to its pitch (it never rolls back).
+//     2  Open up      one press: the parasol, the HUD's sign, the clock. The Officer comes over the zebra; the one floor
+//                     marker; Ace walks round his barrow's handles to his place; the first coffee, by pad (the talk across
+//                     the barrow, the lever machine's close-up or the crosshair, the hand-over).
+//     3, 4  Nina      "It just died. Can you look?": her phone off the basket, onto the mat, the close-up, the lab's hand on
+//                     the cloth and the brush, back across the barrow.
+//     6  The rush     three at the barrow at most; one coffee and the pocket watch by pad, the other two coffees by the lab's
+//                     own hand; the deposit's bar on the chip, out of reach; a grey coat watching from the queue's end.
+//     7, 8  The scout the prompt, the held scene by pad (HQ's card, the bar filled in one stroke), the agreement and its two
+//                     replies (Lab 1 reads it first, Lab 1b signs), his name on the last page.
+//     9  The keys     the card, dusk under it, the shop opening pane by pane, the zebra open; Ace walked by pad round his
+//                     barrow, over the zebra and up to his door; the last card, the café's first checkpoint on disk, the reload.
+//   Then the café's Day 1 as it has always been, with all of the cart's money, the stations back inside, the street as it was.
+//   It fails on anyone stuck, any prompt missing, any step that doesn't land, and the reload not reaching the café's Day 1.
+// Fixit Fidget > Spine > Lab 1c - The cart, the first customer turned away (lab, drives itself)
+//   The path no lab covered on 10 Nov: the Officer's coffee is turned away by pad (the talk's second reply). The morning must
+//   still reach the scout and the keys (the rest by the lab's own hand, from the roof view).
 //   THE LAB'S OWN HAND (said plainly): it takes a request with the game's own calls (HearIntake, AcceptJob), fills a cup it
 //   took from the stack without the pour (no beans are used), does a repair's steps the way the stations check does (each
 //   screw, cover and part by its own Activate), and hands over with the game's paying calls (ServeDrink, CompleteJob). So
@@ -43,18 +52,17 @@ using UnityEngine.UI;
 public sealed class SpineLab : PlayLab
 {
     public const string PendingKey = "FixitFidget.Spine.Lab";
-    public const int CartMode = 1, LadderMode = 2, TitleMode = 3;
+    public const int CartMode = 1, LadderMode = 2, TitleMode = 3, CartFirstPersonMode = 4, CartTurnedAwayMode = 5;
     /// <summary>The ladder lab's made-up save: the till holds the lease and a little over.</summary>
     public const int LadderMoney = 2000;
-    /// <summary>The most mornings the cart lab plays before it says the deposit never came.</summary>
-    public const int MostMornings = 7;
-
     public int mode = CartMode;
 
     protected override string Title => mode == LadderMode
         ? "The spine: the café's quests, the lease and the next city's card - play check"
         : mode == TitleMode ? "The spine: the start screen's New Game lands on the cart, Continue carries on - play check"
-        : "The spine: the cart, its quest, the keys and the café's Day 1 - play check";
+        : mode == CartFirstPersonMode ? "The spine: the cart's morning to the keys and the café's Day 1, played in first person - play check"
+        : mode == CartTurnedAwayMode ? "The spine: the cart's morning with its first customer turned away, to the keys - play check"
+        : "The spine: the cart's morning to the keys and the café's Day 1, played from the roof view - play check";
     protected override string Tag => "[Spine lab]";
 
 #if UNITY_EDITOR
@@ -75,9 +83,10 @@ public sealed class SpineLab : PlayLab
         var go = new GameObject("Spine lab (this Play session only)");
         DontDestroyOnLoad(go);
         var lab = go.AddComponent<SpineLab>();
-        lab.mode = asked == LadderMode ? LadderMode : asked == TitleMode ? TitleMode : CartMode;
-        lab.folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "Spine",
-            $"spine-{(lab.mode == LadderMode ? "ladder" : lab.mode == TitleMode ? "title" : "cart")}-{DateTime.Now:yyyy-MM-dd_HHmmss}"));
+        lab.mode = asked == LadderMode || asked == TitleMode || asked == CartFirstPersonMode || asked == CartTurnedAwayMode ? asked : CartMode;
+        string which = lab.mode == LadderMode ? "ladder" : lab.mode == TitleMode ? "title" : lab.mode == CartFirstPersonMode ? "cart-first-person"
+            : lab.mode == CartTurnedAwayMode ? "cart-turned-away" : "cart-roof";
+        lab.folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "Spine", $"spine-{which}-{DateTime.Now:yyyy-MM-dd_HHmmss}"));
     }
 #endif
 
@@ -138,73 +147,98 @@ public sealed class SpineLab : PlayLab
         if (AimAssist.Enabled != aimWas) AimAssist.Enabled = aimWas;
     }
 
-    // ------------------------------------------------------------------ LAB 1: THE CART TO THE KEYS
+    // ------------------------------------------------------------------ LABS 1, 1b, 1c: THE CART TO THE KEYS
+
+    // The view the pad plays the morning in (Lab 1 and 1c the roof view, Lab 1b first person).
+    bool PlayedInFirstPerson => mode == CartFirstPersonMode;
+    bool TurnedAway => mode == CartTurnedAwayMode;
+    bool Roof => mode == CartMode;
+    static string ViewName(bool inFirstPerson) => inFirstPerson ? "first-person" : "roof";
+
+    DayOneGuideUI guide;
+    // The words the morning gives the visit a pad leg is about to play ("" for none): what they ask, what they say when taken.
+    string expectIntake = "", expectTaken = "";
+    float tradingFrom = -1f;
 
     IEnumerator TheCart()
     {
         DayClock.LabEndWhenDone = true;   // the café's Day 1 after the keys runs as the real game's would
         yield return Until(() => DayClock.Instance != null && DayClock.Instance.IsOpen && !DayClock.Instance.DayOver && Camera.main != null,
-            30f, "the first morning is open");
+            30f, "the cart's morning is up");
         if (!lastWait) yield break;
         if (!Find()) yield break;
+        guide = FindAnyObjectByType<DayOneGuideUI>();
         DayClock clock = DayClock.Instance;
 
         // ---------- the chapter ----------
         Check(SaveManager.Instance != null && !SaveManager.Instance.HasSave && Spine.OnCart && Spine.Chapter == Spine.Cart,
             $"a new game (no save file) starts on the cart (chapter {Spine.Chapter}; a save: {(SaveManager.Instance != null && SaveManager.Instance.HasSave)})");
         CartChapter cart = CartChapter.Instance;
-        Check(cart != null && cart.Problems.Length == 0 && cart.GroupsMoved == 3,
-            $"the cart is laid out: {(cart != null ? cart.GroupsMoved : 0)} of 3 station groups on the pavement, {(cart != null ? cart.PutAway : 0)} pieces of the shop's dressing put away" +
+        Check(cart != null && cart.Problems.Length == 0 && cart.GroupsMoved == 3 && cart.FloorLaid && cart.Cart != null && cart.Shop != null,
+            $"the cart is out: the barrow's set and the shut shop's stand, {(cart != null ? cart.GroupsMoved : 0)} of 3 station groups are seated on the barrow, " +
+            $"{(cart != null ? cart.PutAway : 0)} things of the café's and the street's are put away, the pavement's walkable strip is {(cart != null && cart.FloorLaid ? "laid" : "NOT laid")}" +
             (cart != null && cart.Problems.Length > 0 ? "; NOT RIGHT: " + cart.Problems : ""));
-        if (cart == null) yield break;
+        if (cart == null || cart.Cart == null) yield break;
         Check(clock.Day == 1 && Mathf.Approximately(clock.OpeningHour, CartChapter.Opens) && Mathf.Approximately(clock.ClosingHour, CartChapter.Closes)
               && Mathf.Approximately(clock.DayLengthSeconds, CartChapter.MorningSeconds),
-            $"Day 1 is a morning: {DayClock.HourWords(clock.OpeningHour)} to {DayClock.HourWords(clock.ClosingHour)} in {clock.DayLengthSeconds:0} s (it is {DayClock.HourWords(clock.CurrentHour)})");
+            $"Day 1 is a morning: {DayClock.HourWords(clock.OpeningHour)} to {DayClock.HourWords(clock.ClosingHour)} over {clock.DayLengthSeconds:0} s (it is {DayClock.HourWords(clock.CurrentHour)})");
         Check(Weekdays.Label(1) == "Monday · The cart" && !NightCycle.FollowsTheDay,
             $"its name is \"{Weekdays.Label(1)}\", and no night follows a cart's morning");
         Check(Money == 0 && Quests.Main != null && Quests.Main.id == Quests.CartKeys && !Quests.Done(Quests.CartKeys),
             $"the till starts at ${Money}; the quest is \"{(Quests.Main != null ? Quests.Main.title : "none")}\"");
         yield return TheOpeningCard();
+        if (!lastWait) yield break;
         aimWas = AimAssist.Enabled;
         aimTaken = true;
         AimAssist.Enabled = true;
         PlugInPad("Spine lab pad");
         yield return Frames(4);
-        if (view.FirstPersonSelected) view.SetFirstPerson(false);
-        yield return Seconds(1.2f);
+        yield return HomeView();
+
+        yield return ThePush(cart);
+        if (cart.Now != CartChapter.Beat.SetDown) yield break;
         ThePlaces(cart);
         yield return TheHudAndTheLook(cart);
-
-        // ---------- the mornings ----------
-        for (int morning = 1; morning <= MostMornings && !keysTaken; morning++)
-        {
-            yield return Morning(morning);
-            if (!lastWait) yield break;
-            yield return Evening(morning);
-            if (!lastWait) yield break;
-        }
-        Check(keysTaken, $"the deposit was saved and the keys taken within {MostMornings} mornings ({morningsPlayed} played; the till ${Money})");
+        yield return OpenUp(cart);
+        if (cart.Now != CartChapter.Beat.Trading) yield break;
+        yield return TheMorning(cart);
+        if (cart.Now != CartChapter.Beat.Scout) yield break;
+        yield return TheScout(cart);
+        if (cart.Now != CartChapter.Beat.Dusk && cart.Now != CartChapter.Beat.Keys) yield break;
+        yield return TheKeys(cart);
+        Check(keysTaken, $"the keys were taken at the shop's door (the till ${moneyAtKeys})");
         if (!keysTaken) yield break;
         yield return TheCafeAfterTheKeys();
+    }
+
+    // The view this lab plays in, put back after anything that changed it.
+    IEnumerator HomeView()
+    {
+        firstPerson = PlayedInFirstPerson;
+        if (view.FirstPersonSelected != firstPerson)
+        {
+            view.SetFirstPerson(firstPerson);
+            yield return Seconds(1.2f);
+        }
     }
 
     // A new game's first morning opens on the chapter's card, the game waiting under it.
     IEnumerator TheOpeningCard()
     {
         DayClock clock = DayClock.Instance;
-        yield return Until(() => SpineCard.Showing, 3f, "the first morning opens on the chapter's card");
+        yield return Until(() => SpineCard.Showing, 3f, "the morning opens on the chapter's card");
         if (!lastWait) yield break;
         float hour = clock.CurrentHour;
         Check(SpineCard.Words == CartChapter.OpeningTitle + " · " + CartChapter.OpeningLine && Regulars.Words(CartChapter.OpeningLine) <= 7,
             $"it says \"{SpineCard.Words}\" (its line {Regulars.Words(CartChapter.OpeningLine)} words; seven at most)");
         yield return Seconds(1.5f);
         Check(Time.timeScale <= 0f && Mathf.Approximately(clock.CurrentHour, hour) && FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude).Length == 0,
-            $"the game waits under it (time scale {Time.timeScale:0.##}, the clock still at {DayClock.HourWords(clock.CurrentHour)}, nobody on the way yet)");
+            $"the game waits under it (time scale {Time.timeScale:0.##}, the clock still at {DayClock.HourWords(clock.CurrentHour)}, nobody on the way)");
         PausePhone pause = PausePhone.Instance;
         Check(pause == null || !pause.Open(), "the pause phone stays in Ace's pocket while it shows");
         yield return Photo("cart-00-the-opening-card");
         Check(SpineCard.PressForLab(), "a press takes it away");
-        yield return Until(() => !SpineCard.Showing && Time.timeScale > 0f, 2f, "and the morning runs");
+        yield return Until(() => !SpineCard.Showing && Time.timeScale > 0f, 2f, "and the morning's first beat begins");
         yield return Seconds(.6f);
     }
 
@@ -226,98 +260,220 @@ public sealed class SpineLab : PlayLab
         return stations;
     }
 
-    // Where everything stands on the pavement (notes, and the few things that must be so for the cart to play).
+    // ------------------------------------------------------------------ frame 1: dawn, the push
+
+    IEnumerator ThePush(CartChapter cart)
+    {
+        leg = "frame 1";
+        DayClock clock = DayClock.Instance;
+        AceCart barrow = cart.Cart;
+        yield return Until(() => cart.Now == CartChapter.Beat.Push, 3f, "frame 1, dawn: after the card Ace is at his barrow's handles");
+        if (!lastWait) yield break;
+        float from = CartChapter.Pitch.x + CartChapter.PushMetres;
+        Vector3 start = barrow.transform.position, ace = movement.transform.position;
+        Check(Mathf.Abs(start.x - from) < .1f && Mathf.Abs(start.z - CartChapter.Pitch.z) < .05f && cart.Pushed < .02f,
+            $"the barrow is {CartChapter.PushMetres:0.0} m east of its pitch, on the pavement ({P(start)}; its pitch {P(CartChapter.Pitch)})");
+        Check(!barrow.ParasolOpen && barrow.LanternLit, "its parasol is furled and its lantern lit");
+        Check(Mathf.Abs(ace.x - (from + CartChapter.HandsBehind)) < .15f && Mathf.Abs(ace.z - CartChapter.Pitch.z) < .1f
+              && Mathf.Abs(Mathf.DeltaAngle(movement.transform.eulerAngles.y, 270f)) < 8f,
+            $"Ace stands behind its grips, facing the way he will push ({P(ace)}, facing {movement.transform.eulerAngles.y:0}°)");
+        Check(Mathf.Approximately(movement.PaceLimit, CartChapter.PushPace), $"a loaded barrow sets his pace ({movement.PaceLimit:0.0} m/s; his own is {movement.WalkSpeed:0.0})");
+        float hour = clock.CurrentHour;
+        HudCorners hud = HudCorners.Instance;
+        QuestHud quest = QuestHud.Instance;
+        yield return Until(() => hud != null && hud.Showing && quest != null && quest.ChipShowing, 8f, "the HUD is up, the quest's chip under its column");
+        yield return Seconds(1f);
+        Check(Mathf.Abs(clock.CurrentHour - hour) < 1e-3f && Mathf.Abs(clock.CurrentHour - CartChapter.Opens) < .02f
+              && FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude).Length == 0 && spawner.SpawnedToday == 0,
+            $"the clock stands at {DayClock.HourWords(clock.CurrentHour)} and nobody sets off: the morning waits for the barrow");
+        QuestStep next = Quests.Next(Quests.Main);
+        if (hud != null && quest != null)
+        {
+            Check(next != null && next.id == Quests.StepPitch && quest.ChipWords == next.words && !quest.ChipTicked,
+                $"the chip is the quest's first step: \"{quest.ChipWords}\" over \"{quest.ChipUnder.Trim()}\"");
+            Check(hud.SignWord == "CLOSED", $"the HUD's sign reads {hud.SignWord} (a barrow's sign is its parasol)");
+        }
+        yield return Until(() => guide != null && guide.NowText == CartChapter.PushLine, 4f, $"the Now line says what to do: \"{CartChapter.PushLine}\"");
+        yield return Frames(3);
+        Check(string.IsNullOrEmpty(interactor.CurrentPrompt) && interactor.Focused == null,
+            $"nothing is offered to his hands while they are on the grips (\"{interactor.CurrentPrompt}\")");
+        AceBody aceBody = movement.GetComponent<AceBody>();
+        if (aceBody != null && aceBody.Worn && aceBody.WearsSidekick)
+        {
+            Vector3 grip = barrow.Grip(true);
+            Note($"Ace's body ({aceBody.BodyName}): shoulders {aceBody.ShoulderHeight:0.00} m up, {aceBody.ArmReach:0.00} m from a shoulder to a fist's middle; " +
+                 $"the grips are {grip.y - CartChapter.PavementY:0.00} m up, {movement.transform.position.x - grip.x:0.00} m ahead of him, {AceCart.GripHalf:0.00} m either side");
+            Check(HandsOn(aceBody), $"his hands are on its grips ({HandsWords(aceBody)})");
+            if (aceBody.Drawn) yield return CloseLook("frame-1-dawn--his-hands", grip + new Vector3(1.5f, .75f, -2.1f), Vector3.Lerp(grip, barrow.Grip(false), .5f) + new Vector3(.1f, .25f, 0f));
+        }
+        else Note("Ace wears the stand-in body (or none): his hands' reach is the city look's own, not measured here");
+        yield return Frame("frame-1-dawn", barrow.transform.position + Vector3.up * .9f);
+
+        // Half the way, by pad, in the view this lab plays in.
+        Vector3 pitchStand = new Vector3(CartChapter.Pitch.x + CartChapter.HandsBehind, 0f, CartChapter.Pitch.z);
+        float t0 = Time.time, x0 = movement.transform.position.x;
+        yield return WalkTo(pitchStand, .05f, 8f, () => cart.Pushed >= .5f);
+        float took = Time.time - t0, went = x0 - movement.transform.position.x;
+        Vector3 mid = barrow.transform.position;
+        Check(cart.Pushed >= .45f && mid.x < start.x - CartChapter.PushMetres * .4f,
+            $"walking {(firstPerson ? "forward" : "west (the stick's left)")} rolls it ahead of him: {start.x - mid.x:0.00} m in {took:0.0} s");
+        Check(took > 0f && went / took < CartChapter.PushPace + .25f && went / took > CartChapter.PushPace * .5f,
+            $"...at a walk ({(took > 0f ? went / took : 0f):0.00} m/s; the barrow's pace is {CartChapter.PushPace:0.0})");
+        Check(Mathf.Abs(movement.transform.position.x - mid.x - CartChapter.HandsBehind) < .12f && Mathf.Abs(mid.z - CartChapter.Pitch.z) < .05f,
+            $"...his hands' length ahead of him, on its line (the barrow {P(mid)}, Ace {P(movement.transform.position)})");
+        Transform mat = MatTransform(Bench());
+        Check(mat != null && OnTheBarrow(barrow, mat.position) && cart.CoffeeSlot != null && cart.CoffeeSlot.cupPoint != null && OnTheBarrow(barrow, cart.CoffeeSlot.cupPoint.position),
+            "the mat and the machine's cup ride on it");
+        if (aceBody != null && aceBody.Worn && aceBody.WearsSidekick)
+        {
+            Check(HandsOn(aceBody), $"...and his hands have stayed on its grips ({HandsWords(aceBody)})");
+            if (aceBody.Drawn)
+            {
+                Vector3 grip = barrow.Grip(true);
+                yield return CloseLook("frame-1-the-push--his-hands", grip + new Vector3(1.5f, .75f, -2.1f), Vector3.Lerp(grip, barrow.Grip(false), .5f) + new Vector3(.1f, .25f, 0f));
+                yield return CloseLook("frame-1-the-push--from-the-side", grip + new Vector3(-.6f, .35f, -3.4f), grip + new Vector3(-.6f, .3f, 0f), 34f);
+            }
+        }
+        yield return Frame("frame-1-the-push", barrow.transform.position + Vector3.up * .9f);
+
+        // It never rolls back: walk away from it and it waits.
+        float left = barrow.transform.position.x;
+        Vector3 back = movement.transform.position + new Vector3(1.1f, 0f, 0f);
+        yield return WalkTo(back, .15f, 3f);
+        Check(Mathf.Abs(barrow.transform.position.x - left) < .01f && movement.transform.position.x > left + CartChapter.HandsBehind + .5f,
+            $"walking away east leaves it where it is (the barrow {barrow.transform.position.x:0.00}, Ace {movement.transform.position.x:0.00})");
+        Check(Mathf.Abs(movement.transform.position.z - CartChapter.Pitch.z) < .12f, "...and he is kept on its line (the lane)");
+
+        // The rest of the way.
+        int checkpoints = quest != null ? quest.CheckpointsPlayed : 0;
+        yield return WalkTo(pitchStand + Vector3.left * .8f, .05f, 10f, () => cart.Now == CartChapter.Beat.SetDown);
+        yield return Until(() => cart.Now == CartChapter.Beat.SetDown, 2f, "at its pitch the barrow is set down");
+        if (!lastWait) yield break;
+        yield return Frames(4);
+        Vector3 down = barrow.transform.position;
+        Check(Flat(down - CartChapter.Pitch).magnitude < .02f && Mathf.Abs(down.y - CartChapter.Pitch.y) < .01f
+              && Quaternion.Angle(barrow.transform.rotation, Quaternion.identity) < .1f,
+            $"...on its pitch, level ({P3(down)})");
+        Check(Quests.Done(Quests.StepPitch) && Mathf.Approximately(movement.PaceLimit, 0f), "the step is done, and his pace is his own again");
+        yield return Seconds(CartChapter.LetGoSeconds + .2f);
+        int held = aceBody != null ? aceBody.HoldFrames : 0;
+        yield return Frames(3);
+        Check(aceBody == null || aceBody.HoldFrames == held, "...and his hands have let go of its grips");
+        float stoodBack = movement.transform.position.x - down.x;
+        // (His capsule's own surface clear of the box: a walk into the lane's end stops anywhere inside his skin's width.)
+        Check(stoodBack > AceCart.ShaftsEnd + PlayerMovement.CapsuleRadius + .02f && stoodBack < CartChapter.ClearOfShafts + .12f,
+            $"he let go {CartChapter.Glide:0.00} m short and it rolled its last step by itself: he stands {stoodBack:0.00} m from its middle, his body ({PlayerMovement.CapsuleRadius:0.00} m) clear of its shafts' box (which ends at {AceCart.ShaftsEnd:0.00})");
+        if (quest != null)
+        {
+            yield return Until(() => quest.CheckpointShowing, 6f, "the chip plays the first checkpoint");
+            if (lastWait)
+            {
+                yield return Seconds(.35f);
+                Check(quest.ChipWords == "Push to the pitch" && quest.ChipTicked && quest.CheckpointsPlayed == checkpoints + 1,
+                    $"...\"{quest.ChipWords}\", with its gold tick, over \"{quest.ChipUnder.Trim()}\"");
+                yield return Photo($"frame-1-the-first-checkpoint--{ViewName(firstPerson)}");
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ where everything stands
+
+    // Where everything stands on the pavement (notes, and the things that must be so for the cart to play).
     void ThePlaces(CartChapter cart)
     {
+        AceCart barrow = cart.Cart;
         Transform till = interactor.CounterStation.StandPoint, drinks = interactor.DrinksStation.StandPoint, bench = Bench().StandPoint;
         Vector3 ace = movement.transform.position;
-        Note($"Ace starts at {P(ace)}, facing {movement.transform.eulerAngles.y:0}°; the till's stand point {P(till.position)} facing {till.eulerAngles.y:0}°, " +
-             $"the mat's {P(bench.position)} facing {bench.eulerAngles.y:0}°, the machine's {P(drinks.position)} facing {drinks.eulerAngles.y:0}°");
-        Check(InTheAisle(till.position) && InTheAisle(bench.position) && InTheAisle(drinks.position) && InTheAisle(ace),
-            $"Ace and his three places are in the aisle between the cart and the shop window (z {CartChapter.Back:0.00} to -0.25)");
+        float aceYaw = movement.transform.eulerAngles.y;
+        Note($"the till's stand point {P(till.position)} facing {till.eulerAngles.y:0}°, the mat's {P(bench.position)} facing {bench.eulerAngles.y:0}°, " +
+             $"the machine's {P(drinks.position)} facing {drinks.eulerAngles.y:0}°; Ace (at the handles) {P(ace)}");
+        Check(BehindTheBarrow(barrow, till.position) && BehindTheBarrow(barrow, bench.position) && BehindTheBarrow(barrow, drinks.position),
+            "Ace's three places are behind the barrow, on the car park's side, within its length");
         Check(interactor.IsBehindCounter(till.position + Vector3.up) && interactor.IsBehindCounter(bench.position + Vector3.up) && interactor.IsBehindCounter(drinks.position + Vector3.up),
-            "all three count as behind the counter (the whole aisle is the staff side: E reaches across the cart from any of them)");
-        Check(Facing(till, Vector3.back) && Facing(bench, Vector3.back) && Facing(drinks, Vector3.back),
-            "each stand point faces the street (the machine was turned to face Ace)");
-        float tillToMachine = Flat(drinks.position - till.position).magnitude, tillToMat = Flat(bench.position - till.position).magnitude;
-        Note($"the till to the machine {tillToMachine:0.00} m (its close-up is offered within 1.5 m of its stand point), the till to the mat {tillToMat:0.00} m");
-        Check(tillToMachine > 1.6f, $"standing at the till, E is the queue's, not the machine's close-up ({tillToMachine:0.00} m from its stand point; over 1.5)");
+            "all three count as behind the counter (E reaches across the barrow from any of them)");
+        Check(Facing(till, Vector3.forward) && Facing(bench, Vector3.forward) && Facing(drinks, Vector3.forward),
+            "each faces the shop across the street (the till and the mat were turned half round; the machine was not)");
+        float benchToTill = Flat(till.position - bench.position).magnitude, tillToMachine = Flat(drinks.position - till.position).magnitude;
+        // From above E is the place's Ace stands nearest (PlayerInteractor.CartPlace).
+        StationInteractable PlaceAt(Vector3 at) { PutAce(at, 0f); return interactor.CartPlace(); }
+        bool nearest = PlaceAt(bench.position) == Bench() && PlaceAt(till.position) == interactor.CounterStation && PlaceAt(drinks.position) == interactor.DrinksStation;
+        PutAce(ace, aceYaw);
+        Check(nearest && benchToTill > .5f && tillToMachine > .5f,
+            $"three places an arm apart (the mat to the till {benchToTill:0.00} m, the till to the machine {tillToMachine:0.00} m): from above E is the nearest's");
 
         CounterQueue queue = FindAnyObjectByType<CounterQueue>();
-        Check(queue != null && queue.SlotCount >= 2, $"the queue has its places ({(queue != null ? queue.SlotCount : 0)})");
+        Check(queue != null && queue.SlotCount >= 3, $"the queue has its three places ({(queue != null ? queue.SlotCount : 0)})");
         if (queue != null)
             for (int i = 0; i < queue.SlotCount; i++)
             {
                 Vector3 p = queue.SlotPoint(i).position;
-                Check(Mathf.Abs(p.z - CartChapter.QueueZ) < .05f && !interactor.IsBehindCounter(p + Vector3.up) && Mathf.Abs(p.x - CartChapter.X) < CartChapter.HalfLength,
-                    $"queue place {i} at {P(p)}: in front of the cart, {Flat(p - till.position).magnitude:0.00} m from the till (E reaches {interactor.AcrossCounterReach:0.0} m across)");
+                Check(InFrontOfTheBarrow(barrow, p) && !interactor.IsBehindCounter(p + Vector3.up) && Flat(p - till.position).magnitude <= interactor.AcrossCounterReach,
+                    $"queue place {i} at {P(p)}: on the pavement in front of the barrow, {Flat(p - till.position).magnitude:0.00} m from the till (E reaches {interactor.AcrossCounterReach:0.0} m across)");
             }
-        Check(Flat(spawner.transform.position - CartChapter.Gate).magnitude < .05f && CafeArrivals.SkipPoint != null,
-            $"people come onto the pavement at the gate {P(spawner.transform.position)} (the routes' points on the apron are left out)");
+        Check(Flat(spawner.transform.position - CartChapter.Gate).magnitude < .05f,
+            $"people step onto the pavement's floor at the gate, the zebra's landing {P(spawner.transform.position)}");
 
-        // The things on the cart's top.
+        // The things on the barrow's top.
         StationInteractable machine = interactor.DrinksStation;
         BeverageCupSupply stack = Stack();
         Transform mat = MatTransform(Bench());
         IntakeShelf shelf = IntakeShelf.Instance;
-        Check(mat != null && OnTheCart(mat.position), $"the repair mat is on the cart ({(mat != null ? P3(mat.position) : "none")})");
-        Check(OnTheCart(machine.transform.position), $"the coffee machine is on the cart ({P3(machine.transform.position)})");
-        Check(stack != null && OnTheCart(stack.transform.position), $"its cup stack too ({(stack != null ? P3(stack.transform.position) : "none")})");
-        BeverageControl[] paddles = machine.GetComponentsInChildren<BeverageControl>();
-        float paddleZ = paddles.Length > 0 ? paddles.Average(c => Point(c).z) : machine.transform.position.z;
-        Check(paddles.Length > 0 && paddleZ > machine.transform.position.z - .02f,
-            $"the machine's paddles are on Ace's side of it ({paddles.Length} control(s) at z {paddleZ:0.00}; the machine's middle z {machine.transform.position.z:0.00})");
-        Check(shelf != null && shelf.HasRoom, "the intake tray has room");
-        Note($"the cart's body: x {CartChapter.X - CartChapter.HalfLength:0.00} to {CartChapter.X + CartChapter.HalfLength:0.00}, z {CartChapter.Front:0.00} to {CartChapter.Back:0.00}, top {CartChapter.Top:0.00}");
+        Check(mat != null && OnTheBarrow(barrow, mat.position), $"the repair mat is on the barrow ({(mat != null ? P3(mat.position) : "none")})");
+        BeverageSlot[] slots = machine.GetComponentsInChildren<BeverageSlot>();
+        Check(slots.Length == 1 && slots[0] == cart.CoffeeSlot && slots[0].drink != null && CartChapter.Sells(slots[0].drink),
+            $"the machine pours one drink here: {(slots.Length > 0 && slots[0].drink != null ? slots[0].drink.drinkName : "none")} ({slots.Length} slot)");
+        Check(cart.CoffeeSlot != null && cart.CoffeeSlot.cupPoint != null && barrow.SeatCup != null
+              && Vector3.Distance(cart.CoffeeSlot.cupPoint.position, barrow.SeatCup.position) < .01f,
+            "its cup stands under the lever machine's group");
+        Check(stack != null && OnTheBarrow(barrow, stack.transform.position), $"its cups stand on the top ({(stack != null ? P3(stack.transform.position) : "none")})");
+        BeverageControl paddle = cart.CoffeeSlot != null ? cart.CoffeeSlot.GetComponentsInChildren<BeverageControl>().FirstOrDefault(c => c.dispenseButton) : null;
+        Check(paddle != null && OnTheBarrow(barrow, Point(paddle)) && Point(paddle).y > barrow.transform.position.y + AceCart.Top + .25f,
+            $"its paddle is the lever ({(paddle != null ? P3(Point(paddle)) : "none")})");
+        Check(shelf != null && shelf.HasRoom, "the basket has room");
 
         // The shop, shut; the street, quiet.
-        Check(cart.ShopFront != null && cart.CartBody != null && cart.ShopFront.childCount > 10 && cart.CartBody.childCount > 10,
-            $"the shut shop and the cart are built ({(cart.ShopFront != null ? cart.ShopFront.childCount : 0)} and {(cart.CartBody != null ? cart.CartBody.childCount : 0)} pieces; greybox)");
+        Check(cart.Shop != null && !cart.Shop.Opened && cart.Shop.Panes > 0 && cart.Shop.PanesPapered == cart.Shop.Panes,
+            $"the shop across the street is shut: {(cart.Shop != null ? cart.Shop.PanesPapered : 0)} of {(cart.Shop != null ? cart.Shop.Panes : 0)} panes papered");
         Check(FindObjectsByType<PatronSpawner>(FindObjectsInactive.Exclude).All(p => !p.enabled), "no patrons come to a cart (the café's seats are behind its shut door)");
-        Check(FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude).Length <= 1, "the morning starts with nobody at the cart yet (or its first arrival on the way)");
         Vector2 arc = view.OverheadArc;
         Vector4 limits = view.OverheadLimits;
-        Check(arc.y < 180f && Mathf.Abs(Mathf.DeltaAngle(view.OverheadAngle.x, CartChapter.ViewYaw)) < 1f,
-            $"the overhead view is from the street: bearing {view.OverheadAngle.x:0}°, {arc.y:0}° either side, tilt {view.OverheadAngle.y:0}°, {view.OverheadAngle.z:0.0} m (limits {limits.z:0}-{limits.w:0} m)");
+        Check(arc.y < 180f && Mathf.Abs(Mathf.DeltaAngle(arc.x, CartChapter.ViewYaw)) < 1f,
+            $"the overhead view is from over the car park: {arc.y:0}° either side of north, tilt {view.OverheadAngle.y:0}° (as low as {limits.x:0}°), {view.OverheadAngle.z:0.0} m (limits {limits.z:0}-{limits.w:0} m)");
     }
 
-    // The HUD on the cart, and the photos of the set-up, from above and in first person.
+    // The HUD on the cart, and photos of the barrow on its pitch, from above and in first person.
     IEnumerator TheHudAndTheLook(CartChapter cart)
     {
+        leg = "the look";
+        AceCart barrow = cart.Cart;
         HudCorners hud = HudCorners.Instance;
         QuestHud quest = QuestHud.Instance;
-        yield return Until(() => hud != null && hud.Showing && quest != null && quest.ChipShowing, 8f, "the HUD is up, the quest's chip under its column");
         if (hud == null || quest == null) yield break;
+        yield return Until(() => !quest.CheckpointShowing && !quest.CardShowing, 8f, "the chip settles after its checkpoint");
         // (The window shortens a day's name that doesn't fit its sill: "Mon · The cart".)
         Check(hud.ClockLine.StartsWith("Mon", StringComparison.Ordinal) && hud.ClockLine.Contains("· The cart"), $"the window says the morning: \"{hud.ClockLine}\"");
         Check(!hud.CafeFrontShowing, "no stars' road on the cart (the quest's chip is its road)");
         QuestStep next = Quests.Next(Quests.Main);
-        Check(next != null && next.id == Quests.StepCoffees && quest.ChipWords == next.words && quest.ChipUnder.Trim() == "0 / " + Quests.CoffeesToSell && !quest.ChipTicked,
-            $"the chip is the quest's next step: \"{quest.ChipWords}\" {quest.ChipUnder.Trim()}");
+        Check(next != null && next.id == Quests.StepCoffees && quest.ChipWords == next.words && quest.ChipUnder.Contains(Quests.Main.title) && quest.ChipUnder.Contains("1 / " + Quests.Main.steps.Length),
+            $"the chip is the quest's next step: \"{quest.ChipWords}\" over \"{quest.ChipUnder.Trim()}\"");
         Check(Regulars.Words(quest.ChipWords) <= Quests.StepWords, $"...in at most {Quests.StepWords} words ({Regulars.Words(quest.ChipWords)})");
-        HudApart("the cart's first morning");
-        // Round 3 (the first two runs' photos): the chip's picture reads on its band, and its bar stops short of its count.
-        Check(quest.PictureOnPaper, "the chip's picture stands on a disc of the phone's paper (an ink-drawn mug was a brown square on the band)");
-        Check(quest.BarClearOfCount, "the chip's bar stops short of its count");
-        // ...and the till's idle prompt: from above, with empty hands and nobody at the cart yet, E offers nothing (rounds 1 and 2
-        // read "Return or discard a cup", then "Take a cup": the machine is inside Ace's reach from the cart's till).
-        yield return Frames(3);
-        string idle = interactor.CurrentPrompt ?? "";
-        bool nobody = interactor.QueueHead() == null && carry.Count == 0 && !view.WalkingFirstPerson;
-        if (nobody)
-        {
-            if (idle.Length > 0) Note("in Ace's reach at the till: " + InReach(movement.transform.position, 2.2f));
-            Check(idle.Length == 0, $"from above at the till, hands empty and nobody at the cart yet, E offers nothing (on the cart the machine's parts are its close-up's): \"{idle}\"");
-        }
-        else Note($"someone was already at the cart (or something in hand), so the till's idle prompt wasn't read (\"{idle}\")");
-        yield return Photo("cart-01-monday-from-above");
+        HudApart("the cart on its pitch");
+        Check(quest.PictureOnPaper, "the chip's picture stands on a disc of the phone's paper");
 
-        // The view's two ends, and the far view: what the greybox looks like from the street's sides.
+        // The barrow on its pitch, from Ace's place behind it.
+        Vector3 handles = movement.transform.position;
+        float handlesYaw = movement.transform.eulerAngles.y;
+        Transform till = interactor.CounterStation.StandPoint;
+        if (view.FirstPersonSelected) { view.SetFirstPerson(false); yield return Seconds(1.2f); }
+        firstPerson = false;
+        PutAce(till.position, till.eulerAngles.y);
+        yield return Seconds(.6f);
+        yield return Photo("cart-01-on-its-pitch-from-above");
         Vector3 home = view.OverheadAngle;
         view.OrbitTo(CartChapter.ViewYaw + 90f, CartChapter.ViewPitch, CartChapter.ViewDistance);
         yield return Seconds(.4f);
         Check(Mathf.Abs(Mathf.DeltaAngle(view.OverheadAngle.x, CartChapter.ViewYaw + CartChapter.ViewArc)) < 1f,
-            $"the orbit stops at its arc's end ({view.OverheadAngle.x:0}° asked 90: it would go behind the shop, whose roof hides the cart)");
+            $"the orbit stops at its arc's end ({view.OverheadAngle.x:0}° asked 90: the view never goes behind the shop)");
         yield return Photo("cart-02-from-above-one-end-of-the-arc");
         view.OrbitTo(CartChapter.ViewYaw - CartChapter.ViewArc, CartChapter.ViewPitch, CartChapter.ViewDistance);
         yield return Seconds(.4f);
@@ -325,30 +481,36 @@ public sealed class SpineLab : PlayLab
         view.OrbitTo(CartChapter.ViewYaw, 60f, CartChapter.ViewFar);
         yield return Seconds(.4f);
         yield return Photo("cart-04-from-above-far-and-steep");
-        view.OrbitTo(CartChapter.ViewYaw, 38f, CartChapter.ViewNear);
+        view.OrbitTo(CartChapter.ViewYaw, CartChapter.ViewLowestPitch, CartChapter.ViewNear);
         yield return Seconds(.4f);
+        Check(view.OverheadAngle.y < CartChapter.ViewPitch - 2f, $"on the cart the view tilts lower than the café's (to {view.OverheadAngle.y:0}°: the shop's door stays in frame)");
         yield return Photo("cart-05-from-above-near-and-low");
         view.OrbitTo(home.x, home.y, home.z);
         yield return Seconds(.4f);
 
-        // First person: from behind the till to the street, then round to the shop's door behind him.
+        // First person: over the barrow at the shop, its two ends, down at its top, and the car park behind.
         view.SetFirstPerson(true);
+        firstPerson = true;
         yield return Seconds(1.2f);
         Check(view.FirstPersonSelected, "first person on the cart");
-        view.LookTo(180f, 12f);
+        view.LookTo(0f, 6f);
         yield return Frames(6);
-        yield return Photo("cart-06-first-person-over-the-cart");
-        view.LookTo(120f, 20f);
+        yield return Photo("cart-06-first-person-over-the-barrow-at-the-shop");
+        view.LookTo(52f, 30f);
         yield return Frames(6);
         yield return Photo("cart-07-first-person-the-machine-end");
-        view.LookTo(235f, 22f);
+        view.LookTo(-48f, 34f);
         yield return Frames(6);
         yield return Photo("cart-08-first-person-the-mat-end");
-        view.LookTo(0f, 0f);
+        view.LookTo(4f, 48f);
         yield return Frames(6);
-        yield return Photo("cart-09-first-person-the-shut-shop-behind");
-        view.LookTo(180f, 12f);
+        yield return Photo("cart-09-first-person-the-top-between-them");
+        view.LookTo(180f, 8f);
+        yield return Frames(6);
+        yield return Photo("cart-10-first-person-the-car-park-behind");
+        view.LookTo(0f, 6f);
         view.SetFirstPerson(false);
+        firstPerson = false;
         yield return Seconds(1.2f);
         Tidy();
 
@@ -367,62 +529,182 @@ public sealed class SpineLab : PlayLab
                   && today.Contains(PausePhone.TillFigure) && today.Contains("Get the keys") && phone.QuestCardsShown == 1
                   && today.IndexOf("review", StringComparison.OrdinalIgnoreCase) < 0 && !stars,
                 $"it opens on Today: the till ({PausePhone.TillFigure}) and the quest's card, no stars and no reviews; its bar: {string.Join(", ", phone.DockApps.Select(a => phone.LabelOf(a)))}");
-            yield return Photo("cart-10-the-phone-by-day");
+            yield return Photo("cart-11-the-phone-by-day");
             pause.Resume();
             yield return Frames(4);
         }
+        // Back at the handles, where the push left him, in the view this lab plays in.
+        PutAce(handles, handlesYaw);
+        yield return HomeView();
+        yield return Frames(4);
     }
 
-    // ------------------------------------------------------------------ a morning
+    // ------------------------------------------------------------------ frame 2: one press opens the parasol
 
-    IEnumerator Morning(int day)
+    IEnumerator OpenUp(CartChapter cart)
+    {
+        leg = "frame 2";
+        DayClock clock = DayClock.Instance;
+        AceCart barrow = cart.Cart;
+        HudCorners hud = HudCorners.Instance;
+        Vector3 top = barrow.transform.position + Vector3.up * .8f;
+        if (firstPerson)
+        {
+            yield return Until(() => guide != null && guide.NowText == CartChapter.OpenLine, 4f, $"looking away from the barrow, the Now line says \"{CartChapter.OpenLine}\"");
+            yield return LookAt(top);
+        }
+        yield return Frames(4);
+        string prompt = interactor.CurrentPrompt ?? "";
+        Check(prompt == CartChapter.OpenWords && interactor.Focused is CartOpener && !interactor.PromptIsReason,
+            $"at the barrow the prompt is its one press: \"{prompt}\" ({(firstPerson ? "the crosshair on it" : "from above, within reach")})");
+        Check(guide == null || guide.NowText != CartChapter.OpenLine, "with the prompt up the Now line steps aside (said once)");
+        yield return Frame("frame-2-before-the-parasol", top);
+        if (firstPerson) yield return LookAt(top);
+        yield return Frames(3);
+        float hour = clock.CurrentHour;
+        yield return PadPress(GamepadButton.South);
+        yield return Until(() => cart.Now == CartChapter.Beat.Trading, 2f, "✕ opens the cart");
+        if (!lastWait) yield break;
+        tradingFrom = Time.realtimeSinceStartup;
+        yield return Seconds(.7f);
+        Check(barrow.ParasolOpen && !barrow.LanternLit, "the parasol is open and the lantern is out");
+        // The first of the morning sets off with the press (looked at straight away: where his walk begins).
+        yield return Until(() => spawner.SpawnedToday == 1 && FindObjectsByType<CustomerBrain>(FindObjectsInactive.Include).Length > 0, 4f,
+            "the first of the morning sets off at once");
+        CustomerBrain first = FindObjectsByType<CustomerBrain>(FindObjectsInactive.Include).FirstOrDefault();
+        if (first == null) yield break;
+        NpcJourney walk = first.GetComponent<NpcJourney>();
+        Check(first.Identity != null && first.Identity.IsRegular && first.Identity.Profile != null && first.Identity.Profile.PersistentId == OfficerStory.ProfileId,
+            $"it is the Officer ({first.CustomerName})");
+        Check(walk != null && walk.enabled && walk.Arriving && !CartChapter.InThePicture(first.transform.position),
+            $"he comes on foot, from where the picture doesn't show his first steps ({P(first.transform.position)})");
+        if (hud != null) yield return Until(() => hud.SignWord == "OPEN", 3f, "the HUD's sign turns to OPEN");
+        yield return Until(() => clock.CurrentHour > hour + .001f, 5f, $"the morning's clock runs from here ({DayClock.HourWords(clock.CurrentHour)})");
+        yield return Until(() => guide != null && guide.NowText.EndsWith("on the way.", StringComparison.Ordinal), 4f, "the Now line says who is coming over");
+        Note($"the Now line: \"{(guide != null ? guide.NowText : "")}\"");
+        yield return Photo($"frame-2-the-parasol-opens--{ViewName(firstPerson)}");
+    }
+
+    // ------------------------------------------------------------------ frames 2 to 6: the morning's people
+
+    IEnumerator TheMorning(CartChapter cart)
     {
         DayClock clock = DayClock.Instance;
-        yield return Until(() => clock != null && clock.Day == day && clock.IsOpen && !clock.DayOver, 30f, $"morning {day} opens ({Weekdays.Name(day)})");
-        if (!lastWait) yield break;
-        morningsPlayed = day;
-        int quota = CartChapter.Quota(day), tillWas = Money;
-        int drinksWas = Quests.Counter(Quests.CountCartDrinks), repairsWas = Quests.Counter(Quests.CountCartRepairs);
-        int checkpointsWas = QuestHud.Instance != null ? QuestHud.Instance.CheckpointsPlayed : 0;
-        DayDefinition today = CartChapter.Day(day);
-        Note($"--- morning {day} ({Weekdays.Name(day)}): {quota} people to come; {today.intent} The till ${tillWas}; " +
-             $"{drinksWas} coffee(s) and {repairsWas} repair(s) so far; stock {(ShopInventory.Instance != null ? ShopInventory.Instance.Cups : 0)} cups.");
-        int drinkVisits = 0, repairVisits = 0, mostAtOnce = 0;
-        bool navChecked = day != 1;
-        // Once the deposit is in mid-morning, what the chip settles on (after its checkpoint and the quest's card): the quest's
-        // name over what is left to do, the morning (the keys come with the evening's phone).
-        float keysAt = -1f;
-        int settledLooks = 0, finishLooks = 0;
-        string keysTitle = Quests.Find(Quests.CartKeys).title, lastSettled = "";
-        float until = Time.realtimeSinceStartup + CartChapter.MorningSeconds + 120f;
-        while (clock != null && !clock.DayOver && Time.realtimeSinceStartup < until)
+        AceCart barrow = cart.Cart;
+        QuestHud quest = QuestHud.Instance;
+        int tillWas = Money, drinksWas = Quests.Counter(Quests.CountCartDrinks), repairsWas = Quests.Counter(Quests.CountCartRepairs);
+        int mostBeforeTheRush = 0, mostInTheRush = 0, heard = 0, padInRush = 0;
+        bool floorChecked = false, rushSeen = false, markerSeen = false, depositSeen = false, scoutSeen = false;
+        float rushWaitUntil = -1f;
+        int rushCoffees = 0, rushRepairs = 0;
+        bool rushWatch = false;
+        var met = new HashSet<CustomerBrain>();
+        float until = Time.realtimeSinceStartup + 900f;
+        while (cart.Now == CartChapter.Beat.Trading && Time.realtimeSinceStartup < until)
         {
             CustomerBrain[] here = FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude);
-            mostAtOnce = Mathf.Max(mostAtOnce, here.Count(c => c != null && !c.IsLeaving));
-            QuestHud chipNow = QuestHud.Instance;
-            if (chipNow != null && Quests.Done(Quests.CartKeys))
-            {
-                if (keysAt < 0f) keysAt = Time.realtimeSinceStartup;
-                if (Time.realtimeSinceStartup - keysAt > 9f && chipNow.ChipShowing && !chipNow.CheckpointShowing && !chipNow.CardShowing)
-                {
-                    settledLooks++;
-                    lastSettled = chipNow.ChipWords + " / " + chipNow.ChipUnder.Trim();
-                    if (chipNow.ChipWords == keysTitle && chipNow.ChipUnder.Trim() == CartChapter.FinishWords && chipNow.ChipTicked) finishLooks++;
-                }
-            }
-            if (!navChecked && here.Length > 0 && here[0] != null) navChecked = TheFloor(here[0]);
+            int atOnce = here.Count(c => c != null && c.isActiveAndEnabled && !c.IsLeaving);
+            if (cart.RushOpen) mostInTheRush = Mathf.Max(mostInTheRush, atOnce);
+            else mostBeforeTheRush = Mathf.Max(mostBeforeTheRush, here.Length);
+            CustomerBrain atCart = here.FirstOrDefault(c => c != null && c.isActiveAndEnabled && !c.IsLeaving);
+            if (!floorChecked && atCart != null) floorChecked = TheFloor(atCart, barrow);
 
-            // Somebody new at the cart: whoever has waited longest (the game's own order).
+            // The scout: over the zebra with the rush, to the place past the end of the queue; nobody's customer.
+            if (!scoutSeen && cart.ScoutWatching && cart.Scout != null)
+            {
+                scoutSeen = true;
+                Vector3 stands = cart.Scout.transform.position;
+                Check(cart.RushOpen && Flat(stands - CartChapter.ScoutWatches).magnitude < .8f && cart.Scout.GetComponent<CustomerBrain>() == null
+                      && cart.Scout.GetComponentInChildren<Interactable>() == null,
+                    $"a grey coat has come over the zebra with the rush and stands past the end of the queue ({P(stands)}): nobody's customer, nothing to press");
+            }
+            // Frame 6: the rush, with the grey coat watching. A first-time player takes a minute over a coffee and the queue
+            // builds; the lab is quicker, so it lets the rush's second person reach the barrow (and the scout the end of the
+            // queue) before it serves the first, as far as a minute and a quarter.
+            if (cart.RushOpen && rushWaitUntil < 0f) rushWaitUntil = Time.realtimeSinceStartup + 75f;
+            bool rushWaited = rushWaitUntil >= 0f && Time.realtimeSinceStartup >= rushWaitUntil;
+            if (cart.RushOpen && !rushSeen && !rushWaited && (atOnce < 2 || !cart.ScoutWatching))
+            {
+                yield return Seconds(.2f);
+                continue;
+            }
+            if (!rushSeen && cart.RushOpen && atOnce >= 2)
+            {
+                rushSeen = true;
+                Note($"frame 6: {atOnce} at the barrow, the scout {(cart.ScoutWatching ? "watching" : "not yet over")}; the till ${Money}");
+                yield return Frame("frame-6-the-small-rush", barrow.transform.position + new Vector3(.6f, 1.2f, 1.1f));
+            }
+            // The deposit's bar: hopeless. (Read once the chip itself has turned to it: the step lands a moment before the chip
+            // plays the last step's tick and moves on. The third whole run read it in that moment.)
+            if (!depositSeen && quest != null && quest.ChipShowing && !quest.CheckpointShowing && !quest.CardShowing
+                && Quests.Next(Quests.Main) != null && Quests.Next(Quests.Main).id == Quests.StepDeposit && quest.ChipWords == Quests.Next(Quests.Main).words)
+            {
+                depositSeen = true;
+                string bar = "$" + Money.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " / $" + Spine.Deposit.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+                Check(quest.ChipWords == "Save the deposit" && quest.ChipUnder.Trim() == bar && Money * 10 < Spine.Deposit,
+                    $"with a coffee sold and a thing fixed the chip is the deposit, out of reach: \"{quest.ChipWords}\" {quest.ChipUnder.Trim()} (the till ${Money})");
+                Check(quest.BarClearOfCount, "the chip's bar stops short of its count");
+                HudApart("the deposit on the chip");
+                yield return Photo($"frame-6-the-deposit-bar--{ViewName(view.FirstPersonSelected)}");
+            }
+
+            // Somebody new at the barrow: whoever has waited longest (the game's own order).
             CustomerInteractable headTalk = interactor.QueueHead();
             CustomerBrain head = headTalk != null ? headTalk.Brain : null;
-            if (head != null && !head.IsLeaving && (head.CanHearIntake || head.CanDecide))
+            bool wants = head != null && !head.IsLeaving && (head.CanHearIntake || head.CanDecide);
+            if (wants && met.Contains(head))
             {
+                // (A pad leg left them unheard: said in its own lines. The lab's hand takes the request, and the morning goes on.)
+                Hear(head);
+                yield return Frames(2);
+                continue;
+            }
+            if (wants)
+            {
+                met.Add(head);
+                heard++;
                 bool repair = head.Record != null && head.Record.kind == JobKind.Repair;
-                // Which hand: the pad for the visits that teach (the first coffees, the first repairs), the lab's own for the rest.
-                bool pad = !head.CanDecide && (repair ? repairVisits == 0 && (day == 2 || day == 3) : day == 1 && drinkVisits < 2);
-                bool fp = pad && (repair ? day == 3 : drinkVisits == 1);
-                if (repair) repairVisits++; else drinkVisits++;
-                if (pad) yield return PadVisit(head, repair, fp, $"day{day}-{(repair ? "repair" : "drink")}{(fp ? "-first-person" : "-from-above")}");
+                bool officer = head.Identity != null && head.Identity.IsRegular;
+                bool nina = head.CustomerName == CartChapter.SecondName;
+                NpcJourney walk = head.GetComponent<NpcJourney>();
+                Note($"--- person {heard} of the morning: {head.CustomerName}, {(head.Record != null ? head.Record.Subject : "?")} " +
+                     $"({(repair ? "a repair" : "a coffee")}; {Time.realtimeSinceStartup - tradingFrom:0} s after the parasol opened; the clock {DayClock.HourWords(clock.CurrentHour)}" +
+                     (walk != null ? $"; set off {walk.Age:0} s ago, {walk.WaitedAtKerbs:0.0} s of it waiting at the kerb" : "") + ")");
+                if (heard == 1)
+                {
+                    Check(officer && !repair, "the first is the Officer, for a coffee");
+                    // Frame 2: the one floor marker. Ace is still at the handles, where the push left him.
+                    yield return TheOneMarker(cart, head);
+                    markerSeen = true;
+                }
+                if (heard == 2) Check(nina && repair && head.Record.Subject.IndexOf("phone", StringComparison.OrdinalIgnoreCase) >= 0 && !cart.RushOpen,
+                    $"the second is {CartChapter.SecondName}, with a phone, and has the barrow to herself ({head.Record.Subject})");
+                // The rush's four: the fifth to set off brings the pocket watch (CartChapter.BringsARepair), the others want coffee.
+                // Who of them reaches the barrow first is the street's to say (their walks differ), so they are counted, not ordered.
+                if (heard > 2)
+                {
+                    Check(cart.RushOpen, $"person {heard} comes in the rush");
+                    if (repair) { rushRepairs++; rushWatch |= head.Record.Subject.IndexOf("watch", StringComparison.OrdinalIgnoreCase) >= 0; }
+                    else rushCoffees++;
+                }
+
+                if (TurnedAway && heard == 1)
+                {
+                    yield return PadTurnAway(head);
+                    continue;
+                }
+                // Which hand: the pad for the visits that teach (the first coffee, the first repair) and for one coffee and the
+                // second repair of the rush; the lab's own for the rest (and for all but the first in the lab that turns him away).
+                bool pad = !TurnedAway && !head.CanDecide && (heard <= 2 || repair || padInRush == 0);
+                if (pad && heard > 2 && !repair) padInRush++;
+                if (pad)
+                {
+                    expectIntake = officer ? CartChapter.OfficerIntake : nina ? CartChapter.NinaIntake : "";
+                    expectTaken = officer ? CartChapter.OfficerTaken : nina ? CartChapter.NinaTaken : "";
+                    string name = heard == 1 ? "frame-2-the-first-coffee" : heard == 2 ? "frame-3-it-just-died" : repair ? "frame-6-the-pocket-watch" : "frame-6-a-coffee-in-the-rush";
+                    yield return PadVisit(head, repair, PlayedInFirstPerson, name);
+                    expectIntake = expectTaken = "";
+                }
                 else
                 {
                     Hear(head);
@@ -441,32 +723,81 @@ public sealed class SpineLab : PlayLab
             }
             yield return Seconds(.2f);
         }
-        Check(clock != null && clock.DayOver, $"morning {day} ended by itself once its people were served ({(clock != null ? clock.SecondsIntoDay : 0f):0} s in; closed {(clock != null ? clock.ClosedAtSeconds : -1f):0} s in)");
-        lastWait = clock != null && clock.DayOver;
-        if (!lastWait) yield break;
+        float tookAll = Time.realtimeSinceStartup - tradingFrom;
+        Check(cart.Now == CartChapter.Beat.Scout, $"the morning's people served and gone, the work is done and the scout's beat begins ({tookAll:0} s after the parasol opened; the lab is quicker than a first player)");
+        if (cart.Now != CartChapter.Beat.Scout) yield break;
         int drinks = Quests.Counter(Quests.CountCartDrinks) - drinksWas, repairs = Quests.Counter(Quests.CountCartRepairs) - repairsWas;
-        Check(spawner.SpawnedToday == quota && clock.Lost == 0 && clock.Served == drinks + repairs,
-            $"...{spawner.SpawnedToday} people came (its {quota}), {clock.Served} hand-overs ({drinks} coffee(s), {repairs} repair(s)), {clock.Lost} lost; at most {mostAtOnce} at the cart at once");
-        Check(mostAtOnce <= today.maxCustomers, $"never more than {today.maxCustomers} at the cart at once this morning ({mostAtOnce}; Tuesday's come one at a time: the first repair has the cart to itself)");
-        // (Round 4: who brings a device is the morning's own order, never a roll: Wednesday has its two, every time.)
-        int devicesDue = today.walkInRepairs != null ? Mathf.Min(today.walkInRepairs.Length, day == 1 ? 0 : day == 2 ? 1 : 2) : 0;
-        bool kindRight = day == 1 ? repairs == 0 && drinks == quota : repairs == devicesDue && drinks >= quota - devicesDue;
-        Check(kindRight, $"the morning was what it says: {(day == 1 ? "coffees only" : day == 2 ? "one repair, then coffees" : "two repairs among the coffees")} ({drinks} and {repairs}; {devicesDue} device(s) due)");
-        Check(Money > tillWas && Money - tillWas == clock.Earned,
-            $"the till went from ${tillWas} to ${Money}: the morning's ${clock.Earned} (tips ${clock.Tips})");
-        int played = (QuestHud.Instance != null ? QuestHud.Instance.CheckpointsPlayed : 0) - checkpointsWas;
-        Note($"checkpoints the chip played this morning: {played}; waiting for the HUD: {(QuestHud.Instance != null ? QuestHud.Instance.Waiting : 0)}");
-        if (keysAt >= 0f)
-        {
-            if (settledLooks > 0)
-                Check(finishLooks == settledLooks, $"with the deposit in and the morning still open, the chip is the quest's name, ticked, over what is left: \"{lastSettled}\" ({finishLooks} of {settledLooks} looks)");
-            else Note("the deposit came in with the morning's last hand-over (or with the quest already done at its start): the chip's settled line wasn't looked at");
-        }
+        int lostDue = TurnedAway ? 1 : 0;
+        Check(spawner.SpawnedToday == CartChapter.People && heard == CartChapter.People && clock.Lost == 0 && clock.Declined == lostDue && clock.Served == drinks + repairs,
+            $"{spawner.SpawnedToday} people came (its {CartChapter.People}), {clock.Served} hand-overs ({drinks} coffee(s), {repairs} repair(s)), {clock.Lost} lost, {clock.Declined} turned away{(TurnedAway ? " (the Officer)" : "")}");
+        Check(rushCoffees == 3 && rushRepairs == 1 && rushWatch, $"the rush was three coffees and the pocket watch ({rushCoffees} coffee(s), {rushRepairs} repair(s){(rushWatch ? "" : ", NOT the watch")})");
+        Check(repairs == 2 && drinks == 4 - lostDue, $"the morning was what it says: four coffees and two repairs ({drinks} and {repairs}{(TurnedAway ? "; the first coffee was turned away" : "")})");
+        Check(mostBeforeTheRush <= 1 && mostInTheRush <= 3 && mostInTheRush >= 2,
+            $"the first two had the barrow to themselves ({mostBeforeTheRush} at most); in the rush never more than three ({mostInTheRush} at most)");
+        Check(Money > tillWas && Money - tillWas == clock.Earned, $"the till went from ${tillWas} to ${Money}: the morning's ${clock.Earned} (tips ${clock.Tips})");
+        Check(Quests.Done(Quests.StepCoffees) && Quests.Done(Quests.StepRepair) && !Quests.Done(Quests.StepDeposit) && Money < Spine.Deposit,
+            $"a coffee sold and a thing fixed; the deposit not saved, nor could it be (${Money} of ${Spine.Deposit})");
+        Check(floorChecked, "the walkable floor at the barrow was read with a customer's own agent");
+        if (!TurnedAway) Check(markerSeen, "the one floor marker was looked at");
+        Check(rushSeen, "the rush was photographed with at least two at the barrow");
+        Check(depositSeen, "the deposit's bar was read on the chip");
+        Check(scoutSeen, "the scout was seen watching from the end of the queue before the queue was gone");
+        Check(clock.CurrentHour < CartChapter.Closes - .05f, $"the clock never closed the morning (it stands at {DayClock.HourWords(clock.CurrentHour)})");
     }
 
-    // The walkable floor at the cart, read with the first arrival's own agent: the queue's places and the gate are on it, the
-    // cart itself is a hole in it.
-    bool TheFloor(CustomerBrain someone)
+    // Frame 2: the Officer is at the barrow and Ace is not behind it: the one floor marker shows his place, the Now line says
+    // where to go; he walks round the handles (by pad, in this lab's view) and it goes, for good.
+    IEnumerator TheOneMarker(CartChapter cart, CustomerBrain officer)
+    {
+        leg = "frame 2";
+        AceCart barrow = cart.Cart;
+        Transform till = interactor.CounterStation.StandPoint;
+        yield return Until(() => officer == null || officer.CanHearIntake, 75f, "the Officer comes over the zebra to the barrow");
+        if (!lastWait || officer == null) yield break;
+        Note($"the first of the morning reached the barrow {Time.realtimeSinceStartup - tradingFrom:0} s after the parasol opened");
+        Check(!interactor.BehindCounter, "Ace is still at the handles, where the push left him: not behind his barrow");
+        FloorMarker marker = FloorMarker.Instance;
+        yield return Until(() => (marker = FloorMarker.Instance) != null && marker.Showing && marker.StepPlace == FloorMarker.Place.Counter, 6f,
+            "the one floor marker shows his place behind the barrow");
+        if (!lastWait)
+        {
+            marker = FloorMarker.Instance;
+            Note($"the marker: {(marker == null ? "none made" : $"at {marker.StepPlace}, showing {marker.Showing}, arrived {marker.Arrived}, stand {P(marker.Stand)}, point {P(marker.Point)}")}; " +
+                 $"the counter taught: {FloorMarker.Taught(FloorMarker.Place.Counter)}; the Now line: \"{(guide != null ? guide.NowText : "")}\"; " +
+                 $"where it would stand: {P(FloorMarker.WhereItStands(FloorMarker.Place.Counter, till.position))} ({FloorMarker.RoofNote(FloorMarker.Place.Counter, till.position)}); " +
+                 $"its diary: {string.Join(" | ", FloorMarker.Diary)}");
+        }
+        if (lastWait)
+        {
+            Check(Flat(marker.Stand - till.position).magnitude < .6f && BehindTheBarrow(barrow, marker.Stand),
+                $"...at the till's place ({P(marker.Stand)}; the stand point {P(till.position)})");
+            yield return Until(() => guide != null && guide.NowText.Contains("behind the cart"), 4f, "and the Now line says where: \"Go behind the cart.\"");
+            Note($"the Now line: \"{(guide != null ? guide.NowText : "")}\"");
+            yield return Frame("frame-2-the-one-floor-marker", till.position + Vector3.up * .1f);
+        }
+        // Round the handles: through the gap between the bollards east of the barrow, behind them, and up to his place.
+        float began = Time.realtimeSinceStartup;
+        float behind = CartChapter.BollardZ - .8f;
+        Vector3 handlesEnd = new Vector3(barrow.transform.position.x + CartChapter.ClearOfShafts + .1f, 0f, behind);
+        yield return WalkTo(handlesEnd, .25f, 6f);
+        bool one = lastWait;
+        yield return WalkTo(new Vector3(till.position.x, 0f, behind), .25f, 6f);
+        bool two = lastWait;
+        yield return WalkTo(till.position, .3f, 6f);
+        yield return Frames(4);
+        float far = Flat(movement.transform.position - till.position).magnitude;
+        Check(one && two && far < .5f && interactor.BehindCounter,
+            $"Ace walks round his barrow's handles to his place in {Time.realtimeSinceStartup - began:0.0} s, nothing in his way " +
+            $"({far:0.00} m from the till's stand point; the turns reached: {one}, {two})");
+        yield return Until(() => FloorMarker.Taught(FloorMarker.Place.Counter) && (FloorMarker.Instance == null || !FloorMarker.Instance.Showing || FloorMarker.Instance.Arrived), 4f,
+            "standing on it, the marker goes");
+        Check(FloorMarker.Taught(FloorMarker.Place.Tray) && FloorMarker.Taught(FloorMarker.Place.Bench) && FloorMarker.Taught(FloorMarker.Place.Machine),
+            "it is the only one on the cart (the tray's, the bench's and the machine's are the café's to teach)");
+    }
+
+    // The walkable floor at the barrow, read with an arrival's own agent: the queue's places and the gate are on it, the
+    // barrow itself is a hole in it.
+    bool TheFloor(CustomerBrain someone, AceCart barrow)
     {
         NavMeshAgent agent = someone.GetComponent<NavMeshAgent>();
         if (agent == null) return true;
@@ -481,88 +812,411 @@ public sealed class SpineLab : PlayLab
             }
         if (!NavMesh.SamplePosition(CartChapter.Gate, out NavMeshHit gate, .3f, filter) || Flat(gate.position - CartChapter.Gate).magnitude > .12f) off.Add("the gate " + P(CartChapter.Gate));
         Check(off.Count == 0, "the queue's places and the gate are on the walkable floor" + (off.Count > 0 ? "; OFF IT: " + string.Join(", ", off) : ""));
-        Vector3 middle = new Vector3(CartChapter.X, 0f, (CartChapter.Front + CartChapter.Back) * .5f);
+        Vector3 middle = barrow.transform.position;
         bool hole = !NavMesh.SamplePosition(middle, out NavMeshHit under, .15f, filter);
-        Check(hole, $"the cart is a hole in the walkable floor (its middle {P(middle)}: {(hole ? "nothing within 0.15 m" : "floor at " + P(under.position))})");
+        Check(hole, $"the barrow is a hole in the walkable floor (its middle {P(middle)}: {(hole ? "nothing within 0.15 m" : "floor at " + P(under.position))})");
+        Check(agent.isOnNavMesh, $"{someone.CustomerName} stands on it ({P(someone.transform.position)})");
         return true;
     }
 
-    // ------------------------------------------------------------------ an evening on the cart
-
-    IEnumerator Evening(int day)
+    // The first customer turned away (the path no lab covered on 10 Nov): by pad, in the talk, the second reply.
+    IEnumerator PadTurnAway(CustomerBrain who)
     {
+        leg = "the-officer-turned-away";
+        string name = who.CustomerName;
         DayClock clock = DayClock.Instance;
-        yield return Until(() => clock != null && clock.DayOver && RecapUI.Showing, 60f, $"morning {day} closes: the phone comes up");
+        int lost = clock.Lost, declined = clock.Declined, till = Money;
+        yield return Until(() => who == null || who.CanHearIntake, 75f, $"{leg}: {name} is at the barrow");
+        if (!lastWait || who == null) yield break;
+        Transform stand = interactor.CounterStation.StandPoint;
+        PutAce(stand.position, stand.eulerAngles.y);
+        yield return Frames(6);
+        string prompt = interactor.CurrentPrompt ?? "";
+        Check(prompt.StartsWith("Talk to", StringComparison.Ordinal) && prompt.Contains(name), $"{leg}: the prompt names him across the barrow: \"{prompt}\"");
+        yield return PadPress(GamepadButton.South);
+        yield return Until(() => conversation.InConversation, 3f, $"{leg}: ✕ starts the talk");
         if (!lastWait) yield break;
-        yield return Seconds(1f);   // it rises
-        RecapUI recap = FindAnyObjectByType<RecapUI>();
-        RecapPhone phone = recap != null ? recap.Phone : null;
-        Check(phone != null && phone.Root != null && phone.Root.activeInHierarchy, "the recap is Ace's phone");
-        if (phone == null) { lastWait = false; yield break; }
-        Quests.Tick();
-        Quest main = Quests.Main;
-        bool keys = Spine.KeysReady;
-        string label = phone.CloseLabel != null ? phone.CloseLabel.text : "";
-        Note($"evening {day}: the till ${Money}; coffees {Quests.Counter(Quests.CountCartDrinks)}, repairs {Quests.Counter(Quests.CountCartRepairs)}; " +
-             $"\"{(main != null ? main.title : "none")}\" {Quests.StepsDone(main)} of {(main != null ? main.steps.Length : 0)} steps" +
-             $" ({string.Join(", ", (main != null ? main.steps : new QuestStep[0]).Select(s => s.words + (Quests.Done(s) ? " done" : " " + Quests.CountWords(s))))}); the keys {(keys ? "ready" : "not yet")}");
-        Check(label == (keys ? Spine.KeysLabel : Spine.CartTomorrowLabel), $"the evening's button reads \"{label}\" ({(keys ? "the deposit is saved" : "the deposit isn't saved yet")})");
-        Check(string.Join(",", phone.DockApps) == "Franchise,Notes" && phone.LabelOf(RecapPhone.App.Franchise) == RecapPhone.QuestsTitle,
-            $"the cart's phone has the Quests and Notes on its bar ({string.Join(", ", phone.DockApps.Select(a => phone.LabelOf(a)))}; no reviews, no shop, no café to arrange)");
-        string tonight = RecapPhone.Plain(phone.ContentText());
-        bool starCard = phone.Viewport != null && phone.Viewport.GetComponentsInChildren<Transform>(false).Any(t => t.name == "Stars");
-        Check(phone.Current == RecapPhone.App.Tonight && phone.QuestCardsShown == 1 && main != null && tonight.Contains(main.title)
-              && tonight.IndexOf("review", StringComparison.OrdinalIgnoreCase) < 0 && !starCard,
-            $"Tonight is the morning's money and the quest's card: no star bar ({(starCard ? "THERE" : "none")}), no reviews");
-        Check(RecapPhone.TomorrowLine(day).Length > 0 && tonight.Contains(RecapPhone.TomorrowLine(day)), $"...and what tomorrow brings: \"{RecapPhone.TomorrowLine(day)}\"");
-        yield return Photo($"cart-day{day}-evening-tonight");
-        phone.Open(RecapPhone.App.Franchise);
-        yield return Frames(3);
-        yield return Seconds(.5f);
-        string quests = RecapPhone.Plain(phone.ContentText());
-        Check(phone.Current == RecapPhone.App.Franchise && quests.Contains(RecapPhone.QuestsTitle) && phone.QuestCardsShown == 1 && main != null
-              && main.steps.All(s => quests.Contains(s.words)),
-            $"the Quests page is the cart's quest and its steps ({phone.QuestCardsShown} card)");
-        yield return Photo($"cart-day{day}-evening-quests");
-        phone.Open(RecapPhone.App.Tonight);
-        yield return Frames(3);
-        yield return Seconds(.3f);
-
-        if (!keys)
+        yield return Until(() => conversation.RepliesShowing, ReadingWait, $"{leg}: his order is said and the replies come up");
+        if (!lastWait) { yield return PadPress(GamepadButton.South); yield return Until(() => conversation.RepliesShowing, 4f, $"{leg}: ...after a press"); }
+        int refuse = -1;
+        for (int i = 0; i < conversation.Replies.Count; i++) if (conversation.Replies[i].Kind == ReplyKind.Refuse) refuse = i;
+        Check(refuse >= 0, $"{leg}: turning him away is offered ({string.Join(" / ", conversation.ReplyTexts)})");
+        if (refuse < 0) { conversation.End(); yield break; }
+        for (int step = 0; step < 6 && conversation.Highlighted != refuse; step++)
         {
-            int till = Money;
-            phone.CloseButton.onClick.Invoke();
-            yield return Until(() => clock.Day == day + 1 && clock.IsOpen && !clock.DayOver, 20f, $"\"{Spine.CartTomorrowLabel}\" opens the next morning ({Weekdays.Name(day + 1)})");
-            if (!lastWait) yield break;
-            SaveData disk = ReadLabSave(out string problem);
-            Check(disk != null && disk.chapter == Spine.Cart && disk.day == day + 1 && !disk.dayCompleted && disk.money == till,
-                disk != null ? $"the save is the cart's next morning: chapter {disk.chapter}, day {disk.day}, ${disk.money}" : "the save could be read (" + problem + ")");
-            Check(SaveManager.Instance != null && SaveManager.Instance.Reputation != null && SaveManager.Instance.Reputation.StarsEarned == 0,
-                "no stars were earned on the cart");
-            yield break;
+            yield return PadPress(conversation.Highlighted < refuse ? GamepadButton.DpadDown : GamepadButton.DpadUp);
+            yield return Frames(3);
         }
+        Check(conversation.Highlighted == refuse, $"{leg}: the D-pad moves the highlight onto \"{conversation.Replies[refuse].Text}\"");
+        yield return Photo($"{leg}-1-the-reply");
+        yield return PadPress(GamepadButton.South);
+        yield return Until(() => who == null || who.IsLeaving, 3f, $"{leg}: ✕ turns him away");
+        Note($"{leg}: he says \"{Short(conversation.CurrentLine)}\"");
+        yield return Await(() => !conversation.InConversation, 6f);
+        if (conversation.InConversation) yield return PadPress(GamepadButton.South);
+        yield return Until(() => !conversation.InConversation, 4f, $"{leg}: the talk closes");
+        yield return AfterBlend();
+        // (Turned away is the day's "declined": "lost" is someone who gave up waiting.)
+        Check(clock.Declined == declined + 1 && clock.Lost == lost && Money == till && !Quests.Done(Quests.StepCoffees),
+            $"{leg}: he leaves without his coffee (declined {clock.Declined}, lost {clock.Lost}), nothing is paid, and \"Sell a coffee\" is still to do");
+        Tidy();
+    }
 
-        // ---------- the keys ----------
-        int reloads = TitleScreen.Reloads, money = Money, cards = SpineCard.Shown;
-        phone.CloseButton.onClick.Invoke();
-        yield return Until(() => SpineCard.Showing, 3f, $"\"{Spine.KeysLabel}\": the keys' card comes up");
+    // ------------------------------------------------------------------ frames 7 and 8: the scout, the agreement
+
+    IEnumerator TheScout(CartChapter cart)
+    {
+        leg = "frame 7";
+        DayClock clock = DayClock.Instance;
+        AceCart barrow = cart.Cart;
+        HudCorners hud = HudCorners.Instance;
+        QuestHud quest = QuestHud.Instance;
+        Transform till = interactor.CounterStation.StandPoint;
+        float hour = clock.CurrentHour;
+        Check(cart.Scout != null, "the scout is on the street (a body of the customers' own kind, in a look kept for the scout alone)");
+        yield return Until(() => cart.ScoutAtTheTill, 110f, "the queue gone, the grey coat steps up to the barrow");
         if (!lastWait) yield break;
-        Check(SpineCard.Shown == cards + 1 && SpineCard.Words.StartsWith("The keys", StringComparison.Ordinal), $"it says \"{SpineCard.Words}\"");
+        Check(Mathf.Abs(clock.CurrentHour - hour) < .01f, $"the clock stopped when the work was done ({DayClock.HourWords(clock.CurrentHour)})");
+        if (hud != null) Check(hud.SignWord == "CLOSED", $"the HUD's sign reads {hud.SignWord}: the barrow has stopped trading");
+        Check(FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude).Length == 0 && spawner.SpawnedToday == CartChapter.People, "nobody else comes");
+        CounterQueue queue = FindAnyObjectByType<CounterQueue>();
+        Vector3 at = cart.Scout != null ? cart.Scout.transform.position : Vector3.zero;
+        Check(cart.Scout != null && queue != null && Flat(at - queue.SlotPoint(0).position).magnitude < .6f && InFrontOfTheBarrow(barrow, at),
+            $"the scout stands at the barrow's first place ({P(at)})");
+        PutAce(till.position, till.eulerAngles.y);
+        yield return Frames(4);
+        if (firstPerson)
+        {
+            // (Looking away from the scout: with the prompt on them the line steps aside.)
+            view.LookTo(120f, 10f);
+            yield return Frames(6);
+            yield return Until(() => guide != null && guide.NowText == CartChapter.ScoutLine, 4f, $"looking away, the Now line says \"{CartChapter.ScoutLine}\"");
+            yield return LookAt(at + Vector3.up * 1.25f);
+        }
+        yield return Frames(4);
+        string prompt = interactor.CurrentPrompt ?? "";
+        Check(prompt == CartChapter.ScoutWords && interactor.Focused is ScoutTalk && !interactor.PromptIsReason,
+            $"across the barrow the prompt is \"{prompt}\" ({(firstPerson ? "the crosshair on the scout" : "from above, at the till")})");
+        yield return Frame("frame-7-the-scout-steps-up", at + Vector3.up * 1.25f);
+        if (firstPerson) yield return LookAt(at + Vector3.up * 1.25f);
+        yield return Frames(3);
+
+        // The scout's scene: ✕ moves it on. HQ's card comes down on "HQ."; the deposit's bar fills on the line after it.
+        int checkpoints = quest != null ? quest.CheckpointsPlayed : 0, waiting = quest != null ? quest.Waiting : 0;
+        yield return PadPress(GamepadButton.South);
+        yield return Until(() => cart.Now == CartChapter.Beat.Signing && Barks.ScenePlaying && cart.ScenesBegun == 1, 2f, "✕ begins the scout's scene; Ace is held");
+        if (!lastWait) yield break;
+        Check(PlayerMovement.Held && interactor.Focused == null, "the scene holds him (nothing else takes ✕)");
+        bool cardSeen = false, barSeen = false;
+        int line = -1, lines = 0;
+        float sceneUntil = Time.realtimeSinceStartup + 70f;
+        while (Barks.ScenePlaying && cart.ScenesBegun == 1 && Time.realtimeSinceStartup < sceneUntil)
+        {
+            if (Barks.SceneLine != line)
+            {
+                line = Barks.SceneLine;
+                lines++;
+                yield return Seconds(.9f);   // (read)
+                if (!cardSeen && cart.Card != null)
+                {
+                    cardSeen = true;
+                    Check(OnTheBarrow(barrow, cart.Card.transform.position), $"HQ's card is laid on the worktop ({P3(cart.Card.transform.position)})");
+                    Check(ClearOnTheTop(barrow, cart.Card, out string cardOn), "...on a clear stretch of it" + cardOn);
+                    yield return Photo($"frame-7-hqs-card--{ViewName(view.FirstPersonSelected)}");
+                }
+                if (!barSeen && Quests.Done(Quests.StepDeposit))
+                {
+                    barSeen = true;
+                    Check(Money < Spine.Deposit, $"the deposit is saved in one stroke, by HQ's hand: the till is still ${Money}");
+                    yield return Seconds(.5f);
+                    yield return Photo($"frame-7-the-deposit-fills--{ViewName(view.FirstPersonSelected)}");
+                }
+            }
+            yield return PadPress(GamepadButton.South);
+            yield return Seconds(.35f);
+        }
+        Check(lines == CartChapter.ScoutLines.Length && cardSeen && barSeen,
+            $"the scout's scene played its {CartChapter.ScoutLines.Length} lines ({lines}), HQ's card came down ({cardSeen}) and the bar filled ({barSeen})");
+
+        // The agreement: forty pages, two replies, his name on the last.
+        leg = "frame 8";
+        yield return Until(() => cart.ScenesBegun == 2 && Barks.ScenePlaying, 4f, "the agreement's scene follows");
+        if (!lastWait) yield break;
+        yield return Until(() => Barks.Choosing && Barks.ChipsUp, 8f, "after \"Forty pages\" the scene waits for Ace's reply");
+        if (!lastWait) yield break;
+        Check(cart.Agreement != null && OnTheBarrow(barrow, cart.Agreement.transform.position), "the agreement lies on the worktop");
+        string pagesOn = "";
+        bool pagesClear = cart.Agreement != null && ClearOnTheTop(barrow, cart.Agreement, out pagesOn);
+        bool apart = cart.Agreement == null || cart.Card == null || !Overlap(Footprint(cart.Agreement.transform), Footprint(cart.Card.transform));
+        Check(pagesClear && apart, "...on a clear stretch of it, beside HQ's card" + pagesOn + (apart ? "" : "; IT LIES ON HQ's card"));
+        Check(Barks.ReplyText(0) == CartChapter.AgreementReplies[0].text && Barks.ReplyText(1) == CartChapter.AgreementReplies[1].text && Barks.Highlighted == 0,
+            $"the two replies: \"{Barks.ReplyText(0)}\" (highlighted) and \"{Barks.ReplyText(1)}\"");
+        yield return Frame("frame-8-forty-pages", cart.Agreement != null ? cart.Agreement.transform.position : barrow.transform.position + Vector3.up * AceCart.Top);
+        // Lab 1 reads it first (the D-pad down, then ✕); Lab 1b signs (✕); Lab 1c signs by the game's own call.
+        int reply = Roof ? 1 : 0;
+        if (TurnedAway) Check(Barks.Choose(reply), "the lab's hand picks the first reply");
+        else
+        {
+            if (reply == 1)
+            {
+                yield return PadPress(GamepadButton.DpadDown);
+                yield return Frames(3);
+                Check(Barks.Highlighted == 1, "the D-pad moves the highlight to the second reply");
+            }
+            yield return Seconds(Barks.PickGuard + .1f);
+            yield return PadPress(GamepadButton.South);
+        }
+        yield return Until(() => !Barks.Choosing && cart.Replied == reply, 3f, $"Ace answers: \"{CartChapter.AgreementReplies[reply].text}\"");
+        sceneUntil = Time.realtimeSinceStartup + 70f;
+        bool signed = false;
+        while (Barks.ScenePlaying && Time.realtimeSinceStartup < sceneUntil)
+        {
+            if (!signed && cart.SignatureWords.Length > 0)
+            {
+                signed = true;
+                yield return Seconds(.5f);
+                yield return Photo($"frame-8-his-name-on-the-last-page--{ViewName(view.FirstPersonSelected)}");
+            }
+            yield return Seconds(.9f);
+            yield return PadPress(GamepadButton.South);
+            yield return Seconds(.35f);
+        }
+        Check(!Barks.ScenePlaying && cart.SignatureWords.Length > 0, $"whichever reply, his name is on it: \"{RecapPhone.Plain(cart.SignatureWords)}\"");
+        if (quest != null) Note($"the chip: {quest.CheckpointsPlayed - checkpoints} checkpoint(s) played during the scenes, {quest.Waiting - waiting} more waiting for the HUD");
+    }
+
+    // ------------------------------------------------------------------ frame 9: the keys, dusk, the door
+
+    IEnumerator TheKeys(CartChapter cart)
+    {
+        leg = "frame 9";
+        DayClock clock = DayClock.Instance;
+        AceCart barrow = cart.Cart;
+        HudCorners hud = HudCorners.Instance;
+        QuestHud quest = QuestHud.Instance;
+        CafeDaylight daylight = FindAnyObjectByType<CafeDaylight>();
+        int cards = SpineCard.Shown;
+        yield return Until(() => SpineCard.Showing && cart.Now == CartChapter.Beat.Dusk, 5f, "the scene over, the keys' card comes up");
+        if (!lastWait) yield break;
+        Check(SpineCard.Words == CartChapter.KeysTitle + " · " + CartChapter.KeysLine, $"it says \"{SpineCard.Words}\"");
+        yield return Seconds(1.6f);   // under it the hour turns
+        Check(daylight != null && daylight.HourOverride.HasValue && Mathf.Abs(daylight.HourOverride.Value - CartChapter.DuskHour) < .01f
+              && Mathf.Abs(clock.CurrentHour - CartChapter.DuskHour) < .02f,
+            $"under it the day has gone to dusk: the light's hour {(daylight != null && daylight.HourOverride.HasValue ? DayClock.HourWords(daylight.HourOverride.Value) : "the clock's")}, the window's {DayClock.HourWords(clock.CurrentHour)}");
+        Check(!barrow.ParasolOpen && barrow.LanternLit, "the parasol is furled and the lantern lit");
+        Check(cart.Scout == null && FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude).Length == 0 && (cart.Card == null || !cart.Card.activeSelf)
+              && (cart.Agreement == null || !cart.Agreement.activeSelf),
+            "the scout has gone, the street is empty of the morning's people, the papers are off the worktop");
+        Check(BehindTheBarrow(barrow, movement.transform.position) && Mathf.Abs(Mathf.DeltaAngle(movement.transform.eulerAngles.y, 0f)) < 8f, $"Ace is at his barrow, facing the shop ({P(movement.transform.position)})");
+        yield return Photo("frame-9-the-keys-card");
+        Check(SpineCard.PressForLab(), "a press takes the card away");
+        yield return Until(() => !SpineCard.Showing, 3f, "the card lifts");
+        yield return Until(() => cart.Now == CartChapter.Beat.Keys && cart.Shop != null && cart.Shop.Opened && cart.CrossingOpen, 6f,
+            "a breath later the shop opens before his eyes, and the zebra is open");
+        if (!lastWait) yield break;
+        Check(cart.CarsHeld, "the cars are held short of the zebra from here (the street's own road block, active)");
+        if (firstPerson) { view.LookTo(2f, -2f); yield return Frames(4); }
+        yield return Seconds(.3f);
+        yield return Photo($"frame-9-the-paper-coming-off--{ViewName(view.FirstPersonSelected)}");
+        yield return Until(() => !cart.Shop.Opening, 10f, "the paper is off every pane");
+        GameObject root = GameObject.Find(ShutShop.CafeRoot);
+        Transform words = root != null ? root.transform.Find(ShutShop.Words) : null;
+        Check(cart.Shop.PanesPapered == 0 && words != null && words.gameObject.activeInHierarchy,
+            $"...{cart.Shop.PanesPapered} panes papered, and the café's name is up over the door");
+        if (hud != null) Check(hud.SignWord == "CLOSED" && !hud.LastOrders, $"the HUD's sign stays {hud.SignWord} (never last orders)");
+        if (quest != null)
+        {
+            yield return Until(() => !quest.CheckpointShowing && !quest.CardShowing && quest.ChipShowing, 10f, "the chip settles");
+            QuestStep next = Quests.Next(Quests.Main);
+            Check(next != null && next.id == Quests.StepHome && quest.ChipWords == next.words, $"the chip is the last step: \"{quest.ChipWords}\" over \"{quest.ChipUnder.Trim()}\"");
+        }
+        yield return Until(() => guide != null && guide.NowText == CartChapter.CrossLine, 4f, $"the Now line says \"{CartChapter.CrossLine}\"");
+        yield return Seconds(.8f);
+        yield return Frame("frame-9-the-keys-at-dusk", new Vector3(0f, 1.6f, 0f));
+
+        // The way over, by pad: round the handles, onto the pavement, over the zebra, up the apron to his door.
+        float began = Time.realtimeSinceStartup;
+        float behind = CartChapter.BollardZ - .8f;
+        float round = barrow.transform.position.x + CartChapter.ClearOfShafts + .1f;
+        bool Home() => cart.Now == CartChapter.Beat.Home;
+        yield return WalkTo(new Vector3(movement.transform.position.x, 0f, behind), .25f, 5f, Home);
+        yield return WalkTo(new Vector3(round, 0f, behind), .25f, 6f, Home);
+        yield return WalkTo(new Vector3(round, 0f, CartChapter.Pitch.z + 1.15f), .25f, 6f, Home);
+        yield return WalkTo(new Vector3(CartChapter.ZebraX, 0f, CartChapter.KerbZ - .25f), .25f, 6f, Home);
+        Check(lastWait, $"round his barrow to the kerb at the zebra's landing ({P(movement.transform.position)})");
+        yield return WalkTo(new Vector3(CartChapter.ZebraX, 0f, (CartChapter.KerbZ + CartChapter.NorthKerbZ) * .5f), .3f, 8f, Home);
+        Check(lastWait && movement.transform.position.z > CartChapter.KerbZ + 1f, $"the kerb's fence is open along the crossing: he is on the zebra ({P(movement.transform.position)}, his feet at {movement.transform.position.y - 1f:0.00})");
+        if (!Home()) yield return Frame("frame-9-crossing-the-zebra", new Vector3(0f, 1.6f, 0f));
+        yield return WalkTo(new Vector3(CartChapter.ZebraX, 0f, CartChapter.ApronZ - .4f), .3f, 8f, Home);
+        Check(lastWait, $"...and up onto the north pavement ({P(movement.transform.position)})");
+        int money = Money;
+        cards = SpineCard.Shown;
+        int reloads = TitleScreen.Reloads;
+        yield return WalkTo(CartChapter.DoorStep, .4f, 10f, Home);
+        yield return Until(Home, 3f, $"at his door the last step lands ({P(movement.transform.position)}; {Time.realtimeSinceStartup - began:0.0} s from his barrow)");
+        if (!lastWait) yield break;
+        Check(Quests.Done(Quests.StepHome) && Quests.Done(Quests.CartKeys), "\"Open your shop\" is done, and with it \"Get the keys\"");
+        yield return Until(() => SpineCard.Showing, 3f, "the chapter's last card comes up");
+        if (!lastWait) yield break;
+        Check(SpineCard.Shown == cards + 1 && SpineCard.Words == CartChapter.HomeTitle + " · " + CartChapter.HomeLine, $"it says \"{SpineCard.Words}\"");
         SaveData cafe = ReadLabSave(out string why);
-        Check(cafe != null && cafe.chapter == Spine.Cafe && cafe.day == 1 && !cafe.dayCompleted && cafe.money == money - Spine.Deposit
-              && cafe.quests != null && cafe.quests.doneQuests.Contains(Quests.CartKeys) && cafe.quests.cartMornings == day,
+        Check(cafe != null && cafe.chapter == Spine.Cafe && cafe.day == 1 && !cafe.dayCompleted && cafe.money == money
+              && cafe.quests != null && cafe.quests.doneQuests.Contains(Quests.CartKeys) && cafe.quests.cartMornings == 1,
             cafe != null
-                ? $"the café's first checkpoint is on disk: chapter {cafe.chapter}, day {cafe.day}, ${cafe.money} (the cart's ${money} less the ${Spine.Deposit} deposit), {cafe.quests.cartMornings} cart mornings on record"
+                ? $"the café's first checkpoint is on disk: chapter {cafe.chapter}, day {cafe.day}, ${cafe.money} (all of the cart's ${money}: HQ paid the deposit), {cafe.quests.cartMornings} cart morning on record"
                 : "the café's checkpoint could be read (" + why + ")");
         Check(cafe != null && cafe.cafe != null && cafe.cafe.format > 0 && cafe.cafe.sheetsLeft != null && cafe.cafe.sheetsLeft.Length > 0 && cafe.reputation == 0 && cafe.starsEarned == 0,
             cafe != null && cafe.cafe != null ? $"...a new game's café: {cafe.cafe.pieces.Length} pieces, {cafe.cafe.sheetsLeft.Length} dust sheets lying, no stars" : "...with its café's layout");
-        yield return Seconds(1.4f);
-        yield return Photo("keys-01-the-card");
-        Check(SpineCard.PressForLab(), "a press takes the card away");
+        yield return Seconds(1.2f);
+        yield return Photo("keys-01-the-last-card");
+        SpineCard.PressForLab();
         yield return Until(() => TitleScreen.Reloads > reloads && DayClock.Instance != null && Spine.InCafe && !CartChapter.Active, 30f,
             "the scene reloads into the café");
         keysTaken = lastWait;
         moneyAtKeys = money;
+        morningsPlayed = 1;
+    }
+
+    // ------------------------------------------------------------------ frames, walking
+
+    // A paper on the barrow's top lies on no other thing there: the basket, the tin, the machine, the bench's mat, the cups.
+    bool ClearOnTheTop(AceCart barrow, GameObject paper, out string on)
+    {
+        on = "";
+        if (barrow == null || paper == null) return false;
+        Rect lies = Footprint(paper.transform);
+        var under = new List<string>();
+        void Over(string name, Transform thing) { if (thing != null && Overlap(lies, Footprint(thing))) under.Add(name); }
+        Over("the basket", barrow.Basket);
+        Over("the tin", barrow.Tin);
+        Over("the machine", barrow.Machine);
+        Over("the mat", MatTransform(Bench()));
+        BeverageCupSupply stack = Stack();
+        Over("the cups", stack != null ? stack.transform : null);
+        if (under.Count > 0) on = "; IT LIES ON " + string.Join(", ", under);
+        return under.Count == 0;
+    }
+
+    // What a thing covers of the ground plan (its renderers' bounds, flat).
+    static Rect Footprint(Transform thing)
+    {
+        Bounds all = default;
+        bool any = false;
+        foreach (Renderer r in thing.GetComponentsInChildren<Renderer>())
+        {
+            if (!r.enabled) continue;
+            if (!any) { all = r.bounds; any = true; }
+            else all.Encapsulate(r.bounds);
+        }
+        return any ? new Rect(all.min.x, all.min.z, all.size.x, all.size.z) : new Rect(thing.position.x, thing.position.z, 0f, 0f);
+    }
+
+    static bool Overlap(Rect a, Rect b) => a.width > 0f && b.width > 0f && a.Overlaps(b);
+
+    // His fists on the barrow's grips (the Sidekick body: measured as the hold is applied).
+    static bool HandsOn(AceBody body) => body.HoldGapLeft >= 0f && body.HoldGapLeft < .05f && body.HoldGapRight >= 0f && body.HoldGapRight < .05f;
+    static string HandsWords(AceBody body) => $"the left fist {body.HoldGapLeft * 100f:0.0} cm from its grip, the right {body.HoldGapRight * 100f:0.0} cm";
+
+    // A look from somewhere other than the game's camera, for the notes only (never what a player sees): a camera of the
+    // lab's own draws one frame into its own texture. Nothing on the screen changes.
+    IEnumerator CloseLook(string name, Vector3 from, Vector3 at, float fov = 40f)
+    {
+        Camera main = Camera.main;
+        var go = new GameObject("Spine lab close look") { hideFlags = HideFlags.DontSave };
+        go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from, Vector3.up));
+        Camera cam = go.AddComponent<Camera>();
+        if (main != null)
+        {
+            cam.cullingMask = main.cullingMask;
+            cam.clearFlags = main.clearFlags;
+            cam.backgroundColor = main.backgroundColor;
+        }
+        cam.fieldOfView = fov;
+        cam.nearClipPlane = .05f;
+        cam.farClipPlane = 300f;
+        cam.depth = -50f;
+        var target = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32);
+        cam.targetTexture = target;
+        yield return null;
+        yield return new WaitForEndOfFrame();
+        RenderTexture was = RenderTexture.active;
+        RenderTexture.active = target;
+        var shot = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+        shot.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+        shot.Apply();
+        RenderTexture.active = was;
+        File.WriteAllBytes(Path.Combine(folder, name + ".jpg"), shot.EncodeToJPG(88));
+        photos++;
+        Destroy(shot);
+        cam.targetTexture = null;
+        Destroy(go);
+        target.Release();
+        Destroy(target);
+    }
+
+    // A frame of the storyboard, photographed in the view being played and then in the other (the view is put back).
+    // lookAt: what the first-person photo looks at.
+    IEnumerator Frame(string name, Vector3 lookAt)
+    {
+        bool played = view.FirstPersonSelected;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            bool inFirstPerson = pass == 0 ? played : !played;
+            if (view.FirstPersonSelected != inFirstPerson)
+            {
+                if (!view.SetFirstPerson(inFirstPerson))
+                {
+                    Note($"{name}: the view couldn't be changed for its second photo");
+                    break;
+                }
+                yield return Seconds(1.2f);
+            }
+            if (inFirstPerson)
+            {
+                Vector2 a = AimAssist.Angles(Eye(), lookAt);
+                view.LookTo(a.x, a.y);
+                yield return Frames(6);
+            }
+            yield return AfterBlend();
+            yield return Photo($"{name}--{ViewName(inFirstPerson)}");
+        }
+        if (view.FirstPersonSelected != played)
+        {
+            view.SetFirstPerson(played);
+            yield return Seconds(1.2f);
+        }
+        yield return Frames(3);
+    }
+
+    // Ace walked by the pad to a place on the ground, the way a player walks him in the view he is in: from above the left stick
+    // is the picture's own directions; in first person he turns to face the place and pushes the stick forward. lastWait: he
+    // got there (or what he was walking for happened).
+    IEnumerator WalkTo(Vector3 target, float within, float seconds, Func<bool> stop = null)
+    {
+        float until = Time.realtimeSinceStartup + seconds;
+        bool stopped = false;
+        while (Time.realtimeSinceStartup < until)
+        {
+            if (stop != null && Safe(stop)) { stopped = true; break; }
+            Vector3 to = Flat(target - movement.transform.position);
+            if (to.magnitude <= within) break;
+            Vector3 way = to.normalized;
+            float push = Mathf.Clamp(to.magnitude / .9f, .4f, 1f);
+            if (view.WalkingFirstPerson)
+            {
+                view.LookTo(Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg, 8f);
+                PadHold(new GamepadState { leftStick = new Vector2(0f, push) });
+            }
+            else
+            {
+                Vector3 local = Quaternion.Euler(0f, -view.MovementYaw, 0f) * way;
+                PadHold(new GamepadState { leftStick = new Vector2(local.x, local.z) * push });
+            }
+            yield return null;
+        }
+        PadRelease();
+        yield return Frames(3);
+        lastWait = stopped || Flat(target - movement.transform.position).magnitude <= within + .4f;
     }
 
     // ------------------------------------------------------------------ the café's Day 1, after the keys
@@ -577,9 +1231,11 @@ public sealed class SpineLab : PlayLab
         DayClock clock = DayClock.Instance;
         Check(Spine.InCafe && Spine.ChapterChanges == 1 && !CartChapter.Active && SaveManager.Instance != null && SaveManager.Instance.HasSave,
             $"chapter {Spine.Chapter}: the café, from its checkpoint (the chapter changed {Spine.ChapterChanges} time)");
+        CafeDaylight daylight = FindAnyObjectByType<CafeDaylight>();
+        Check(daylight == null || !daylight.HourOverride.HasValue, "the dusk went with the cart's scene: the café's light is its own clock's again");
         Check(clock.Day == 1 && clock.OpeningHour > CartChapter.Opens + .5f && clock.ClosingHour > CartChapter.Closes + .5f && Weekdays.Label(1) == "Monday · Day 1",
             $"it is the café's Day 1, \"{Weekdays.Label(1)}\": {DayClock.HourWords(clock.OpeningHour)} to {DayClock.HourWords(clock.ClosingHour)} in {clock.DayLengthSeconds:0} s");
-        Check(Money == moneyAtKeys - Spine.Deposit, $"the till holds what the deposit left: ${Money} (${moneyAtKeys} less ${Spine.Deposit})");
+        Check(Money == moneyAtKeys, $"the till holds all the cart made: ${Money} (HQ paid the deposit; nothing was taken off)");
         Check(Quests.Done(Quests.CartKeys) && Quests.CartMornings == morningsPlayed && Quests.Main != null && Quests.Main.id == Quests.SecondAces,
             $"the cart's quest is done on record ({Quests.CartMornings} mornings), and the café's is \"{(Quests.Main != null ? Quests.Main.title : "none")}\"");
 
@@ -594,13 +1250,29 @@ public sealed class SpineLab : PlayLab
         Transform words = root != null ? root.transform.Find("30 - cafe redesign/Street 1 - the storefront's words") : null;
         Check(bistro != null && bistro.gameObject.activeInHierarchy && words != null && words.gameObject.activeInHierarchy,
             "the patio is dressed again and the café's name is over its door (nothing the cart put away stayed away)");
-        Check(GameObject.Find("The shut shop (greybox)") == null && GameObject.Find("Ace's cart (greybox)") == null, "the cart and the shut shop are gone with the cart's scene");
+        Check(FindAnyObjectByType<AceCart>() == null && FindAnyObjectByType<ShutShop>() == null && CartChapter.Instance == null,
+            "the barrow and the shut shop's set are gone with the cart's scene");
+        Check(!NavMesh.SamplePosition(CartChapter.Pitch + new Vector3(0f, 0f, 1f), out NavMeshHit strip, .6f, NavMesh.AllAreas),
+            "...and so is the pavement's walkable strip (nobody can be sent across the street by the café's day)");
+        GameObject zebra = root != null && root.transform.Find("19 - Cafe parking and arrivals/Zebra crossing outside the café") != null
+            ? root.transform.Find("19 - Cafe parking and arrivals/Zebra crossing outside the café").gameObject : null;
+        Transform parking = root != null ? root.transform.Find("19 - Cafe parking and arrivals/Car park dressing/Ace's Café customer parking sign") : null;
+        Transform passer = root != null ? root.transform.Find("15 - POLYGON City streets/Pedestrians/City pedestrian - front shops") : null;
+        Transform tree = root != null ? root.transform.Find("19 - Cafe parking and arrivals/Car park dressing/SM_Env_Tree_02") : null;
+        Check(zebra != null && zebra.GetComponentsInChildren<Transform>(false).Count(t => t.name.StartsWith("Pedestrian crossing sign", StringComparison.Ordinal)) >= 1
+              && parking != null && parking.gameObject.activeInHierarchy && passer != null && passer.gameObject.activeInHierarchy && tree != null && tree.gameObject.activeInHierarchy,
+            "the street is as it was: the zebra's sign, the car park's board and its tree, the passer-by on the south pavement");
+#if UNITY_EDITOR
+        CafeArrivals arrivals = FindAnyObjectByType<CafeArrivals>();
+        Check(arrivals != null && arrivals.EditorFootRoutes != null && arrivals.EditorFootRoutes.Length == 3 && arrivals.EditorStalls != null && arrivals.EditorStalls.Length == 3,
+            $"...and its walks are the café's own again ({(arrivals != null && arrivals.EditorFootRoutes != null ? arrivals.EditorFootRoutes.Length : 0)} walking routes, {(arrivals != null && arrivals.EditorStalls != null ? arrivals.EditorStalls.Length : 0)} parking bays)");
+#endif
         CafeLayout layout = CafeLayout.Instance;
         Quests.Sheets(out int lying, out int sheets);
         Check(layout != null && layout.AppliedFrom == CafeLayout.Source.SavedLayout && sheets > 0 && lying == sheets,
             $"the room is the half-finished café a new game opens: {(layout != null ? layout.Seats : 0)} seats, {lying} of {sheets} dust sheets lying ({(layout != null ? layout.AppliedFrom.ToString() : "no layout")})");
         Vector2 arc = view.OverheadArc;
-        Check(arc.y >= 180f && view.OverheadAngle.z > CartChapter.ViewFar - .5f, $"the overhead view is the café's own again (the whole turn, {view.OverheadAngle.z:0.0} m)");
+        Check(arc.y >= 180f && view.OverheadLimits.x >= 37.5f, $"the overhead view is the café's own again (the whole turn, {view.OverheadAngle.z:0.0} m, no lower than {view.OverheadLimits.x:0}°)");
         Check(FindObjectsByType<PatronSpawner>(FindObjectsInactive.Exclude).Any(p => p.enabled), "the café's patrons can come again");
 
         // The café's quest on the HUD and the phone.
@@ -804,9 +1476,10 @@ public sealed class SpineLab : PlayLab
         yield return Seconds(1.5f);
         DayClock clock = DayClock.Instance;
         QuestHud quest = QuestHud.Instance;
-        Check(clock != null && clock.Day == 1 && clock.IsOpen && Mathf.Approximately(clock.OpeningHour, CartChapter.Opens) && quest != null && quest.ChipShowing && quest.ChipWords == "Sell " + Quests.CoffeesToSell + " coffees",
-            $"Monday on the cart: {(clock != null ? DayClock.HourWords(clock.CurrentHour) : "?")}, the chip \"{(quest != null ? quest.ChipWords : "")}\"");
-        Check(!File.Exists(LabSavePath), "nothing is saved yet (a new game saves at its first evening)");
+        Check(clock != null && clock.Day == 1 && clock.IsOpen && Mathf.Approximately(clock.OpeningHour, CartChapter.Opens) && quest != null && quest.ChipShowing && quest.ChipWords == "Push to the pitch"
+              && cart.Now == CartChapter.Beat.Push,
+            $"Monday on the cart, at dawn: {(clock != null ? DayClock.HourWords(clock.CurrentHour) : "?")}, Ace at his barrow's handles, the chip \"{(quest != null ? quest.ChipWords : "")}\"");
+        Check(!File.Exists(LabSavePath), "nothing is saved yet (a cart's morning saves nothing until the keys)");
         yield return Photo("title-03-the-cart-after-new-game");
 
         // ---------- a cart save, and Continue ----------
@@ -822,7 +1495,7 @@ public sealed class SpineLab : PlayLab
         bool wrote = true;
         try { SaveCheckpointStorage.Write(LabSavePath, saved); }
         catch (Exception e) { wrote = false; Note("the cart save couldn't be written: " + e.Message); }
-        Check(wrote, "a cart save is put on disk (Tuesday, $18, the coffees sold)");
+        Check(wrote, "a cart save from the first cut is put on disk (Tuesday, $18, the coffee sold): its three mornings saved every evening");
         if (!wrote) yield break;
         bool again = false;
 #if UNITY_EDITOR
@@ -848,8 +1521,12 @@ public sealed class SpineLab : PlayLab
         yield return Seconds(1.5f);
         clock = DayClock.Instance;
         quest = QuestHud.Instance;
+        CartChapter carried = CartChapter.Instance;
         Check(clock.Day == 2 && Money == 18 && Quests.Done(Quests.StepCoffees) && !Quests.Done(Quests.StepRepair) && !SpineCard.Showing,
-            $"Tuesday on the cart, ${Money}, the coffees done on record, and no opening card a second time");
+            $"Tuesday on the cart, ${Money}, the coffee done on record, and no opening card a second time");
+        Check(carried != null && carried.Problems.Length == 0 && carried.Now == CartChapter.Beat.SetDown && Quests.Done(Quests.StepPitch)
+              && carried.Cart != null && Flat(carried.Cart.transform.position - CartChapter.Pitch).magnitude < .02f,
+            "an older cart save opens on the new street with the barrow already on its pitch, shut (no push a second time), ready to open");
         Check(quest != null && quest.ChipShowing && quest.ChipWords == "Fix a broken thing" && quest.CheckpointsPlayed == 0,
             $"the chip is the next step, with no checkpoint for what the save already held: \"{(quest != null ? quest.ChipWords : "")}\"");
         yield return Photo("title-05-the-cart-continued");
@@ -895,12 +1572,7 @@ public sealed class SpineLab : PlayLab
         Check(!interactor.InCloseUp && !inspector.IsHoldingItem && !conversation.InConversation, $"{leg}: nothing is left open after it (no close-up, no item, no talk)");
         if (done && Money > till) { if (repair) padRepairs++; else padDrinks++; }
         else Note($"{leg}: the pad didn't finish this visit (the till ${till} to ${Money}); the lab's own hand takes whatever is still owed");
-        if (firstPerson)
-        {
-            firstPerson = false;
-            view.SetFirstPerson(false);
-            yield return Seconds(1.2f);
-        }
+        yield return HomeView();
         lastWait = true;   // a pad leg that went wrong is said in its own lines; the morning goes on
     }
 
@@ -909,10 +1581,14 @@ public sealed class SpineLab : PlayLab
         string name = who.CustomerName;
         yield return Until(() => who == null || who.CanHearIntake, 30f, $"{leg}: {name} is at the cart");
         if (!lastWait || who == null) { lastWait = false; yield break; }
-        Transform till = interactor.CounterStation.StandPoint;
-        PutAce(till.position, till.eulerAngles.y);
+        Transform till = interactor.CounterStation.StandPoint, place = till;
+        // In first person the lever machine stands between the till's place and whoever is at the queue's far end: a player
+        // takes the step along the barrow that puts them in the clear (the machine's place). From above nothing is aimed.
+        Transform machineEnd = interactor.DrinksStation != null ? interactor.DrinksStation.StandPoint : null;
+        if (firstPerson && machineEnd != null && who.transform.position.x > machineEnd.position.x + .35f) place = machineEnd;
+        PutAce(place.position, place.eulerAngles.y);
         yield return Frames(4);
-        Check(interactor.BehindCounter, $"{leg}: at the till Ace is behind the cart's counter");
+        Check(interactor.BehindCounter, $"{leg}: at the {(place == till ? "till" : "machine's end, a step along from the till,")} Ace is behind his barrow");
         if (firstPerson) yield return LookAt(Chest(who));
         yield return Frames(3);
         string prompt = interactor.CurrentPrompt ?? "";
@@ -923,6 +1599,9 @@ public sealed class SpineLab : PlayLab
         yield return Until(() => conversation.InConversation, 3f, $"{leg}: ✕ starts the talk across the cart");
         if (!lastWait) yield break;
         yield return Seconds(1.2f);   // the talk's camera comes in
+        if (expectIntake.Length > 0)
+            Check((conversation.CurrentLine ?? "").Contains(expectIntake), $"{leg}: {name} says the morning's own line: \"{Short(conversation.CurrentLine)}\"");
+        else Note($"{leg}: {name} says \"{Short(conversation.CurrentLine)}\"");
         yield return Photo($"{leg}-2-the-talk");
         float listened = 0f;
         for (int i = 0; i < 10 && who != null && conversation.InConversation && !who.WasAccepted; i++)
@@ -935,6 +1614,8 @@ public sealed class SpineLab : PlayLab
             yield return Seconds(.45f);
         }
         Check(who != null && who.WasAccepted, $"{leg}: {name}'s request is taken (their speech and the replies came up in {listened:0.0} s, read)");
+        if (expectTaken.Length > 0 && conversation.InConversation)
+            Check((conversation.CurrentLine ?? "").Contains(expectTaken), $"{leg}: ...and what {name} says to that is the morning's own: \"{Short(conversation.CurrentLine)}\"");
         yield return Await(() => !conversation.InConversation, 5f);
         if (conversation.InConversation) yield return PadPress(GamepadButton.South);
         yield return Until(() => !conversation.InConversation, 4f, $"{leg}: the talk closes");
@@ -978,6 +1659,19 @@ public sealed class SpineLab : PlayLab
             $"{leg}: the crosshair on the {drink.drinkName} paddle chooses it");
         yield return PadPress(GamepadButton.South);
         yield return Until(() => slot.Cup == cup && slot.IsPouring, 2f, $"{leg}: ✕ puts the cup under it and pours");
+        AceCart barrow = CartChapter.Instance != null ? CartChapter.Instance.Cart : null;
+        if (barrow != null)
+        {
+            yield return Until(() => barrow.LeverDown > .6f || !slot.IsPouring, 2f, $"{leg}: the lever comes down with the pour");
+            Camera eye = Camera.main;
+            if (eye != null && slot.cupPoint != null)
+            {
+                Vector3 foot = eye.WorldToViewportPoint(slot.cupPoint.position), rim = eye.WorldToViewportPoint(slot.cupPoint.position + Vector3.up * .1f);
+                Check(foot.z > 0f && foot.y > .03f && rim.y < .97f && foot.x > .05f && foot.x < .95f,
+                    $"{leg}: with the crosshair on the lever the cup under the group is in the picture (its foot {foot.y * 100f:0}% up the screen, its rim {rim.y * 100f:0}%)");
+            }
+            yield return Photo($"{leg}-3b-the-lever-down");
+        }
         yield return Until(() => !slot.IsPouring && cup != null && !cup.IsEmpty, drink.brewSeconds * 1.6f + 6f, $"{leg}: the {drink.drinkName} is poured");
         if (!lastWait) yield break;
         yield return Frames(3);
@@ -1020,7 +1714,8 @@ public sealed class SpineLab : PlayLab
         JobBase job = owner != null ? owner.ActiveJob : null;
         if (job == null) { lastWait = false; yield break; }
         Vector3 on = job.transform.position;
-        Check(OnTheCart(on), $"{leg}: it lies on the cart ({P3(on)}): {(job.Record != null ? job.Record.Subject + ", " + job.Record.faultDescription : job.name)}");
+        AceCart barrow = CartChapter.Instance != null ? CartChapter.Instance.Cart : null;
+        Check(barrow != null && OnTheBarrow(barrow, on), $"{leg}: it lies in the barrow's basket ({P3(on)}): {(job.Record != null ? job.Record.Subject + ", " + job.Record.faultDescription : job.name)}");
         bool cartsFirst = Quests.Counter(Quests.CountCartRepairs) == 0;
         Check(Spine.FirstRepair(DayClock.Instance) == cartsFirst,
             $"{leg}: the bench's first-repair teaching is {(Spine.FirstRepair(DayClock.Instance) ? "on" : "off")} ({(cartsFirst ? "the cart's first repair" : "the cart has had its first repair")})");
@@ -1368,10 +2063,29 @@ public sealed class SpineLab : PlayLab
     // The mat itself (the close-up's own point on the bench).
     static Transform MatTransform(StationInteractable bench) => bench != null ? bench.transform.Find("InspectRig/InspectPoint") : null;
 
-    static bool InTheAisle(Vector3 p) => p.z < -.25f && p.z > CartChapter.Back - .02f && Mathf.Abs(p.x - CartChapter.X) < CartChapter.HalfLength + 1.2f;
+    // A place seen from the barrow itself (its own length, depth and top; wherever it stands, set down).
+    static Vector3 FromTheBarrow(AceCart barrow, Vector3 p) => barrow.transform.InverseTransformPoint(p);
 
-    static bool OnTheCart(Vector3 p) =>
-        p.z > CartChapter.Front - .1f && p.z < CartChapter.Back + .1f && Mathf.Abs(p.x - CartChapter.X) < CartChapter.HalfLength + .1f && p.y > CartChapter.Top - .15f && p.y < CartChapter.Top + .8f;
+    // Behind it: on Ace's side (the car park's), within its length, an arm from its back.
+    static bool BehindTheBarrow(AceCart barrow, Vector3 p)
+    {
+        Vector3 at = FromTheBarrow(barrow, p);
+        return at.z < -AceCart.Depth * .5f - .3f && at.z > -AceCart.Depth * .5f - 1.3f && Mathf.Abs(at.x) < AceCart.Length * .5f + .1f;
+    }
+
+    // In front of it: on the pavement, on the customers' side, by the kerb's side of its queue.
+    static bool InFrontOfTheBarrow(AceCart barrow, Vector3 p)
+    {
+        Vector3 at = FromTheBarrow(barrow, p);
+        return at.z > AceCart.Depth * .5f + .3f && p.z < CartChapter.KerbZ - .3f && Mathf.Abs(at.x) < AceCart.Length * .5f + 1f;
+    }
+
+    // On its top (or standing on it, up to the lever's grip).
+    static bool OnTheBarrow(AceCart barrow, Vector3 p)
+    {
+        Vector3 at = FromTheBarrow(barrow, p);
+        return Mathf.Abs(at.x) < AceCart.Length * .5f + .1f && Mathf.Abs(at.z) < AceCart.Depth * .5f + .1f && at.y > AceCart.Top - .15f && at.y < AceCart.Top + .9f;
+    }
 
     static bool Facing(Transform t, Vector3 way) => t != null && Vector3.Dot(Flat(t.forward).normalized, way) > .9f;
 

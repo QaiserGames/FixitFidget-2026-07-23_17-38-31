@@ -50,6 +50,16 @@ public sealed class CustomerVisitRoster
         return fallback;
     }
 
+    /// <summary>14 Nov 2026 (the cart): a name the day itself gives someone. Nobody else is dealt it today.</summary>
+    public string TakeNamed(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return TakeName(0);
+        string trimmed = name.Trim();
+        names.RemoveAll(n => string.Equals(n, trimmed, StringComparison.OrdinalIgnoreCase));
+        unavailableNames.Add(trimmed);
+        return trimmed;
+    }
+
     public bool CanVisit(string id) => !string.IsNullOrWhiteSpace(id) && !regularIds.Contains(id);
     public bool CanVisitRandomly(string id, string featuredId) => CanVisit(id) && !string.Equals(id, featuredId, StringComparison.Ordinal);
     public void RecordArrival(string id)

@@ -455,6 +455,41 @@ public sealed class CafeArrivals : MonoBehaviour
     }
 
     /// <summary>
+    /// 14 Nov 2026 (the cart across the street): a visitor walks the whole of one of the public walking routes, never out of
+    /// a car, whoever they are: the cart's first arrival, who comes round the shop's corner and over the zebra in plain view.
+    /// False: no arrival system or no route (the caller starts them at the door, as before).
+    /// </summary>
+    public static bool TryArriveByRoute(GameObject npc, Kind kind, Action atDoor)
+    {
+        CafeArrivals arrivals = Instance;
+        if (arrivals == null || !arrivals.isActiveAndEnabled || npc == null) return false;
+        int route = arrivals.cartWalks ? arrivals.PickCartRoute() : arrivals.PickFootRoute();
+        if (route < 0) return false;
+        arrivals.forcedFootRoute = route;
+        try { return arrivals.BeginArrival(npc, kind, atDoor); }
+        finally { arrivals.forcedFootRoute = -1; }
+    }
+
+    // 14 Nov 2026 (the cart): the walks are the cart's morning's (WalkToTheCart): [0] and [1] from beside the shop, [2] and [3]
+    // from behind it, west then east.
+    private bool cartWalks;
+
+    // A walk that begins where nobody is looking: one of the two from beside the shop whose first step the picture doesn't
+    // show (the shop hides both from the cart, and from over it unless the view is turned or steep); else from behind the shop.
+    private int PickCartRoute()
+    {
+        int n = footRoutes.Length;
+        if (n == 0) return -1;
+        int first = UnityEngine.Random.Range(0, 2);
+        for (int k = 0; k < 2; k++)
+        {
+            int i = (first + k) % 2;
+            if (i < n && footRoutes[i] != null && footRoutes[i].points.Length > 0 && !CartChapter.InThePicture(footRoutes[i].points[0])) return i;
+        }
+        return n >= 4 ? 2 + first : first % n;
+    }
+
+    /// <summary>
     /// The day's first arrival (playtest 4, 10 Oct 2026: "every day opens with about 40 s of nothing"): already on their
     /// way when the café opens, the last <paramref name="metresOut"/> metres of one of the walking routes short of the
     /// door (a regular on their own route), so they reach the counter about ten seconds after opening instead of forty.
@@ -508,7 +543,7 @@ public sealed class CafeArrivals : MonoBehaviour
         {
             int route = home >= 0 ? home
                       : forcedFootRoute >= 0 && forcedFootRoute < footRoutes.Length ? forcedFootRoute
-                      : PickFootRoute();
+                      : cartWalks ? PickCartRoute() : PickFootRoute();
             if (route < 0) return false;
             // Out of a front door: they start inside, in the dark hall behind it.
             StreetDoor frontDoor = DoorAt(footRoutes[route]);
@@ -726,8 +761,10 @@ public sealed class CafeArrivals : MonoBehaviour
             int home = HomeRouteFor(npc);
             int route = home >= 0 ? home
                       : forcedFootRoute >= 0 && forcedFootRoute < footRoutes.Length ? forcedFootRoute
-                      : visit.footRoute >= 0 ? visit.footRoute : PickFootRoute();
+                      : visit.footRoute >= 0 ? visit.footRoute : cartWalks ? PickCartRoute() : PickFootRoute();
             if (route < 0) return false;
+            // 14 Nov 2026 (the cart): home the way they came and on round the back of the shop, where nobody sees them go.
+            if (cartWalks && home < 0 && forcedFootRoute < 0 && route < 2 && footRoutes.Length >= 4) route += 2;
             if (forcedFromPoint > 0 && forcedFromPoint < footRoutes[route].points.Length)
                 AppendHomeFrom(footRoutes[route], forcedFromPoint, path, cross, left, right);   // play checks: part way home already
             else Append(footRoutes[route], true, path, cross, left, right);
@@ -798,6 +835,13 @@ public sealed class CafeArrivals : MonoBehaviour
         foreach (MonoBehaviour brain in Brains(npc)) { brain.enabled = false; Destroy(brain); }
         Animator animator = npc.GetComponentInChildren<Animator>();
         if (animator != null) animator.applyRootMotion = false;
+    }
+
+    /// <summary>14 Nov 2026 (the cart's scout): a body made of the customers' prefab that is nobody's customer: off the walkable
+    /// floor and out of the game, exactly as someone on their way home is (Retire). Only the body is left, to be walked.</summary>
+    public static void RetireForTheStreet(GameObject npc)
+    {
+        if (npc != null) Retire(npc, new Visit());
     }
 
     private void GetIn(GameObject npc, CafeCar car)
@@ -1303,6 +1347,93 @@ public sealed class CafeArrivals : MonoBehaviour
     public Vector4[] EditorTurnOut => turnOutPath;
     public Crossing[] EditorCrossings => crossings;
 #endif
+
+    // ------------------------------------------------------------ the cart across the street
+
+    /// <summary>
+    /// 14 Nov 2026 (storyboard 1, step 3; CartChapter). The cart stands across the street from the shut shop, in the car
+    /// park's own pedestrian gate: the café's walks end at a door nobody may use, and its drivers' walks run through where Ace
+    /// stands. For this Play session (the chapter ends by reloading the scene) the walks are the morning's own:
+    ///   ON FOOT   from beside the shop, west or east, where its own walls hide the first step (or from behind it, when the
+    ///             view is turned so far that they would not: PickCartRoute), along the pavement in front of its papered
+    ///             windows, and over the zebra to the gate. Home again the same way, and on round the back, out of sight;
+    ///   BY CAR    from a bay clear of Ace's yard (the two behind the pitch stay empty), by its driver's own walk to the
+    ///             pavement and along the kerb to the gate, never across his feet.
+    /// They leave the way they came. What could not be done is said ("" when everything was).
+    /// </summary>
+    public string WalkToTheCart(Vector3 pitch, Vector3 gate)
+    {
+        const float pavement = CartChapter.PavementY;
+        int zebra = -1;
+        for (int i = 0; i < crossings.Length; i++)
+            if (crossings[i] != null && Mathf.Abs(crossings[i].center.x - CartChapter.ZebraX) < 1f && crossings[i].center.z < CartChapter.ApronZ && crossings[i].center.z > CartChapter.KerbZ) zebra = i;
+        if (zebra < 0) return "the zebra is not among CafeArrivals' crossings: the morning's walks were left as the café's";
+        float zx = crossings[zebra].center.x;
+
+        Route OverTheZebra(string name, float side, bool far)
+        {
+            // Round the shop's corner (the shop itself hides where the walk begins), along its front, over the zebra.
+            Vector3[] points = CartChapter.WayOver(side, far);
+            int segments = points.Length - 1;
+            var at = new int[segments];
+            var room = new float[segments];
+            for (int i = 0; i < segments; i++)
+            {
+                bool kerbToKerb = i >= segments - 3;
+                at[i] = kerbToKerb ? zebra : -1;
+                room[i] = kerbToKerb ? .8f : .3f;
+            }
+            // (A far walk is never rolled: weight 0. It is taken when both near ones would begin in the picture: PickCartRoute.)
+            return new Route { name = name, points = points, weight = far ? 0f : 1f, homeId = "", crossingAtSegment = at, roomLeft = room, roomRight = (float[])room.Clone() };
+        }
+        footRoutes = new[]
+        {
+            OverTheZebra("Round the shop's west corner and over the zebra", -1f, false),
+            OverTheZebra("Round the shop's east corner and over the zebra", 1f, false),
+            OverTheZebra("From behind the shop, round its west side and over the zebra", -1f, true),
+            OverTheZebra("From behind the shop, round its east side and over the zebra", 1f, true),
+        };
+        cartWalks = true;
+
+        // The drivers. A car in either of the two bays behind the pitch would stand in Ace's yard: its bonnet in the gap he
+        // walks round his barrow by (east), or a metre from his bench (west). Those two bays stay empty for the morning; a
+        // bay clear of the yard keeps its car, and its driver's own walk as far as the pavement, then along the kerb to the gate.
+        var kept = new List<Stall>();
+        foreach (Stall stall in stalls)
+        {
+            if (stall == null || stall.walk == null || stall.walk.points == null || stall.walk.points.Length < 2) continue;
+            float door = stall.walk.points[0].x;   // the driver's door: a metre and a half west of the parked car's middle
+            bool west = door < CartChapter.YardWest - 1.5f, east = door > CartChapter.YardEast + 3f;
+            if (!west && !east) continue;
+            var points = new List<Vector3>();
+            for (int i = 0; i < stall.walk.points.Length - 1; i++)   // (the last is the lot's gate: where the barrow stands)
+            {
+                Vector3 p = stall.walk.points[i];
+                if (p.x > CartChapter.YardWest - .3f && p.x < CartChapter.YardEast + .3f) continue;   // never through the yard
+                points.Add(p);
+            }
+            if (points.Count == 0) continue;
+            // Onto the pavement's kerb side, short of the queue's end.
+            points.Add(new Vector3(pitch.x + (west ? -2.9f : 3.6f), pavement, gate.z + .1f));
+            int segments = points.Count - 1;
+            var none = new int[segments];
+            var room = new float[segments];
+            for (int i = 0; i < segments; i++) { none[i] = -1; room[i] = .25f; }
+            stall.walk = new Route { name = stall.walk.name + " (to the cart)", points = points.ToArray(), crossingAtSegment = none, roomLeft = room, roomRight = (float[])room.Clone(), weight = 1f, homeId = "" };
+            kept.Add(stall);
+        }
+        stalls = kept.ToArray();
+        stallCar = new CafeCar[stalls.Length];
+        // From any of them, the last step to the gate, from its kerb side (as the zebra's walkers come).
+        lotToDoor = new Route
+        {
+            name = "To the cart's gate", points = new[] { new Vector3(gate.x, pavement, gate.z + .14f) },
+            crossingAtSegment = Array.Empty<int>(), roomLeft = Array.Empty<float>(), roomRight = Array.Empty<float>(), weight = 1f, homeId = "",
+        };
+        doorRightKnown = false;
+        Debug.Log($"[CafeArrivals] The cart's morning: 2 walks over the zebra to the gate at ({gate.x:0.00}, {gate.z:0.00}); {stalls.Length} bay(s) clear of Ace's yard keep their cars.");
+        return "";
+    }
 
     // ------------------------------------------------------------ for checks
 

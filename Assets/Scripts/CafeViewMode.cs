@@ -285,7 +285,9 @@ public sealed class CafeViewMode : MonoBehaviour
     // framing (the scene's setting), the night comes in to Night Zoom Min everywhere outside (14 Oct); a house view keeps
     // its own; by day nothing changes (24-48 m round the café's middle).
     bool NightFraming => following && !followWithDayFraming;
-    float PitchMin => NightFraming ? followPitchMin : 38f;
+    float PitchMin => NightFraming ? followPitchMin : framedPitchMin > 0f ? framedPitchMin : 38f;
+    // 14 Nov 2026 (the cart across the street): a framing may ask for a lower tilt than the café's 38 degrees (FrameOverhead).
+    float framedPitchMin = -1f;
     float PitchMax => NightFraming ? followPitchMax : 68f;
     // 7 Nov 2026 (his N060 of 1 Nov, "how do I zoom in? There's no zooming in"; D2 A: "zoom to 10-12 m while arranging"): while the
     // café is arranged the overhead comes in to ArrangeMode.ZoomMin (10 m: a 25 cm cell about 40 px wide), its middle following
@@ -570,9 +572,10 @@ public sealed class CafeViewMode : MonoBehaviour
     /// how far either side of that bearing the orbit may turn (<paramref name="yawArc"/>, degrees; left out: all the way round).
     /// The café's own framing is the scene's, and comes back with the scene's reload. A cut (set as the scene comes in, under black).
     /// </summary>
-    public void FrameOverhead(Vector3 focus, float distanceMin, float distanceMax, float yawDegrees, float pitchDegrees, float distance, float yawArc = 360f)
+    public void FrameOverhead(Vector3 focus, float distanceMin, float distanceMax, float yawDegrees, float pitchDegrees, float distance, float yawArc = 360f, float lowestPitch = -1f)
     {
         isometricFocus = focus;
+        framedPitchMin = lowestPitch;   // (the cart looks across a street at the shop: a lower tilt keeps its door in the picture)
         minimumDistance = Mathf.Max(4f, distanceMin);
         maximumDistance = Mathf.Max(minimumDistance + 1f, distanceMax);
         turningAngle = turningDistance = false;
@@ -582,6 +585,14 @@ public sealed class CafeViewMode : MonoBehaviour
         isoYaw = homeIsoYaw = Mathf.Repeat(yawDegrees, 360f);
         isoPitch = homeIsoPitch = Mathf.Clamp(pitchDegrees, PitchMin, PitchMax);
         isoDistance = homeIsoDistance = Mathf.Clamp(distance, DistanceMin, DistanceMax);
+        RefreshCameraPose();
+    }
+
+    /// <summary>14 Nov 2026 (the cart): what the overhead view looks at moves (the barrow rolling to its pitch; Ace crossing to
+    /// his shop at dusk); its bearing, tilt and distance stay the player's.</summary>
+    public void MoveOverheadFocus(Vector3 focus)
+    {
+        isometricFocus = focus;
         RefreshCameraPose();
     }
 

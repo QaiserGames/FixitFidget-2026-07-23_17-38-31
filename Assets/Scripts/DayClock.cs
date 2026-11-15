@@ -53,6 +53,8 @@ public class DayClock : MonoBehaviour
     public const float WorkDoneSettleSeconds = 2f;
     /// <summary>In a lab session the day ends when the work ends only when the lab asks (the Day labs set this; reset each session).</summary>
     public static bool LabEndWhenDone;
+    /// <summary>14 Nov 2026: what is left of a cart's morning never falls under this (real seconds): it holds rather than close.</summary>
+    public const float CartHoldSeconds = 20f;
     // (10 Nov 2026, the spine: and always on the cart, lab or not: a cart's morning is a number of people, CartChapter.Quota.)
     private static bool EndWhenDoneHere => !CafeLab.Active || LabEndWhenDone || Spine.OnCart;
 
@@ -307,11 +309,20 @@ public class DayClock : MonoBehaviour
             if (IsOpen && !DayOver)
             {
                 if (DayIntro.TryBegin(this)) return;
-                Sfx.Play2DLater("day.open", .4f);
+                // (14 Nov 2026: a cart's bell rings when its parasol opens: CartChapter.OpenUp.)
+                if (!Spine.OnCart) Sfx.Play2DLater("day.open", .4f);
             }
         }
 
         if (DayOver) return;
+
+        // 14 Nov 2026 (the cart across the street; CartChapter.Morning): a cart's morning runs only while the barrow is trading.
+        // It stands at opening through the push, and stops when the scout steps up; the day's seconds stand with it.
+        if (IsOpen && Spine.OnCart && !CartChapter.ClockRuns)
+        {
+            dayStartedAt += Time.deltaTime;
+            return;
+        }
 
         if (IsOpen)
         {
@@ -327,9 +338,16 @@ public class DayClock : MonoBehaviour
             {
                 if (!Downtime.WorkDone) doneSince = -1f;
                 else if (doneSince < 0f) doneSince = Time.time;
-                else if (Time.time - doneSince >= WorkDoneSettleSeconds) BeginTheRun();
+                else if (Time.time - doneSince >= WorkDoneSettleSeconds)
+                {
+                    // 14 Nov 2026: on the cart the work being done brings the scout; nothing runs to closing.
+                    if (Spine.OnCart) { doneSince = -1f; CartChapter.TheWorkIsDone(); }
+                    else BeginTheRun();
+                }
             }
             TimeRemaining -= step;
+            // 14 Nov 2026: a cart's morning never closes by the clock (a slow first player is never cut off): its last minute holds.
+            if (Spine.OnCart && TimeRemaining < CartHoldSeconds) TimeRemaining = CartHoldSeconds;
             if (TimeRemaining <= 0f)
             {
                 TimeRemaining = 0f;

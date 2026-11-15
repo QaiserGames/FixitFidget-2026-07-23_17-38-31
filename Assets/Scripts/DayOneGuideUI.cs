@@ -364,6 +364,24 @@ public class DayOneGuideUI : MonoBehaviour
             return;
         }
 
+        // 14 Nov 2026 (the cart's morning; CartChapter.NowLine): a beat of the chapter's own has the line (the push to the pitch,
+        // the parasol, the scout waiting, the way over to the shop): one compact line, as the night's is.
+        string chapter = Spine.OnCart ? CartChapter.NowLine : "";
+        if (chapter.Length > 0)
+        {
+            CarryingToBench = null;
+            bool hidden = clock == null || PausePhone.Paused || SpineCard.Showing || Barks.ScenePlaying
+                || (conversation != null && conversation.InConversation) || sourceText == null || !sourceText.gameObject.activeInHierarchy;
+            if (hidden) Show(false);
+            else
+            {
+                stepIcon = "";
+                Draw(DayOneHintTimer.Look.Compact, "", chapter, "", chapter, false, false, now);
+            }
+            PointTheMarker(false);
+            return;
+        }
+
         bool blocked = clock == null || clock.DayOver || PausePhone.Paused
             || (recap != null && recap.activeInHierarchy)
             || (conversation != null && conversation.InConversation)
@@ -1806,12 +1824,16 @@ public class DayOneGuideUI : MonoBehaviour
         Draw(DayOneHintTimer.Look.Compact, "", line, "", line, false, true, now);
     }
 
+    private static string Carted(string words) => string.IsNullOrEmpty(words) ? words : words.Replace("the counter", "the cart");
+
     private bool shownNight;
     // 26 Oct 2026 (Icons on notes): the chip the line asks for, and the one drawn ("" when it would have cost a line).
     private string shownWanted = "", shownIcon = "";
 
     private void Draw(DayOneHintTimer.Look look, string title, string step, string also, string line, bool bench, bool night, float now)
     {
+        // 14 Nov 2026: on the cart the counter is a cart ("Go behind the cart.").
+        if (Spine.OnCart) { step = Carted(step); also = Carted(also); line = Carted(line); }
         if (look == DayOneHintTimer.Look.Hidden || string.IsNullOrEmpty(step))
         {
             Show(false);
