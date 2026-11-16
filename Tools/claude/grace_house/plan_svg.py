@@ -48,7 +48,7 @@ def floor_svg(storey):
     o.append(rect(0, 0, HALL, D if storey == 0 else 10.9, 'hallfloor'))
     for (st, name, x, y, facing, half, reach) in her:
         if st != storey: continue
-        clip = {'11:00 her armchair': 'c0front', '11:35 the kettle': 'c0kitchen', '11:49 her window': 'c0street', 'the scare': 'c0hall', '1:20 bed, her lamp on': 'c1bed'}[name]
+        clip = {'11:00 her armchair': 'c0front', '11:35 the kettle': 'c0kitchen', '12:03 her window': 'c0street', 'the scare': 'c0hall', '1:00 bed, her lamp on': 'c1bed'}[name]
         o.append(cone(x, y, facing, half, reach, clip, 'sight' + (' window' if 'window' in name else '')))
     if storey == 0:
         o.append(rect(0, 5.25, STAIR, 10.5, 'stair'))
@@ -65,16 +65,17 @@ def floor_svg(storey):
         for c in cupboards:
             if len(c) == 5: o.append(rect(c[0], c[1], c[2], c[3], 'mark', 2))
         o.append(text(6.6, 1.62, 'cups', 'tiny'))
-        o.append(text(7.25, 11.6, 'TV', 'tiny', 'end'))
+        o.append(text(7.3, 11.6, 'TV', 'tiny', 'end'))
     else:
         for p in photos: o.append(rect(p[0] - 0.22, p[1], p[2], p[3], 'photo'))
-        o.append(f'<circle class="lampin" cx="{X(7.72):.1f}" cy="{Y(12.57):.1f}" r="6"/>')
+        lx, ly = next((l[2], l[3]) for l in lamps if l[1] == 'her bedside lamp')
+        o.append(f'<circle class="lampin" cx="{X(lx):.1f}" cy="{Y(ly):.1f}" r="6"/>')
     o += walls_of(storey)
     for (st, name, x, y, facing, half, reach) in her:
         if st != storey: continue
         o.append(f'<circle class="her" cx="{X(x):.1f}" cy="{Y(y):.1f}" r="7"/>')
-        pos = {'11:00 her armchair': (6.45, 12.35, 'middle'), '11:35 the kettle': (3.95, 1.02, 'end'), '11:49 her window': (5.95, 13.68, 'start'),
-               'the scare': (0.95, 7.45, 'start'), '1:20 bed, her lamp on': (6.95, 12.95, 'middle')}[name]
+        pos = {'11:00 her armchair': (6.45, 12.35, 'middle'), '11:35 the kettle': (3.95, 1.02, 'end'), '12:03 her window': (5.95, 13.68, 'start'),
+               'the scare': (0.95, 7.45, 'start'), '1:00 bed, her lamp on': (4.8, 12.2, 'middle')}[name]
         o.append(text(pos[0], pos[1], name, 'herlbl', pos[2]))
     for (st, name, pts) in routes:
         if st == storey: o.append(path(pts, 'route'))

@@ -712,6 +712,21 @@ public sealed class CafeViewMode : MonoBehaviour
         TurnTo(outsideYaw, Mathf.Clamp(outsidePitch, PitchMin, PitchMax), Mathf.Clamp(distance, DistanceMin, DistanceMax), houseTurnSeconds);
     }
 
+    /// <summary>
+    /// 16 Nov 2026 (Grace's new house is a set of its own: claude/grace-house-kitpass-design-2026-11-16.md §3): Ace has just been
+    /// put somewhere far, under the night's black (the blink through her front door). The follow view is where he is now, not on its
+    /// way there (Follow Lag's ease would fly the camera 900 m over the city), and a turn under way (the house view's own, just
+    /// begun) ends where it was going: a cut, so the first frame of light is the view the player keeps.
+    /// </summary>
+    public void WarpToAce()
+    {
+        followFocus = AceFocus;
+        followVelocity = Vector3.zero;
+        if (turningAngle) { isoYaw = Mathf.Repeat(turnToYaw, 360f); isoPitch = turnToPitch; turningAngle = false; }
+        if (turningDistance) { isoDistance = turnToDistance; turningDistance = false; }
+        RefreshCameraPose();
+    }
+
     // ---------- the night's first view (1 Nov 2026; see the header) ----------
 
     /// <summary>

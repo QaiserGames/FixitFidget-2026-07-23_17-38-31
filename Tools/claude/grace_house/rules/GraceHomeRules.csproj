@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Grace's new house: her ways round it, checked against the plan's walks (walks.py) without Unity.
+       Run from the repo root:  dotnet run, with the project Tools/claude/grace_house/rules, in Release
+       (nuget.config clears the package sources: nothing is downloaded). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../../../../Assets/Scripts/GraceHomePlan.cs" />
+    <Compile Include="../../../../Assets/Scripts/GraceHomeWays.cs" />
+  </ItemGroup>
+</Project>

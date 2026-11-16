@@ -759,20 +759,28 @@ public sealed class NightCycle : MonoBehaviour
     /// Through a door at night (the café's back door): a quick dip to black, and Ace is at <paramref name="to"/>, facing
     /// its way. False while another is under way, or with no night on.
     /// </summary>
-    public static bool Through(Transform to)
+    public static bool Through(Transform to) => Through(to, null);
+
+    /// <summary>
+    /// The same blink, with <paramref name="atBlack"/> done the moment Ace is put through, still under the black (16 Nov 2026:
+    /// Grace's front door leads to her house, a set of its own 900 m off: the camera cuts to it and the house's view starts there,
+    /// GraceHouse).
+    /// </summary>
+    public static bool Through(Transform to, System.Action atBlack)
     {
         if (to == null || Instance == null || Instance.Now != Phase.Night || Instance.blinking || Instance.ending) return false;
-        Instance.StartCoroutine(Instance.Blink(to));
+        Instance.StartCoroutine(Instance.Blink(to, atBlack));
         return true;
     }
 
-    IEnumerator Blink(Transform to)
+    IEnumerator Blink(Transform to, System.Action atBlack)
     {
         blinking = true;
         PlayerMovement.Hold(this);
         Safely("the door's sound", () => Sfx.Play2D("night.door"));
         yield return Fade(1f, .16f);
         Safely("going through the door", () => Put(to));
+        if (atBlack != null) Safely("what goes with the door", atBlack);
         yield return new WaitForSecondsRealtime(.08f);
         yield return Fade(0f, .24f);
         PlayerMovement.Release(this);

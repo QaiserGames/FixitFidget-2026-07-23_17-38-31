@@ -14,7 +14,7 @@ using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
 // GRACE'S NEW HOUSE, STEP 1: THE GREY BLOCK-OUT (16 Nov 2026; the plan is the "Grace's House Plan" page, its numbers
-// Tools/claude/grace_house/house.py, read here through GraceHousePlan)
+// Tools/claude/grace_house/house.py, read here through GraceHomePlan)
 //
 //   Fixit Fidget > Night > Grace's new house 1 - The block-out: build, check and photograph (nothing kept)
 //
@@ -62,8 +62,8 @@ internal static class GraceHouseBlockout
             Physics.SyncTransforms();
             var report = new Report();
             report.Title($"Grace's new house 1 - the block-out, {DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}");
-            report.Text($"The plan: {GraceHousePlan.W:0.#} x {GraceHousePlan.D:0.#} m a floor ({GraceHousePlan.W * GraceHousePlan.D:0} m2; today's house about 22 m2, one room), " +
-                        $"ceilings {GraceHousePlan.Ceil0:0.0} m down and {GraceHousePlan.Ceil1:0.0} m up. Built as {build.Count} boxes in a temporary scene, layer {build.Layer}.");
+            report.Text($"The plan: {GraceHomePlan.W:0.#} x {GraceHomePlan.D:0.#} m a floor ({GraceHomePlan.W * GraceHomePlan.D:0} m2; today's house about 22 m2, one room), " +
+                        $"ceilings {GraceHomePlan.Ceil0:0.0} m down and {GraceHomePlan.Ceil1:0.0} m up. Built as {build.Count} boxes in a temporary scene, layer {build.Layer}.");
             AceWays(build, report);
             HerWalks(build, report);
             WaysIn(report);
@@ -119,11 +119,11 @@ internal static class GraceHouseBlockout
         return hits.Length == 0 ? null : string.Join(", ", hits.Select(h => h.name).Distinct().Take(3));
     }
 
-    static IEnumerable<Vector2> Along(Vector2[] points, float step)
+    static IEnumerable<Vector2> Along((float x, float y)[] points, float step)
     {
         for (int i = 0; i < points.Length - 1; i++)
         {
-            Vector2 a = points[i], d = points[i + 1] - a;
+            Vector2 a = new Vector2(points[i].x, points[i].y), d = new Vector2(points[i + 1].x, points[i + 1].y) - a;
             int n = Mathf.Max(1, Mathf.CeilToInt(d.magnitude / step));
             for (int k = i == 0 ? 0 : 1; k <= n; k++) yield return a + d * (k / (float)n);
         }
@@ -135,9 +135,9 @@ internal static class GraceHouseBlockout
         report.Section($"Ace's ways round her (his capsule {2f * PlayerMovement.BodyRadius:0.00} m across and {PlayerMovement.StandingHeight:0.0} m tall, every 5 cm; " +
                        "\"room\" is how much more he could spread each side and still pass):");
         float least = float.MaxValue;
-        foreach (var way in GraceHousePlan.AceWays)
+        foreach (var way in GraceHomePlan.AceWays)
         {
-            float floor = way.storey == 0 ? 0f : GraceHousePlan.Up;
+            float floor = way.storey == 0 ? 0f : GraceHomePlan.Up;
             string hit = null;
             Vector2 at = default, tightest = default;
             float room = float.MaxValue;
@@ -159,16 +159,16 @@ internal static class GraceHouseBlockout
                 ? $"{way.name}: clear all the way; {room * 100f:0} cm of room each side at the tightest (plan {tightest.x:0.00}, {tightest.y:0.00})"
                 : $"{way.name}: runs into {hit} at plan ({at.x:0.00}, {at.y:0.00})");
         }
-        if (least < float.MaxValue) report.Summary.Add($"Ace's {GraceHousePlan.AceWays.Length} ways clear ({least * 100f:0} cm to spare each side at the tightest)");
+        if (least < float.MaxValue) report.Summary.Add($"Ace's {GraceHomePlan.AceWays.Length} ways clear ({least * 100f:0} cm to spare each side at the tightest)");
     }
 
     static void HerWalks(Build b, Report report)
     {
-        float r = GraceHousePlan.HerRadius - .01f;
-        report.Section($"Her walks (her body {2f * GraceHousePlan.HerRadius:0.0} m across, {HerBodyTall:0.0} m tall, every 5 cm on the flat; " +
-                       $"{GraceHousePlan.HerWalk:0.0} m/s, the stairs {GraceHousePlan.HerStairs:0.00} m/s):");
+        float r = GraceHomePlan.HerRadius - .01f;
+        report.Section($"Her walks (her body {2f * GraceHomePlan.HerRadius:0.0} m across, {HerBodyTall:0.0} m tall, every 5 cm on the flat; " +
+                       $"{GraceHomePlan.HerWalk:0.0} m/s, the stairs {GraceHomePlan.HerStairs:0.00} m/s):");
         int clear = 0;
-        foreach (var walk in GraceHousePlan.HerWalks)
+        foreach (var walk in GraceHomePlan.HerWalks)
         {
             string hit = null;
             Vector2 at = default;
@@ -188,7 +188,7 @@ internal static class GraceHouseBlockout
                 ? $"{walk.name} ({walk.step}): {walk.flat:0.0} m on the flat{stairs}, {walk.seconds:0.0} s"
                 : $"{walk.name}: her body runs into {hit} at plan ({at.x:0.00}, {at.y:0.00})");
         }
-        report.Summary.Add($"her {clear} of {GraceHousePlan.HerWalks.Length} walks clear");
+        report.Summary.Add($"her {clear} of {GraceHomePlan.HerWalks.Length} walks clear");
     }
 
     // Every opening between two rooms (or a room and outside), from the plan's walls; the stairs join the hall and the landing.
@@ -198,7 +198,7 @@ internal static class GraceHouseBlockout
         var ways = new Dictionary<string, List<string>>();
         string RoomAt(int storey, float x, float y)
         {
-            foreach (var room in GraceHousePlan.Rooms)
+            foreach (var room in GraceHomePlan.Rooms)
                 if (room.storey == storey && x > room.x0 && x < room.x1 && y > room.y0 && y < room.y1) return room.name;
             return storey == 0 ? "outside" : null;
         }
@@ -208,7 +208,7 @@ internal static class GraceHouseBlockout
             if (!ways.TryGetValue(room, out var list)) ways[room] = list = new List<string>();
             list.Add(other ?? "?");
         }
-        foreach (var wall in GraceHousePlan.Walls)
+        foreach (var wall in GraceHomePlan.Walls)
             foreach (var gap in wall.gaps)
             {
                 if (gap.kind == 'w') continue;
@@ -220,7 +220,7 @@ internal static class GraceHouseBlockout
             }
         Add(RoomAt(0, 1.75f, 10.8f), "the stairs up"); Add(RoomAt(1, 1.75f, 5.0f), "the stairs down");
         bool all = true;
-        foreach (var room in GraceHousePlan.Rooms.Select(r => (r.storey, r.name)).Distinct())
+        foreach (var room in GraceHomePlan.Rooms.Select(r => (r.storey, r.name)).Distinct())
         {
             ways.TryGetValue(room.name, out var list);
             int n = list?.Count ?? 0;
@@ -232,22 +232,22 @@ internal static class GraceHouseBlockout
 
     static void Stairs(Build b, Report report)
     {
-        var first = GraceHousePlan.FirstFlight;
-        var second = GraceHousePlan.SecondFlight;
+        var first = GraceHomePlan.FirstFlight;
+        var second = GraceHomePlan.SecondFlight;
         float run1 = first[0].y1 - first[0].y0, rise1 = first[0].top;
-        float run2 = second[0].y1 - second[0].y0, rise2 = second[0].top - GraceHousePlan.HalfLanding.top;
+        float run2 = second[0].y1 - second[0].y0, rise2 = second[0].top - GraceHomePlan.HalfLanding.top;
         float a1 = Mathf.Atan2(rise1, run1) * Mathf.Rad2Deg, a2 = Mathf.Atan2(rise2, run2) * Mathf.Rad2Deg;
-        report.Section($"The stairs ({first.Length} + {second.Length} treads, a half landing at {GraceHousePlan.HalfLanding.top:0.0} m, {GraceHousePlan.Stair:0.0} m wide):");
+        report.Section($"The stairs ({first.Length} + {second.Length} treads, a half landing at {GraceHomePlan.HalfLanding.top:0.0} m, {GraceHomePlan.Stair:0.0} m wide):");
         report.Check(a1 <= 40f && a2 <= 40f, $"the first flight {a1:0.0} degrees ({rise1 * 100f:0} cm risers, {run1 * 100f:0} cm treads), the second {a2:0.0} ({rise2 * 100f:0.#} cm, {run2 * 100f:0} cm); today's {TodaysFlight:0.0}");
         // Headroom: Ace's capsule standing on each tread in turn (every 10 cm up the stairs), touching nothing but the stairs.
         var touches = new List<string>();
         float r = PlayerMovement.BodyRadius - .01f;
-        var treads = first.Concat(new[] { GraceHousePlan.HalfLanding }).Concat(second).ToArray();
+        var treads = first.Concat(new[] { GraceHomePlan.HalfLanding }).Concat(second).ToArray();
         float yFoot = first[0].y1, yTop = second[second.Length - 1].y0;
         for (float y = yFoot - .05f; y > yTop + .05f; y -= .1f)
         {
             float h = treads.First(t => y >= t.y0 && y < t.y1).top;
-            Vector3 feet = World(GraceHousePlan.Stair * .5f, y, h);
+            Vector3 feet = World(GraceHomePlan.Stair * .5f, y, h);
             var hits = Physics.OverlapCapsule(feet + Vector3.up * (r + StepLift), feet + Vector3.up * (PlayerMovement.StandingHeight - r), r, b.Mask, QueryTriggerInteraction.Ignore)
                 .Where(c => !c.name.StartsWith("Stairs", StringComparison.Ordinal)).Select(c => c.name).ToList();
             if (hits.Count > 0) touches.Add($"y {y:0.00}: {string.Join(", ", hits.Distinct().Take(2))}");
@@ -262,18 +262,18 @@ internal static class GraceHouseBlockout
     {
         report.Section($"What she sees from her spots (lit: {GraceNight.LitRange:0} m; her cone {GraceNight.Cone:0} degrees, {GraceNight.TvCone:0} watching TV; " +
                        "the share of each of Ace's ways where his head shows, standing / crouched):");
-        foreach (var spot in GraceHousePlan.Her)
+        foreach (var spot in GraceHomePlan.Her)
         {
             bool armchair = spot.name.Contains("armchair"), scare = spot.name.Contains("scare"), bed = spot.name.Contains("bed");
-            float floor = scare ? GraceHousePlan.HalfLanding.top : spot.storey == 0 ? 0f : GraceHousePlan.Up;
+            float floor = scare ? GraceHomePlan.HalfLanding.top : spot.storey == 0 ? 0f : GraceHomePlan.Up;
             float eyeUp = armchair ? HerSeatedEye : bed ? InBedEye : HerStandingEye;
             float half = armchair ? GraceNight.TvCone * .5f : bed ? 80f : GraceNight.Cone * .5f;
             Vector3 eye = World(spot.x, spot.y, floor + eyeUp);
             Vector3 facing = PlanDirection(spot.facing);
             var seen = new List<string>();
-            foreach (var way in GraceHousePlan.AceWays)
+            foreach (var way in GraceHomePlan.AceWays)
             {
-                float wayFloor = way.storey == 0 ? 0f : GraceHousePlan.Up;
+                float wayFloor = way.storey == 0 ? 0f : GraceHomePlan.Up;
                 int n = 0, standing = 0, crouched = 0;
                 foreach (Vector2 p in Along(way.points, .25f))
                 {
@@ -300,7 +300,7 @@ internal static class GraceHouseBlockout
     // when the one before it is done, whichever is later (GraceAtHome finishes a step before the next).
     static void HerNight(Report report)
     {
-        float Seconds(string step) => GraceHousePlan.HerWalks.First(w => w.step == step).seconds;
+        float Seconds(string step) => GraceHomePlan.HerWalks.First(w => w.step == step).seconds;
         float Hours(float seconds) => seconds / NightSecondsPerHour;
         var plan = GraceNight.Usual;
         report.Section($"Her usual night in this house (her hours: {GraceNight.Describe(plan)}; the night {NightSecondsPerHour:0} s an hour):");
@@ -368,9 +368,9 @@ internal static class GraceHouseBlockout
         void Above(Camera c)
         {
             c.orthographic = true; c.orthographicSize = 8.95f;
-            c.transform.SetPositionAndRotation(World(GraceHousePlan.W * .5f, 8.2f, 40f), Quaternion.Euler(90f, 0f, 0f));
+            c.transform.SetPositionAndRotation(World(GraceHomePlan.W * .5f, 8.2f, 40f), Quaternion.Euler(90f, 0f, 0f));
         }
-        float lens = GameSettings.FieldOfViewDefault, up = GraceHousePlan.Up;
+        float lens = GameSettings.FieldOfViewDefault, up = GraceHomePlan.Up;
         bool Upstairs(Piece p) => p.storey == 1;
         bool Ceilings(Piece p) => p.group == "ceiling";
         bool FirstPerson(Piece p) => p.group == "her-walk" || p.group == "ace-way" || p.group == "her-spot" || p.group == "ace";
@@ -391,7 +391,7 @@ internal static class GraceHouseBlockout
         Shot("10-first-person-the-dining-room-from-the-pocket-doors.png", FirstPerson, c => Eye(c, 4.8f, 9.5f, AceStandingEye, 5.2f, 3f, 1f, lens));
         Shot("11-first-person-the-kitchen-from-the-dining-room.png", FirstPerson, c => Eye(c, 3.6f, 5.2f, AceStandingEye, 5.6f, .6f, 1.5f, lens));
         Shot("12-her-look-down-the-stairs-the-scare.png", FirstPerson,
-            c => Eye(c, .55f, 8f, GraceHousePlan.HalfLanding.top + HerStandingEye, 1.1f, 14f, 1.2f, lens), graceSeen: false);
+            c => Eye(c, .55f, 8f, GraceHomePlan.HalfLanding.top + HerStandingEye, 1.1f, 14f, 1.2f, lens), graceSeen: false);
         Shot("13-first-person-the-landing-from-the-top-of-the-stairs.png", FirstPerson, c => Eye(c, .6f, 4.9f, up + AceStandingEye, 1.8f, 10.8f, up + 1.2f, lens));
         Shot("14-first-person-her-bedroom-from-its-door.png", FirstPerson, c => Eye(c, 2.1f, 10f, up + AceStandingEye, 7f, 11.8f, up + .7f, lens));
         Shot("15-first-person-the-photo-room-from-the-landing.png", FirstPerson, c => Eye(c, 2.1f, 6.8f, up + AceStandingEye, 7.9f, 6.7f, up + 1.3f, lens));
@@ -402,7 +402,7 @@ internal static class GraceHouseBlockout
     // ------------------------------------------------------------------------------------------------- the build
 
     /// <summary>Plan (x, y) and a height to the world: x east, y toward the street (the world's -z).</summary>
-    static Vector3 World(float x, float y, float h) => Origin + new Vector3(x, h, GraceHousePlan.D - y);
+    static Vector3 World(float x, float y, float h) => Origin + new Vector3(x, h, GraceHomePlan.D - y);
 
     /// <summary>A facing on the plan (degrees: 0 east, 90 toward the street) as a world direction.</summary>
     static Vector3 PlanDirection(float degrees)
@@ -524,7 +524,7 @@ internal static class GraceHouseBlockout
         }
 
         /// <summary>A flat line on the floor along plan points (her walks, Ace's ways).</summary>
-        void Line(string name, Vector2[] points, float floor, float lift, Material paint, int storey, string group)
+        void Line(string name, (float x, float y)[] points, float floor, float lift, Material paint, int storey, string group)
         {
             for (int i = 0; i < points.Length - 1; i++)
             {
@@ -551,13 +551,13 @@ internal static class GraceHouseBlockout
                 Cover = "#C49A6C", Tall = "#56606E", Seat = "#D9822B", Furn = "#7D8796", Tv = "#22262C", Cups = "#C8451A",
                 Photo = "#8FB3D9", Wood = "#B08A5E", WoodDark = "#9A774F", Rail = "#3A3F47", Pavement = "#97968F", Stoop = "#B8B2A6", Post = "#2F3338",
                 HerColour = "#E08A1E", AceColour = "#1F9E8F";
-            float W = GraceHousePlan.W, D = GraceHousePlan.D, hall = GraceHousePlan.Hall, up = GraceHousePlan.Up, ext = GraceHousePlan.ExtT;
-            var v = GraceHousePlan.Void;
+            float W = GraceHomePlan.W, D = GraceHomePlan.D, hall = GraceHomePlan.Hall, up = GraceHomePlan.Up, ext = GraceHomePlan.ExtT;
+            var v = GraceHomePlan.Void;
 
             // Floors: the hall and the landing in their own colour (as the plan draws them).
             Box("Floor, rooms", hall, 0f, W, D, -.1f, 0f, Paint(RoomFloor), 0, "floor");
             Box("Floor, the hall", 0f, 0f, hall, D, -.1f, 0f, Paint(HallFloor), 0, "floor");
-            float slab0 = GraceHousePlan.Ceil0;
+            float slab0 = GraceHomePlan.Ceil0;
             var upstairsFloors = new (float x0, float y0, float x1, float y1, string colour)[]
             {
                 (hall, 0f, W, D, RoomFloor), (0f, 10.9f, hall, D, RoomFloor),
@@ -568,17 +568,17 @@ internal static class GraceHouseBlockout
                 Box("Floor upstairs", f.x0, f.y0, f.x1, f.y1, slab0, up, Paint(f.colour), 1, "floor");
                 Box("Ceiling, ground floor", f.x0, f.y0, f.x1, f.y1, slab0 - .02f, slab0, Paint(Ceiling), 0, "ceiling", false);
             }
-            Box("Ceiling, upstairs (the roof)", -ext, -ext, W + ext, D + ext, up + GraceHousePlan.Ceil1, up + GraceHousePlan.Ceil1 + .12f, Paint(Ceiling), 1, "ceiling", false);
+            Box("Ceiling, upstairs (the roof)", -ext, -ext, W + ext, D + ext, up + GraceHomePlan.Ceil1, up + GraceHomePlan.Ceil1 + .12f, Paint(Ceiling), 1, "ceiling", false);
 
             // Walls, with their doors' lintels and their windows' sills, heads and glass.
-            foreach (var w in GraceHousePlan.Walls)
+            foreach (var w in GraceHomePlan.Walls)
             {
                 float floor = w.storey == 0 ? 0f : up;
-                float top = w.storey == 0 ? (w.exterior ? up : slab0) : up + GraceHousePlan.Ceil1;
-                float door = floor + (w.storey == 0 ? GraceHousePlan.DoorH0 : GraceHousePlan.DoorH1);
+                float top = w.storey == 0 ? (w.exterior ? up : slab0) : up + GraceHomePlan.Ceil1;
+                float door = floor + (w.storey == 0 ? GraceHomePlan.DoorH0 : GraceHomePlan.DoorH1);
                 float t0, t1;
                 if (w.exterior) { bool low = w.at < .01f; t0 = low ? -ext : w.at; t1 = low ? 0f : w.at + ext; }
-                else { t0 = w.at - GraceHousePlan.WallT * .5f; t1 = w.at + GraceHousePlan.WallT * .5f; }
+                else { t0 = w.at - GraceHomePlan.WallT * .5f; t1 = w.at + GraceHomePlan.WallT * .5f; }
                 string group = !w.exterior ? "wall" : w.fixedY ? (w.at < .01f ? "ext-N" : "ext-S") : (w.at < .01f ? "ext-W" : "ext-E");
                 float a0 = w.from, a1 = w.to;
                 if (w.exterior && w.fixedY) { if (a0 < .01f) a0 = -ext; if (a1 > W - .01f) a1 = W + ext; }
@@ -592,14 +592,14 @@ internal static class GraceHouseBlockout
                 foreach (var gap in w.gaps.OrderBy(g => g.from))
                 {
                     if (gap.from > cur) Part(label, cur, gap.from, floor, top, Paint(Walls));
-                    if (gap.kind == 'd') Part(label + " (over a door)", gap.from, gap.to, door, top, Paint(Walls));
+                    if (gap.kind != 'w' && gap.kind != 'o') Part(label + " (over a door)", gap.from, gap.to, door, top, Paint(Walls));
                     else if (gap.kind == 'w')
                     {
-                        Part(label + " (under a window)", gap.from, gap.to, floor, floor + GraceHousePlan.Sill, Paint(Walls));
-                        Part(label + " (over a window)", gap.from, gap.to, floor + GraceHousePlan.WindowHead, top, Paint(Walls));
+                        Part(label + " (under a window)", gap.from, gap.to, floor, floor + GraceHomePlan.Sill, Paint(Walls));
+                        Part(label + " (over a window)", gap.from, gap.to, floor + GraceHomePlan.WindowHead, top, Paint(Walls));
                         float mid = (t0 + t1) * .5f;
-                        if (w.fixedY) Box("Window glass", gap.from, mid - .015f, gap.to, mid + .015f, floor + GraceHousePlan.Sill, floor + GraceHousePlan.WindowHead, Paint(Glass), w.storey, group);
-                        else Box("Window glass", mid - .015f, gap.from, mid + .015f, gap.to, floor + GraceHousePlan.Sill, floor + GraceHousePlan.WindowHead, Paint(Glass), w.storey, group);
+                        if (w.fixedY) Box("Window glass", gap.from, mid - .015f, gap.to, mid + .015f, floor + GraceHomePlan.Sill, floor + GraceHomePlan.WindowHead, Paint(Glass), w.storey, group);
+                        else Box("Window glass", mid - .015f, gap.from, mid + .015f, gap.to, floor + GraceHomePlan.Sill, floor + GraceHomePlan.WindowHead, Paint(Glass), w.storey, group);
                     }
                     cur = Mathf.Max(cur, gap.to);
                 }
@@ -609,16 +609,16 @@ internal static class GraceHouseBlockout
             // The stairs: solid blocks a tread at a time (every other one a shade darker, so they read from above), the half
             // landing, and the rail round the stairwell upstairs.
             int tread = 0;
-            foreach (var t in GraceHousePlan.FirstFlight) Box("Stairs, first flight", 0f, t.y0, GraceHousePlan.Stair, t.y1, 0f, t.top, Paint(tread++ % 2 == 0 ? Wood : WoodDark), 0, "stairs");
-            var hl = GraceHousePlan.HalfLanding;
-            Box("Stairs, the half landing", 0f, hl.y0, GraceHousePlan.Stair, hl.y1, 0f, hl.top, Paint(Wood), 0, "stairs");
-            foreach (var t in GraceHousePlan.SecondFlight) Box("Stairs, second flight", 0f, t.y0, GraceHousePlan.Stair, t.y1, 0f, t.top, Paint(tread++ % 2 == 0 ? WoodDark : Wood), 0, "stairs");
-            float topTread = GraceHousePlan.SecondFlight[GraceHousePlan.SecondFlight.Length - 1].y1;
+            foreach (var t in GraceHomePlan.FirstFlight) Box("Stairs, first flight", 0f, t.y0, GraceHomePlan.Stair, t.y1, 0f, t.top, Paint(tread++ % 2 == 0 ? Wood : WoodDark), 0, "stairs");
+            var hl = GraceHomePlan.HalfLanding;
+            Box("Stairs, the half landing", 0f, hl.y0, GraceHomePlan.Stair, hl.y1, 0f, hl.top, Paint(Wood), 0, "stairs");
+            foreach (var t in GraceHomePlan.SecondFlight) Box("Stairs, second flight", 0f, t.y0, GraceHomePlan.Stair, t.y1, 0f, t.top, Paint(tread++ % 2 == 0 ? WoodDark : Wood), 0, "stairs");
+            float topTread = GraceHomePlan.SecondFlight[GraceHomePlan.SecondFlight.Length - 1].y1;
             Box("Rail round the stairwell", v.x1 - .03f, topTread, v.x1 + .03f, v.y1 + .03f, up, up + 1f, Paint(Rail), 1, "rail");
             Box("Rail round the stairwell", v.x0, v.y1 - .03f, v.x1, v.y1 + .03f, up, up + 1f, Paint(Rail), 1, "rail");
 
             // Furniture (5 mm in from its footprint, so pieces that touch don't flicker; the TV and the headboard sit on theirs).
-            foreach (var f in GraceHousePlan.Furniture)
+            foreach (var f in GraceHomePlan.Furniture)
             {
                 float floor = f.storey == 0 ? 0f : up;
                 string colour = f.kind == "cover" ? Cover : f.kind == "tall" ? Tall : f.kind == "seat" ? Seat : f.kind == "tv" ? Tv : Furn;
@@ -626,10 +626,10 @@ internal static class GraceHouseBlockout
                 float h0 = f.kind == "tv" ? floor + .62f : floor;
                 Box(f.name, f.x0 + inset, f.y0 + inset, f.x1 - inset, f.y1 - inset, h0, floor + f.height, Paint(colour), f.storey, "furniture");
             }
-            foreach (var c in GraceHousePlan.Cupboards)
-                Box(c.cups ? "The cups' cupboard" : "Wall cupboard", c.x0, c.y0, c.x1, c.y1, GraceHousePlan.CupboardFrom, GraceHousePlan.CupboardTo, Paint(c.cups ? Cups : Furn), 0, "furniture");
-            foreach (var p in GraceHousePlan.Photos)
-                Box("Her photo", p.x0, p.y0, p.x1, p.y1, up + GraceHousePlan.PhotoFrom, up + GraceHousePlan.PhotoTo, Paint(Photo), 1, "furniture", false);
+            foreach (var c in GraceHomePlan.Cupboards)
+                Box(c.cups ? "The cups' cupboard" : "Wall cupboard", c.x0, c.y0, c.x1, c.y1, GraceHomePlan.CupboardFrom, GraceHomePlan.CupboardTo, Paint(c.cups ? Cups : Furn), 0, "furniture");
+            foreach (var p in GraceHomePlan.Photos)
+                Box("Her photo", p.x0, p.y0, p.x1, p.y1, up + GraceHomePlan.PhotoFrom, up + GraceHomePlan.PhotoTo, Paint(Photo), 1, "furniture", false);
 
             // The street in front: the pavement, her stoop, her lamp post.
             Box("Pavement", -.6f, D + ext, W + .6f, D + 2.6f, -.25f, -.15f, Paint(Pavement), 0, "street");
@@ -637,13 +637,13 @@ internal static class GraceHouseBlockout
             Box("Her lamp post", 7.54f, D + 1.04f, 7.66f, D + 1.16f, -.15f, 3.6f, Paint(Post), 0, "street");
 
             // Her walks and Ace's ways on the floors; her spots; her in her armchair; Ace crouched behind her sofa.
-            foreach (var walk in GraceHousePlan.HerWalks)
+            foreach (var walk in GraceHomePlan.HerWalks)
                 foreach (var leg in walk.legs) Line("Her walk: " + walk.name, leg.points, leg.floor, .008f, Paint(HerColour, true), leg.storey, "her-walk");
-            foreach (var way in GraceHousePlan.AceWays)
+            foreach (var way in GraceHomePlan.AceWays)
                 Line("Ace's way: " + way.name, way.points, way.storey == 0 ? 0f : up, .02f, Paint(AceColour, true), way.storey, "ace-way");
-            foreach (var spot in GraceHousePlan.Her)
+            foreach (var spot in GraceHomePlan.Her)
             {
-                float floor = spot.name.Contains("scare") ? GraceHousePlan.HalfLanding.top : spot.storey == 0 ? 0f : up;
+                float floor = spot.name.Contains("scare") ? GraceHomePlan.HalfLanding.top : spot.storey == 0 ? 0f : up;
                 var disc = Shape(PrimitiveType.Cylinder, "Her spot: " + spot.name, Paint(HerColour, true), spot.storey, "her-spot", false);
                 disc.transform.position = World(spot.x, spot.y, floor + .03f);
                 disc.transform.localScale = new Vector3(.45f, .012f, .45f);
