@@ -45,6 +45,10 @@ using Debug = UnityEngine.Debug;
 // - Run In Background (26 Oct 2026): his project has it off, so Play Mode froze whenever another app was in front. A run
 //   turns it on and puts his value back when it ends, stops or finishes (kept in SessionState); never outside a run.
 // - The summary is rewritten after every entry, so a stopped or crashed run still has its results.
+// - A lab that refuses (16 Nov 2026, round 1b): a Play lab that won't start (an unsaved scene, the wrong scene open) logs why and
+//   never enters Play Mode, and the queue waited out its whole timeout (the start screen's ten minutes, in the middle of a full
+//   run). A play or session entry that is not in Play Mode, nor on its way there, NoPlayGrace seconds after its menu ran is
+//   recorded as FAIL with its last line, and the queue goes on.
 // ---------------------------------------------------------------------------
 [InitializeOnLoad]
 internal static class LabQueue
@@ -57,6 +61,7 @@ internal static class LabQueue
     const double ReimportQuiet = 10;      // seconds of no compiling or updating in a row
     const double SettleSeconds = 2;       // the pause between entries, once in Edit Mode
     const double CheckMenuGrace = 30;     // how long a session's check menu may stay disabled after the ready line
+    const double NoPlayGrace = 30;        // how long a play or session entry may take to enter Play Mode before it counts as refused
     const double ExitRetrySeconds = 30;   // ask again if Play Mode still hasn't ended
 
     // ---------- the state, in SessionState so it survives the reload of entering Play Mode ----------
@@ -408,6 +413,20 @@ internal static class LabQueue
                 return;
             }
 
+            // A Play lab that refused (the header): never in Play Mode, nor on its way, and nothing said to end it.
+            if ((e.Kind == "play" || e.Kind == "session") && (phase == Phase.WaitEnd || phase == Phase.WaitReady) && EndLine.Length == 0)
+            {
+                if (EditorApplication.isPlayingOrWillChangePlaymode)
+                {
+                    if (Ticks("playSeen") == 0) Mark("playSeen");
+                }
+                else if (Ticks("playSeen") == 0 && Since("entryStart") > NoPlayGrace)
+                {
+                    Record(e, "FAIL", $"it never entered Play Mode in {NoPlayGrace:0} s (it refused?); last line: {LastLine}");
+                    return;
+                }
+            }
+
             switch (phase)
             {
                 case Phase.WaitEnd:
@@ -468,6 +487,7 @@ internal static class LabQueue
         LastLine = "";
         Exceptions = 0;
         FirstException = "";
+        SetTicks("playSeen", 0);
         Mark("entryStart");
         Debug.Log(Tag + $"Entry {Index + 1} of {StoredLines.Length}: {e.Kind} {e.Name}");
 

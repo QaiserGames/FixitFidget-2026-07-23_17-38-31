@@ -145,8 +145,16 @@ static class StartScreenSteps
         }
         if (scene.isDirty)
         {
-            Debug.LogError(Tag + "Save the scene first: the start screen reloads it from disk, and the lab checks what comes back.");
-            return;
+            // 16 Nov 2026 (round 1b): Unity marks the scene unsaved after any Play session (the walkers' skinned meshes) and when the
+            // fonts are warmed (the signs' texts) with nothing in it changed, and that mark alone stopped this lab in the middle of a
+            // full run (the queue then waited out its ten minutes). What the lab needs is that the file holds what is open: the scene
+            // as it stands is written to a copy and compared with its file (LabQueueSave.MarkedOnly).
+            if (!LabQueueSave.MarkedOnly(scene, out string what))
+            {
+                Debug.LogError(Tag + "Save the scene first: the start screen reloads it from disk, and the lab checks what comes back (" + what + ").");
+                return;
+            }
+            Debug.Log(Tag + "The scene is marked unsaved, but " + what + ": the lab goes on.");
         }
         // The lab's own save: Day 3's morning, 2 stars ("Known on the street"), the café as today (no layout: format 0).
         string path = Path.Combine(Application.persistentDataPath, CafeLab.SaveFileName);

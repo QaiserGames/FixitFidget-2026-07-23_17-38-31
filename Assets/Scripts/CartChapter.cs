@@ -181,6 +181,17 @@ public sealed partial class CartChapter : MonoBehaviour
     public Transform ShopFront => Shop != null ? Shop.transform : null;
     /// <summary>The walkable strip was made and added (the morning's people can stand at the cart).</summary>
     public bool FloorLaid { get; private set; }
+    /// <summary>16 Nov 2026 (round 1b): the repair stage's mat as found on the barrow ("" when none was), how far the stage was
+    /// raised to rest it on the boards (m), and its underside over the boards now (m; NaN when no mat was found).</summary>
+    public string MatName { get; private set; } = "";
+    public float MatRaised { get; private set; }
+    public float MatOverBoards { get; private set; } = float.NaN;
+
+    /// <summary>The mat's underside over the barrow's boards (m): a millimetre, so no two faces lie in one plane.</summary>
+    public const float MatClear = .001f;
+    const float MatFlatUnder = .03f;      // a mat is under 3 cm thick...
+    const float MatWideFrom = .12f;       // ...and at least 0.12 m² on plan (the tool rest, the trays and the glass are under that)
+    const float MatRaiseAtMost = .05f;    // further than this and what was found is not the mat: nothing is moved
 
     readonly List<string> problems = new List<string>();
     Transform cafe;
@@ -441,6 +452,7 @@ public sealed partial class CartChapter : MonoBehaviour
             bench.RotateAround(origin, Vector3.up, 180f);
             bench.position += seat - origin;
             GroupsMoved++;
+            RestTheMatOnTheBoards(bench, top);
             Transform workbench = bench.Find("Workbench");
             if (workbench != null)
             {
@@ -464,6 +476,45 @@ public sealed partial class CartChapter : MonoBehaviour
         Transform drinks = cafe.Find(DrinksGroup);
         if (drinks == null) problems.Add("no \"" + DrinksGroup + "\"");
         else SeatTheMachine(drinks, top, aceStands);
+    }
+
+    // 16 Nov 2026 (round 1b): THE MAT RESTS ON THE BOARDS. The barrow's seat is where a device rests (InspectPoint), and in the café
+    // that point is the top of the mat, which lies on the bench. Seated by that point on the barrow's boards, the mat's top came
+    // level with the wood and the two tore through each other in every close-up on the cart: brown rags of board across the blue
+    // mat, in the game's first repair (the cart's lab's photos from 15 Nov on; the café's mat was always whole). The mat is found
+    // as what it is, the widest flat thing on the stage, and the whole stage (the mat, its tools, its trays, its slots and its
+    // close-up camera, as one piece) is raised until the mat's underside is MatClear over the boards. The device then rests on the
+    // mat, as in the café. What it found and did is kept for the cart's lab; a stage with no mat is a problem the lab reports.
+    void RestTheMatOnTheBoards(Transform bench, float boards)
+    {
+        Transform rig = bench.Find("Workbench/InspectRig");
+        Renderer mat = null;
+        float widest = 0f;
+        foreach (Renderer drawn in (rig != null ? rig : bench).GetComponentsInChildren<Renderer>(false))
+        {
+            if (drawn == null || !drawn.enabled) continue;
+            Bounds box = drawn.bounds;
+            float onPlan = box.size.x * box.size.z;
+            if (box.size.y > MatFlatUnder || onPlan < MatWideFrom || onPlan <= widest) continue;
+            widest = onPlan;
+            mat = drawn;
+        }
+        if (mat == null)
+        {
+            problems.Add("no mat on the repair stage (nothing flat and wide under \"Workbench/InspectRig\"), so it wasn't rested on the boards");
+            return;
+        }
+        MatName = mat.name;
+        float raise = boards + MatClear - mat.bounds.min.y;
+        if (Mathf.Abs(raise) > MatRaiseAtMost)
+        {
+            problems.Add($"the stage's mat (\"{mat.name}\") is {raise * 1000f:0} mm from the boards: not moved");
+            MatOverBoards = mat.bounds.min.y - boards;
+            return;
+        }
+        bench.position += new Vector3(0f, raise, 0f);
+        MatRaised = raise;
+        MatOverBoards = mat.bounds.min.y - boards;
     }
 
     void SeatTheMachine(Transform drinks, float top, Vector3 aceStands)
