@@ -1168,13 +1168,28 @@ public class DayOneGuideUI : MonoBehaviour
             Pictured(NoteIcons.BackShelf, noCup ? NoCupsLeftWords : NoBeansLeftWords));
     }
 
-    /// <summary>A customer as a sentence says them: "Grace", "the Officer" (his name is his job).</summary>
+    /// <summary>
+    /// A customer as a sentence says them: "Grace", "the Officer" (his name is his job). 16 Nov 2026 (round 1; the cart's first
+    /// prompt read "Talk to Officer" where the guide's card said "Talk to the Officer."): the ONE place a person is named inside a
+    /// sentence or a prompt. Every prompt that names someone asks here: CustomerInteractable's talk and hold, GossipChat's talk, the
+    /// drinks station's "Take the Coffee to ...", the espresso machine's "Make ... for ...", the guide's cards. A name standing alone
+    /// (over a head, on a ticket, on a card's name line) is a label and stays their name as it is.
+    /// </summary>
     public static string Called(CustomerBrain customer)
     {
         if (customer == null) return "the customer";
         CustomerProfile profile = customer.Identity != null ? customer.Identity.Profile : null;
-        if (profile != null && profile.PersistentId == OfficerStory.ProfileId) return "the " + customer.CustomerName;
-        return customer.CustomerName;
+        return Called(customer.CustomerName, profile != null ? profile.PersistentId : "");
+    }
+
+    /// <summary>The same for a name alone (a seated guest's, an order's), with their profile's id when the caller has it: the Officer
+    /// is "the Officer" by his profile or by his name, everyone else is their name.</summary>
+    public static string Called(string name, string profileId = "")
+    {
+        string said = (name ?? "").Trim();
+        bool hisJob = profileId == OfficerStory.ProfileId
+                      || string.Equals(said, OfficerStory.DefaultName, System.StringComparison.OrdinalIgnoreCase);
+        return hisJob && said.Length > 0 ? "the " + said : said;
     }
 
     public static string Possessive(string name) => string.IsNullOrEmpty(name) ? "the customer's" : name.EndsWith("s") ? name + "'" : name + "'s";
@@ -1726,7 +1741,7 @@ public class DayOneGuideUI : MonoBehaviour
     }
 
     // What the drinks machine's own line is about now, read the way that line reads it (BeverageStation.Decide, Round 2's: only read
-    // here): the nozzle pouring or chosen (NozzleSelection); a filled cup in hand, that cup ("Take the Coffee to Officer", "This
+    // here): the nozzle pouring or chosen (NozzleSelection); a filled cup in hand, that cup ("Take the Coffee to the Officer", "This
     // Coffee is cold: pour it away") wherever the crosshair is but the stack, the return or a filled cup in a pad; the stack or the
     // return; the paddle or pad under the crosshair, or the cup standing there; with nothing of the machine's under it, the whole
     // machine (its line says the next step there itself: "Look at the cup stack to take a cup").
@@ -1757,7 +1772,7 @@ public class DayOneGuideUI : MonoBehaviour
     // the machine's line with nothing of it under the crosshair stands for every part); or the way the step's thing is reached: the
     // find by its shelf (the shelf's "Work on your thrift watch"), a table by its cups and its wipe, the bench by its set-down spot,
     // the order's nozzle by the cup standing in its pad; or the cup in hand the machine's line is about, for whose drink it is
-    // ("Take the Coffee to Officer"), and at the return, which takes it ("Hold to pour away the Coffee").
+    // ("Take the Coffee to the Officer"), and at the return, which takes it ("Hold to pour away the Coffee").
     private bool Same(object on, object thing)
     {
         if (Gone(on) || Gone(thing)) return false;

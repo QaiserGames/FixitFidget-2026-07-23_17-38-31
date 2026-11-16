@@ -178,7 +178,9 @@ public class CustomerInteractable : Interactable
                 // WantedDrinkName covers both.
                 case Verb.Serve: return $"Serve the {brain.WantedDrinkName}";
                 case Verb.Apologise: return $"Sorry, we're out of {brain.WantedDrinkName}";
-                case Verb.Talk: return $"Talk to {brain.CustomerName}";
+                // 16 Nov 2026 (round 1): named as every prompt names a person (DayOneGuideUI.Called): "Talk to the Officer", as the
+                // guide's card says it (this read "Talk to Officer" at the cart).
+                case Verb.Talk: return $"Talk to {DayOneGuideUI.Called(brain)}";
                 case Verb.CounterFix: return brain.HumanConversation.Finished ? "Return the phone" : "Check the mute switch";
                 case Verb.HandBack:
                 {

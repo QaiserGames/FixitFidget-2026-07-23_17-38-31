@@ -67,6 +67,8 @@ public sealed class StartScreenLab : PlayLab
 
     protected override string Title => "The start screen (the pan down to the café, the first start, the skip) - play check";
     protected override string Tag => "[Start screen check]";
+    // 16 Nov 2026 (round 1; the ledger's hole 2): every label in its photos whole and said once, or a FAILED check naming it.
+    protected override bool WordsHeldWhole => true;
 
 #if UNITY_EDITOR
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -233,11 +235,21 @@ public sealed class StartScreenLab : PlayLab
             Check(settings.Contains("Accessibility") && settings.Contains("Dyslexia-friendly text") && settings.Contains("Display")
                   && settings.Contains("Resolution") && settings.Contains("Back to defaults"),
                 "...with Display (the window, its size), Accessibility's dyslexia-friendly text (his D8 A) and Back to defaults");
+            // 16 Nov 2026 (round 1, hole A2; this photo of 15 Nov: the phone cut the logo to "Fix It Fiasc", and two strips of hints
+            // showed, the title's "✕ Choose · ○ Back" and the phone's, its "LB / RB Apps" where there are no apps): the logo steps away
+            // whole and the title's strip with it; the phone's line is the one strip, offering only what works on its one page.
+            string strip = RecapPhone.Plain(menu.StripText).Trim(), hint = RecapPhone.Plain(phone.HintText).Trim();
+            Check(menu.InSettings && !menu.LogoShowing && strip.Length == 0,
+                $"...the logo steps away whole ({(menu.LogoShowing ? "it is STILL drawn, under the phone" : "not drawn")}) and the title's strip with it ({(strip.Length == 0 ? "gone" : $"still \"{strip}\"")})");
+            Check(hint.Contains("Back") && hint.Contains("Press") && !hint.Contains("Apps") && !hint.Contains("Jump"),
+                $"...one strip, the phone's, offering only what works here (Back, Press; no Apps, no Jump): \"{hint}\"");
             yield return Photo("05-settings-from-the-title");
             yield return PadPress(GamepadButton.East);
             yield return Until(() => !PausePhone.Paused && menu.MenuShowing, 3f, "Back puts the phone away, the menu again");
             yield return Seconds(.4f);
             Check(menu.SelectedId == TitleMenuUI.SettingsId, $"...Settings still selected ({menu.SelectedId})");
+            Check(!menu.InSettings && menu.LogoShowing && menu.StripText.Length > 0,
+                $"...and the logo and the title's strip are back with the menu (logo {(menu.LogoShowing ? "up" : "NOT up")}, strip \"{RecapPhone.Plain(menu.StripText).Trim()}\")");
         }
         yield return PadPress(GamepadButton.DpadUp);
         yield return PadPress(GamepadButton.DpadUp);
@@ -571,12 +583,29 @@ public sealed class StartScreenLab : PlayLab
                  "was measured through the ears (the sources' own checks stand)");
         else
         {
-            float withMusic = ListenerLevel();
+            // 16 Nov 2026 (round 1b): one read of the ears said "silence" a second after Settings had been opened over the title and
+            // put away, with the source itself at -23 dBFS (and the same check passed 25 s later, at the first start). The ears are
+            // read for a third of a second (the loudest block counts: one empty block is not silence), and what stands between the
+            // source and the ears is written down beside it, so a silent mix says where it went quiet.
+            float withMusic = 0f;
+            float heardBy = Time.realtimeSinceStartup + .33f;
+            int blocks = 0;
+            while (Time.realtimeSinceStartup < heardBy)
+            {
+                withMusic = Mathf.Max(withMusic, ListenerLevel());
+                blocks++;
+                yield return null;
+            }
+            string way = $"the listener's volume {AudioListener.volume:0.00} (the master {GameSettings.Master:0.00}; the window {(Application.isFocused ? "in front" : "behind another")}, " +
+                         $"Run In Background {(Application.runInBackground ? "on" : "off")}, a lab session {(CafeLab.Active ? "on" : "off")}), the listener {(AudioListener.pause ? "PAUSED" : "not paused")}, " +
+                         $"time scale {Time.timeScale:0.##}; the source at {music.volume:0.00}, {(music.mute ? "MUTED" : "not muted")}, {(music.isPlaying ? "playing" : "NOT playing")}, " +
+                         $"into {(music.outputAudioMixerGroup != null ? "the mixer's \"" + music.outputAudioMixerGroup.name + "\"" : "no mixer group (straight to the listener)")}";
             music.Pause();
             yield return Seconds(1f);
             float withoutMusic = ListenerLevel();
             music.UnPause();
-            Check(withMusic > .002f, $"{when}: the music reaches the ears ({Db(withMusic)} through the listener: the Music bus and the master let it through)");
+            Check(withMusic > .002f, $"{when}: the music reaches the ears ({Db(withMusic)} through the listener over {blocks} frames: the Music bus and the master let it through)" +
+                                     (withMusic > .002f ? "" : "; on its way: " + way));
             if (withMusic > .002f)
                 Check(withoutMusic < .001f, $"{when}: through the ears, with the music held a second, the room is silent ({Db(withoutMusic)}; with the music, {Db(withMusic)})");
         }

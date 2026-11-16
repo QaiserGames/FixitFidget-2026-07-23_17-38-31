@@ -47,6 +47,8 @@ public sealed class ConversationViewProbe : PlayLab
 
     protected override string Title => "Conversation view - the camera and the replies";
     protected override string Tag => "[Conversation view check]";
+    // 16 Nov 2026 (round 1; the ledger's hole 2): every label in its photos whole and said once, or a FAILED check naming it.
+    protected override bool WordsHeldWhole => true;
 
 #if UNITY_EDITOR
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]

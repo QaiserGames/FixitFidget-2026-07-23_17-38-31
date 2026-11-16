@@ -87,7 +87,9 @@ public class TicketRailUI : MonoBehaviour
         public RectTransform rect;
         public PatienceArc ring;
         public TMPro.TextMeshProUGUI name;
+        public Image face;              // 16 Nov 2026: their own picture in the disc, where there is one (NotePhotos.PersonPicture)
         public float born;
+        public float width = CompactWidth;   // 16 Nov 2026 (EVERY LINE WHOLE): wider than a chip when their name needs it
     }
 
     /// <summary>Who waits at the counter to be heard now, in the order they reached it (labs).</summary>
@@ -142,6 +144,10 @@ public class TicketRailUI : MonoBehaviour
 
     /// <summary>The form every ticket has now (labs).</summary>
     public JobTicket.Form FormNow { get; private set; } = JobTicket.Form.Wide;
+    /// <summary>16 Nov 2026 (EVERY LINE WHOLE): every docket's width and height as the rail gives them now, a grown row's included
+    /// (reference pixels; the chip's at the bench).</summary>
+    public float DocketWidth { get; private set; } = JobTicket.WideWidth;
+    public float DocketHeight { get; private set; } = JobTicket.Height;
     /// <summary>How many tickets are on the rail.</summary>
     public int Count => ordered.Count;
     /// <summary>The rail's right edge now (reference pixels from the screen's left), or 0 with no tabs.</summary>
@@ -293,6 +299,20 @@ public class TicketRailUI : MonoBehaviour
         FormNow = form;
         float cardWidth = bench ? CompactWidth : form == JobTicket.Form.Wide ? CardWidth : NarrowWidth;
         float cardHeight = bench ? CompactHeight : TicketHeight;
+        // 16 Nov 2026 (EVERY LINE WHOLE, JobTicket's header): a docket's words are whole or absent, never cut. Where a name or a fault
+        // doesn't fit even at UiSkin.LabelFit, every docket of the row grows alike to the room the longest needs (a long name widens
+        // the narrow dockets, a long fault heightens the wide ones), so the row stays one row of equal dockets and none overlaps
+        // another for it while the row has room (past that the pitch closes as it always has). Each docket says what it needs.
+        if (!bench)
+        {
+            var most = new Vector2(cardWidth, cardHeight);
+            for (int i = 0; i < count; i++)
+                if (ordered[i] != null) most = Vector2.Max(most, ordered[i].Needs(form, cardWidth));
+            cardWidth = most.x;
+            cardHeight = most.y;
+        }
+        DocketWidth = cardWidth;
+        DocketHeight = cardHeight;
         // The pitch: a gap of 8 while the row fits; past that the dockets overlap, the newest on top (later siblings draw later).
         float pitch = cardWidth + Gap;
         if (slots > 1 && slots * cardWidth + (slots - 1) * Gap > available) pitch = Mathf.Max(cardWidth * .55f, (available - cardWidth) / (slots - 1));
@@ -407,6 +427,7 @@ public class TicketRailUI : MonoBehaviour
                 if (chip.rect != null && chip.rect.gameObject.activeSelf) chip.rect.gameObject.SetActive(false);
             return;
         }
+        float x = after * pitch;
         for (int i = 0; i < atCounter.Count; i++)
         {
             CustomerBrain who = atCounter[i];
@@ -421,10 +442,11 @@ public class TicketRailUI : MonoBehaviour
                 chip.rect.gameObject.SetActive(true);
                 chip.born = UiClock.Now;
             }
-            chip.rect.sizeDelta = new Vector2(CompactWidth, height);
+            chip.rect.sizeDelta = new Vector2(chip.width, height);
             float t = Mathf.Clamp01((UiClock.Now - chip.born) / DropSeconds), u = t - 1f;
             float spring = 1f + 2.4f * u * u * u + 1.4f * u * u;   // past the end and back, as a ticket drops onto the rail
-            chip.rect.anchoredPosition = new Vector2((after + i) * pitch, DropFrom * (1f - spring));
+            chip.rect.anchoredPosition = new Vector2(x, DropFrom * (1f - spring));
+            x += pitch + (chip.width - CompactWidth);   // a chip grown for its name keeps the next clear of it
             float s = Mathf.LerpUnclamped(.86f, 1f, spring);
             chip.rect.localScale = new Vector3(s, s, 1f);
             float patience = who.PatienceFraction;
@@ -467,16 +489,46 @@ public class TicketRailUI : MonoBehaviour
         initial.rectTransform.offsetMin = initial.rectTransform.offsetMax = Vector2.zero;
         string called = who.CustomerName ?? "";
         initial.text = called.Length > 0 ? char.ToUpperInvariant(called[0]).ToString() : "?";
+        // 16 Nov 2026 (round 1, ONE PICTURE A PERSON): their own picture in the disc where there is one (Grace, the Officer), as
+        // their ticket's ring and the talk box's disc wear it (NotePhotos.PersonPicture); their initial where there isn't.
+        disc.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+        RectTransform faceRect = Child("Face", disc);
+        faceRect.anchorMin = Vector2.zero;
+        faceRect.anchorMax = Vector2.one;
+        faceRect.offsetMin = faceRect.offsetMax = Vector2.zero;
+        chip.face = faceRect.gameObject.AddComponent<Image>();
+        chip.face.preserveAspect = true;
+        chip.face.raycastTarget = false;
+        Sprite picture = NotePhotos.PersonPicture(called, who.Identity != null ? who.Identity.PortraitAt(who.PatienceFraction) : null);
+        chip.face.sprite = picture;
+        chip.face.enabled = picture != null;
+        initial.gameObject.SetActive(picture == null);
         chip.name = UiSkin.Text("Name", chip.rect, UiSkin.Hud(CounterNameSize), UiSkin.BandText, TMPro.TextAlignmentOptions.MidlineLeft, TMPro.FontStyles.Bold);
         RectTransform n = chip.name.rectTransform;
         n.anchorMin = Vector2.zero;
         n.anchorMax = Vector2.one;
-        n.offsetMin = new Vector2(6f + CounterRingSize + 8f, 0f);
-        n.offsetMax = new Vector2(-8f, 0f);
-        chip.name.overflowMode = TMPro.TextOverflowModes.Ellipsis;
-        chip.name.text = called;
+        n.offsetMin = new Vector2(CounterNameLeft, 0f);
+        n.offsetMax = new Vector2(-CounterNameRight, 0f);
+        // 16 Nov 2026 (EVERY LINE WHOLE, JobTicket's header): the name whole (it ended in "…" for Malcolm at the UI pass's 26 px):
+        // 26 down to UiSkin.LabelFit, then the chip a little wider (up to half again), else no name (the disc says who).
+        chip.name.overflowMode = TMPro.TextOverflowModes.Overflow;
+        chip.name.margin = Vector4.zero;
+        float box = CompactWidth - CounterNameLeft - CounterNameRight;
+        if (!UiSkin.FitWhole(chip.name, called, box, CompactHeight, UiSkin.Hud(CounterNameSize), UiSkin.LabelFit, out Vector2 need))
+        {
+            float grown = Mathf.Ceil(CompactWidth + need.x - box);
+            if (grown <= CompactWidth * 1.5f)
+            {
+                chip.width = grown;
+                UiSkin.FitWhole(chip.name, called, need.x, CompactHeight, UiSkin.Hud(CounterNameSize), UiSkin.LabelFit, out _);
+            }
+            else chip.name.text = "";
+        }
         return chip;
     }
+
+    // The counter chip's name box: right of its ring, 8 short of its edge.
+    private const float CounterNameLeft = 6f + CounterRingSize + 8f, CounterNameRight = 8f;
 
     private static RectTransform Child(string name, Transform parent)
     {

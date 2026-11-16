@@ -501,7 +501,7 @@ public sealed class RecapPhone : MonoBehaviour
     readonly List<Object> made = new List<Object>();    // textures and sprites made while playing
     static readonly Vector3[] corners = new Vector3[4];
 
-    bool dirty = true, scrollToTop = true, hintForPad, hintWritten, hintOnHome;
+    bool dirty = true, scrollToTop = true, hintForPad, hintWritten, hintOnHome, hintSettingsAlone;
     // The pad's routes: every pressable thing in the current app in build order, and which row it's on (a row of pills
     // shares one: the D-pad goes along it left and right).
     readonly List<Selectable> navOrder = new List<Selectable>();
@@ -1283,11 +1283,23 @@ public sealed class RecapPhone : MonoBehaviour
 
     void UpdateHint()
     {
-        bool pad = PadInput.UsingPad, home = Current == App.Tonight;
-        if (hintWritten && pad == hintForPad && home == hintOnHome) return;
+        bool pad = PadInput.UsingPad, home = Current == App.Tonight, alone = SettingsOnly && Kind != Mode.Recap;
+        if (hintWritten && pad == hintForPad && home == hintOnHome && alone == hintSettingsAlone) return;
         hintWritten = true;
         hintForPad = pad;
         hintOnHome = home;
+        hintSettingsAlone = alone;
+        // 16 Nov 2026 (round 1, hole A2; the Start screen lab's 05-settings-from-the-title: "Start Back · LB / RB Apps · Move, adjust ·
+        // A Press" under the phone, with no apps to go to, beside the title's own "A Choose · B Back"): Settings over the title is one
+        // page, so its line offers only what works there: back (○, as the title's own back; Start and Esc put it away too), move and
+        // adjust, press. No Apps (there are none) and no Jump. The title's own strip steps aside meanwhile (TitleMenuUI.ToSettings).
+        if (alone)
+        {
+            hintText.text = pad
+                ? $"{PadInput.Label(PadButton.East)}  Back        {PadInput.Icon("dpad_updown", "D-pad")}  Move, adjust        {PadInput.Label(PadButton.South)}  Press"
+                : $"{ControlHints.Key("Esc")}  Back        {ControlHints.Key("W")} / {ControlHints.Key("S")}  Scroll        {ControlHints.Key("Click")}  Press";
+            return;
+        }
         // Icons, not words (19 Oct 2026; her: "Instead of writing out square, just put the icon"): the pad's own buttons, or
         // the keycaps and the mouse; never in brackets (ControlHints, PadInput.Label).
         string apps = $"{PadInput.Label(PadButton.LeftShoulder)} / {PadInput.Label(PadButton.RightShoulder)}  Apps";
@@ -2427,7 +2439,8 @@ public sealed class RecapPhone : MonoBehaviour
         y = TodayCard(y);
         y = AppHeader(y, star, GoldSoft, Gold, "Ace's Café", "Repair café · Coffee · Reviews");
         ReputationLedger rep = Ledger;
-        y = SummaryCard(y, rep);
+        // (16 Nov 2026, hole B6: the money card's third tile is the reviews' count unless a find sold tonight: MoneyTiles.)
+        y = SummaryCard(y, rep, countSaidAbove: FindsTonight(DayClock.Instance) <= 0);
         // 2 Nov 2026: the day's lesson (its worst kind of review, in a line) was Franchise's "What changed today"; Franchise is a
         // picture now (his D11), and the lesson is the reviews' own, so it sits under their bars. Only from real cards: a recap
         // saved before them doesn't know why each review said what it said.
@@ -2592,16 +2605,21 @@ public sealed class RecapPhone : MonoBehaviour
         return font.faceInfo.ascentLine / font.faceInfo.pointSize * scale;
     }
 
-    // How many reviews, the reputation they made, and a bar for each verdict, best first, in its colour.
-    float SummaryCard(float y, ReputationLedger rep)
+    // A bar for each verdict, best first, in its colour, under a heading.
+    // 16 Nov 2026 (round 1, hole B6; the Recap lab's 02-reviews of 15 Nov: "5 reviews" and "+2 reputation" on the money card's tiles,
+    // then "Today: 5 new reviews" with a "+2 reputation" tag right under them): each fact once. The card above this one always says
+    // the reputation the reviews made (the money card's last tile in the evening; the day's dark card, "5 reviews so far · +2
+    // reputation", by day), so the tag is gone. The heading says how many only when the card above doesn't
+    // (<paramref name="countSaidAbove"/> false: an evening a find sold puts the finds in the reviews' tile); else "Today's reviews".
+    public const string SummaryHeading = "Today's reviews";
+
+    float SummaryCard(float y, ReputationLedger rep, bool countSaidAbove)
     {
         RectTransform card = CardBox("Summary", y);
         int total = rep != null ? rep.ReviewCount : 0;
-        TMP_Text heading = Words(card, total == 0 ? "Today: no new reviews" : $"Today: {total} new review{(total == 1 ? "" : "s")}",
-            CardPadX, 13f, 0f, TypeBody, Ink, wrap: false, style: FontStyles.Bold, rich: false);
-        if (total > 0)
-            Tag(card, ReputationRecap.Signed(rep.TodayChange) + " reputation", CardPadX + heading.rectTransform.sizeDelta.x + 8f,
-                13f + heading.rectTransform.sizeDelta.y / 2f, AccentSoft, Accent);
+        string head = countSaidAbove ? SummaryHeading
+            : total == 0 ? "Today: no new reviews" : $"Today: {total} new review{(total == 1 ? "" : "s")}";
+        TMP_Text heading = Words(card, head, CardPadX, 13f, 0f, TypeBody, Ink, wrap: false, style: FontStyles.Bold, rich: false);
         float cy = Bottom(heading.rectTransform) + 8f;
         const float labelWidth = 150f;   // "Never again" at 24 px (26 Oct 2026, Readability: was 110 at 18)
         float trackX = CardPadX + labelWidth + 6f, trackWidth = ContentWidth - 2f * CardPadX - labelWidth - 6f - 36f;
@@ -3615,7 +3633,8 @@ public sealed class RecapPhone : MonoBehaviour
         IReadOnlyList<ReviewCard> cards = rep != null ? rep.TodayCards : null;
         ReviewCardsShown = 0;
         if (cards == null || cards.Count == 0) return y;
-        y = SummaryCard(y, rep);
+        // (16 Nov 2026, hole B6: the dark card above says "N reviews so far · +R reputation" once there are any.)
+        y = SummaryCard(y, rep, countSaidAbove: rep.ReviewCount > 0);
         for (int i = cards.Count - 1; i >= 0; i--)
         {
             y = ReviewCardView(y, cards[i]);
@@ -4040,6 +4059,9 @@ public sealed class RecapPhone : MonoBehaviour
 
     // 16 Nov 2026: Back to defaults. Every setting on the page as the game came (GameSettings.ResetAll). The first press asks again
     // (in red, as Quit does); the second puts them back; anything else pressed or opened takes the question back.
+    // Round 1b, the same day (the pause lab's first run of "a fact said twice"): the button said "Back to defaults" under a title
+    // that says "Back to defaults". It says what it does, "Put them back", as Quit's says "Quit" under "Quit the game"; asked
+    // again it is "Press again to put them back", as before.
     float DefaultsCard(float y)
     {
         RectTransform card = CardBox("Defaults", y);
@@ -4050,7 +4072,7 @@ public sealed class RecapPhone : MonoBehaviour
         float top = Bottom(words.rectTransform) + 12f;
         RectTransform rect = Box("Button: defaults", card, CardPadX, top, width, 52f);
         Image face = Paint(rect, resetArmed ? Red : ButtonOff, 16f);
-        TMP_Text label = Words(rect, resetArmed ? "Press again to put them back" : "Back to defaults", 0f, 0f, width, TypeBody,
+        TMP_Text label = Words(rect, resetArmed ? "Press again to put them back" : "Put them back", 0f, 0f, width, TypeBody,
             resetArmed ? Color.white : Ink, TextAlignmentOptions.Center, wrap: false, style: FontStyles.Bold, rich: false);
         Place(label.rectTransform, 0f, 0f, width, 52f);
         Pressable(rect, face, "defaults", PressDefaults, dark: resetArmed);
@@ -4187,7 +4209,7 @@ public sealed class RecapPhone : MonoBehaviour
     // one (NotePhotos, by NoteSubjects' key), else the lettered disc. Every line about a person draws it through here.
     void Face(RectTransform parent, float x, float y, float size, string name)
     {
-        string key = PictureKeyOf(name);
+        string key = NotePhotos.PersonKey(name);   // 16 Nov 2026: the one answer the ticket, the talk box and the counter's chip ask
         if (key != NoteSubjects.Someone) NotePhotos.Thumb(parent, key, x, y, size);
         else Avatar(parent, x, y, size, name);
     }

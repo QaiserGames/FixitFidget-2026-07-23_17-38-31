@@ -166,7 +166,10 @@ public class ConversationUI : MonoBehaviour
         if (portrait == null) return;
         // 7 Nov 2026 (one panel, D8 A: "a letter disc until the portraits come"): only a face drawn for them goes in the disc;
         // the walk-ins' silhouette (Default Portrait) isn't one, so a walk-in shows their initial too.
-        Sprite chosen = face != null && face != defaultPortrait ? face : null;
+        // 16 Nov 2026 (round 1; the ledger's hole 7: Grace was a gold "G" here while her ticket wore her picture): the one answer
+        // the ticket's ring asks too (NotePhotos.PersonPicture): their profile's face, else the notebook's picture of them (Grace,
+        // the Officer), else nothing and their initial, as before.
+        Sprite chosen = NotePhotos.PersonPicture(speaker, face != null && face != defaultPortrait ? face : null);
         if (portrait.sprite != chosen) portrait.sprite = chosen;
         portrait.preserveAspect = true;
         portrait.color = Color.white;
@@ -462,6 +465,8 @@ public class ConversationUI : MonoBehaviour
     /// <summary>The portrait disc on the screen, in pixels, and the initial drawn in it ("" when a portrait sprite is shown).</summary>
     public Rect DiscOnScreen => ScreenRect(disc);
     public string DiscLetter => discLetter != null && discLetter.gameObject.activeSelf ? discLetter.text : "";
+    /// <summary>16 Nov 2026 (labs): the picture drawn in their disc now (NotePhotos.PersonPicture's answer), or null for the letter.</summary>
+    public Sprite PortraitShown => portrait != null && portrait.enabled && portrait.gameObject.activeInHierarchy ? portrait.sprite : null;
 
     /// <summary>The replies' rows on the screen, in pixels (labs: inside the panel, under the line).</summary>
     public List<Rect> ReplyPlatesOnScreen()
@@ -532,6 +537,9 @@ public class ConversationUI : MonoBehaviour
             rule = Part("Rule", panel);
             UiSkin.Paint(rule, RuleColour, 0f);
         }
+        // 16 Nov 2026 (round 1, ONE PICTURE A PERSON): a picture in the disc whether or not the scene's panel brought one, so a
+        // person with a picture of their own always wears it here (NotePhotos.PersonPicture, SetPortrait).
+        if (portrait == null && disc != null) portrait = Part("Portrait (while playing)", disc).gameObject.AddComponent<Image>();
         if (portrait != null)
         {
             RectTransform face = portrait.rectTransform;

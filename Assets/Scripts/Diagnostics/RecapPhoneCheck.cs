@@ -412,8 +412,20 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         // ---------- Reviews ----------
         string reviews = phone.ContentText();
         Check(rep.Cards.Count == 5 && phone.ReviewCardsShown == rep.Cards.Count, $"a card for every review ({phone.ReviewCardsShown} of {rep.Cards.Count})");
-        Check(reviews.Contains($"Today: {rep.ReviewCount} new reviews") && reviews.Contains(ReputationRecap.Signed(rep.TodayChange) + " reputation"),
-            "the summary: how many reviews, and the reputation they made");
+        // 16 Nov 2026 (round 1, hole B6; 15 Nov's 02-reviews: "5 reviews" and "+2 reputation" on the money card's tiles, then "Today:
+        // 5 new reviews" with a "+2 reputation" tag right under them): each fact once. The money card's tiles say how many (unless a
+        // find sold tonight: then the summary's heading does) and the reputation; the summary under them says neither again.
+        DayClock reviewsDay = DayClock.Instance;
+        bool findSoldTonight = reviewsDay != null && reviewsDay.DayOver && ThriftShelf.SoldFor(reviewsDay.Day) > 0;
+        string signedRep = ReputationRecap.Signed(rep.TodayChange);
+        string countHeading = $"Today: {rep.ReviewCount} new review{(rep.ReviewCount == 1 ? "" : "s")}";
+        bool summaryHeadRight = findSoldTonight ? reviews.Contains(countHeading)
+                                                : reviews.Contains(RecapPhone.SummaryHeading) && !reviews.Contains(countHeading);
+        bool noRepTag = !reviews.Contains(signedRep + " reputation");
+        Check(summaryHeadRight && noRepTag,
+            $"the summary says each fact once: headed \"{(findSoldTonight ? countHeading : RecapPhone.SummaryHeading)}\" " +
+            $"({(findSoldTonight ? "a find sold, so the tiles don't count the reviews" : "the count is the money card's tile")}){(summaryHeadRight ? "" : " - NOT so")}, " +
+            $"and no \"{signedRep} reputation\" tag beside it (the tile says it){(noRepTag ? "" : " - the tag is still drawn")}");
         int newest = rep.Cards.Count > 0 ? reviews.IndexOf(rep.Cards[rep.Cards.Count - 1].line, StringComparison.Ordinal) : -1;
         int oldest = rep.Cards.Count > 0 ? reviews.IndexOf(rep.Cards[0].line, StringComparison.Ordinal) : -1;
         Check(newest >= 0 && oldest > newest, "newest first");
@@ -1991,7 +2003,21 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         if (moving) shotMoving = phone != null && !phone.Settled;
         else Looking("photo " + name);
         Texture2D shot = ScreenCapture.CaptureScreenshotAsTexture();
-        if (!moving) ReviewScreen.Scan(shot, folder, name);   // Review 2: the words in this photo, measured (reads the shot only; never throws)
+        if (!moving)
+        {
+            // Review 2: the words in this photo, measured (reads the shot only; never throws). 16 Nov 2026 (round 1; the ledger's
+            // hole 2): every label whole as TextMesh Pro drew it and no fact said twice, or a FAILED check naming them.
+            ReviewScreen.Result words = ReviewScreen.Scan(shot, folder, name);
+            if (words.cuts == null || words.doubles == null)
+                Check(false, $"{name}: the words on the screen were read as drawn (the word check is off this session, PlayerPrefs {ReviewScreen.OffKey}, or it failed)");
+            else
+            {
+                foreach (string cut in words.cuts) Check(false, $"{name}: {cut}");
+                foreach (string twice in words.doubles) Check(false, $"{name}: {twice}");
+                if (words.cuts.Count == 0 && words.doubles.Count == 0)
+                    Check(true, $"{name}: all {words.texts} labels on the screen are whole as TextMesh Pro drew them, and no fact is said twice");
+            }
+        }
         photos++;
         File.WriteAllBytes(Path.Combine(folder, name + ".jpg"), shot.EncodeToJPG(90));
         Destroy(shot);

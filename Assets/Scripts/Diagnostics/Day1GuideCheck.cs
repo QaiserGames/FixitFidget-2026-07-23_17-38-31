@@ -144,6 +144,8 @@ public sealed class Day1GuideCheck : PlayLab
         ? "Day 1's guide after the cart: what the cart taught counts as taught (the floor marker, the first repair's card) - play check"
         : "Day 1's guide: the cards, the floor marker, the names and the bars - play check";
     protected override string Tag => "[Day 1 guide check]";
+    // 16 Nov 2026 (round 1; the ledger's hole 2): every label in its photos whole and said once, or a FAILED check naming it.
+    protected override bool WordsHeldWhole => true;
 
 #if UNITY_EDITOR
     // Asked for by the editor (Playtest4UISteps) for this lab Play session: start once the scene is up.
@@ -435,11 +437,17 @@ public sealed class Day1GuideCheck : PlayLab
         conversation.Advance();
         yield return Until(() => conversation.RepliesShowing, 10f, "her request, then Ace's replies");
         if (!lastWait) yield break;
+        // 16 Nov 2026 (round 1; the ledger's hole 7, Night0/15 and Talk/2-middle-b: a gold disc with a "G" though her picture exists):
+        // in the talk she wears her own picture in the disc, the one answer every face asks (NotePhotos.PersonPicture), no letter.
+        TheirPicture(grace, "Grace");
+        yield return Photo1080("04c-grace-talking-her-picture");
         int take = conversation.Replies.ToList().FindIndex(r => r.Kind == ReplyKind.Accept);
         Check(take >= 0, $"a reply takes the job ({string.Join(" | ", conversation.ReplyTexts)})");
         if (take < 0) yield break;
         conversation.ChooseReply(take);
         yield return Until(() => grace == null || grace.WasAccepted, 3f, "Ace takes her camera");
+        // ...and her ticket, born in the talk, wears the very same picture in its ring (one person, one picture).
+        yield return SameFaceOnTheTicket(grace, "Grace");
         for (int i = 0; i < 8 && conversation.InConversation; i++)
         {
             conversation.Advance();
@@ -1027,10 +1035,14 @@ public sealed class Day1GuideCheck : PlayLab
         }
         else Note("nobody reached the counter before the Officer this run: the card following E to someone else isn't checked");
         string talk = DayOneGuideUI.TalkWords("the Officer", false, true);
-        // 8 Nov 2026 (Round 6 fix C3, SAID ONCE): E talks to him at the till, so the prompt says the step ("E Talk to Officer") and his
-        // card steps aside with it; the card follows him.
+        // 8 Nov 2026 (Round 6 fix C3, SAID ONCE): E talks to him at the till, so the prompt says the step ("E Talk to the Officer") and
+        // his card steps aside with it; the card follows him.
         yield return Until(() => guide.SteppedAside && guide.AsideText.Contains(talk) && guide.GuidedCustomer == officer, 5f,
             $"the Officer at the counter: his own step, said once, by the prompt (\"{talk}\" aside)");
+        // 16 Nov 2026 (round 1, hole A3: the prompt read "Talk to Officer" under the card's "Talk to the Officer."): the prompt that
+        // says his step says it in the card's words, as every prompt names a person (DayOneGuideUI.Called).
+        Check((interactor.CurrentPrompt ?? "") == "Talk to the " + officer.CustomerName,
+            $"...and the prompt says it in the card's words, \"Talk to the {officer.CustomerName}\": \"{interactor.CurrentPrompt}\"");
         // 7 Nov 2026 (run 4 on his Mac): the name fades in over an eighth of a second (UiPins.FadeRate), so four frames left it at the
         // edge of "showing"; waited for, up to a second.
         yield return Until(() => pins.FocusShowing && pins.FocusText == officer.CustomerName, 1f, "his name is pinned over him");
@@ -1041,9 +1053,11 @@ public sealed class Day1GuideCheck : PlayLab
         conversation.Advance();
         yield return Until(() => conversation.RepliesShowing, 10f, "his order, then Ace's replies");
         if (!lastWait) yield break;
+        TheirPicture(officer, "the Officer");   // 16 Nov 2026 (round 1; hole 7): his own picture in the disc, as on his ticket
         int take = conversation.Replies.ToList().FindIndex(r => r.Kind == ReplyKind.Accept);
         if (take < 0) { Check(false, $"a reply takes his order ({string.Join(" | ", conversation.ReplyTexts)})"); yield break; }
         conversation.ChooseReply(take);
+        yield return SameFaceOnTheTicket(officer, "the Officer");
         for (int i = 0; i < 8 && conversation.InConversation; i++)
         {
             conversation.Advance();
@@ -2333,12 +2347,47 @@ public sealed class Day1GuideCheck : PlayLab
         }
     }
 
+    // 16 Nov 2026 (round 1; the ledger's hole 7): in the talk, a person with a picture of their own (Grace, the Officer) wears it in
+    // the disc, the notebook's picture of them (NotePhotos.PersonPicture: no profile of theirs has a drawn face yet), no letter over
+    // it; a walk-in keeps their letter (the conversation lab's three).
+    void TheirPicture(CustomerBrain who, string called)
+    {
+        ConversationUI talk = FindAnyObjectByType<ConversationUI>();
+        string key = who != null ? NotePhotos.PersonKey(who.CustomerName) : NoteSubjects.Someone;
+        Sprite drawn = talk != null ? talk.PortraitShown : null;
+        Check(talk != null && key != NoteSubjects.Someone && drawn != null && talk.DiscLetter.Length == 0,
+            $"in the talk {called} wears their own picture in the disc (\"{(drawn != null ? drawn.name : "none: a letter disc")}\"; the notebook's \"{key}\"), " +
+            $"no letter over it (\"{(talk != null ? talk.DiscLetter : "")}\")");
+    }
+
+    // ...and the ticket born in that talk wears the very same picture in its ring (one person, one picture), read off both.
+    IEnumerator SameFaceOnTheTicket(CustomerBrain who, string called)
+    {
+        TicketRailUI rail = FindAnyObjectByType<TicketRailUI>();
+        JobTicket ticket = null;
+        float by = Time.realtimeSinceStartup + 2f;
+        while (Time.realtimeSinceStartup < by)
+        {
+            ticket = rail != null && who != null ? rail.Tickets.FirstOrDefault(t => t != null && t.Target == who) : null;
+            if (ticket != null) break;
+            yield return null;
+        }
+        ConversationUI talk = FindAnyObjectByType<ConversationUI>();
+        Sprite inTalk = talk != null ? talk.PortraitShown : null, onTicket = ticket != null ? ticket.FaceShown : null;
+        bool drawnFaces = who != null && who.Identity != null && who.Identity.Portrait != null;   // a profile's own faces change with the mood
+        Check(ticket != null && onTicket != null && (inTalk == null || drawnFaces || inTalk == onTicket),
+            $"{called}'s ticket wears the same picture in its ring (\"{(onTicket != null ? onTicket.name : "none")}\"" +
+            (inTalk != null ? $"; the talk's \"{inTalk.name}\")" : "; the talk had closed)"));
+    }
+
     // A photo at 1920 x 1080 (the screen's, resampled when the Game view is another size): what a 1080p player sees.
     IEnumerator Photo1080(string name)
     {
         yield return new WaitForEndOfFrame();
         Texture2D shot = ScreenCapture.CaptureScreenshotAsTexture();
-        ReviewScreen.Scan(shot, folder, name);   // Review 2: the words in this photo, measured (reads the shot only; never throws)
+        // Review 2: the words in this photo, measured (reads the shot only; never throws). 16 Nov 2026 (round 1): every label whole
+        // as drawn and said once, or a FAILED check naming it (the café's first ticket read "Coffee…").
+        WordsWholeAndOnce(name, ReviewScreen.Scan(shot, folder, name));
         Texture2D save = shot;
         if (shot.width != 1920 || shot.height != 1080)
         {

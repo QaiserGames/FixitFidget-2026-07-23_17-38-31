@@ -430,11 +430,35 @@ public sealed class TitleMenuUI : MonoBehaviour
         Sfx.Play2D("bench.showleft");   // PLACEHOLDER: the bench's soft "not that" as the refusal
     }
 
-    public void ToSettings() => interactive = false;
+    // 16 Nov 2026 (round 1, hole A2; the Start screen lab's 05-settings-from-the-title of 15 Nov: the phone, over the title, cut the
+    // logo to "Fix It Fiasc", and two strips of hints showed, this "✕ Choose · ○ Back" and the phone's own): while Settings is up
+    // over the title, the logo steps away whole (never cut), and this strip with it, since nothing on the menu can be chosen
+    // meanwhile. The phone's line is the one strip, offering only what works on its one page (RecapPhone.UpdateHint). Put away,
+    // the logo rises back in as it does after the pan (ShowLogo's soft way, not the slam) and the strip is back with the menu.
+    bool logoBeforeSettings;
+
+    /// <summary>Settings is up over the title (the logo and the strip are away meanwhile; labs).</summary>
+    public bool InSettings { get; private set; }
+
+    public void ToSettings()
+    {
+        interactive = false;
+        InSettings = true;
+        logoBeforeSettings = LogoShowing;
+        if (logo != null) logo.gameObject.SetActive(false);
+        if (stripPlate != null) stripPlate.gameObject.SetActive(false);
+    }
 
     public void BackFromSettings()
     {
+        InSettings = false;
         interactive = true;
+        if (logoBeforeSettings) ShowLogo(false);
+        if (MenuShowing && stripPlate != null)
+        {
+            stripPlate.gameObject.SetActive(true);
+            RefreshStrip(true);
+        }
         int at = menu.FindIndex(s => s.id == SettingsId);
         if (active == menu && at >= 0) Select(at, false);
         lastMouse = Mouse.current != null ? Mouse.current.position.ReadValue() : lastMouse;

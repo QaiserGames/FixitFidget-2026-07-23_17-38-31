@@ -305,6 +305,10 @@ public sealed class QuestHud : MonoBehaviour
 
         bool show = up && (main != null || saying != Say.Step || waiting.Count > 0);
         chipGroup.alpha = Mathf.MoveTowards(chipGroup.alpha, show ? 1f : 0f, dt * 8f);
+        // 16 Nov 2026 (round 1; B7, the pause lab's 12b-phone-quests: "Open for business 0 / 5" on the chip beside the phone's own
+        // Quests page): while the phone is up it says the quest itself, so the chip steps aside, at once (the UI's clock stands
+        // still under the phone: no fade), as the HUD's jar does (HudCorners.Layout); it comes back as the phone goes.
+        if (PausePhone.Paused) chipGroup.alpha = 0f;
         if (!up) return;
 
         // What the chip says: a moment's words for their seconds, then the next waiting moment, then the next step.

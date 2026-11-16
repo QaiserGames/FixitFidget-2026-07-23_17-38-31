@@ -56,6 +56,8 @@ public sealed class HudLabCheck : PlayLab
 
     protected override string Title => "The HUD at every hour - play check";
     protected override string Tag => "[HUD]";
+    // 16 Nov 2026 (round 1; the ledger's hole 2): every label in its photos whole and said once, or a FAILED check naming it.
+    protected override bool WordsHeldWhole => true;
 
 #if UNITY_EDITOR
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -185,6 +187,11 @@ public sealed class HudLabCheck : PlayLab
         // 2 Nov 2026: today's line moves with the figure, as the bill lands, never before it.
         Check(corners.TakingsShown == "$" + before && corners.TodayShown == HudMoney.TodayWords(earnedBefore),
             $"...the figure ({corners.TakingsShown}) and today's line (\"{corners.TodayShown}\") wait for it to land");
+        // 16 Nov 2026 (round 1, hole B4; this photo of 15 Nov: "+$12 +$3 tip" over the payer and "+$12" again over the till): one
+        // payment, one pill, over the payer; the till rings it on its own display.
+        int pills = Juice.MoneyPillsUp(12);
+        bool overPayer = Juice.ShowingOver(payer, out _, out string pill) && pill.StartsWith("+$12", StringComparison.Ordinal);
+        Check(pills == 1 && overPayer, $"...one pill says the payment, over the payer: {pills} pill(s) say \"+$12\" (1 wanted){(overPayer ? "" : ", and none is over the payer")}");
         yield return Shot("07-paid-bill-in-flight");
         yield return Seconds(.45f + .66f + .25f - (.45f + .18f + .22f) - .1f);
         Check(corners.TakingsPunch > 1.005f || corners.TakingsShown != "$" + before, $"landed: the figure kicks and counts ({corners.TakingsPunch:0.00}x, {corners.TakingsShown})");
@@ -388,8 +395,91 @@ public sealed class HudLabCheck : PlayLab
             (offRow.Count > 0 ? $"; off it: {string.Join(", ", offRow)}{(rail.Settled ? "" : ", the rail still moving after 2 s")}" : "") + ")");
         JobTicket urgent = rail.Tickets.FirstOrDefault(t => t != null && t.Target != null && t.Target.TicketPatience < .5f);
         if (urgent != null) Check(urgent.ClockShowing && urgent.RingFill < .5f, $"...{urgent.Target.CustomerName}'s ring is {urgent.RingFill:P0} and the clock icon is up (losing patience)");
+        DocketsWhole($"{count} ticket(s)");   // 16 Nov 2026 (round 1)
         if (count == 3 || count == 9) Kept($"{count} tickets");
         yield return Shot(photo);
+        // 16 Nov 2026 (round 1; the ledger's hole 2): the wide row and a narrow one at the other two UI sizes too (Settings › Picture;
+        // this session only, nothing written): one rule at every size, every line whole. Then the player's own size again.
+        if (count == 3 || count == 7)
+        {
+            UiSizeMode playersSize = GameSettings.UiSize;
+            foreach (UiSizeMode size in new[] { UiSizeMode.Small, UiSizeMode.Large })
+            {
+                GameSettings.UiSizeForNow(size);
+                yield return Seconds(.8f);
+                float steadyBy = Time.realtimeSinceStartup + 2f;
+                do { yield return null; } while (!rail.Settled && Time.realtimeSinceStartup < steadyBy);
+                DocketsWhole($"{count} ticket(s) at UI size {size}");
+                Kept($"{count} tickets at UI size {size}");
+                yield return Shot(photo + "-ui-" + size.ToString().ToLowerInvariant());
+            }
+            GameSettings.UiSizeForNow(playersSize);
+            yield return Seconds(.8f);
+        }
+    }
+
+    // 16 Nov 2026 (round 1; the ledger's hole 2: "Dirty lens and …", "Hot Chocolate…", the narrow dockets' names drawn not at all):
+    // every docket's name and words whole as TextMesh Pro drew them (every letter of what it is to say, no "…"), on its own paper
+    // (its torn foot counted); and, while the row has room, no docket over its neighbour and none past the rail.
+    void DocketsWhole(string when)
+    {
+        var told = new List<string>();
+        var wrong = new List<string>();
+        List<JobTicket> dockets = rail.Tickets.Where(t => t != null && t.Target != null).ToList();
+        foreach (JobTicket t in dockets)
+        {
+            string who = t.Target.CustomerName;
+            DocketLine(t, t.NameText, who, $"{who}'s name", told, wrong);
+            string wanted = t.WordsWanted;
+            if (wanted.Length > 0) DocketLine(t, t.WordsText, wanted, $"{who}'s words", told, wrong);
+        }
+        Check(told.Count > 0 && wrong.Count == 0,
+            $"{when}: every docket's lines whole and on its own paper ({rail.FormNow} dockets {rail.DocketWidth:0} x {rail.DocketHeight:0}): " +
+            string.Join("; ", told) + (wrong.Count > 0 ? "; WRONG: " + string.Join("; ", wrong) : ""));
+        float available = TicketRailUI.RailEnd(rail.CanvasWidth) - UiSkin.Margin, railWidth = rail.RightEdge - UiSkin.Margin;
+        bool room = dockets.Count * rail.DocketWidth + (dockets.Count - 1) * TicketRailUI.Gap <= available + .5f;
+        var over = new List<string>();
+        for (int i = 0; i < dockets.Count; i++)
+        {
+            var a = (RectTransform)dockets[i].transform;
+            if (a.anchoredPosition.x < -.5f || a.anchoredPosition.x + a.sizeDelta.x > railWidth + .5f) over.Add($"{dockets[i].Target.CustomerName}'s past the rail");
+            if (!room) continue;
+            for (int j = i + 1; j < dockets.Count; j++)
+            {
+                var b = (RectTransform)dockets[j].transform;
+                float shared = Mathf.Min(a.anchoredPosition.x + a.sizeDelta.x, b.anchoredPosition.x + b.sizeDelta.x) - Mathf.Max(a.anchoredPosition.x, b.anchoredPosition.x);
+                if (shared > .5f) over.Add($"{dockets[i].Target.CustomerName}'s over {dockets[j].Target.CustomerName}'s by {shared:0}");
+            }
+        }
+        Check(over.Count == 0, $"{when}: {(room ? "no docket over its neighbour and" : "the row closes up (no room), but")} none past the rail ({railWidth:0} wide of {available:0})" +
+                               (over.Count > 0 ? ": " + string.Join(", ", over) : ""));
+    }
+
+    // One line of a docket as TextMesh Pro drew it: every letter of what it is to say (no ellipsis), every one on the docket's paper.
+    void DocketLine(JobTicket t, TMPro.TMP_Text text, string wanted, string what, List<string> told, List<string> wrong)
+    {
+        string plain = wanted.Replace("\n", " / ");
+        if (text == null || !text.gameObject.activeInHierarchy || text.text.Length == 0) { wrong.Add($"{what} \"{plain}\" not drawn"); return; }
+        text.ForceMeshUpdate(false, true);
+        TMPro.TMP_TextInfo info = text.textInfo;
+        RectTransform paper = t.Paper;
+        float width = paper.rect.width, height = rail.DocketHeight, slack = .15f * text.fontSize;   // a glyph's quad has its padding
+        var ink = new System.Text.StringBuilder();
+        bool onPaper = true;
+        for (int i = 0; i < info.characterCount && i < info.characterInfo.Length; i++)
+        {
+            TMPro.TMP_CharacterInfo ch = info.characterInfo[i];
+            if (!ch.isVisible || char.IsWhiteSpace(ch.character)) continue;
+            ink.Append(ch.character);
+            // The docket's own frame: its pivot at its top left, x 0 to its width, y 0 down to its torn foot's end.
+            Vector3 a = paper.InverseTransformPoint(text.transform.TransformPoint(ch.bottomLeft));
+            Vector3 b = paper.InverseTransformPoint(text.transform.TransformPoint(ch.topRight));
+            if (Mathf.Min(a.x, b.x) < -slack || Mathf.Max(a.x, b.x) > width + slack || Mathf.Max(a.y, b.y) > slack || Mathf.Min(a.y, b.y) < -height - slack)
+                onPaper = false;
+        }
+        string drawn = ink.ToString(), want = new string(wanted.Where(c => !char.IsWhiteSpace(c)).ToArray());
+        if (drawn != want || !onPaper) wrong.Add($"{what} \"{plain}\" drawn as \"{drawn}\"{(onPaper ? "" : ", past its paper")}");
+        else told.Add($"{what} \"{plain}\", {info.lineCount} line{(info.lineCount == 1 ? "" : "s")} at {text.fontSize * UiSkin.UiScale:0.#} px");
     }
 
     // ---------- 1 Nov 2026: the HUD keeps to itself, and the words over the world keep clear of it ----------

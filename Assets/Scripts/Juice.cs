@@ -93,8 +93,12 @@ using UnityEngine.UI;
 //   * A TABLE CLEARED (his n8 a): the cups gathered (a swoosh), into the return tray (FlyInto: they fly in, land with a clink and
 //     sink), the wipe (WipeMote: an arc of pale streaks under his hand; Sheen: the wood gleams once). DirtyCup has the steps.
 //   * A DRINK SERVED: steam curls off a hot cup (a drink in hand or under the nozzle until it goes cold; the served cup in their
-//     hand and on their table for a while), and "+$X" rises from the till in the till's own green (TillPop). The pay pop over
-//     them and the bill flying to the jar stay ("Money: the bill to the jar stays").
+//     hand and on their table for a while), and the till rings the pay on its own display (TillDisplay). The pay pop over them
+//     and the bill flying to the jar stay ("Money: the bill to the jar stays"). 16 Nov 2026 (round 1, hole B4; the HUD lab's
+//     07-paid-bill-in-flight: "+$12 +$3 tip" over the payer and "+$12" again over the till, one payment said twice): the
+//     "+$X" pill that rose from the till (TillPop) is gone. ONE pill a payment, over the payer: it says all the payment is
+//     (the pay, the tip, what Perfect would have paid), the bill flies from it to the jar, and the till's own display rings the
+//     pay as it comes (TillDisplay, "PAID"), so "'+$5' on the till" is the till itself, not a second pill.
 //   * A LESSON LEARNED: LessonCard (its own file): the picture, the sting, the green growing, then the line.
 //   * A DEVICE LANDS ON THE TRAY: it hops once on the intake tray as it arrives, and a ding (Hop; N083: "a 5 cm watch on a
 //     counter seen from the overhead camera is still 5 cm": a hop is seen where a size isn't).
@@ -144,8 +148,7 @@ public sealed class Juice : MonoBehaviour
         Wakes = 0;
         OnFixed = null;
         moments.Clear();
-        TillPops = 0;
-        LastTillWords = "";
+        MoneyPills = 0;
         TrayHops = 0;
         LastHopped = null;
         HeadTurns = 0;
@@ -281,7 +284,7 @@ public sealed class Juice : MonoBehaviour
         new Row(MomentGathered, "the table's cups as a stack in Ace's hand; a spill where each stood", "into the hand", JuiceSounds.Gather),
         new Row(MomentAtTheTray, "the stack into the machine's return tray", "a short arc in, then sinking", JuiceSounds.Return),
         new Row(MomentWiped, "a wipe arc of pale streaks across the table; the wood's sheen", "under the hand as the hold fills, then back once", JuiceSounds.Wipe),
-        new Row(MomentServed, "steam off the hot cup; +$X in the till's green over the till", "wisps curling up; the till's figure rising", JuiceSounds.DrinkHandOver, "money.paid"),
+        new Row(MomentServed, "steam off the hot cup; the till's own display rings the pay", "wisps curling up; the till's figures counting up", JuiceSounds.DrinkHandOver, "money.paid"),
         new Row(MomentLesson, "the lesson card: the skill's picture, its name, the green growing", "a spring in, held, then down to the notebook", JuiceSounds.Lesson),
         new Row(MomentLanded, "the device on the intake tray", "one hop and a settle", JuiceSounds.TrayLand),
     };
@@ -298,9 +301,26 @@ public sealed class Juice : MonoBehaviour
     /// <summary>Times <paramref name="moment"/> has happened this session.</summary>
     public static int MomentCount(string moment) => moment != null && moments.TryGetValue(moment, out int n) ? n : 0;
 
-    /// <summary>"+$X" over the till (Round 4: a drink's pay): how many, and the last one's words.</summary>
-    public static int TillPops { get; private set; }
-    public static string LastTillWords { get; private set; } = "";
+    /// <summary>Pay pops made this session (16 Nov 2026, hole B4: one a payment, over the payer; checks).</summary>
+    public static int MoneyPills { get; private set; }
+
+    /// <summary>
+    /// How many pills up now say "+$<paramref name="amount"/>" (16 Nov 2026, hole B4; checks): every pop whose words start with
+    /// it, whoever made it, so a second pill for one payment is counted however it came. One payment: 1.
+    /// </summary>
+    public static int MoneyPillsUp(int amount)
+    {
+        if (instance == null) return 0;
+        string said = "+$" + amount;
+        int n = 0;
+        foreach (Pop p in instance.pops)
+        {
+            if (p == null || !p.active || p.text == null || !p.text.enabled) continue;
+            string t = p.text.text ?? "";
+            if (t.StartsWith(said, System.StringComparison.Ordinal) && (t.Length == said.Length || !char.IsDigit(t[said.Length]))) n++;
+        }
+        return n;
+    }
     /// <summary>Devices that hopped on landing on the intake tray, and the last one.</summary>
     public static int TrayHops { get; private set; }
     public static JobBase LastHopped { get; private set; }
@@ -416,12 +436,13 @@ public sealed class Juice : MonoBehaviour
         pop.chip.color = UiSkin.BrandDeep;
         j.Show(pop, who, Vector3.zero, new Vector2(84f, 34f), more.Length > 0 ? MoneyToldLife : MoneyLife);
         pop.born += Mathf.Max(0f, delay);
+        MoneyPills++;
         Paid?.Invoke(who, amount, tip, Mathf.Max(0f, delay));   // 26 Oct 2026 (HUD 3): the HUD's jar flies the bill from here
-        // Round 4 (D9 A: "Drink served: steam curls off the cup ... '+$5' on the till"): a drink's pay (a repair's names its job)
-        // also rises from the till, as the till rings it, and their cup steams for a while.
+        // Round 4 (D9 A: "Drink served: steam curls off the cup ... '+$5' on the till"): a drink's pay (a repair's names its job):
+        // their cup steams for a while, and the till rings the pay on its own display (TillDisplay hears Paid). 16 Nov 2026 (round
+        // 1, hole B4): no second "+$X" pill over the till any more; this one is the payment's only pill (the header).
         if (repair == null)
         {
-            j.TillPop(amount, Mathf.Max(0f, delay) * .6f);
             j.Served(who);
             Moment(MomentServed);
         }
@@ -1533,35 +1554,8 @@ public sealed class Juice : MonoBehaviour
         Forget(made);
     }
 
-    // ---- "+$X" over the till (D9 A: "'+$5' on the till"), in the till's own colours ----
-
-    // The till's display: its LCD green and its lit segments (TillDisplay's #A9CF8E and #1E3A24: 7.1:1, the 4.5:1 floor with room).
-    static readonly Color TillGreen = new Color(.663f, .812f, .557f), TillInk = new Color(.118f, .227f, .141f);
-    const float TillLife = 1.5f;
-
-    void TillPop(int amount, float delay)
-    {
-        TillDisplay till = TillDisplay.Main;
-        if (till == null || amount <= 0) return;
-        Renderer r = till.GetComponent<Renderer>();
-        Vector3 top = r != null ? new Vector3(r.bounds.center.x, r.bounds.max.y + .05f, r.bounds.center.z) : till.transform.position + Vector3.up * .3f;
-        Pop pop = Take();
-        pop.image.enabled = false;
-        pop.text.enabled = true;
-        pop.text.text = $"+${amount}";
-        pop.text.fontSize = 30f;
-        pop.text.color = TillInk;
-        pop.text.alignment = TextAlignmentOptions.Center;
-        Vector2 words = pop.text.GetPreferredValues(pop.text.text, 999f, 999f);
-        pop.root.sizeDelta = new Vector2(Mathf.Ceil(words.x) + 26f, 44f);
-        pop.chip.enabled = true;
-        pop.chip.color = TillGreen;
-        Show(pop, null, top, new Vector2(0f, 4f), TillLife);
-        pop.bench = false;   // the till's, never the close-up's
-        pop.born += delay;
-        TillPops++;
-        LastTillWords = pop.text.text;
-    }
+    // ("+$X" over the till, Round 4's TillPop, was here: gone 16 Nov 2026, hole B4. The till's own display rings the pay; the pay
+    // pop over the payer is the payment's one pill. See the header.)
 
     // ---- steam off a hot cup (D9 A: "steam curls off the cup"; the brief: "a small particle; none on a cold drink") ----
     //

@@ -188,6 +188,88 @@ public static class UiSkin
         text.fontSizeMax = Mathf.Max(Hud(max), text.fontSizeMin);
     }
 
+    // ------------------------------------------------------------------ every line whole (16 Nov 2026, round 1)
+    //
+    // The ledger's hole 2: "Dirty lens and …", "Hot Chocolate…", "Coffee…" (the café's very first ticket). The UI pass raised
+    // the tickets' words from 24 to Label (26) and their boxes stayed as they were, so the fault's box (54 tall) no longer held
+    // its two lines (57.4 at 26 in the UI font: Baloo 2's line box, UiFontSteps, is 1.117 em with 1.149 em between lines, less
+    // the words' -6), and TextMesh Pro's ellipsis cut the first line short; the narrow docket's name box (28) was shorter than
+    // one line (29.0), so its name drew nothing at all. The lead's rule since: a label never shows "…". Its words fit as they
+    // are; else they wrap inside their own box; else they step down to LabelFit; and only then does their box grow (or, past
+    // the most room a piece has, they are absent and its pictures carry it). FitWhole is the measure, TextMesh Pro's own.
+
+    /// <summary>
+    /// The least a HUD label steps down to so that its words stay whole (16 Nov 2026, round 1): 25 canvas units, 21.5 px at
+    /// Medium on a 1080p screen, the HUD lab's own floor for every HUD word (HudLabCheck.FloorPx), one step under Label. Never
+    /// under the smallest words the HUD already draws (the quest chip's longest steps, 21). Words still too long at it get more
+    /// room instead (a ticket grows).
+    /// </summary>
+    public const float LabelFit = 25f;
+
+    /// <summary>
+    /// EVERY LINE WHOLE (16 Nov 2026, round 1): the largest size from <paramref name="most"/> down to <paramref name="least"/>,
+    /// half a unit at a time, at which <paramref name="words"/> sit whole in a box <paramref name="width"/> x
+    /// <paramref name="height"/> as <paramref name="text"/> lays them out (its font, style, spacing and wrapping, measured by
+    /// TextMesh Pro itself: GetPreferredValues), with no word broken across two lines. True when they fit; false when they don't
+    /// even at <paramref name="least"/>, and then <paramref name="need"/> is the box they want at that size (else the box
+    /// itself). The text is left at the size found (<paramref name="least"/> when none fits) and holding <paramref name="words"/>.
+    /// </summary>
+    public static bool FitWhole(TMP_Text text, string words, float width, float height, float most, float least, out Vector2 need)
+    {
+        need = new Vector2(width, height);
+        if (text == null) return true;
+        words = words ?? "";
+        if (text.text != words) text.text = words;
+        least = Mathf.Min(least, most);
+        if (text.enableAutoSizing) text.enableAutoSizing = false;
+        if (words.Trim().Length == 0)
+        {
+            if (!Mathf.Approximately(text.fontSize, most)) text.fontSize = most;
+            return true;
+        }
+        bool wraps = text.textWrappingMode != TextWrappingModes.NoWrap && text.textWrappingMode != TextWrappingModes.PreserveWhitespaceNoWrap;
+        for (float size = most; ; size = Mathf.Max(least, size - .5f))
+        {
+            if (!Mathf.Approximately(text.fontSize, size)) text.fontSize = size;
+            // The words themselves are measured last: TextMesh Pro keeps the last string it measured as the one it would draw
+            // on a redraw that doesn't parse again (Barks measures its line last for the same reason).
+            float widest = wraps ? LongestWord(text, words) : 0f;
+            // .x is the widest line unwrapped, .y the height wrapped at the box's width (TextMesh Pro's preferred values).
+            Vector2 wants = text.GetPreferredValues(words, wraps ? width : 0f, 0f);
+            if (!wraps) widest = wants.x;
+            if (wants.y <= height + .01f && widest <= width + .01f) return true;
+            if (size <= least + .001f)
+            {
+                need = new Vector2(Mathf.Max(width, Mathf.Ceil(widest)), Mathf.Max(height, Mathf.Ceil(wants.y)));
+                return false;
+            }
+        }
+    }
+
+    // The widest single word of words at the text's size now (a word wider than its line would be broken across two).
+    static float LongestWord(TMP_Text text, string words)
+    {
+        float widest = 0f;
+        foreach (string word in words.Split(new[] { ' ', '\n', '\t' }, System.StringSplitOptions.RemoveEmptyEntries))
+            widest = Mathf.Max(widest, text.GetPreferredValues(word, 0f, 0f).x);
+        return widest;
+    }
+
+    /// <summary>How tall <paramref name="lines"/> lines of <paramref name="text"/> are at <paramref name="size"/>, as TextMesh Pro
+    /// lays them out with its own spacing (16 Nov 2026: the most room a ticket's words may grow to). Leaves the size as it was.</summary>
+    public static float LinesTall(TMP_Text text, int lines, float size)
+    {
+        if (text == null || lines < 1) return 0f;
+        float was = text.fontSize;
+        text.fontSize = size;
+        var b = new System.Text.StringBuilder("Ag");
+        for (int i = 1; i < lines; i++) b.Append("\nAg");
+        float tall = text.GetPreferredValues(b.ToString(), 0f, 0f).y;
+        text.fontSize = was;
+        text.GetPreferredValues(text.text ?? "", 0f, 0f);   // its own words measured last again (see FitWhole)
+        return tall;
+    }
+
     // ------------------------------------------------------------------ the font
 
     /// <summary>Where the chosen font goes: a TextMesh Pro font asset at Assets/.../Resources/UI/UI font.</summary>

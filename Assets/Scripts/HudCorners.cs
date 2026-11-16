@@ -183,7 +183,7 @@ public sealed class HudCorners : MonoBehaviour
     TextMeshProUGUI stateChipText;
     CanvasGroup stateChipGroup;
     State chipState = State.Open;
-    float chipShown, laidOutFold = -1f, laidOutChip = -1f;
+    float chipShown, laidOutFold = -1f, laidOutChip = -1f, laidOutAside = -1f;
 
     // The stock chips.
     RectTransform chips;
@@ -223,12 +223,16 @@ public sealed class HudCorners : MonoBehaviour
     public bool ShowsNight => Showing && shownNight;
     /// <summary>Whether the bottom corner (the stock chips' group) is up: it steps aside for a conversation or the counter phone.</summary>
     public bool BottomShowing => Showing && bottom != null && bottom.alpha > .5f;
+    /// <summary>16 Nov 2026 (labs; B7): the jar and the stars have stepped aside for the phone, which says them (Layout).</summary>
+    public bool StepsAsideForThePhone => moneyGroup != null && moneyGroup.alpha < .01f && starsGroup != null && starsGroup.alpha < .01f;
     /// <summary>
     /// The figure as it reads now ("$241"), and what it's counting toward: the till (2 Nov 2026, Round 2: by day too; it was
     /// today's takings, and read $0 each morning after $201 at closing). The name is the old one, kept for the labs.
     /// </summary>
     public string TakingsShown => money != null ? money.Figure : "";
     public int TakingsTarget => money != null ? money.Target : 0;
+    /// <summary>16 Nov 2026: the till's figure is still counting (or a bill or tip is still in the air): HudMoney.Counting.</summary>
+    public bool TakingsCounting => money != null && money.Counting;
     /// <summary>2 Nov 2026: today's line under the till as it reads ("today +$12"), or "" while it isn't up (at the bench).</summary>
     public string TodayShown => money != null && money.TodayShowing ? money.TodayText : "";
     /// <summary>The figure's size now (1: at rest; more during a kick).</summary>
@@ -745,13 +749,19 @@ public sealed class HudCorners : MonoBehaviour
         float e = Fold(Mathf.Clamp01(q));
         // The state chip's share of the strip: only at the bench, only at last orders and after closing.
         float k = e * chipShown;
-        if (Mathf.Approximately(e, laidOutFold) && Mathf.Approximately(k, laidOutChip)) return;
+        // 16 Nov 2026 (round 1; the ledger's B7, the pause lab's 10-phone-early: "$30 · today +$30" on the jar beside the phone's own
+        // "$30 · today +$30"). While the phone is up it covers the play and says the day itself, its money, its stars and (its
+        // Quests page) the quest: the HUD's jar and stars step aside at once (the quest's chip too: QuestHud), and only the sign,
+        // which the phone doesn't say, hangs on. At once, not faded: the UI's own clock stands still under the phone (UiClock.Hold).
+        float aside = PausePhone.Paused ? 0f : 1f;
+        if (Mathf.Approximately(e, laidOutFold) && Mathf.Approximately(k, laidOutChip) && Mathf.Approximately(aside, laidOutAside)) return;
         laidOutFold = e;
         laidOutChip = k;
+        laidOutAside = aside;
         float cafe = 1f - e;
         // The column's pieces fade with the café's form; the strip's with the bench's.
         signGroup.alpha = cafe;
-        starsGroup.alpha = Spine.OnCart ? 0f : cafe;   // 10 Nov 2026 (the spine): a cart has no stars; its road is the quest chip's bar
+        starsGroup.alpha = Spine.OnCart ? 0f : cafe * aside;   // 10 Nov 2026 (the spine): a cart has no stars; its road is the quest chip's bar
         miniGroup.alpha = e * (1f - k);
         stripTime.alpha = e;
         stateChipGroup.alpha = k;
@@ -768,7 +778,7 @@ public sealed class HudCorners : MonoBehaviour
         hanger.sizeDelta = new Vector2(hangerWidth, Mathf.Lerp(money.Height, HudMoney.BoardH, e));
         hanger.anchoredPosition = new Vector2(-hangerWidth * .5f, -Mathf.Lerp(BoardTop, StripPad + ChipRow - 8f, e));
         money.Root.sizeDelta = hanger.sizeDelta;
-        moneyGroup.alpha = 1f;
+        moneyGroup.alpha = aside;   // 16 Nov 2026: the jar steps aside while the phone says the money (above)
         foreach (Transform child in hanger) if (child.name == "Ring") child.gameObject.SetActive(cafe > .5f);
     }
 

@@ -82,7 +82,7 @@ public class EspressoMachine : Interactable
             if (ShopInventory.Instance != null && !ShopInventory.Instance.CanBrew(want))
                 return "Out of beans";
 
-            return $"Make {want.drinkName} for {orders[0].CustomerName}";
+            return $"Make {want.drinkName} for {DayOneGuideUI.Called(orders[0])}";   // (16 Nov 2026: named as every prompt names a person)
         }
     }
 

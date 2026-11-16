@@ -41,6 +41,20 @@ using TMPro;
 // over the name over the icons; from four tickets, every ticket the same, all visible, one row) and the CHIP at the bench
 // (160 x 44: the face in its ring, the icons, the tape, no words; a ringing support call keeps its icon and seconds). The
 // prefab's own parts (the background, SlotText, JobText, PatienceFill) are reused; everything else is made in code.
+//
+// EVERY LINE WHOLE (16 Nov 2026, round 1; the ledger's hole 2). Since the UI pass of 15 Nov the tickets cut their own words:
+// "Dirty lens and …", "Hot Chocolate…", and the café's very first ticket, "Coffee…" (it read "Coffee" over "to make" on 10 Nov).
+// The pass drew every word at the HUD's label size (UiSkin.Hud: the fault and the name 24 to 26) and left their boxes as they
+// were: two lines of the fault at 26 are 57.4 tall in the UI font and their box was 54, so TextMesh Pro's ellipsis cut the
+// first line; one line of a name at 26 is 29.0 tall and the narrow docket's name box was 28, so its names drew nothing. The
+// lead's rule: a ticket never shows "…". Its pictures carry the job; the words under them are whole or absent, in this order:
+//   (a) they fit as they are, at 26; (b) the fault wraps to a second line inside the docket's paper: the name and the icons sit
+//   2 px higher (4 and 32 down) and the words' box runs from 76 down to the paper's foot, 58 tall, two lines at 26; (c) they
+//   step down to UiSkin.LabelFit (25, the HUD lab's floor); (d) only then the docket grows, every docket of the row alike
+//   (TicketRailUI): taller for a fault, up to three lines (MostWordLines), wider for a narrow docket's name, up to a wide
+//   docket's width. Past that most room they are absent (the details on the pointer carry them). The same rule on every form
+//   and at every UI size (the sizes are the canvas's own, so a line breaks the same at Small, Medium and Large). No label on
+//   a ticket ends a line with an ellipsis any more: they draw whole (TextOverflowModes.Overflow), and the fit keeps them in.
 // ---------------------------------------------------------------------------
 public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
@@ -60,7 +74,13 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     // narrow docket's (88 px) the device and the drink at 42-44, the clock going to its corner (ClockBadge); the chip's (110 px
     // beside its ring) three at 32. A row that would still run past its docket shrinks its icons to fit (RowIconSize).
     public const float IconSize = 44f, IconGap = 6f, NarrowIconGap = 4f, ChipIconSize = 32f, ClockBadge = 24f;
-    public const float WideRowX = 70f, WideRowY = -34f, NarrowRowY = -90f;
+    // 16 Nov 2026 (EVERY LINE WHOLE, the header): the wide docket's name 4 down (was 6) and its icons 32 down (was 34), so the
+    // words' box under them, from 76 down to the paper's foot, holds two lines at 26 (58 of the 57.4 they need); the narrow
+    // docket's name box from 60 down, 30 tall (was 62 and 28: one line at 26 is 29.0).
+    public const float WideRowX = 70f, WideRowY = -32f, NarrowRowY = -90f;
+    public const float WideNameTop = -4f, NameBoxHeight = 30f, WordsTop = -76f, WordsInset = 12f, NarrowNameTop = -60f, NarrowNameInset = 3f;
+    /// <summary>The most lines a fault may take on a grown docket (16 Nov 2026): past them its words are absent, not cut.</summary>
+    public const int MostWordLines = 3;
     private static readonly Color Ink = UiSkin.Ink;
     private static readonly Color UrgentInk = UiSkin.Red;
     private static readonly Color UrgentInitial = new Color(.557f, .165f, .125f);   // #8E2A20: 6.3:1 on UiSkin.RedSoft (26 Oct 2026, Readability)
@@ -77,10 +97,15 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     private Image clockIcon;
     private TMP_Text clockInitial;
     private bool wasSupport, pointerOver, built, compactRinging;
-    private string pictureKey = "";   // 1 Nov 2026 (N104): the person's own picture (RecapPhone.PictureKeyOf), worked out once a binding
     private float cardWidth = WideWidth, cardHeight = Height, wordsShownAt = -10f;
     private Form form = Form.Wide, laidOut = (Form)(-1);
-    private float laidOutWidth = -1f;
+    private float laidOutWidth = -1f, laidOutHeight = -1f;
+    // 16 Nov 2026 (EVERY LINE WHOLE, the header): the fit as last worked out (FitTexts) and the room last asked of the rail (Needs).
+    private string fitName, fitWords, needName, needWords;
+    private Form fitForm = (Form)(-1), needForm = (Form)(-1);
+    private Vector4 fitBoxes = new Vector4(-1f, -1f, -1f, -1f);
+    private float needFor = -1f;
+    private Vector2 needs;
 
     public CustomerBrain Target { get; private set; }
 
@@ -137,12 +162,12 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         Target = brain;
         wasSupport = false;
         pointerOver = false;
-        pictureKey = brain != null ? RecapPhone.PictureKeyOf(brain.CustomerName) : NoteSubjects.Someone;
         if (detailPanel != null) detailPanel.gameObject.SetActive(false);
         EnsureBuilt();
         ConfigureLayout();
         if (Target == null) return;
-        if (slotText != null) slotText.text = brain.CustomerName;
+        // 16 Nov 2026 (EVERY LINE WHOLE): the name goes on through the fit (FitTexts, from Refresh below), whole or not at all.
+        fitName = null;
         if (background != null)
         {
             // Only the card takes pointer hits; the room shows through its paper a little.
@@ -180,7 +205,7 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
             if (form == Form.Chip && ringing != compactRinging) { compactRinging = ringing; ConfigureLayout(); }
             callLine.gameObject.SetActive(form != Form.Chip || ringing);
             callIcon.Show(phase, Time.time);
-            callState.text = phase switch
+            string state = phase switch
             {
                 HoldCallRun.State.NeedsDialing => call.MissedCalls > 0 ? "Missed call" : "Call support",
                 HoldCallRun.State.Connecting => "Connecting",
@@ -188,10 +213,12 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
                 HoldCallRun.State.Ringing => "Answer now",
                 _ => "Resolved"
             };
-            callSeconds.text = phase == HoldCallRun.State.Ringing || phase == HoldCallRun.State.OnHold
+            // 16 Nov 2026: "…" (an ellipsis as a word, while connecting) is no word: the phone's picture is connecting.
+            string seconds = phase == HoldCallRun.State.Ringing || phase == HoldCallRun.State.OnHold
                 ? Mathf.CeilToInt(call.SecondsRemaining) + "s"
                 : phase == HoldCallRun.State.Done ? "Return phone"
-                : phase == HoldCallRun.State.NeedsDialing ? (call.MissedCalls > 0 ? "Redial" : "Dial phone") : "…";
+                : phase == HoldCallRun.State.NeedsDialing ? (call.MissedCalls > 0 ? "Redial" : "Dial phone") : "";
+            FitCall(state, seconds);   // 16 Nov 2026 (EVERY LINE WHOLE): whole or absent, as the docket's own words
             callState.color = phase == HoldCallRun.State.Ringing ? UiSkin.BrandBright : UiSkin.BandText;
         }
         else
@@ -203,14 +230,10 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         // Playtest 1 Nov (35:49, Priya): "It's like one big white Priya icon and then it says just a small little coffee logo."
         // The repair's words went with the repair and left the docket's lower half blank under one small cup. A drink still
         // owed now takes those words, as a drink's own docket says it ("Latte" over "to make"): who, what, and nothing blank.
-        if (jobText != null)
-        {
-            bool delivered = Target.Record != null && Target.Record.kind == JobKind.Repair && Target.ActiveJob == null;
-            bool repairDone = delivered || (wasSupport && Target.ActiveJob == null);
-            string words = form == Form.Wide && call == null ? (repairDone ? DrinkStillOwed() : Lines()) : "";
-            if (jobText.text != words) jobText.text = words;
-            if (wordsGroup != null) wordsGroup.alpha = form == Form.Wide ? Mathf.Clamp01((UiClock.Now - wordsShownAt) / .12f) : 0f;
-        }
+        // 16 Nov 2026 (EVERY LINE WHOLE): the name and the words go on through the fit, whole or not at all (FitTexts).
+        FitTexts(form == Form.Wide ? WideWords(call) : "");
+        if (jobText != null && wordsGroup != null)
+            wordsGroup.alpha = form == Form.Wide ? Mathf.Clamp01((UiClock.Now - wordsShownAt) / .12f) : 0f;
         RefreshItems(patience, call != null);
         // The ring: it empties clockwise from the top; green, then gold, then red.
         if (patienceFill != null)
@@ -271,6 +294,13 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         portraitInitial = RepairOverlayUI.Text("Customer initial", portraitFrame.transform, Vector2.zero, new Vector2(FaceSize, FaceSize), 22, Ink);
         portraitInitial.alignment = TextAlignmentOptions.Center;
         portraitInitial.fontStyle = FontStyles.Bold;
+        // 16 Nov 2026 (round 1b): ONE LETTER, NEVER CUT. The helper's Ellipsis mode draws nothing at all when a line is taller than
+        // its box, and the bench's chip has a 28-unit face under a 22-point letter (its line is about 31 tall): since 26 Oct, when
+        // the chip's letter went from 17 to 22, every chip has shown an empty circle for a customer with no portrait (the cart's
+        // lab found it the first time it read what TextMesh Pro drew: "N" shows as ""). A single letter overflows its box, in the
+        // middle of the face, and the face's round mask holds it.
+        portraitInitial.overflowMode = TextOverflowModes.Overflow;
+        portraitInitial.textWrappingMode = TextWrappingModes.NoWrap;
         // The icons row: three big bold pictures (the device, the drink, a second drink) and the clock.
         iconsRow = RepairOverlayUI.Rect("Items", transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(WideRowX, WideRowY), new Vector2(158f, IconSize));
         for (int i = 0; i < itemIcons.Length; i++)
@@ -319,10 +349,10 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     {
         EnsureBuilt();
         var identity = Target.Identity;
-        Sprite face = identity != null ? identity.PortraitAt(patience) : null;
         // 1 Nov 2026 (N104: "Why does Grace have an icon and then on top Grace doesn't have an icon?"): one person, one picture.
         // A person with a picture of their own (Grace, the Officer) wears it in the ring as on the phone; the initial is a walk-in's.
-        if (face == null && pictureKey != NoteSubjects.Someone) face = NotePhotos.Picture(pictureKey);
+        // 16 Nov 2026 (round 1): asked of the one answer the talk box and the counter's chip ask too (NotePhotos.PersonPicture).
+        Sprite face = NotePhotos.PersonPicture(Target.CustomerName, identity != null ? identity.PortraitAt(patience) : null);
         portrait.sprite = face;
         portrait.enabled = face != null;
         portraitInitial.gameObject.SetActive(face == null);
@@ -448,6 +478,84 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     /// <summary>The docket's words now (the fault, a drink still owed after a hand-back, or "" with none: the narrow docket, the chip).</summary>
     public string Words => jobText != null ? jobText.text : "";
 
+    /// <summary>16 Nov 2026 (EVERY LINE WHOLE): the name as the docket carries it now ("" on the chip, or where it can't be whole).</summary>
+    public string NameShown => slotText != null && slotText.gameObject.activeInHierarchy ? slotText.text : "";
+    /// <summary>16 Nov 2026 (labs): the words this docket's form is to carry (the wide docket's fault or drink owed; "" otherwise),
+    /// whether or not they could be whole.</summary>
+    public string WordsWanted => form == Form.Wide ? WideWords(Target != null ? Target.ActiveJob as HoldCallJob : null) : "";
+    /// <summary>16 Nov 2026 (labs; the ledger's hole 7): the picture drawn in the ring now (NotePhotos.PersonPicture's answer), or
+    /// null where the initial is drawn.</summary>
+    public Sprite FaceShown => portrait != null && portrait.enabled ? portrait.sprite : null;
+    /// <summary>16 Nov 2026 (labs): the name's text and the paper's rect (the card's own, its torn foot under it), to read them as drawn.</summary>
+    public TMP_Text NameText => slotText;
+    public RectTransform Paper => (RectTransform)transform;
+
+    // The wide docket's words, whatever the form now (the rail asks before it opens one): the fault as a sentence; once the repair
+    // has gone back, the drink still owed; nothing during a support call (its band says it).
+    private string WideWords(HoldCallJob call)
+    {
+        if (Target == null || call != null) return "";
+        bool delivered = Target.Record != null && Target.Record.kind == JobKind.Repair && Target.ActiveJob == null;
+        bool repairDone = delivered || (wasSupport && Target.ActiveJob == null);
+        return repairDone ? DrinkStillOwed() : Lines();
+    }
+
+    // EVERY LINE WHOLE (the header): the name on one line in its box and the wide docket's words in theirs, each as big as fits from
+    // 26 down to UiSkin.LabelFit (TextMesh Pro's own measure, UiSkin.FitWhole); worked out again only when the words or the boxes
+    // change. Words that don't fit even at LabelFit are absent until the rail has grown the docket for them (Needs), and past the
+    // most room a docket grows to, absent for good (the details on the pointer say them).
+    private void FitTexts(string words)
+    {
+        string name = Target != null ? Target.CustomerName ?? "" : "";
+        words ??= "";
+        bool nameOn = slotText != null && slotText.gameObject.activeSelf, wordsOn = jobText != null && jobText.gameObject.activeSelf;
+        var boxes = new Vector4(nameOn ? slotText.rectTransform.sizeDelta.x : 0f, nameOn ? slotText.rectTransform.sizeDelta.y : 0f,
+                                wordsOn ? jobText.rectTransform.sizeDelta.x : 0f, wordsOn ? jobText.rectTransform.sizeDelta.y : 0f);
+        if (fitName != null && name == fitName && words == fitWords && form == fitForm && boxes == fitBoxes) return;
+        fitName = name; fitWords = words; fitForm = form; fitBoxes = boxes;
+        if (nameOn && !UiSkin.FitWhole(slotText, name, boxes.x, boxes.y, UiSkin.Hud(form == Form.Wide ? NameSize : NarrowNameSize), UiSkin.LabelFit, out _))
+            slotText.text = "";
+        if (jobText == null) return;
+        if (!wordsOn) { if (jobText.text.Length > 0) jobText.text = ""; return; }
+        if (!UiSkin.FitWhole(jobText, words, boxes.z, boxes.w, UiSkin.Hud(FaultSize), UiSkin.LabelFit, out _)) jobText.text = "";
+    }
+
+    /// <summary>
+    /// 16 Nov 2026 (EVERY LINE WHOLE, the header): the room this docket needs on a row of <paramref name="form"/> dockets
+    /// <paramref name="width"/> wide for its words to be whole at UiSkin.LabelFit at least: x the docket's width its name needs, y
+    /// the docket's height its words need (the width and Height when they fit as they are). The rail grows every docket of the
+    /// row to the largest. Past the most room (a narrow docket as wide as a wide one; a fault on MostWordLines lines) the words are
+    /// absent instead and nothing more is asked for; a wide docket's name never widens its docket (none of the game's does).
+    /// </summary>
+    public Vector2 Needs(Form wanted, float width)
+    {
+        if (wanted == Form.Chip) return new Vector2(width, TicketRailUI.CompactHeight);
+        EnsureBuilt();
+        if (Target == null || slotText == null) return new Vector2(width, Height);
+        string name = Target.CustomerName ?? "";
+        string words = wanted == Form.Wide ? WideWords(Target.ActiveJob as HoldCallJob) : "";
+        if (wanted == needForm && Mathf.Approximately(width, needFor) && name == needName && words == needWords) return needs;
+        needForm = wanted; needFor = width; needName = name; needWords = words;
+        fitName = null;   // the measures below leave the texts at other sizes: the next fit works them out again
+        float w = width, h = Height;
+        bool wide = wanted == Form.Wide;
+        float nameBox = wide ? width - (WideRowX + 10f) : width - 2f * NarrowNameInset;
+        if (!UiSkin.FitWhole(slotText, name, nameBox, NameBoxHeight, UiSkin.Hud(wide ? NameSize : NarrowNameSize), UiSkin.LabelFit, out Vector2 nameNeed))
+        {
+            float grown = Mathf.Ceil(width + nameNeed.x - nameBox);
+            if (!wide && grown <= WideWidth) w = grown;
+        }
+        if (wide && jobText != null && words.Trim().Length > 0)
+        {
+            float room = Height - FootHeight + WordsTop, across = width - 2f * WordsInset;
+            if (!UiSkin.FitWhole(jobText, words, across, room, UiSkin.Hud(FaultSize), UiSkin.LabelFit, out Vector2 wordsNeed)
+                && wordsNeed.x <= across + .01f && wordsNeed.y <= UiSkin.LinesTall(jobText, MostWordLines, UiSkin.LabelFit) + .01f)
+                h = Mathf.Ceil(-WordsTop + wordsNeed.y + FootHeight);
+        }
+        needs = new Vector2(w, h);
+        return needs;
+    }
+
     // After the repair has gone back: the drink they still wait for, in a drink docket's own words (Job.Subject over
     // Job.Detail: "Latte" over "to make"), or "" when nothing more is owed.
     private string DrinkStillOwed()
@@ -506,9 +614,10 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     private void ConfigureLayout()
     {
         EnsureBuilt();
-        if (form == laidOut && Mathf.Approximately(cardWidth, laidOutWidth)) return;
+        if (form == laidOut && Mathf.Approximately(cardWidth, laidOutWidth) && Mathf.Approximately(cardHeight, laidOutHeight)) return;
         laidOut = form;
         laidOutWidth = cardWidth;
+        laidOutHeight = cardHeight;   // 16 Nov 2026: a docket grown for its words lays out again (its foot, the words' box)
         bool chip = form == Form.Chip, wide = form == Form.Wide;
         float ringSize = chip ? ChipRingSize : RingSize, faceSize = chip ? ChipFaceSize : FaceSize;
         // The ring and the face.
@@ -524,20 +633,24 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         foot.gameObject.SetActive(!chip);
         Place(tape.rectTransform, chip ? new Vector2(cardWidth - 52f, 9f) : new Vector2(8f, 7f), new Vector2(40f, 13f));
         tape.rectTransform.localRotation = Quaternion.Euler(0f, 0f, chip ? -7f : -7f);
-        // The name.
+        // The name. 16 Nov 2026 (EVERY LINE WHOLE, the header): its box holds one line at 26 (30 tall; one line is 29.0), it is
+        // drawn whole, never ended with an ellipsis, and FitTexts keeps it in its box (stepping down to LabelFit, else absent).
         if (slotText != null)
         {
             slotText.gameObject.SetActive(!chip);
             slotText.enableAutoSizing = false;
             slotText.fontSize = UiSkin.Hud(wide ? NameSize : NarrowNameSize);
             slotText.color = Ink;
-            slotText.overflowMode = TextOverflowModes.Ellipsis;
+            slotText.overflowMode = TextOverflowModes.Overflow;
             slotText.textWrappingMode = TextWrappingModes.NoWrap;
+            slotText.margin = Vector4.zero;
             slotText.alignment = wide ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Center;
             slotText.raycastTarget = false;
-            Place(slotText.rectTransform, wide ? new Vector2(70f, -6f) : new Vector2(4f, -62f), wide ? new Vector2(cardWidth - 80f, 30f) : new Vector2(cardWidth - 8f, 28f));
+            Place(slotText.rectTransform, wide ? new Vector2(WideRowX, WideNameTop) : new Vector2(NarrowNameInset, NarrowNameTop),
+                new Vector2(wide ? cardWidth - (WideRowX + 10f) : cardWidth - 2f * NarrowNameInset, NameBoxHeight));
         }
-        // The fault's words (wide only).
+        // The fault's words (wide only). 16 Nov 2026 (EVERY LINE WHOLE): from 76 down to the paper's foot (58 tall on a 144
+        // docket: two lines at 26 need 57.4; it was 54 from 80 down), drawn whole and fitted by FitTexts.
         if (jobText != null)
         {
             jobText.gameObject.SetActive(wide);
@@ -546,14 +659,16 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
             jobText.color = Ink;
             jobText.fontStyle = UiSkin.SemiBold;
             jobText.lineSpacing = -6f;
-            jobText.overflowMode = TextOverflowModes.Ellipsis;
+            jobText.overflowMode = TextOverflowModes.Overflow;
             jobText.textWrappingMode = TextWrappingModes.Normal;
+            jobText.margin = Vector4.zero;
             jobText.alignment = TextAlignmentOptions.TopLeft;
             jobText.raycastTarget = false;
-            Place(jobText.rectTransform, new Vector2(12f, -80f), new Vector2(cardWidth - 24f, 54f));
+            Place(jobText.rectTransform, new Vector2(WordsInset, WordsTop),
+                new Vector2(cardWidth - 2f * WordsInset, Mathf.Max(0f, cardHeight - FootHeight + WordsTop)));
         }
-        // The icons row (2 Nov 2026: 44 px under the name on the wide docket, from 34 px down, its foot 2 px over the words'
-        // box and 5 over their letters; the size each frame is RefreshItems', which also places the clock).
+        // The icons row (2 Nov 2026: 44 px under the name on the wide docket; since 16 Nov from 32 px down, its foot at 76, where
+        // the words' box starts, its tallest letter 3.6 under it; the size each frame is RefreshItems', which also places the clock).
         float iconSize = chip ? ChipIconSize : IconSize, gap = RowGap(form);
         Place(iconsRow, chip ? new Vector2(ringSize + 10f, -(cardHeight - iconSize) * .5f) : wide ? new Vector2(WideRowX, WideRowY) : new Vector2(4f, NarrowRowY),
             new Vector2(RowRoom(form, cardWidth), iconSize));
@@ -563,24 +678,30 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
             Place(itemInitials[i].rectTransform, Vector2.zero, new Vector2(iconSize, iconSize));
             itemInitials[i].fontSize = UiSkin.Hud(22f);   // 26 Oct 2026 (Readability): was 16 on a chip, 20 on a docket (the HUD lab's floor is 21.5)
         }
-        // The support call's band.
+        // The support call's band. 16 Nov 2026 (EVERY LINE WHOLE): its words by the same rule (FitCall), in boxes that hold a
+        // line at 26: on the chip the band is the chip's height (its seconds' box was 20 tall and drew nothing at the label
+        // size); on the wide docket it takes the words' place, its state over its seconds, two lines (side by side, "Answer now"
+        // had 86 px and read "Answer…" before and since the UI pass); on the narrow docket the seconds, or nothing (the phone's
+        // own picture says the call's phase: "Return phone" is no narrow docket's width).
         if (callLine != null)
         {
             if (chip)
             {
-                Place(callLine, new Vector2(ringSize + 8f, -3f), new Vector2(cardWidth - ringSize - 14f, 24f));
-                callIcon.rectTransform.anchoredPosition = new Vector2(12f, -12f); callIcon.rectTransform.sizeDelta = new Vector2(20f, 20f);
+                Place(callLine, new Vector2(ringSize + 8f, -2f), new Vector2(cardWidth - ringSize - 14f, cardHeight - 4f));
+                callIcon.rectTransform.anchoredPosition = new Vector2(12f, -(cardHeight - 4f) * .5f); callIcon.rectTransform.sizeDelta = new Vector2(20f, 20f);
                 callState.gameObject.SetActive(false);
-                Place(callSeconds.rectTransform, new Vector2(26f, -2f), new Vector2(cardWidth - ringSize - 44f, 20f));
+                Place(callSeconds.rectTransform, new Vector2(26f, 0f), new Vector2(cardWidth - ringSize - 44f, cardHeight - 4f));
+                callSeconds.alignment = TextAlignmentOptions.MidlineLeft;
             }
             else if (wide)
             {
-                Place(callLine, new Vector2(12f, -82f), new Vector2(cardWidth - 24f, 36f));
-                callIcon.rectTransform.anchoredPosition = new Vector2(18f, -18f); callIcon.rectTransform.sizeDelta = new Vector2(28f, 28f);
+                float room = Mathf.Max(0f, cardHeight - FootHeight + WordsTop), band = cardWidth - 8f;   // 58: two lines, each fitted
+                Place(callLine, new Vector2(4f, WordsTop), new Vector2(band, room));
+                callIcon.rectTransform.anchoredPosition = new Vector2(18f, -room * .25f); callIcon.rectTransform.sizeDelta = new Vector2(28f, 28f);
                 callState.gameObject.SetActive(true);
-                Place(callState.rectTransform, new Vector2(38f, -2f), new Vector2(cardWidth - 150f, 32f));
-                Place(callSeconds.rectTransform, new Vector2(cardWidth - 110f, -2f), new Vector2(86f, 32f));
-                callSeconds.alignment = TextAlignmentOptions.MidlineRight;
+                Place(callState.rectTransform, new Vector2(36f, 0f), new Vector2(band - 40f, room * .5f));
+                Place(callSeconds.rectTransform, new Vector2(36f, -room * .5f), new Vector2(band - 40f, room * .5f));
+                callSeconds.alignment = TextAlignmentOptions.MidlineLeft;
             }
             else
             {
@@ -590,7 +711,29 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
                 Place(callSeconds.rectTransform, new Vector2(36f, -2f), new Vector2(cardWidth - 44f, 32f));
                 callSeconds.alignment = TextAlignmentOptions.MidlineLeft;
             }
+            callFor = null;   // its words are fitted again in the new boxes
         }
+        fitName = null;   // and the name and the words in theirs (FitTexts)
+        FitTexts(form == Form.Wide ? WideWords(Target != null ? Target.ActiveJob as HoldCallJob : null) : "");
+    }
+
+    // 16 Nov 2026 (EVERY LINE WHOLE): the call band's words, whole or absent, as the docket's own are (FitTexts); fitted again only
+    // when a word or a box changes (its seconds once a second).
+    private string callFor;
+    private Vector4 callBoxes;
+
+    private void FitCall(string state, string seconds)
+    {
+        if (callState == null || callSeconds == null) return;
+        var boxes = new Vector4(callState.rectTransform.sizeDelta.x, callState.rectTransform.sizeDelta.y,
+                                callSeconds.rectTransform.sizeDelta.x, callSeconds.rectTransform.sizeDelta.y);
+        string key = state + "\n" + seconds;
+        if (key == callFor && boxes == callBoxes) return;
+        callFor = key;
+        callBoxes = boxes;
+        if (!callState.gameObject.activeSelf) callState.text = state;   // read by the checks on any form
+        else if (!UiSkin.FitWhole(callState, state, boxes.x, boxes.y, UiSkin.Hud(24f), UiSkin.LabelFit, out _)) callState.text = "";
+        if (!UiSkin.FitWhole(callSeconds, seconds, boxes.z, boxes.w, UiSkin.Hud(24f), UiSkin.LabelFit, out _)) callSeconds.text = "";
     }
 
     public void SetCardSize(float width, float height)
@@ -614,7 +757,15 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         callSeconds = RepairOverlayUI.Text("Countdown", callLine, new Vector2(cardWidth - 110f, -2f), new Vector2(86f, 32f), 22, UiSkin.BandFaint);
         callSeconds.fontStyle = FontStyles.Bold;
         callState.textWrappingMode = callSeconds.textWrappingMode = TextWrappingModes.NoWrap;
-        foreach (TMP_Text t in new[] { callState, callSeconds }) UiSkin.HudAuto(t, 22f, 24f);   // 26 Oct 2026 (Readability): 16-22 to 22-24
+        // 26 Oct 2026 (Readability): 16-22 to 22-24. 16 Nov 2026 (EVERY LINE WHOLE): fitted by FitCall, 26 down to LabelFit, drawn
+        // whole (no ellipsis), no auto size of their own.
+        foreach (TMP_Text t in new[] { callState, callSeconds })
+        {
+            t.enableAutoSizing = false;
+            t.fontSize = UiSkin.Hud(24f);
+            t.overflowMode = TextOverflowModes.Overflow;
+            t.margin = Vector4.zero;
+        }
         UiSkin.UseFont(callState);
         UiSkin.UseFont(callSeconds);
         laidOut = (Form)(-1);

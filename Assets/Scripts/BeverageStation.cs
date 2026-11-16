@@ -702,7 +702,8 @@ public sealed class BeverageStation : MonoBehaviour
         switch (w.kind)
         {
             case Kind.Pouring: return "Pouring " + drink;
-            case Kind.TakeTo: return $"Take the {drink} to {(w.who != null ? w.who.CustomerName : "them")}";
+            // (16 Nov 2026: the person named as every prompt names them, DayOneGuideUI.Called: "to the Officer".)
+            case Kind.TakeTo: return $"Take the {drink} to {(w.who != null ? DayOneGuideUI.Called(w.who) : "them")}";
             // "waiting", not "ordered": WhoWants counts only customers who can take it now (CanReceiveDrink), and one who
             // ordered it but is saying their parting line (Speaking: leaving) can't (the review of 23 Oct 2026). The drink's
             // picture names it; "for it", not "for this one", so the line fits between the held cups (above).

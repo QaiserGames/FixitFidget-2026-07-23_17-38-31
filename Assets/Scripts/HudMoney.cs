@@ -110,6 +110,12 @@ public sealed class HudMoney
     public static string TodayWords(int earned) => "today +$" + Mathf.Max(0, earned);
     public int Shown => shown;
     public int Target => target;
+    /// <summary>
+    /// 16 Nov 2026 (the Juice lab's till, $649 of $650): true while the figure is still on its way: a count running, or a bill or
+    /// a tip in the air that hasn't landed yet. When it goes false the figure is the target (the count's end sets it so). The
+    /// labs read the till once it is false, not after a guessed wait: a café guest's coffee can start a new count at any time.
+    /// </summary>
+    public bool Counting => countStart > -5f || (!landed && landAt > -5f) || (!tipLanded && tipLandAt > -5f);
     /// <summary>The figure's size now (1 at rest; more during a kick).</summary>
     public float Punch => figure != null ? figure.rectTransform.localScale.x : 1f;
     /// <summary>The jar's fill in steps (one for every $24, ten at most): the old stack's edges.</summary>

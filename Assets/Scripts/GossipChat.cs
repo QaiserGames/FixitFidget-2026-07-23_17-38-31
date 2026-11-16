@@ -38,8 +38,9 @@ public sealed class GossipChat : Interactable
     /// <summary>Round 5: small talk (any seated guest; no notebook), not one of the day's lines.</summary>
     public bool SmallTalk { get; private set; }
 
-    /// <summary>The prompt for a talk with <paramref name="name"/>: "Talk to Walter"; "Talk" alone for someone with no name yet.</summary>
-    public static string PromptFor(string name) => Regulars.IsNamed(name) ? Words + " to " + name.Trim() : Words;
+    /// <summary>The prompt for a talk with <paramref name="name"/>: "Talk to Walter", "Talk to the Officer" (16 Nov 2026: named as every
+    /// prompt names a person, DayOneGuideUI.Called); "Talk" alone for someone with no name yet.</summary>
+    public static string PromptFor(string name) => Regulars.IsNamed(name) ? Words + " to " + DayOneGuideUI.Called(name) : Words;
 
     /// <summary>Round 5: small talk on <paramref name="guest"/> (a seated guest with no line of the day's), ranked under any job.</summary>
     public static GossipChat MakeSmallTalk(PatronBrain guest, float height)

@@ -101,6 +101,7 @@ public static class NotePhotos
         photos.Clear();
         maps.Clear();
         noPhoto.Clear();
+        keyOfName.Clear();
         view = null;
     }
 
@@ -152,6 +153,43 @@ public static class NotePhotos
 
     /// <summary>The picture for <paramref name="key"/>: its PNG, else its drawing. Never null.</summary>
     public static Sprite Picture(string key) => TryPhoto(key, out Sprite photo) ? photo : Drawing(key);
+
+    // ---------- 16 Nov 2026 (round 1; the ledger's hole 7): ONE PICTURE A PERSON, ONE ANSWER ----------
+    //
+    // In a talk Grace was a gold disc with a "G" while her ticket wore her picture: the ticket fell back on the notebook's render of
+    // her (the 1 Nov rule, "one person, one picture") and the talk box had no such fallback. Now one function answers "this person's
+    // picture, if there is one", and the ticket's ring, the talk box's disc and the counter's chip at the bench ask it; the phone's
+    // rows find the same key (PersonKey). The order: their profile's own portrait (drawn for them, at the face the caller asks for),
+    // else the notebook's picture of them (a person NoteSubjects lists with a picture of their own: Grace, the Officer, the man at the
+    // bins; its PNG from Notebook pictures 1, else its drawing), else nothing: the caller draws their letter disc, as for every walk-in.
+
+    static readonly Dictionary<string, string> keyOfName = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The notebook's picture key for the person <paramref name="name"/> names ("Grace", "Officer", "The man at the bins"), or
+    /// NoteSubjects.Someone for anyone without a picture of their own (a walk-in). RecapPhone.PictureKeyOf's answer, kept per name.
+    /// </summary>
+    public static string PersonKey(string name)
+    {
+        string said = name ?? "";
+        if (!keyOfName.TryGetValue(said, out string key))
+        {
+            key = RecapPhone.PictureKeyOf(said);
+            keyOfName[said] = key;
+        }
+        return key;
+    }
+
+    /// <summary>
+    /// This person's picture, if there is one (see above): <paramref name="portrait"/> (their profile's own, as the caller has it
+    /// for the face it wants) first, else the notebook's picture of <paramref name="name"/>, else null (their letter disc).
+    /// </summary>
+    public static Sprite PersonPicture(string name, Sprite portrait = null)
+    {
+        if (portrait != null) return portrait;
+        string key = PersonKey(name);
+        return key != NoteSubjects.Someone ? Picture(key) : null;
+    }
 
     /// <summary>What a subject is drawn as when it has no PNG ("person", "house"...); a key with no subject is someone.</summary>
     public static string DrawingOf(string key)

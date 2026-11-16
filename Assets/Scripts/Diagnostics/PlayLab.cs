@@ -152,9 +152,34 @@ public abstract class PlayLab : MonoBehaviour
         // 1 Nov 2026 (N081, Builder C2's ask): a text that draws a rich-text tag as letters fails the lab that photographs it.
         int rawTags = RawTags(words);
         if (rawTags > 0) Check(false, $"{name}: {rawTags} text(s) draw a rich-text tag as letters (Review screen: rawTag)");
+        if (WordsHeldWhole) WordsWholeAndOnce(name, words);   // 16 Nov 2026 (round 1)
         photos++;
         File.WriteAllBytes(Path.Combine(folder, name + ".jpg"), shot.EncodeToJPG(88));
         Destroy(shot);
+    }
+
+    // ---------- 16 Nov 2026 (round 1; the ledger's hole 2): every label whole and said once ----------
+
+    /// <summary>
+    /// True for a lab that holds every label in its photos whole and said once: each cut line and each fact said twice that the
+    /// word check finds in a photo (ReviewScreen: what TextMesh Pro really drew) is a FAILED check here, naming the labels. The
+    /// labs of round 1 turn it on (the HUD, the Day 1 guide, the pause and HUD, the start screen, the conversation, the spine; the
+    /// recap phone's own photo does the same); every other lab's text-check.txt still lists what it finds.
+    /// </summary>
+    protected virtual bool WordsHeldWhole => false;
+
+    /// <summary>One photo's words as checks: a FAILED check per cut line and per fact said twice, else one that says they were read.</summary>
+    protected void WordsWholeAndOnce(string photo, ReviewScreen.Result words)
+    {
+        if (words.cuts == null || words.doubles == null)
+        {
+            Check(false, $"{photo}: the words on the screen were read as drawn (the word check is off this session, PlayerPrefs {ReviewScreen.OffKey}, or it failed: see the console)");
+            return;
+        }
+        foreach (string cut in words.cuts) Check(false, $"{photo}: {cut}");
+        foreach (string twice in words.doubles) Check(false, $"{photo}: {twice}");
+        if (words.cuts.Count == 0 && words.doubles.Count == 0)
+            Check(true, $"{photo}: all {words.texts} labels on the screen are whole as TextMesh Pro drew them, and no fact is said twice");
     }
 
     // ---------- waiting ----------

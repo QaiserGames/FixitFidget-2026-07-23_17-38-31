@@ -187,8 +187,9 @@ public sealed class ThriftShelf : Interactable
     public static Vector3 FindLightPoint => FindLit ? Instance.lamp.transform.position : Vector3.zero;
 
     /// <summary>
-    /// "Done · sells at closing · $55": a fixed find's word by its tick, and its line under E (7 Nov 2026, fix 3.9: it answers "What
-    /// do I do?"; it was "Sells tonight · $55" from 2 Nov, N103).
+    /// "Done · sells at closing · $55": a fixed find's word by its tick, or its line under E (7 Nov 2026, fix 3.9: it answers "What
+    /// do I do?"; it was "Sells tonight · $55" from 2 Nov, N103). Never both at once (16 Nov 2026, hole B5): while E's line says
+    /// it, the tick's word steps aside (PromptLineSays).
     /// </summary>
     public static string SellsWords(int sale) => "Done · sells at closing · $" + Mathf.Max(0, sale);
 
@@ -531,7 +532,9 @@ public sealed class ThriftShelf : Interactable
     {
         PlaceTagWords();   // 7 Nov 2026 (fix 3.9): the price tag's words, judged from the camera as it is drawn this frame
         bool want = tickBadge != 0 && find != null && Juice.MarkShowing(tickBadge, out _);
-        if (!want) { ShowSells(false); return; }
+        // 16 Nov 2026 (round 1, hole B5): said once. While E's line at the bottom says these very words, the word steps aside (below).
+        SellsSaidByThePrompt = want && PromptLineSays(SaleTonight);
+        if (!want || SellsSaidByThePrompt) { ShowSells(false); return; }
         if (sellsCam == null || !sellsCam.isActiveAndEnabled) sellsCam = Camera.main;
         Vector3 s = sellsCam != null ? sellsCam.WorldToScreenPoint(tickPoint) : new Vector3(0f, 0f, -1f);
         if (s.z < 0f) { ShowSells(false); return; }
@@ -588,6 +591,35 @@ public sealed class ThriftShelf : Interactable
     {
         sellsShowing = on && sellsCanvas != null;
         if (sellsCanvas != null && sellsCanvas.gameObject.activeSelf != sellsShowing) sellsCanvas.gameObject.SetActive(sellsShowing);
+    }
+
+    // ------------------------------------------------------------------ 16 Nov 2026 (round 1, hole B5): said once
+    //
+    // CafeLife's 06-closing-time (10 Nov): "Done · sells at closing · $55" beside the tick AND as E's line at the bottom (the fixed
+    // find's prompt is the tick's word: Prompt, below), one fact twice on one screen. Said once: while the prompt line on the
+    // screen says these words (Ace within E's reach of the find, or the crosshair on it), the tick's word steps aside and the tick
+    // stays; the prompt carries it, with the E that has Ace say it. The word comes back once the prompt has been off the find for
+    // SaidOnceHold (a crosshair slipping off for a frame doesn't flash it back), as the Day 1 card steps aside for the prompt
+    // (DayOneGuideUI.AsideHold). Read from ShopUI's line as drawn (PromptLine), so it is the screen's words, not a guess at them.
+    /// <summary>How long the prompt must have left the find before the tick's word comes back, seconds (unscaled).</summary>
+    public const float SaidOnceHold = .3f;
+    /// <summary>The tick's word has stepped aside: the prompt line says it now (labs).</summary>
+    public bool SellsSaidByThePrompt { get; private set; }
+    private ShopUI promptLine;
+    private float promptLookAt = -1f, saidByPromptUntil = -1f;
+    private int saidSale = int.MinValue;
+    private string saidWords = "";
+
+    private bool PromptLineSays(int sale)
+    {
+        if (promptLine == null && Time.unscaledTime >= promptLookAt)
+        {
+            promptLookAt = Time.unscaledTime + 1f;   // looked for once a second at most, in a scene without the HUD's line
+            promptLine = FindAnyObjectByType<ShopUI>();
+        }
+        if (sale != saidSale) { saidSale = sale; saidWords = SellsWords(sale); }
+        if (promptLine != null && promptLine.PromptLine.Contains(saidWords)) saidByPromptUntil = Time.unscaledTime + SaidOnceHold;
+        return Time.unscaledTime < saidByPromptUntil;
     }
 
     // ------------------------------------------------------------------ 7 Nov 2026 (fix 3.9): the fixed find's paper price tag

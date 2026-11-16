@@ -337,9 +337,13 @@ public sealed class WaitingJobsCheck : PlayLab
                 (shelf.SellsShowing ? $"its word is still drawn, alone, at {word.xMin:0}-{word.xMax:0}" : "its word goes with it"));
         }
         yield return LookAt(view, shelf.TickPoint);
-        yield return Seconds(.2f);
-        Check(shelf.SellsShowing && shelf.SellsLabel == ThriftShelf.SellsWords(shelf.SaleTonight),
-            $"...and turned back onto the tick, the word is back beside it (\"{shelf.SellsLabel}\")");
+        yield return Seconds(.2f + ThriftShelf.SaidOnceHold);
+        // 16 Nov 2026 (round 1, hole B5): said once. Turned back onto the tick, its words are back once: beside it, or, the
+        // crosshair on the find within E's reach, in E's line alone (the tick's word stepped aside).
+        string want = ThriftShelf.SellsWords(shelf.SaleTonight);
+        Check(shelf.SellsShowing ? shelf.SellsLabel == want : shelf.SellsSaidByThePrompt,
+            $"...and turned back onto the tick, its words are back once: " +
+            (shelf.SellsShowing ? $"beside it (\"{shelf.SellsLabel}\")" : shelf.SellsSaidByThePrompt ? $"in E's line alone (\"{want}\"), its word stepped aside" : "NOWHERE"));
     }
 
     // 7 Nov 2026 (Round 3, fix 3.12; his playtest of 6 Nov, M15: "I accidentally grabbed the thrifted item and instead of actually
@@ -512,24 +516,74 @@ public sealed class WaitingJobsCheck : PlayLab
     // beside the tick, inside the screen.
     IEnumerator SellsWordBesideTheTick(ThriftShelf shelf, string how, string photo)
     {
-        yield return Until(() => shelf.SellsShowing, 3f, $"{how}: the tick over the fixed find has its word beside it");
+        // 16 Nov 2026 (round 1, hole B5; CafeLife's 06-closing-time had "Done · sells at closing · $55" beside the tick AND as E's
+        // line): said once. Within E's reach of the find the prompt line says the words and the tick's word steps aside, the tick
+        // staying: checked and photographed first ("-said-once"); then Ace steps back out of E's reach, the word is beside the tick
+        // again (the checks below, as before), and he is put back where he stood.
+        CafeViewMode view = player.GetComponent<CafeViewMode>();
+        Vector3 stoodAt = player.transform.position;
+        float stoodYaw = player.transform.eulerAngles.y;
+        bool steppedBack = false;
+        yield return Await(() => shelf.SellsShowing || shelf.SellsSaidByThePrompt, 3f);
+        if (lastWait && shelf.SellsSaidByThePrompt)
+        {
+            string words = ThriftShelf.SellsWords(shelf.SaleTonight);
+            ShopUI hud = FindAnyObjectByType<ShopUI>();
+            string line = hud != null ? RecapPhone.Plain(hud.PromptLine) : "";
+            bool tick = Juice.MarkShowing(shelf.TickBadge, out _);
+            Check(!shelf.SellsShowing && line.Contains(words) && tick,
+                $"{how}, within E's reach of the find: said once, E's line alone says \"{words}\" (it reads \"{line.Trim()}\"), the tick {(tick ? "stays" : "is NOT up")} and its word {(shelf.SellsShowing ? "is ALSO drawn" : "steps aside")}");
+            yield return Photo(photo + "-said-once");
+            if (view != null) yield return OutOfReach(view, shelf, words);
+            steppedBack = view != null;
+        }
+        yield return Until(() => shelf.SellsShowing, 3f, $"{how}: the tick over the fixed find has its word beside it{(steppedBack ? " (Ace out of E's reach of it)" : "")}");
         if (!lastWait)
         {
             bool up = Juice.MarkShowing(shelf.TickBadge, out Vector2 at);
             Note($"{how}: the tick is {(up ? $"up, at {at.x:0}, {at.y:0} on the {Screen.width} x {Screen.height} screen (the word shows only while the tick is on it)" : "not up (Ace busy, or behind the camera)")}");
-            yield break;
         }
-        string want = ThriftShelf.SellsWords(shelf.SaleTonight);
-        Rect word = shelf.SellsOnScreen;
-        bool tickUp = Juice.MarkShowing(shelf.TickBadge, out Vector2 tickAt);
-        // Fix round 3: the tick itself on the screen first (the merged run's 03b had it off the screen mid-blend).
-        Check(tickUp && tickAt.x >= 0f && tickAt.x <= Screen.width && tickAt.y >= 0f && tickAt.y <= Screen.height,
-            $"{how}: the tick over the find is on the screen (at {tickAt.x:0}, {tickAt.y:0} of {Screen.width} x {Screen.height})");
-        bool inside = word.width > 0f && word.xMin >= -.5f && word.yMin >= -.5f && word.xMax <= Screen.width + .5f && word.yMax <= Screen.height + .5f;
-        bool beside = tickUp && (word.xMin >= tickAt.x || word.xMax <= tickAt.x);
-        Check(shelf.SellsLabel == want && shelf.SaleTonight > 0 && inside && beside,
-            $"{how}: \"{shelf.SellsLabel}\" (wanted \"{want}\") beside the tick, inside the screen (the word {word.xMin:0}-{word.xMax:0} x {word.yMin:0}-{word.yMax:0}, the tick's middle at {tickAt.x:0})");
-        yield return Photo(photo);
+        else
+        {
+            string want = ThriftShelf.SellsWords(shelf.SaleTonight);
+            Rect word = shelf.SellsOnScreen;
+            bool tickUp = Juice.MarkShowing(shelf.TickBadge, out Vector2 tickAt);
+            // Fix round 3: the tick itself on the screen first (the merged run's 03b had it off the screen mid-blend).
+            Check(tickUp && tickAt.x >= 0f && tickAt.x <= Screen.width && tickAt.y >= 0f && tickAt.y <= Screen.height,
+                $"{how}: the tick over the find is on the screen (at {tickAt.x:0}, {tickAt.y:0} of {Screen.width} x {Screen.height})");
+            bool inside = word.width > 0f && word.xMin >= -.5f && word.yMin >= -.5f && word.xMax <= Screen.width + .5f && word.yMax <= Screen.height + .5f;
+            bool beside = tickUp && (word.xMin >= tickAt.x || word.xMax <= tickAt.x);
+            Check(shelf.SellsLabel == want && shelf.SaleTonight > 0 && inside && beside,
+                $"{how}: \"{shelf.SellsLabel}\" (wanted \"{want}\") beside the tick, inside the screen (the word {word.xMin:0}-{word.xMax:0} x {word.yMin:0}-{word.yMax:0}, the tick's middle at {tickAt.x:0})");
+            yield return Photo(photo);
+        }
+        if (steppedBack)
+        {
+            // Back where he stood, for the lab's next steps (E on the fixed find, the view turned off the tick and back).
+            CafeLabDirector.Instance.MoveAce(stoodAt, stoodYaw);
+            yield return Frames(4);
+            yield return AfterBlend();
+            if (view != null && view.WalkingFirstPerson) yield return LookAt(view, shelf.TickPoint);
+            yield return Seconds(.4f);
+        }
+    }
+
+    // 16 Nov 2026 (round 1, hole B5): Ace steps back from the fixed find, in front of its shelf, until E's line no longer says its
+    // words (2.5 m, then half a metre a step, up to 5 m), the view on the find; where he ended up is said.
+    IEnumerator OutOfReach(CafeViewMode view, ThriftShelf shelf, string words)
+    {
+        ShopUI hud = FindAnyObjectByType<ShopUI>();
+        for (float metres = 2.5f; metres <= 5f; metres += .5f)
+        {
+            yield return StandBy(view, shelf.TickPoint, shelf.transform.forward, metres);
+            string line = hud != null ? RecapPhone.Plain(hud.PromptLine).Trim() : "";
+            if (!line.Contains(words))
+            {
+                Note($"Ace stepped back {metres:0.0} m in front of the find's shelf: E's line now reads \"{line}\"");
+                yield break;
+            }
+        }
+        Note("Ace stepped back 5 m in front of the find's shelf and E's line still says its words");
     }
 
     // ---------- clear the tables ----------

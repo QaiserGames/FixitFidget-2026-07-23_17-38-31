@@ -3,10 +3,12 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 // ---------------------------------------------------------------------------
 // REVIEW 2 - EVERY LAB PHOTO CHECKS ITS OWN WORDS (his girlfriend's playtest, 19 Oct 2026)
@@ -38,6 +40,41 @@ using UnityEngine;
 // word checks read the words with the tags stripped. Now every photo, in every lab, flags a rich-text tag drawn as letters on
 // any text (rawTag): S1, whatever its size.
 //
+// 16 NOV 2026 (round 1; the ledger's hole 2: "Dirty lens and …", "Coffee…", "+$12" in two pills, "Done · sells at closing · $55"
+// twice). This check read the words a label was GIVEN, so every cut line passed it, in every lab. Now it reads what TextMesh Pro
+// really DREW, for every label on the screen in the photo, and finds two more things (each one a FAILED check in a lab that holds
+// its words whole: PlayLab.WordsHeldWhole; text-check.txt lists them for every lab):
+//   * A CUT LINE: TextMesh Pro drew fewer of the label's letters than its words have (an overflow mode's ellipsis or truncation, a
+//     line past maxVisibleLines, a box too short for even one line, when it draws nothing at all), or a letter it drew is clipped
+//     by a mask, or by the label's own rect in Masking mode. Its words are read twice: as drawn (ForceMeshUpdate, parsed again
+//     from the label's own words, then its textInfo) and whole (the same words parsed by a TextMesh Pro of the scan's own with no
+//     box and no limits: the same font, style and rich text, so sprites, tags and case read alike). The finding names the label,
+//     its path, what it was given and what shows. A typewriter still revealing a line isn't judged (it isn't done), nor a page or
+//     a linked box (they show the rest elsewhere). A mask that is a window onto more than itself (a list that scrolls, the
+//     Arrange strip, the jar's receipt as it prints) may cut what is past its edge on that side: it is meant to come into view.
+//   * A FACT SAID TWICE: the same words (lower case, punctuation as spaces) in two labels drawn at once on a canvas (the world's
+//     own lettering, street names, house numbers, the machine's names, is the world, not the UI). One-word labels, key glyphs
+//     and labels of short numbers are ignored; a label is drawn at once when it is at least half there (its alpha) and some of
+//     its ink is in the photo (a label under the phone is covered); two copies of one label over each other (a shadow, a card's
+//     two faces) are one. The allow-list (Allowed) is short, each line with its reason.
+//
+// 16 NOV 2026 (round 1b: the first runs of the above in play, on his Mac; 19 "said twice" findings in the pause and recap labs, one of
+// them real). Three things the photos taught:
+//   * UNDER ANOTHER CANVAS IS GEOMETRY, NOT COLOUR. The HUD window's clock, under the pause phone, still "had ink": 1.7% to 5.9% of
+//     its box was within GlyphDistance of its gold (the soft edges of the phone's own words, a button's cream), so the phone's
+//     clock and the window's read as one time said twice, in ten photos. What is over a label is known exactly: an overlay canvas
+//     with a higher sorting order draws after it, and a filled, solid graphic of that canvas that holds all of the label's box
+//     hides it (Covers, Under; the label's `under` names the graphic). Such a label isn't drawn at once, and its contrast isn't
+//     judged (the colour behind its box in the photo is the cover's, not its own).
+//   * WHO DRAWS IT IS THE FILE, NOT A HELPER IN IT. The phone's labels sit under RecapPhone's own small scripts (its scroll's
+//     WheelGlide, its RootWatch), and the owner was the nearest one, so every phone label read "WheelGlide" and the allow-list's
+//     line for a verdict on the bars and on a review never matched. A script declared inside another is named by the outer one
+//     (OwnerOf): the file a reader opens.
+//   * A DECIMAL IS ONE NUMBER. "1.0x" on two sliders (Look sensitivity and Pad look speed) was two words, "1" and "0x", and so a
+//     fact; a point or a comma between two digits stays in its number (Said), which makes it one word, ignored as "$30" and "50%" are.
+// The real one: Settings' "Back to defaults" card had the same words as its title and on its button (the button now says "Put
+// them back", as Quit's says "Quit" under "Quit the game").
+//
 // Fixit Fidget › Review › Screens 1 gathers every photo's JSON into one ranked report (ReviewScreenGather, editor);
 // Screens 2 photographs the Game view now (SnapNow) for a sweep by hand. Off for a session with the PlayerPrefs key
 // FixitFidget.ReviewScreen.Off = 1. It never throws (one warning tagged [Review screen] and an empty result), never
@@ -61,8 +98,9 @@ public static class ReviewScreen
     const int Margin = 3;                // px round each text's words, sampled and boxed
     const long SampleBudget = 120000;    // pixels sampled per text at most: a huge block is stepped (a median needs no more)
 
-    /// <summary>One photo's counts. rawTags (1 Nov 2026, N081): texts drawing a rich-text tag as letters (each is an S1 too).</summary>
-    public struct Result { public int texts, s1, s2, s3, rawTags; }
+    /// <summary>One photo's counts. rawTags (1 Nov 2026, N081): texts drawing a rich-text tag as letters (each is an S1 too).
+    /// 16 Nov 2026 (round 1): cuts and doubles, one sentence each naming the labels (null when the words weren't read at all).</summary>
+    public struct Result { public int texts, s1, s2, s3, rawTags; public List<string> cuts, doubles; }
 
     /// <summary>One text as it was on the screen in one photo. Written by JsonUtility, read back by the gather.</summary>
     [Serializable]
@@ -91,6 +129,12 @@ public static class ReviewScreen
         public string path = "";          // the hierarchy, Canvas/.../Label
         public string kind = "";          // "ugui" or "world"
         public float x, y, w, h;          // the words' rect on the screen, px from the bottom left, in Screen units
+        public string under = "";         // 16 Nov 2026 (round 1b): the solid graphic of a canvas drawn after it that holds all of its box ("" when none)
+        // 16 Nov 2026 (round 1): what TextMesh Pro drew, its whole words, and whether a line is cut (and why).
+        public string drawn = "";         // as drawn: its characters within its lines, sprites left out, one space between words
+        public string given = "";         // whole: the same words as TextMesh Pro parses them with no box and no limits
+        public bool cut;
+        public string cutWhy = "";
     }
 
     /// <summary>One photo's check: &lt;name&gt;.text.json.</summary>
@@ -101,6 +145,8 @@ public static class ReviewScreen
         public int screenWidth, screenHeight, shotWidth, shotHeight;
         public int texts, s1, s2, s3, skipped;
         public List<TextMeasure> items = new List<TextMeasure>();
+        // 16 Nov 2026 (round 1): the photo's cut lines and its facts said twice, one sentence each; and the doubles let pass, why.
+        public List<string> cuts = new List<string>(), doubles = new List<string>(), allowed = new List<string>();
     }
 
     // ------------------------------------------------------------------ on / off
@@ -127,6 +173,7 @@ public static class ReviewScreen
     {
         enabled = null;
         Runner.instance = null;
+        whole = null;   // 16 Nov 2026: the scan's own TextMesh Pro went with the last Play session
     }
 
     // ------------------------------------------------------------------ the scan
@@ -155,12 +202,21 @@ public static class ReviewScreen
                 screenWidth = Screen.width, screenHeight = Screen.height, shotWidth = sw, shotHeight = sh,
             };
             Camera main = Camera.main;
-            foreach (TMP_Text text in UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            List<Cover> covers = null;   // 16 Nov 2026 (round 1b): what can hide a label, read once a photo
+            try { covers = Covers(); }
+            catch (Exception) { covers = null; }
+            foreach (TMP_Text text in UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Exclude))
             {
                 TextMeasure m = null;
                 try { m = Measure(text, main, pixels, sw, sh, kx, ky); }
                 catch (Exception) { }   // one odd text (destroyed under us, a font with no material) mustn't lose the photo
                 if (m == null) { photo.skipped++; continue; }
+                try { m.under = Under(text, m, covers); }
+                catch (Exception) { m.under = ""; }
+                // 16 Nov 2026 (round 1): what TextMesh Pro really drew, and whether that is all of its words (a cut line).
+                try { Whole(text, m, main); }
+                catch (Exception e) { m.cutWhy = "what it drew couldn't be read (" + e.GetType().Name + ")"; }
+                if (m.cut) photo.cuts.Add(CutLine(m));
                 Grade(m);
                 photo.items.Add(m);
                 photo.texts++;
@@ -169,6 +225,7 @@ public static class ReviewScreen
                 else if (m.severity == 3) photo.s3++;
                 if (!string.IsNullOrEmpty(m.rawTag)) result.rawTags++;   // 1 Nov 2026 (N081): a lab can fail on these by the count
             }
+            SaidTwice(photo);   // 16 Nov 2026 (round 1): a fact said twice on one screen
 
             Directory.CreateDirectory(folder);
             File.WriteAllText(Path.Combine(folder, name + ".text.json"), JsonUtility.ToJson(photo, true));
@@ -178,6 +235,8 @@ public static class ReviewScreen
             result.s1 = photo.s1;
             result.s2 = photo.s2;
             result.s3 = photo.s3;
+            result.cuts = photo.cuts;
+            result.doubles = photo.doubles;
         }
         catch (Exception e)
         {
@@ -340,7 +399,8 @@ public static class ReviewScreen
         if (!string.IsNullOrEmpty(m.rawTag)) Flag(1, "a rich-text tag drawn as letters: " + m.rawTag);   // 1 Nov 2026 (N081)
         if (m.px1080 < TinyPx) Flag(1, Inv($"{m.px1080:0} px at 1080p (under {TinyPx:0})"));
         else if (m.px1080 < SmallPx) Flag(2, Inv($"{m.px1080:0} px at 1080p (under XAG 101's {SmallPx:0})"));
-        if (m.backgroundKnown && m.contrast > 0f && !m.outlined)
+        // 16 Nov 2026 (round 1b): under another canvas's solid graphic the colour behind the box is the cover's: not judged.
+        if (m.backgroundKnown && m.contrast > 0f && !m.outlined && string.IsNullOrEmpty(m.under))
         {
             if (m.contrast < LowContrast) Flag(1, Inv($"contrast {m.contrast:0.0} with no outline (under {LowContrast:0})"));
             else if (m.contrast < WeakContrast) Flag(2, Inv($"contrast {m.contrast:0.0} with no outline (under {WeakContrast:0.0})"));
@@ -349,6 +409,7 @@ public static class ReviewScreen
             Flag(2, "a button written as a word: " + m.buttonWords + (m.buttonLowConfidence ? " (low confidence: may be an ordinary word)" : ""));
         if (m.thin && m.px1080 < ThinPx) Flag(3, Inv($"thin at {m.px1080:0} px (under {ThinPx:0})"));
         if (m.words > ManyWords) Flag(3, Inv($"{m.words} words in one block (over {ManyWords})"));
+        if (m.cut) Flag(1, "a cut line: \"" + Short(m.given, 60) + "\" shows \"" + Short(m.drawn, 60) + "\" (" + m.cutWhy + ")");   // 16 Nov 2026
         m.severity = severity;
         m.reasons = string.Join("; ", why);
     }
@@ -444,6 +505,9 @@ public static class ReviewScreen
                 string ns = type.Namespace ?? "";
                 if (ns.StartsWith("TMPro", StringComparison.Ordinal) || ns.StartsWith("UnityEngine", StringComparison.Ordinal)
                     || ns.StartsWith("Unity.", StringComparison.Ordinal)) continue;
+                // 16 Nov 2026 (round 1b): a script declared inside another (RecapPhone's WheelGlide on its scroll, its RootWatch) is
+                // that file's helper: the owner is the outer one, the file a reader opens.
+                while (type.DeclaringType != null) type = type.DeclaringType;
                 return type.Name;
             }
         return "";
@@ -523,15 +587,371 @@ public static class ReviewScreen
     static float Luminance(Color c) => .2126f * Linear(c.r) + .7152f * Linear(c.g) + .0722f * Linear(c.b);
     static float Linear(float srgb) => srgb <= .03928f ? srgb / 12.92f : Mathf.Pow((srgb + .055f) / 1.055f, 2.4f);
 
+    // ------------------------------------------------------------------ 16 Nov 2026 (round 1): a cut line (the header)
+
+    static TextMeshPro whole;   // the scan's own TextMesh Pro: a label's words parsed with no box and no limits, never drawn
+
+    /// <summary>
+    /// What <paramref name="text"/> really drew, and whether that is all of its words: sets m.drawn, m.given, and m.cut with
+    /// m.cutWhy. Parsed again from its own words first (ForceMeshUpdate, forced to parse: something may have measured another
+    /// string on it since its last draw).
+    /// </summary>
+    static void Whole(TMP_Text text, TextMeasure m, Camera main)
+    {
+        if (text.overflowMode == TextOverflowModes.Page || text.overflowMode == TextOverflowModes.Linked) return;   // the rest is shown elsewhere
+        text.ForceMeshUpdate(false, true);
+        TMP_TextInfo info = text.textInfo;
+        if (info == null) return;
+        int count = Mathf.Min(info.characterCount, info.characterInfo != null ? info.characterInfo.Length : 0);
+        if (text.maxVisibleCharacters < count || text.firstVisibleCharacter > 0) { m.cutWhy = "still revealing"; return; }   // a typewriter isn't done
+        Ink(info, count, text.maxVisibleLines, out string shows, out string drawnInk, out int drawnSprites);
+        m.drawn = shows;
+
+        TextMeshPro full = WholeReader();
+        if (full == null) return;
+        full.font = text.font;
+        full.fontStyle = text.fontStyle;
+        full.fontSize = text.fontSize > 0f ? text.fontSize : 36f;
+        full.richText = text.richText;
+        full.parseCtrlCharacters = text.parseCtrlCharacters;
+        full.spriteAsset = text.spriteAsset;
+        full.isRightToLeftText = text.isRightToLeftText;
+        full.text = text.text;
+        full.ForceMeshUpdate(true, true);
+        TMP_TextInfo all = full.textInfo;
+        int allCount = all != null ? Mathf.Min(all.characterCount, all.characterInfo != null ? all.characterInfo.Length : 0) : 0;
+        Ink(all, allCount, int.MaxValue, out string given, out string givenInk, out int givenSprites);
+        m.given = given;
+
+        if (drawnInk != givenInk || drawnSprites < givenSprites)
+        {
+            m.cut = true;
+            m.cutWhy = drawnInk.Length == 0 && drawnSprites == 0 ? "TextMesh Pro drew none of it: its box is too small for one line"
+                : drawnInk.EndsWith("…", StringComparison.Ordinal) && !givenInk.EndsWith("…", StringComparison.Ordinal) ? "the ellipsis TextMesh Pro added"
+                : info.lineCount > text.maxVisibleLines ? Inv($"its lines past the {text.maxVisibleLines} it may show")
+                : Inv($"{drawnInk.Length} of its {givenInk.Length} letters drawn");
+            return;
+        }
+        if (!(text is TextMeshProUGUI)) return;
+
+        // Clipped: by its own rect in Masking mode, or by a mask over it (RectMask2D, Mask) that isn't a window onto more.
+        Canvas canvas = text.canvas;
+        Canvas root = canvas != null ? canvas.rootCanvas : null;
+        Camera cam = root == null || root.renderMode == RenderMode.ScreenSpaceOverlay ? null : root.worldCamera != null ? root.worldCamera : main;
+        float tolerance = Mathf.Max(2f, .15f * m.px1080 * Screen.height / 1080f);   // a glyph's quad has its padding round its ink
+        if (text.overflowMode == TextOverflowModes.Masking)
+        {
+            RectTransform own = text.rectTransform;
+            Vector4 margin = text.margin;
+            Rect r = own.rect;
+            Rect clip = ScreenRectOf(own, cam, new Rect(r.xMin + margin.x, r.yMin + margin.w, r.width - margin.x - margin.z, r.height - margin.y - margin.w));
+            if (InkPast(text, info, count, cam, clip, tolerance, out string side)) { Clipped(m, $"clipped at its own box's {side} edge (Masking)"); return; }
+        }
+        for (Transform p = text.transform.parent; p != null; p = p.parent)
+        {
+            Behaviour mask = p.GetComponent<RectMask2D>();
+            if (mask == null || !mask.isActiveAndEnabled) mask = p.GetComponent<Mask>();
+            if (mask != null && mask.isActiveAndEnabled && p is RectTransform window)
+            {
+                Rect clip = ScreenRectOf(window, cam, window.rect);
+                if (InkPast(text, info, count, cam, clip, tolerance, out string side) && !OntoMore(window, text.transform, cam, clip, side))
+                {
+                    Clipped(m, $"clipped at the {side} edge of \"{p.name}\"");
+                    return;
+                }
+            }
+            if (root != null && p == root.transform) break;
+        }
+    }
+
+    static void Clipped(TextMeasure m, string why) { m.cut = true; m.cutWhy = why; }
+
+    // A label's characters as TextMesh Pro holds them: shows (readable: within its first lines, whitespace as single spaces,
+    // sprites left out), its ink (its visible letters in order, the comparison) and how many sprites it draws.
+    static void Ink(TMP_TextInfo info, int count, int lines, out string shows, out string ink, out int sprites)
+    {
+        var said = new StringBuilder();
+        var letters = new StringBuilder();
+        sprites = 0;
+        for (int i = 0; i < count; i++)
+        {
+            TMP_CharacterInfo ch = info.characterInfo[i];
+            if (ch.lineNumber >= lines) break;
+            if (ch.elementType == TMP_TextElementType.Sprite) { if (ch.isVisible) sprites++; continue; }
+            char c = ch.character;
+            said.Append(char.IsWhiteSpace(c) ? ' ' : c);
+            if (ch.isVisible && !char.IsWhiteSpace(c)) letters.Append(c);
+        }
+        shows = Squash(said.ToString());
+        ink = letters.ToString();
+    }
+
+    // The scan's own TextMesh Pro (made once a session, never drawn: its renderer off, far below the world, hidden).
+    static TextMeshPro WholeReader()
+    {
+        if (whole != null) return whole;
+        var go = new GameObject("Review screen - whole words (never drawn)") { hideFlags = HideFlags.HideInHierarchy };
+        go.transform.position = new Vector3(0f, -100000f, 0f);
+        whole = go.AddComponent<TextMeshPro>();
+        MeshRenderer drawn = go.GetComponent<MeshRenderer>();
+        if (drawn != null) drawn.enabled = false;
+        whole.rectTransform.sizeDelta = new Vector2(100000f, 100000f);
+        whole.textWrappingMode = TextWrappingModes.NoWrap;
+        whole.overflowMode = TextOverflowModes.Overflow;
+        whole.enableAutoSizing = false;
+        whole.maxVisibleLines = 99999;
+        whole.maxVisibleCharacters = 99999;
+        return whole;
+    }
+
+    // A rect of r (in its own units) on the screen, px from the bottom left (an unturned UI rect).
+    static Rect ScreenRectOf(RectTransform r, Camera cam, Rect local)
+    {
+        Vector2 a = RectTransformUtility.WorldToScreenPoint(cam, r.TransformPoint(new Vector3(local.xMin, local.yMin, 0f)));
+        Vector2 b = RectTransformUtility.WorldToScreenPoint(cam, r.TransformPoint(new Vector3(local.xMax, local.yMax, 0f)));
+        return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
+    }
+
+    // Whether a drawn letter of text reaches past clip by more than tolerance (screen px), and on which side first.
+    static bool InkPast(TMP_Text text, TMP_TextInfo info, int count, Camera cam, Rect clip, float tolerance, out string side)
+    {
+        side = "";
+        Transform t = text.transform;
+        for (int i = 0; i < count; i++)
+        {
+            TMP_CharacterInfo ch = info.characterInfo[i];
+            if (!ch.isVisible || ch.lineNumber >= text.maxVisibleLines || char.IsWhiteSpace(ch.character)) continue;
+            Vector2 a = RectTransformUtility.WorldToScreenPoint(cam, t.TransformPoint(ch.bottomLeft));
+            Vector2 b = RectTransformUtility.WorldToScreenPoint(cam, t.TransformPoint(ch.topRight));
+            float x0 = Mathf.Min(a.x, b.x), x1 = Mathf.Max(a.x, b.x), y0 = Mathf.Min(a.y, b.y), y1 = Mathf.Max(a.y, b.y);
+            if (y0 < clip.yMin - tolerance) side = "bottom";
+            else if (y1 > clip.yMax + tolerance) side = "top";
+            else if (x0 < clip.xMin - tolerance) side = "left";
+            else if (x1 > clip.xMax + tolerance) side = "right";
+            if (side.Length > 0) return true;
+        }
+        return false;
+    }
+
+    // A mask that is a window onto more than itself on that side (its child holding the label runs past it there: a list that
+    // scrolls, the Arrange strip, the jar's receipt as it prints): what is past its edge is meant to come into view.
+    static bool OntoMore(RectTransform window, Transform label, Camera cam, Rect clip, string side)
+    {
+        Transform held = label;
+        while (held != null && held.parent != window) held = held.parent;
+        if (!(held is RectTransform inside)) return false;
+        Rect more = ScreenRectOf(inside, cam, inside.rect);
+        switch (side)
+        {
+            case "bottom": return more.yMin < clip.yMin - 1f;
+            case "top": return more.yMax > clip.yMax + 1f;
+            case "left": return more.xMin < clip.xMin - 1f;
+            default: return more.xMax > clip.xMax + 1f;
+        }
+    }
+
+    // One cut line as a lab's check says it.
+    static string CutLine(TextMeasure m) =>
+        $"a cut line: \"{Short(m.given, 70)}\" shows as \"{Short(m.drawn, 70)}\" ({m.cutWhy}; {Who(m)})";
+
+    static string Who(TextMeasure m) => (m.owner.Length > 0 ? m.owner : "no script above it, under \"" + m.root + "\"") + ": " + m.path;
+
+    // ------------------------------------------------------------------ 16 Nov 2026 (round 1): a fact said twice (the header)
+
+    const float DrawnAtOnce = .5f;    // a label at least half there (its alpha) is drawn
+    const float InkShown = .015f;     // ...and some of its ink is in the photo (a label under the phone has none)
+
+    // Every pair of labels drawn at once on a canvas with the same words: a finding, unless the two are one (copies over each
+    // other) or the allow-list lets them be.
+    static void SaidTwice(PhotoCheck photo)
+    {
+        var said = new List<(string words, TextMeasure m)>();
+        foreach (TextMeasure m in photo.items)
+        {
+            if (m == null || m.kind != "ugui" || m.alpha < DrawnAtOnce || m.glyphShare < InkShown) continue;
+            if (!string.IsNullOrEmpty(m.under)) continue;   // round 1b: a solid graphic of a canvas drawn after it holds all of its box
+            string words = Said(m.drawn.Length > 0 ? m.drawn : m.text);
+            if (words.Length > 0) said.Add((words, m));
+        }
+        for (int i = 0; i < said.Count; i++)
+            for (int j = i + 1; j < said.Count; j++)
+            {
+                if (said[i].words != said[j].words) continue;
+                TextMeasure a = said[i].m, b = said[j].m;
+                if (OneOverTheOther(a, b)) continue;
+                string pair = $"\"{Short(a.drawn.Length > 0 ? a.drawn : a.text, 60)}\" ({Who(a)}) and ({Who(b)})";
+                if (Allowed(said[i].words, a, b, out string reason)) photo.allowed.Add(pair + ": " + reason);
+                else photo.doubles.Add("said twice on one screen: " + pair);
+            }
+    }
+
+    /// <summary>A label's words as they are compared (16 Nov 2026): lower case, punctuation as spaces ($, +, % and a word's
+    /// apostrophe kept; round 1b: a point or a comma between two digits too, so "1.0x" and "$1,250" are one number each), one
+    /// space between; "" for a label of one word or of short numbers only (ignored).</summary>
+    public static string Said(string words)
+    {
+        if (string.IsNullOrEmpty(words)) return "";
+        var b = new StringBuilder(words.Length);
+        string lower = words.ToLowerInvariant();
+        for (int i = 0; i < lower.Length; i++)
+        {
+            char c = lower[i] == '’' ? '\'' : lower[i];
+            bool inANumber = (c == '.' || c == ',') && i > 0 && i + 1 < lower.Length && char.IsDigit(lower[i - 1]) && char.IsDigit(lower[i + 1]);
+            b.Append(char.IsLetterOrDigit(c) || c == '$' || c == '+' || c == '%' || c == '\'' || inANumber ? c : ' ');
+        }
+        string[] parts = b.ToString().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+        var kept = new List<string>();
+        bool anyWord = false;
+        foreach (string part in parts)
+        {
+            string w = part.Trim('\'');
+            if (w.Length == 0) continue;
+            kept.Add(w);
+            bool shortNumber = w.Length < 3 && w.TrimStart('+', '$').All(char.IsDigit);
+            if (!shortNumber) anyWord = true;
+        }
+        return kept.Count < 2 || !anyWord ? "" : string.Join(" ", kept);
+    }
+
+    // Two copies of one label over each other (a shadow under its words, a card's two faces): over half of the smaller's box shared.
+    static bool OneOverTheOther(TextMeasure a, TextMeasure b)
+    {
+        float w = Mathf.Min(a.x + a.w, b.x + b.w) - Mathf.Max(a.x, b.x), h = Mathf.Min(a.y + a.h, b.y + b.h) - Mathf.Max(a.y, b.y);
+        if (w <= 0f || h <= 0f) return false;
+        return w * h > .5f * Mathf.Min(a.w * a.h, b.w * b.h);
+    }
+
+    // THE ALLOW-LIST: the same words in two labels that are right as they are. Short; each line says why.
+    static bool Allowed(string words, TextMeasure a, TextMeasure b, out string reason)
+    {
+        // Two tickets on the rail: each is its own order, so two coffees are two jobs ("Coffee to make" on both).
+        if (a.owner == "JobTicket" && b.owner == "JobTicket") { reason = "two tickets, two orders"; return true; }
+        // A verdict's name on the day's bars and on a review that has it (a legend and its item), or on two reviews (Reviews).
+        if (a.owner == "RecapPhone" && b.owner == "RecapPhone" && Verdicts.Contains(words)) { reason = "a verdict on the bars and on a review"; return true; }
+        reason = "";
+        return false;
+    }
+
+    static readonly HashSet<string> Verdicts = new HashSet<string>(RecapPhone.VerdictOrder.Select(v => Said(RecapPhone.VerdictWord(v))).Where(s => s.Length > 0));
+
+    // ------------------------------------------------------------------ 16 Nov 2026 (round 1b): what is over a label (the header)
+
+    const float OpaqueFrom = .98f;    // a graphic at least this solid (its colour, its groups) hides what is under it
+    const float CoverSlack = 1f;      // px: a label's box may reach this far past its cover's edge and still be under it
+
+    // A filled, solid graphic of an overlay canvas: its canvas's place in the drawing order and its box on the screen (px from the
+    // bottom left, in Screen units, cut to the masks above it).
+    sealed class Cover
+    {
+        public int order;
+        public float x0, y0, x1, y1;
+        public string path = "";
+    }
+
+    static readonly Vector3[] CoverCorners = new Vector3[4];
+
+    // Every graphic that can hide a label on a canvas under its own, read once a photo.
+    static List<Cover> Covers()
+    {
+        var covers = new List<Cover>();
+        foreach (Graphic g in UnityEngine.Object.FindObjectsByType<Graphic>(FindObjectsInactive.Exclude))
+        {
+            if (g == null || !g.isActiveAndEnabled || g is TMP_Text || !Filled(g)) continue;
+            Canvas canvas = g.canvas;
+            if (canvas == null || !canvas.isActiveAndEnabled) continue;
+            Canvas root = canvas.rootCanvas != null ? canvas.rootCanvas : canvas;
+            if (!root.isActiveAndEnabled || !DrawnAsOverlay(root)) continue;
+            if (g.canvasRenderer == null || g.canvasRenderer.cull) continue;
+            if (g.color.a * GroupAlpha(g.transform) * g.canvasRenderer.GetAlpha() < OpaqueFrom) continue;
+            if (!ScreenBox(g.rectTransform, out float x0, out float y0, out float x1, out float y1)) continue;
+            // A mask above it draws only what is inside the mask's own box (the phone's cards, scrolled past its screen's edge).
+            bool any = true;
+            for (Transform p = g.transform.parent; p != null && any; p = p.parent)
+            {
+                bool masks = (p.TryGetComponent(out RectMask2D window) && window.isActiveAndEnabled)
+                             || (p.TryGetComponent(out Mask mask) && mask.isActiveAndEnabled);
+                if (!masks || !(p is RectTransform frame)) continue;
+                if (!ScreenBox(frame, out float mx0, out float my0, out float mx1, out float my1)) { any = false; break; }
+                x0 = Mathf.Max(x0, mx0); y0 = Mathf.Max(y0, my0); x1 = Mathf.Min(x1, mx1); y1 = Mathf.Min(y1, my1);
+                any = x1 > x0 && y1 > y0;
+            }
+            if (!any) continue;
+            covers.Add(new Cover { order = Order(canvas), x0 = x0, y0 = y0, x1 = x1, y1 = y1, path = PathOf(g.transform) });
+        }
+        return covers;
+    }
+
+    // The solid graphic of a canvas drawn after this label's that holds all of its box ("" when none). The world's lettering and
+    // a camera's canvas are drawn before every overlay canvas; two graphics of one canvas, or of two canvases with one order,
+    // aren't judged (the order inside a canvas is its hierarchy's, and a label over its own card is the usual case).
+    static string Under(TMP_Text text, TextMeasure m, List<Cover> covers)
+    {
+        if (covers == null || covers.Count == 0 || m == null) return "";
+        int order = int.MinValue;
+        if (text is TextMeshProUGUI && text.canvas != null)
+        {
+            Canvas root = text.canvas.rootCanvas != null ? text.canvas.rootCanvas : text.canvas;
+            if (DrawnAsOverlay(root)) order = Order(text.canvas);
+        }
+        foreach (Cover c in covers)
+            if (c.order > order && c.x0 <= m.x + CoverSlack && c.y0 <= m.y + CoverSlack
+                && c.x1 >= m.x + m.w - CoverSlack && c.y1 >= m.y + m.h - CoverSlack) return c.path;
+        return "";
+    }
+
+    // An overlay canvas, or a camera's canvas with no camera (Unity draws that one as an overlay): its units are screen pixels.
+    static bool DrawnAsOverlay(Canvas root) =>
+        root.renderMode == RenderMode.ScreenSpaceOverlay || (root.renderMode == RenderMode.ScreenSpaceCamera && root.worldCamera == null);
+
+    // The sorting order a canvas draws in: its own when it is a root or overrides the sorting, else the one above it that does.
+    static int Order(Canvas canvas)
+    {
+        for (Canvas c = canvas; c != null;)
+        {
+            if (c.isRootCanvas || c.overrideSorting) return c.sortingOrder;
+            Transform up = c.transform.parent;
+            c = up != null ? up.GetComponentInParent<Canvas>() : null;
+        }
+        return 0;
+    }
+
+    // A graphic that paints all of its box: a plain image (no sprite), or a sliced or tiled one with its centre filled (a card, a
+    // panel, the phone's screen). An icon, a ring, a radial fill and a picture may have holes: they hide nothing here. Nor does a
+    // mask's own shape when the mask doesn't show it.
+    static bool Filled(Graphic g)
+    {
+        if (g.TryGetComponent(out Mask mask) && mask.enabled && !mask.showMaskGraphic) return false;
+        if (g is Image image)
+            return image.sprite == null || ((image.type == Image.Type.Sliced || image.type == Image.Type.Tiled) && image.fillCenter);
+        return g is RawImage raw && raw.texture == null;
+    }
+
+    // A rect's box on the screen for an overlay canvas (its world units are screen pixels); false for one of no size.
+    static bool ScreenBox(RectTransform rect, out float x0, out float y0, out float x1, out float y1)
+    {
+        rect.GetWorldCorners(CoverCorners);
+        x0 = y0 = float.MaxValue;
+        x1 = y1 = float.MinValue;
+        for (int i = 0; i < 4; i++)
+        {
+            Vector3 p = CoverCorners[i];
+            x0 = Mathf.Min(x0, p.x); y0 = Mathf.Min(y0, p.y); x1 = Mathf.Max(x1, p.x); y1 = Mathf.Max(y1, p.y);
+        }
+        return !float.IsNaN(x0) && !float.IsNaN(y0) && !float.IsNaN(x1) && !float.IsNaN(y1) && x1 - x0 >= 1f && y1 - y0 >= 1f;
+    }
+
     // ------------------------------------------------------------------ the files
 
     // One block of the folder's text-check.txt: the photo's line, then one line per flagged text.
     static string Block(PhotoCheck photo)
     {
         var b = new StringBuilder();
-        b.AppendLine(Inv($"{photo.name}: {photo.texts} texts, S1 {photo.s1}, S2 {photo.s2}, S3 {photo.s3}"));
+        b.AppendLine(Inv($"{photo.name}: {photo.texts} texts, S1 {photo.s1}, S2 {photo.s2}, S3 {photo.s3}, cut {photo.cuts.Count}, said twice {photo.doubles.Count}"));
         foreach (TextMeasure m in photo.items)
             if (m.severity > 0) b.AppendLine("  " + Line(m));
+        foreach (string cut in photo.cuts) b.AppendLine("  [CUT] " + cut);          // 16 Nov 2026 (round 1)
+        foreach (string twice in photo.doubles) b.AppendLine("  [TWICE] " + twice);
+        foreach (string let in photo.allowed) b.AppendLine("  [twice, allowed] " + let);
         return b.ToString();
     }
 
@@ -549,6 +969,7 @@ public static class ReviewScreen
         b.Append("\"" + Short(m.text, 80) + "\" (");
         b.Append(!string.IsNullOrEmpty(m.owner) ? m.owner : "no script above it, under \"" + m.root + "\"");
         b.Append(": " + m.path + ")");
+        if (!string.IsNullOrEmpty(m.under)) b.Append(" [hidden under " + m.under + "]");   // 16 Nov 2026 (round 1b)
         return b.ToString();
     }
 

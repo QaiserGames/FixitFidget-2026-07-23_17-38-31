@@ -77,6 +77,8 @@ public sealed class PauseCheck : PlayLab
 
     protected override string Title => "The phone by day (the pause) and the HUD's corners - play check";
     protected override string Tag => "[Pause check]";
+    // 16 Nov 2026 (round 1; the ledger's hole 2): every label in its photos whole and said once, or a FAILED check naming it.
+    protected override bool WordsHeldWhole => true;
 
 #if UNITY_EDITOR
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -344,6 +346,13 @@ public sealed class PauseCheck : PlayLab
         string split = RecapPhone.TakingsSplit(clock.Earned, clock.PatronIncome);
         Check(split.Length == 0 ? !today.Contains("from café guests") : today.Contains(split),
             split.Length == 0 ? $"{when}: no guests have paid: no split line" : $"{when}: \"{split}\"");
+        // 16 Nov 2026 (round 1; the ledger's B7, 10-phone-early: "$30 · today +$30" on the jar beside the phone's own): one money line
+        // on the screen while the phone is up, the phone's. The HUD's jar and stars step aside, and the quest's chip (the phone's
+        // Quests say it), the sign alone hanging on (the phone doesn't say it).
+        QuestHud questChip = QuestHud.Instance;
+        Check(corners.StepsAsideForThePhone && (questChip == null || !questChip.ChipShowing) && corners.SignWord.Length > 0,
+            $"{when}: the phone says the money, so the HUD's jar and stars have stepped aside, and the quest's chip " +
+            $"({(questChip == null ? "no chip in this scene" : questChip.ChipShowing ? "STILL UP" : "aside")}); the sign hangs on (\"{corners.SignWord}\")");
         yield return Shot($"1{(when == "early" ? 0 : when == "midday" ? 1 : 2)}-phone-{when.Replace(' ', '-')}");
 
         yield return Seconds(3f);
@@ -378,6 +387,7 @@ public sealed class PauseCheck : PlayLab
         yield return Settle();
         Looking("the phone put away");
         Check(!phone.Root.activeInHierarchy, $"{when}: {closeWith} puts it away (dropped out of sight, and off)");
+        Check(!corners.StepsAsideForThePhone, $"{when}: and the HUD's jar and stars are back with the play (16 Nov 2026, B7)");
         yield return Seconds(2.6f);
         Check(clock.CurrentHour > hour + .0001f, $"{when}: the day carries on ({ShopUI.FormatHour(hour)} to {ShopUI.FormatHour(clock.CurrentHour)})");
         // 20 Oct (builder N): a note stays at least NightCycle.NoteSeconds (2.5 s and 0.45 s a word, a slow reader's time),
