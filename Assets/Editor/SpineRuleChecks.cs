@@ -19,7 +19,9 @@ using Object = UnityEngine.Object;
 //     checkpoint keeps the chapter and the record.
 //   * THE KEYS: the café's first checkpoint after the cart (Spine.TheCafeAfterTheCart) is a new game's café (Day 1, its stock,
 //     no stars, nobody met) with all of the cart's money (14 Nov 2026: HQ pays the deposit; never under zero), the cart's room
-//     and the quests' record, the cart's mornings counted.
+//     and the quests' record, the cart's mornings counted. 16 Nov 2026: WHAT THE CART TAUGHT is read from that record alone
+//     (Spine.CartTaught, its hand-over counts): a save from before the spine, nothing; the café after the keys, the till and the
+//     first repair; a morning that handed nothing over, nothing, though its steps closed at the door.
 //   * THE CART'S MORNING (14 Nov 2026, storyboard 1; in the café's scene): one morning of six people, the Officer's coffee
 //     first, then Nina's phone, then a rush with the pocket watch in it; who brings a device is said, never rolled; the first
 //     two have the barrow to themselves; the devices and faults it asks for are on the prefabs and are things to clean; it
@@ -179,6 +181,31 @@ static class SpineRuleChecks
             SaveData poor = Spine.TheCafeAfterTheCart(new SaveData { chapter = Spine.Cart, day = 1, money = -30 });
             Check(poor.money == 0, "...and never a till under zero.");
             Check(Spine.TheCafeAfterTheCart(null) != null && Spine.TheCafeAfterTheCart(null).chapter == Spine.Cafe, "...even from nothing.");
+            // 16 Nov 2026 (the ledger's hole 9: "what the cart taught counts as taught"): read from the quests' record alone, as
+            // SaveManager restores it (Spine.CartTaught; no new save field). The live record is put back after.
+            QuestSaveData live = Quests.Snapshot();
+            try
+            {
+                bool Taught(QuestSaveData record, Spine.CartLesson lesson) { Quests.Restore(record); return Spine.CartTaught(lesson); }
+                Check(!Taught(before.quests, Spine.CartLesson.TheTill) && !Taught(before.quests, Spine.CartLesson.TheFirstRepair),
+                    "What the cart taught is read from the quests' record: a save from before the spine was taught nothing on a cart (its café's Day 1 teaches it all).");
+                Check(Taught(next.quests, Spine.CartLesson.TheTill) && Taught(next.quests, Spine.CartLesson.TheFirstRepair),
+                    "...the café after the keys was taught the till and the first repair there (its record: 9 coffees and 3 repairs handed over).");
+                var turnedAway = new QuestSaveData
+                {
+                    doneSteps = new[] { Quests.StepPitch, Quests.StepCoffees, Quests.StepRepair, Quests.StepDeposit, Quests.StepHome },
+                    doneQuests = new[] { Quests.CartKeys },
+                };
+                Check(!Taught(turnedAway, Spine.CartLesson.TheTill) && !Taught(turnedAway, Spine.CartLesson.TheFirstRepair),
+                    "...a morning that turned everyone away was taught nothing, though its steps closed at the door: a step done proves no hand-over.");
+                var coffeesOnly = new QuestSaveData { counterNames = new[] { Quests.CountCartDrinks }, counterValues = new[] { 3 } };
+                Check(Taught(coffeesOnly, Spine.CartLesson.TheTill) && !Taught(coffeesOnly, Spine.CartLesson.TheFirstRepair),
+                    "...coffees alone teach the till, not the first repair...");
+                var repairsOnly = new QuestSaveData { counterNames = new[] { Quests.CountCartRepairs }, counterValues = new[] { 2 } };
+                Check(Taught(repairsOnly, Spine.CartLesson.TheTill) && Taught(repairsOnly, Spine.CartLesson.TheFirstRepair),
+                    "...and repairs alone teach both (a device is taken in and handed back across the barrow, from Ace's place behind it).");
+            }
+            finally { Quests.Restore(live); }
             Check(Spine.Deposit >= 2000 && Spine.Lease > 0,
                 $"The deposit (${Spine.Deposit}) is far out of a morning's reach (the cart takes about $130 to $250): the bar is hopeless until the scout fills it. The lease is ${Spine.Lease}.");
 

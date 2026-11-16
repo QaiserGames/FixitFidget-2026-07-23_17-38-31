@@ -115,12 +115,34 @@ using UnityEngine.InputSystem.LowLevel;
 // Eight photos, 01a-counter-overhead ... 04b-machine-first-person, each with a close zoom (-zoom.png, 3x) for the director's
 // review against the targets. The repair itself is the bench's (Bench 3). Photos and report.txt go to Logs/UI/day1-guide-<time>/.
 // Nothing is saved in the scene; the lab's save is the only file the game writes. Play mode ends by itself when it reports.
+//
+// 16 NOV 2026: AFTER THE CART (the ledger's hole 9; the lead's call: "what the cart taught counts as taught. What is new in the café
+// is a room"). Fixit Fidget > Playtest 4 > UI > 1b - Day 1 guide after the cart - play check (lab, drives itself): the same Day 1,
+// played the same way, on the café's first checkpoint as the keys write it after the cart's morning (TheCafeAfterTheCartsMorning:
+// the game's own Spine.TheCafeAfterTheCart; the cart's lab checks the keys write that record). The one thing changed from the first
+// mode is the cart's record in the save. It holds:
+//   * the record: the cart's quest done, its coffees and repairs handed over, so the till and the first repair count as taught;
+//   * the counter: off the staff's side the line names the counter ("Go behind the counter.") and its marker does not come out, from
+//     above and in first person, at the first card and again with Grace waiting at the till (02c: what the lead looks at);
+//   * the tray's, the bench's and the machine's markers come out once each, as in the first mode (02a, 02b: the tray's);
+//   * the bench: no first repair's card (in its corner "Help" alone, no zoom's words), the outline on the tool; stuck past the
+//     bench's own 12 s "what's left" fires by itself 0 times (1 in the first mode: both modes count it), and a press on Help still
+//     lights what's left and names the zoom;
+//   * counted at the end: the counter 0 (the line named it), the tray 1, the bench 1, the machine 1; the card for 0 repairs.
+// Both modes print the same tag and end line. Its photos and report go to Logs/UI/day1-guide-after-the-cart-<time>/.
 // ---------------------------------------------------------------------------
 public sealed class Day1GuideCheck : PlayLab
 {
     public const string PendingKey = "FixitFidget.Playtest4.Day1GuideCheck";
+    /// <summary>16 Nov 2026: PendingKey's value for this lab started at the café (the first mode), and for the café's Day 1 after the
+    /// cart (on the café's first checkpoint as the keys write it: TheCafeAfterTheCartsMorning).</summary>
+    public const int AtTheCafeMode = 1, AfterTheCartMode = 2;
+    /// <summary>This run is the café's Day 1 after the cart (AfterTheCartMode).</summary>
+    public bool afterTheCart;
 
-    protected override string Title => "Day 1's guide: the cards, the floor marker, the names and the bars - play check";
+    protected override string Title => afterTheCart
+        ? "Day 1's guide after the cart: what the cart taught counts as taught (the floor marker, the first repair's card) - play check"
+        : "Day 1's guide: the cards, the floor marker, the names and the bars - play check";
     protected override string Tag => "[Day 1 guide check]";
 
 #if UNITY_EDITOR
@@ -128,7 +150,8 @@ public sealed class Day1GuideCheck : PlayLab
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void StartFromTheEditor()
     {
-        if (PlayerPrefs.GetInt(PendingKey, 0) == 0) return;
+        int asked = PlayerPrefs.GetInt(PendingKey, 0);
+        if (asked == 0) return;
         PlayerPrefs.DeleteKey(PendingKey);
         PlayerPrefs.Save();
         if (!CafeLab.Active)
@@ -137,10 +160,35 @@ public sealed class Day1GuideCheck : PlayLab
             return;
         }
         var go = new GameObject("Day 1 guide check (this Play session only)");
-        go.AddComponent<Day1GuideCheck>().folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "UI",
-            $"day1-guide-{DateTime.Now:yyyy-MM-dd_HHmmss}"));
+        var lab = go.AddComponent<Day1GuideCheck>();
+        lab.afterTheCart = asked == AfterTheCartMode;
+        lab.folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "UI",
+            $"day1-guide{(lab.afterTheCart ? "-after-the-cart" : "")}-{DateTime.Now:yyyy-MM-dd_HHmmss}"));
     }
 #endif
+
+    /// <summary>
+    /// 16 Nov 2026 (the ledger's hole 9): the café's first checkpoint as the keys write it after the cart's one morning played
+    /// through: the game's own Spine.TheCafeAfterTheCart, from the cart's save at his door (one morning; its five steps and its quest
+    /// done; the morning as built, four coffees and two repairs handed over, claude/cart-morning-spec-2026-11-14.md §4; the till the
+    /// cart's lab took on 15 Nov, $244). Its room is SaveData's own, as the first mode's is, so the two differ by the cart's record
+    /// alone. The cart's lab checks that the keys write such a record (SpineLab, at his door and after the reload).
+    /// </summary>
+    public static SaveData TheCafeAfterTheCartsMorning()
+    {
+        var atHisDoor = new SaveData
+        {
+            chapter = Spine.Cart, day = 1, money = 244,
+            quests = new QuestSaveData
+            {
+                doneSteps = new[] { Quests.StepPitch, Quests.StepCoffees, Quests.StepRepair, Quests.StepDeposit, Quests.StepHome },
+                doneQuests = new[] { Quests.CartKeys },
+                counterNames = new[] { Quests.CountCartDrinks, Quests.CountCartRepairs },
+                counterValues = new[] { 4, 2 },
+            },
+        };
+        return Spine.TheCafeAfterTheCart(atHisDoor);
+    }
 
     const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
@@ -176,6 +224,8 @@ public sealed class Day1GuideCheck : PlayLab
         if (movement == null || interactor == null || view == null || carry == null || inspector == null || conversation == null
             || guide == null || shop == null || pins == null) yield break;
         StartCoroutine(WatchTheQuietLine());   // 24 Oct 2026 (Days): the quiet moments' line, all through (judged at the end)
+        StartCoroutine(WatchTheFirstRepairCard());   // 16 Nov 2026: the first repair's card, every frame (judged at the end)
+        TheRecord();   // 16 Nov 2026: what this café was taught on a cart, from its save
 
         // The keyboard's words for the check (a pad touched in an earlier lab leaves its flag up), put back at the end.
         setPad = typeof(PadInput).GetProperty("UsingPad", BindingFlags.Static | BindingFlags.Public)?.GetSetMethod(true);
@@ -248,7 +298,11 @@ public sealed class Day1GuideCheck : PlayLab
         Check(DayOneGuideUI.MovementHintWanted, "the strip's \"WASD Move · E Use\" stays until he has walked a few metres and used E");
 
         // ---------- 2b. Day 1's first moment: off the staff's side, "Go behind the counter." with the floor marker at the till's stand ----------
-        yield return TheCounterMarker(till);
+        // 16 Nov 2026 (the ledger's hole 9): after the cart, the line names the counter and its marker doesn't come out: the cart's one
+        // marker taught where to stand.
+        if (afterTheCart)
+            yield return NoMarkerAtTheCounter("the first card", TheCustomersSide(), till, "01a-counter-overhead-no-marker", "01b-counter-first-person-no-marker", null);
+        else yield return TheCounterMarker(till);
 
         // ---------- 3. Grace at the counter ----------
         CustomerBrain grace = null;
@@ -269,6 +323,12 @@ public sealed class Day1GuideCheck : PlayLab
         }
         yield return Until(() => grace == null || grace.CanHearIntake, 150f, "she reaches the counter");
         if (!lastWait || grace == null) yield break;
+        // 16 Nov 2026 (the ledger's hole 9; what the lead looks at): after the cart, Grace waiting at the till and Ace off the staff's
+        // side: the line names the counter for her, and no marker comes out there, from above and in first person.
+        if (afterTheCart)
+            yield return NoMarkerAtTheCounter("Grace at the till", BesideTheQueue(), till, "02c-grace-at-the-till-no-marker-overhead",
+                "02c-grace-at-the-till-no-marker-first-person", grace);
+        if (grace == null) yield break;
         if (!interactor.BehindCounter) PutAce(till.position, till.eulerAngles.y);
         string talk = DayOneGuideUI.TalkWords("Grace", false, false);
         // 8 Nov 2026 (Round 6 fix C3, SAID ONCE; the director's review of run 2, §7 item 7): from above behind the counter E talks to
@@ -553,18 +613,25 @@ public sealed class Day1GuideCheck : PlayLab
         JobMarker[] markers = FindObjectsByType<JobMarker>(FindObjectsInactive.Exclude);
         Check(markers.All(m => m.LabelText.Length == 0), $"no job number anywhere ({markers.Length} job tags up in the café)");
         Check(!markers.Any(m => m.TagShowing && m.GetComponentInParent<JobBase>(true) == inspector.FocusedItem), "no tag over the device on the mat");
-        // The close-up's controls are on their own card since 12 Oct (BenchCards), not the bottom prompt's tools line.
-        // 20 Oct (builder B's card): the keys are icons from ControlHints, the words say what they do; no brackets.
-        yield return Await(() => BenchCards.ControlsText.Contains("Drag a tool"), 2f);
-        string controls = BenchCards.ControlsText;
-        Check(controls.Contains(ControlHints.Use) && controls.Contains("Drag a tool") && controls.Contains(ControlHints.Cancel)
-              && controls.Contains(ControlHints.BenchHelp) && !controls.Contains("[") && BenchCards.ControlsShowing,
-            $"the first repair's controls card, the mouse's icons with words: \"{Plain(controls)}\"");
-        // 2 Nov 2026 (N037, N086 "What's left? ... What is the help button?"): one name for the button everywhere.
-        Check(BenchCards.Plain(controls).Contains(BenchCards.HelpName) && !BenchCards.Plain(controls).Contains("What's left")
-              && BenchCards.Plain(BenchCards.HeldControlsText).Contains(BenchCards.HelpName) && !BenchCards.Plain(BenchCards.HeldControlsText).Contains("What's left"),
-            $"...and the help key is called \"{BenchCards.HelpName}\" on the box and the held card alike");
+        // 16 Nov 2026 (the ledger's hole 9): after the cart, the cart's first repair was the game's first: no first repair's card here.
+        if (afterTheCart) yield return NoFirstRepairCard();
+        else
+        {
+            // The close-up's controls are on their own card since 12 Oct (BenchCards), not the bottom prompt's tools line.
+            // 20 Oct (builder B's card): the keys are icons from ControlHints, the words say what they do; no brackets.
+            yield return Await(() => BenchCards.ControlsText.Contains("Drag a tool"), 2f);
+            string controls = BenchCards.ControlsText;
+            Check(controls.Contains(ControlHints.Use) && controls.Contains("Drag a tool") && controls.Contains(ControlHints.Cancel)
+                  && controls.Contains(ControlHints.BenchHelp) && !controls.Contains("[") && BenchCards.ControlsShowing,
+                $"the first repair's controls card, the mouse's icons with words: \"{Plain(controls)}\"");
+            // 2 Nov 2026 (N037, N086 "What's left? ... What is the help button?"): one name for the button everywhere.
+            Check(BenchCards.Plain(controls).Contains(BenchCards.HelpName) && !BenchCards.Plain(controls).Contains("What's left")
+                  && BenchCards.Plain(BenchCards.HeldControlsText).Contains(BenchCards.HelpName) && !BenchCards.Plain(BenchCards.HeldControlsText).Contains("What's left"),
+                $"...and the help key is called \"{BenchCards.HelpName}\" on the box and the held card alike");
+        }
         yield return Photo1080("08-at-the-bench");
+        // 16 Nov 2026 (the ledger's hole 9): stuck on it past the bench's own pulse, "what's left" by itself: once here, none after the cart.
+        yield return StuckOnTheFirstRepair(grace);
         inspector.StepBack();
         yield return Until(() => !inspector.IsHoldingItem, 3f, "...and right-click with bare hands puts it down and steps back");
         yield return Seconds(1.4f);
@@ -611,6 +678,20 @@ public sealed class Day1GuideCheck : PlayLab
         string returns = string.Join(", ", dayOne.Where(place => FloorMarker.ReturnsAt(place) > 0).Select(place => $"the {Words(place)} {FloorMarker.ReturnsAt(place)}"));
         Check(dayOne.All(place => FloorMarker.CameOutAt(place) <= 1),
             $"on Day 1 the marker came out at most once at each place, never again at a place already visited (the production audit's tray at 4:25 PM; times out: {cameOut}; back for the same step after a line that named no place: {(returns.Length > 0 ? returns : "none")})");
+
+        // ---------- 13. 16 Nov 2026 (the ledger's hole 9): what Day 1 taught, counted, by where the game began ----------
+        Check(cardFor.Count == (afterTheCart ? 0 : 1),
+            afterTheCart ? $"after the cart the first repair's card does not show again: it showed for {cardFor.Count} repair(s) ({cardFrames} frames; the cart's first repair had it)"
+                         : $"started at the café the first repair's card showed for {cardFor.Count} repair(s), Grace's camera, the game's first ({cardFrames} frames)");
+        if (afterTheCart)
+        {
+            int atCounter = FloorMarker.CameOutAt(FloorMarker.Place.Counter), atTray = FloorMarker.CameOutAt(FloorMarker.Place.Tray);
+            int atBench = FloorMarker.CameOutAt(FloorMarker.Place.Bench), atMachine = FloorMarker.CameOutAt(FloorMarker.Place.Machine);
+            Check(counterNamed > 0 && atCounter == 0,
+                $"after the cart the counter's marker does not come out ({atCounter}), though the line named the counter in {counterNamed} samples");
+            Check(atTray == 1 && atBench == 1 && atMachine == 1,
+                $"...and the tray's, the bench's and the machine's come out once each ({atTray}, {atBench}, {atMachine}): new places in a room");
+        }
     }
 
     // 24 Oct 2026 (Days): the Now line's waiting jobs, ten times a second while the check runs: never while anyone needs Ace,
@@ -671,6 +752,9 @@ public sealed class Day1GuideCheck : PlayLab
 
     void WatchTheGrammar()
     {
+        // 16 Nov 2026 (the ledger's hole 9): the samples in which the drawn line named the counter (after the cart its marker must
+        // still not have come out: judged at the end).
+        if (guide != null && guide.CardShowing && guide.PlaceKind == FloorMarker.Place.Counter) counterNamed++;
         FloorMarker marker = FloorMarker.Instance;
         bool closeUp = inspector != null && inspector.IsHoldingItem || interactor != null && interactor.InCloseUp;
         if (marker != null && marker.Showing && !labHoldsTheMarker)
@@ -1244,6 +1328,190 @@ public sealed class Day1GuideCheck : PlayLab
         yield return Seconds(.4f);
     }
 
+    // ---------- 16 Nov 2026 (the ledger's hole 9): the café's Day 1 after the cart ----------
+    //
+    // The lead's call: "What the cart taught counts as taught. What is new in the café is a room ... The counter's floor marker does
+    // not come out on the café's Day 1 ... The first-repair card and the 'what's left' flash do not show again if the cart's first
+    // repair was done. The bench's ordinary help (the outline on the tool to use, Help) stays, as on any day."
+
+    int counterNamed;   // samples in which the drawn line named the counter (WatchTheGrammar)
+
+    // The save this Day 1 booted from, as the café reads it (Spine.CartTaught: SaveManager restored the quests' record before any
+    // Start). After the cart: the cart's quest done and what it handed over there, so the till and the first repair count as taught.
+    // Started at the café: nothing handed over on a cart, so nothing was taught there.
+    void TheRecord()
+    {
+        int drinks = Quests.Counter(Quests.CountCartDrinks), repairs = Quests.Counter(Quests.CountCartRepairs);
+        bool till = Spine.CartTaught(Spine.CartLesson.TheTill), firstRepair = Spine.CartTaught(Spine.CartLesson.TheFirstRepair);
+        bool teaching = Spine.FirstRepair(DayClock.Instance), counter = FloorMarker.Taught(FloorMarker.Place.Counter);
+        if (afterTheCart)
+            Check(Spine.InCafe && SaveManager.Instance != null && SaveManager.Instance.HasSave && Quests.Done(Quests.CartKeys) && Quests.CartMornings >= 1
+                  && drinks > 0 && repairs > 0 && till && firstRepair && !teaching && counter,
+                $"the café's Day 1 after the cart, from its checkpoint: the cart's quest done on record ({Quests.CartMornings} morning), {drinks} coffee(s) and " +
+                $"{repairs} repair(s) handed over there, so the till and the first repair count as taught (the counter {(counter ? "taught" : "NOT taught")}; " +
+                $"the first repair's teaching {(teaching ? "ON" : "off")})");
+        else
+            Check(drinks == 0 && repairs == 0 && !till && !firstRepair && teaching,
+                $"a café that never saw the cart: nothing handed over there on record ({drinks}, {repairs}), so its Day 1 teaches it all " +
+                $"(the first repair's teaching {(teaching ? "on" : "OFF")})");
+    }
+
+    // The customers' side, a step back from the counter's first place in the queue: the spot TheCounterMarker puts Ace on, kept as
+    // awayFromTheCounter for the steps after it (OnceEver, AwayFrom). Zero without a queue.
+    Vector3 TheCustomersSide()
+    {
+        CounterQueue queue = FindAnyObjectByType<CounterQueue>();
+        Transform slot = queue != null && queue.SlotCount > 0 ? queue.SlotPoint(0) : null;
+        if (slot == null) return Vector3.zero;
+        Vector3 back = slot.forward;
+        back.y = 0f;
+        if (back.sqrMagnitude < 1e-4f) back = Vector3.back;
+        back.Normalize();
+        awayFromTheCounter = slot.position - back * 1.6f;
+        return awayFromTheCounter;
+    }
+
+    // Off the staff's side with Grace waiting at the till and the aisle behind the counter in sight past her: back from the queue's
+    // first place and to one side, on walkable floor, not behind the counter (the line names the counter only off it). The first
+    // card's spot when there is none.
+    Vector3 BesideTheQueue()
+    {
+        Vector3 fallback = awayFromTheCounter != Vector3.zero ? awayFromTheCounter : TheCustomersSide();
+        CounterQueue queue = FindAnyObjectByType<CounterQueue>();
+        Transform slot = queue != null && queue.SlotCount > 0 ? queue.SlotPoint(0) : null;
+        if (slot == null) return fallback;
+        Vector3 toCounter = slot.forward;
+        toCounter.y = 0f;
+        if (toCounter.sqrMagnitude < 1e-4f) return fallback;
+        toCounter.Normalize();
+        Vector3 side = Vector3.Cross(Vector3.up, toCounter);
+        foreach (float across in new[] { 1.3f, -1.3f, 1.8f, -1.8f })
+        {
+            Vector3 at = slot.position - toCounter * 1.8f + side * across;
+            if (!NavMesh.SamplePosition(at, out NavMeshHit hit, .3f, NavMesh.AllAreas)) continue;
+            Vector3 on = new Vector3(hit.position.x, slot.position.y, hit.position.z);
+            if (!interactor.IsBehindCounter(on)) return on;
+        }
+        return fallback;
+    }
+
+    // After the cart, Ace off the staff's side at `off`: the line names the counter in its own words ("Go behind the counter.") and
+    // the counter's marker does not come out, from above or in first person (the view on where it would stand, and on `inView` at the
+    // till when she is there); a photo of each view. Then back to the till.
+    IEnumerator NoMarkerAtTheCounter(string when, Vector3 off, Transform till, string overheadPhoto, string firstPersonPhoto, CustomerBrain inView)
+    {
+        if (off == Vector3.zero || till == null)
+        {
+            Check(false, $"{when}: there is floor off the staff's side to stand on (no queue or till here: the counter isn't looked at)");
+            yield break;
+        }
+        int outBefore = FloorMarker.CameOutAt(FloorMarker.Place.Counter);
+        PutAce(off, YawTo(off, till.position));
+        yield return Until(() => guide.PlaceKind == FloorMarker.Place.Counter, 4f, $"{when}: off the staff's side, the Now line's place is the counter");
+        if (!lastWait) { PutAce(till.position, till.eulerAngles.y); yield break; }
+        // Long enough for the marker to have come out, had it been going to (it pops in over FloorMarker.PopSeconds; the line is
+        // read every 0.15 s), and for the overhead view to settle on where Ace now stands.
+        yield return Seconds(1f);
+        FloorMarker marker = FloorMarker.Instance;
+        bool none = marker == null || !marker.Showing;
+        int came = FloorMarker.CameOutAt(FloorMarker.Place.Counter) - outBefore;
+        Check(none && came == 0 && FloorMarker.Taught(FloorMarker.Place.Counter) && !guide.MarkerWords && guide.CardText.Contains("Go behind the counter"),
+            $"{when}: the line names the counter in its own words (\"{Plain(guide.CardText)}\") and the counter's marker does not come out " +
+            $"({came} times; drawn now: {(none ? "nothing" : "the " + Words(marker.StepPlace) + "'s")}): the cart's one marker taught where to stand");
+        Check(NothingButTheName(out string drawn), $"{when}: nothing else is drawn on the screen: no ring, no pin, no disc ({drawn})");
+        yield return Photo1080(overheadPhoto);
+        view.SetFirstPerson(true);
+        yield return Seconds(1.6f);
+        Vector3 where = FloorMarker.WhereItStands(FloorMarker.Place.Counter, till.position);
+        if (inView != null) LookAtPoint(Vector3.Lerp(Barks.HeadPointOf(inView.transform), where, .5f));
+        else AimAt(where);
+        yield return Seconds(.6f);
+        marker = FloorMarker.Instance;
+        Check((marker == null || !marker.Showing) && FloorMarker.CameOutAt(FloorMarker.Place.Counter) == outBefore && guide.PlaceKind == FloorMarker.Place.Counter,
+            $"{when}, first person, the view on where it would stand ({where.x:0.00}, {where.z:0.00}): no marker there either, the line still naming the counter");
+        if (inView != null && Camera.main != null)
+        {
+            Vector3 head = Camera.main.WorldToScreenPoint(Barks.HeadPointOf(inView.transform));
+            Check(head.z > 0f && head.x > 0f && head.x < Screen.width && head.y > 0f && head.y < Screen.height,
+                $"...{inView.CustomerName} is in the frame, waiting at the till (her head at {head.x:0}, {head.y:0} of {Screen.width} x {Screen.height})");
+        }
+        yield return Photo1080(firstPersonPhoto);
+        view.SetFirstPerson(false);
+        yield return Seconds(1.6f);
+        PutAce(till.position, till.eulerAngles.y);
+        yield return Seconds(.4f);
+    }
+
+    // After the cart, the close-up on Grace's camera: no first repair's box; in its corner the bench's one hint, "Help", alone (the
+    // zoom's words were the cart's first repair's to say: BenchCards.ZoomTipRule); and the outline on the step's tool, as on any day.
+    IEnumerator NoFirstRepairCard()
+    {
+        yield return Await(() => BenchCards.HintShowing, 2f);
+        string hint = BenchCards.HintText;
+        // The zoom's reminder is for the first BenchCards.ZoomTipCloseUps close-ups since the scene loaded: this one is among them, so
+        // its words missing here is the cart's doing, not the count's.
+        int opened = inspector.CloseUpsOpened;
+        Check(!BenchCards.ControlsShowing && BenchCards.HintShowing && Plain(hint) == Plain(BenchCards.HintWords()) && !BenchCards.ZoomTipShowing
+              && opened <= BenchCards.ZoomTipCloseUps,
+            $"after the cart the first repair's card does not show again: in its corner \"{Plain(hint)}\" alone, one line (no box, and no zoom's words on " +
+            $"close-up {opened} since the scene loaded, where a game loaded would have them: the cart's first repair had them)");
+        GameObject outlined = BenchGlow.Outlined;
+        Check(BenchGlow.Count == 1 && outlined != null,
+            $"...and the bench's own help stays, as on any day: the outline on {(outlined != null ? outlined.name : "nothing")}{(BenchGlow.GlowingTool != null ? " (the step's tool, in its stand)" : "")}");
+    }
+
+    // Stuck on her camera past the bench's own pulse (BenchCards.StuckPulseAfter on the card's own clock, no progress), "what's
+    // left" fires by itself once on the game's first repair (T17: started at the café, Grace's camera is it) and never on a repair
+    // after the cart's (the cart's was the first). Her patience is held where it was meanwhile (the lab's hand: the wait is the
+    // lab's, not hers). After the cart, a press on Help still lights what's left and names the zoom, as on any day.
+    IEnumerator StuckOnTheFirstRepair(CustomerBrain grace)
+    {
+        if (inspector == null || !inspector.IsHoldingItem) { Check(false, "the close-up on her camera is up to be stuck in"); yield break; }
+        FieldInfo left = typeof(CustomerBrain).GetField("patienceLeft", Any);
+        bool hold = grace != null && left != null && left.FieldType == typeof(float);
+        float herPatience = hold ? (float)left.GetValue(grace) : 0f;
+        int flashes = BenchWork.Flashes;
+        float stuckFor = BenchCards.StuckPulseAfter + .5f;
+        yield return Until(() =>
+        {
+            if (hold && grace != null && !grace.IsLeaving) left.SetValue(grace, herPatience);
+            return BenchCards.StuckFor >= stuckFor;
+        }, stuckFor + 4f, $"stuck on her camera, no progress for {stuckFor:0.0} s by the bench card's own clock (its pulse at {BenchCards.StuckPulseAfter:0} s)");
+        int byItself = BenchWork.Flashes - flashes;
+        Check(lastWait && byItself == (afterTheCart ? 0 : 1) && BenchCards.StuckFor < BenchCards.StuckControlsAfter,
+            afterTheCart ? $"...after the cart \"what's left\" fires by itself {byItself} times: the first repair's flash doesn't show again (the cart's first repair had it)"
+                         : $"...started at the café \"what's left\" fires by itself {byItself} time(s) on the game's first repair (T17: once)");
+        if (!afterTheCart) yield break;
+        PlugInPad("Day 1 guide check pad");
+        yield return Frames(2);
+        int before = BenchWork.Flashes;
+        yield return PadPress(GamepadButton.Select);
+        yield return Seconds(.5f);
+        Check(BenchWork.Flashes == before + 1 && BenchCards.ZoomTipShowing && !BenchCards.ControlsShowing,
+            $"...and a press on {BenchCards.HelpName} still lights what's left ({BenchWork.Flashes - before} flash) and names the zoom, as on any day (\"{Plain(BenchCards.HintText)}\")");
+        yield return Photo1080("08b-help-pressed");
+        setPad?.Invoke(null, new object[] { false });   // the pad's press switched the words; the check keeps the keyboard's
+    }
+
+    // Every frame drawn, the first repair's card (the short box over a close-up, neither held open nor the 20 s stuck box nor the
+    // finished line): which jobs it showed for. Started at the café, Grace's camera (the game's first repair); after the cart, none.
+    readonly HashSet<JobBase> cardFor = new HashSet<JobBase>();
+    int cardFrames;
+
+    IEnumerator WatchTheFirstRepairCard()
+    {
+        var drawn = new WaitForEndOfFrame();
+        while (this != null && isActiveAndEnabled)
+        {
+            yield return drawn;
+            JobBase on = inspector != null ? inspector.FocusedItem : null;
+            if (on == null || !BenchCards.ControlsShowing || BenchCards.ControlsHeld || BenchCards.FinishedShowing
+                || BenchCards.StuckFor >= BenchCards.StuckControlsAfter) continue;
+            cardFrames++;
+            cardFor.Add(on);
+        }
+    }
+
     // The marker at `place`, for the stand point `floor` (where Ace stands to use it): on the floor where the line puts it (since Fix
     // A3 stood back onto floor the roof sees), from above and in first person (the view turned onto it), at its size, in the pixels,
     // with a photo and a close zoom of each view. On it, it has gone (that's the point), so Ace is taken a few metres off it and its
@@ -1617,7 +1885,8 @@ public sealed class Day1GuideCheck : PlayLab
         }
         yield return Seconds(.6f);
         Check(FloorMarker.Taught(FloorMarker.Place.Counter) && (FloorMarker.Instance == null || !FloorMarker.Instance.Showing) && !guide.MarkerWords,
-            $"off the staff's side again the line names the counter (\"{Plain(LineNow())}\") and no marker comes: the counter was taught at Day 1's first moment (once, ever)");
+            $"off the staff's side again the line names the counter (\"{Plain(LineNow())}\") and no marker comes: " +
+            (afterTheCart ? "the counter was taught on the cart (its save says so)" : "the counter was taught at Day 1's first moment (once, ever)"));
         yield return Photo1080("14-the-counter-named-again-no-marker");
         PutAce(till.position, till.eulerAngles.y);
         yield return Frames(3);

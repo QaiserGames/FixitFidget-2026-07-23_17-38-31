@@ -105,6 +105,12 @@ using UnityEngine.Rendering;
 //      (it must not point at the tray while he can't pick anything up, and the tray wasn't visited); the count was wrong. Back
 //      at the same untaught place after a line that named no place (hands full, the impatience card, a moment waiting) it is
 //      that step's marker again (ReturnsAt), not a new coming-out (CameOutAt); another place named in between, it is a new one.
+//
+// 16 NOV 2026 (the ledger's hole 9; the lead's call: "what the cart taught counts as taught. What is new in the café is a room"): a
+// game that came through the cart learned where to stand to serve from the cart's one marker, so on the café's Day 1 the counter
+// counts as taught and its marker never comes out (Taught: Spine.CartTaught, read from the save's quest record); the tray's, the
+// bench's and the machine's come out once each, as they always have (on the barrow those were an arm's length apart; in the café
+// they are places to walk to). A game that never saw the cart (an older save, a lab started at the café) is taught all four.
 // ---------------------------------------------------------------------------
 [DefaultExecutionOrder(910)]
 public sealed class FloorMarker : MonoBehaviour
@@ -254,6 +260,11 @@ public sealed class FloorMarker : MonoBehaviour
         // 14 Nov 2026 (storyboard 1: "The one floor marker shows where to stand for the first coffee, then never again"): on the
         // cart only Ace's place behind it, until he has stood on it or sold that coffee.
         if (Spine.OnCart) return place != Place.Counter || cartPlaceTaught || Quests.Counter(Quests.CountCartDrinks) > 0;
+        // 16 Nov 2026 (the ledger's hole 9: "what the cart taught counts as taught"): after the cart, the counter's lesson was its one
+        // marker (stand behind it to serve), so the café's Day 1 doesn't bring the counter's out; Grace at the till and "Talk to Grace"
+        // say where to go. Known from the save (Spine.CartTaught), in a lab as in play. The tray, the bench and the machine are new
+        // places in a room (on the barrow they were an arm's length apart) and come out once each, as before.
+        if (place == Place.Counter && Spine.CartTaught(Spine.CartLesson.TheTill)) return true;
         // 8 Nov 2026 (Fix A2): a save past Day 1 never shows a Day 1 marker (a lab's memory starts empty, an older save has no keys).
         if (DayOnePlace(place) && DayClock.Instance != null && DayClock.Instance.Day >= 2) return true;
         if (CafeLab.Active) return taughtInLab.Contains(place);
@@ -274,7 +285,8 @@ public sealed class FloorMarker : MonoBehaviour
     static void Teach(Place place)
     {
         if (place == Place.None) return;
-        // 14 Nov 2026: the cart's one marker is the cart's own to remember (the café's Day 1 teaches its counter again, there).
+        // 14 Nov 2026: the cart's one marker is the cart's own to remember while its morning plays. 16 Nov 2026: after the keys the
+        // café knows it from the save, not from this (Taught: Spine.CartTaught).
         if (Spine.OnCart) { cartPlaceTaught = true; return; }
         Note($"{place} taught{(CafeLab.Active ? " (the lab's memory)" : "")}");
         if (CafeLab.Active) { taughtInLab.Add(place); return; }

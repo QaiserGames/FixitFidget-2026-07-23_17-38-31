@@ -109,15 +109,48 @@ public static class Spine
     }
 
     /// <summary>
-    /// The first repair of a chapter's teaching (the bench's first-repair card and its "what's left" flash: ItemInspector,
-    /// BenchCards): in the café, Day 1 with nothing handed back yet, as it always was; on the cart, the first repair the cart
-    /// has ever had (its second morning's, usually), and never again there.
+    /// The game's first repair, the one the bench teaches (its first-repair card and its "what's left" flash: ItemInspector,
+    /// BenchCards): nothing handed back yet today, and none on the cart (CartTaught); on the cart, then, its first repair; in the
+    /// café, Day 1's, as it always was for a game that started there. 16 Nov 2026 (the ledger's hole 9): a game that fixed a
+    /// thing on the cart had its first repair there, ten minutes before the keys, so the café's Day 1 doesn't teach it again.
     /// </summary>
     public static bool FirstRepair(DayClock clock)
     {
         if (clock == null || clock.Repairs != 0) return false;
-        return OnCart ? Quests.Counter(Quests.CountCartRepairs) == 0 : clock.Day == 1;
+        if (CartTaught(CartLesson.TheFirstRepair)) return false;
+        return OnCart || clock.Day == 1;
     }
+
+    // ------------------------------------------------------------------ what the cart taught (16 Nov 2026)
+
+    /// <summary>The cart's lessons that the café's Day 1 would otherwise give a second time (the ledger's hole 9).</summary>
+    public enum CartLesson
+    {
+        /// <summary>Where to stand to serve: Ace's place behind the till, the cart's one floor marker (FloorMarker).</summary>
+        TheTill,
+        /// <summary>The first repair: the cloth and the brush, with the bench's first-repair card, its "what's left" flash and the
+        /// zoom's words (FirstRepair, BenchCards).</summary>
+        TheFirstRepair,
+    }
+
+    /// <summary>
+    /// 16 Nov 2026 (the ledger's hole 9, the lead's call: "what the cart taught counts as taught"; his wish of 14 Nov, a tutorial
+    /// "that doesn't feel like one"): this game did <paramref name="lesson"/> on the cart. Read from the quests' record, which is
+    /// the save's (it rides in every checkpoint, the keys carry it into the café's first one, TheCafeAfterTheCart, and SaveManager
+    /// restores it before any Start), never from this Play session's memory: a game continued another day knows it as well.
+    /// The one fact for each is the quests' own hand-over counters, which count on the cart and nowhere else (Quests.Served):
+    /// the till was taught by anyone served across the barrow (a coffee sold or a thing handed back, each from Ace's place behind
+    /// it), the first repair by a thing fixed and handed back (the cart's own end of that lesson). Not the cart's steps: at the
+    /// door every step nobody did closes with the quest (CartChapter.TowardTheDoor), so "Sell a coffee" done says nothing about
+    /// a coffee. A game that never saw the cart (an older save, a lab that starts at the café, a new game with
+    /// NewGamesStartOnTheCart off) has no such count, so nothing was taught there and the café's Day 1 teaches it all, as ever.
+    /// </summary>
+    public static bool CartTaught(CartLesson lesson) => lesson switch
+    {
+        CartLesson.TheTill => Quests.Counter(Quests.CountCartDrinks) + Quests.Counter(Quests.CountCartRepairs) > 0,
+        CartLesson.TheFirstRepair => Quests.Counter(Quests.CountCartRepairs) > 0,
+        _ => false,
+    };
 
     // ------------------------------------------------------------------ the keys (the cart's end)
 

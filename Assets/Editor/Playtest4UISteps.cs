@@ -22,6 +22,10 @@ using Object = UnityEngine.Object;
 //     8 Nov 2026 (Round 6) the floor marker at Day 1's four moments, from above and in first person, photographed at
 //     1920 x 1080, with close-ups of her head (name, bar, dot) and of the marker. About three minutes. Report and
 //     photos: Logs/UI/day1-guide-<time>/. Play mode ends by itself when it reports.
+//   Fixit Fidget > Playtest 4 > UI > 1b - Day 1 guide after the cart - play check (lab, drives itself)   (16 Nov 2026)
+//     The same Day 1 on the café's first checkpoint as the keys write it after the cart's morning: what the cart taught counts
+//     as taught (no counter's marker, no first repair's card; the tray's, the bench's and the machine's markers once each).
+//     About three and a half minutes. Report and photos: Logs/UI/day1-guide-after-the-cart-<time>/.
 //   Fixit Fidget > Playtest 4 > UI > 2 - Settings: the bench's sticks and the morning (edit mode, instant)   (12-13 Oct)
 //     The two settings the other leads read, as the Producer's contract has them: GameSettings.SwapBenchSticks (off unless
 //     turned on; FixitFidget.Settings.SwapBenchSticks, 0/1) and GameSettings.DayIntro (DayIntroMode Full, Short, Off: Full
@@ -124,6 +128,42 @@ public static class Playtest4UISteps
 
     [MenuItem(Menu + "1 - Day 1 guide - play check (lab, drives itself)", true)]
     static bool CanPlayDayOneGuide() => Playtest4Shared.NotPlaying();
+
+    // 16 Nov 2026 (the ledger's hole 9; the lead's call: "what the cart taught counts as taught"): the same lab on the café's Day 1
+    // after the cart. The lab's save is the café's first checkpoint as the keys write it after the cart's morning (the game's own
+    // Spine.TheCafeAfterTheCart: Day1GuideCheck.TheCafeAfterTheCartsMorning), so the café reads the cart's record from the save as it
+    // does after the keys: the counter's marker and the first repair's card don't come again; the tray's, the bench's and the
+    // machine's markers come out once each.
+    [MenuItem(Menu + "1b - Day 1 guide after the cart - play check (lab, drives itself)")]
+    static void PlayDayOneGuideAfterTheCart()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+        if (SceneManager.GetActiveScene().path != Playtest4Shared.ScenePath)
+        {
+            Debug.LogError(Tag + "Open the café scene (" + Playtest4Shared.ScenePath + ") first.");
+            return;
+        }
+        string path = Path.Combine(Application.persistentDataPath, CafeLab.SaveFileName);
+        SaveData cafe = Day1GuideCheck.TheCafeAfterTheCartsMorning();
+        try { SaveCheckpointStorage.Write(path, cafe); }
+        catch (Exception e)
+        {
+            Debug.LogError(Tag + "The lab's save couldn't be written (" + e.Message + "): the lab needs the café's checkpoint after the cart.");
+            return;
+        }
+        PlayerPrefs.SetInt(CafeLab.PendingKey, 1);
+        PlayerPrefs.SetInt(CafeLab.AutopilotKey, 0);
+        PlayerPrefs.SetInt(Day1GuideCheck.PendingKey, Day1GuideCheck.AfterTheCartMode);
+        PlayerPrefs.Save();
+        Debug.Log(Tag + "Day 1 guide play check after the cart: the café's Day 1 on its first checkpoint as the keys write it (the cart's " +
+                  $"morning on record: {cafe.quests.counterValues.Sum()} hand-overs, its quest done), driven as the first mode is, about three and a " +
+                  $"half minutes. Keep the Game view in front (16:9 is best) and leave the mouse and keyboard alone. Test save {path}; your " +
+                  "playtest save is not used. Play mode ends by itself.");
+        EditorApplication.EnterPlaymode();
+    }
+
+    [MenuItem(Menu + "1b - Day 1 guide after the cart - play check (lab, drives itself)", true)]
+    static bool CanPlayDayOneGuideAfterTheCart() => Playtest4Shared.NotPlaying();
 
     // ------------------------------------------------------------------ 2: the two settings (12-13 Oct)
 

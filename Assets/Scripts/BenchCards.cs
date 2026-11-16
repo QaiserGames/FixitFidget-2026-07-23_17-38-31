@@ -90,6 +90,13 @@ using UnityEngine.UI;
 //     (his watch came after Grace's camera and, by his log, while Deshawn's phone waited: Help on it shows the line); never
 //     while the step is a flip, nor once the job is done;
 //   * the held card (Help held), always, in the same words.
+//
+// AFTER THE CART (16 Nov 2026; the ledger's hole 9, the lead's call: "what the cart taught counts as taught"). The cart's first repair
+// (Nina's phone, the cloth and the brush) is the game's first: its box, its "what's left" by itself and the zoom's words were all
+// there, ten minutes before the keys. So on the café's Day 1 after a cart whose first repair was handed back, the first repair's
+// rule is off (Spine.FirstRepair: no box, no "what's left" by itself) and the zoom's reminder for a scene just loaded is off
+// (ZoomTipRule). What stays is the bench's help on any day: the outline on the tool, the card, "Help" (a press lights what's left
+// and names the zoom), the stuck pulse and, stuck 20 s, the short box. Known from the save (Spine.CartTaught), never PlayerPrefs.
 // ---------------------------------------------------------------------------
 public sealed class BenchCards : MonoBehaviour
 {
@@ -117,7 +124,10 @@ public sealed class BenchCards : MonoBehaviour
 
     // ---- timing (UiClock seconds) ----
     const float RefreshEvery = .1f, HoldForControls = .35f, FlashSeconds = 1.5f;
-    const float StuckPulseAfter = 12f, StuckControlsAfter = 20f, TickedFlashAfter = 1.5f, FinishedHold = .6f;
+    /// <summary>No progress for this long (UiClock seconds): the help hint pulses once, and on the game's first repair "what's left"
+    /// fires by itself (T17); and for this long, the short controls box comes up on any repair (labs read both).</summary>
+    public const float StuckPulseAfter = 12f, StuckControlsAfter = 20f;
+    const float TickedFlashAfter = 1.5f, FinishedHold = .6f;
     const float InSeconds = .25f, OutSeconds = .15f, SlideFrom = 40f;
     const float PopSeconds = .22f, StampSeconds = .18f, GrowSeconds = .25f, TickSoundDelay = .12f;
     const float PulseSeconds = .6f;
@@ -558,7 +568,18 @@ public sealed class BenchCards : MonoBehaviour
         if (LabZoomTip.HasValue) return LabZoomTip.Value;
         if (job == null || job.IsFinished || current != null && current.under) return false;
         ItemInspector inspector = ItemInspector.Instance;
-        return helpPressedHere || inspector != null && inspector.CloseUpsOpened <= ZoomTipCloseUps;
+        return helpPressedHere || inspector != null && inspector.CloseUpsOpened <= ZoomTipCloseUps && !TheCartSaidTheZoom();
+    }
+
+    // 16 Nov 2026 (the ledger's hole 9: "what the cart taught counts as taught"): the reminder for a scene just loaded is not for the
+    // café's Day 1 after a cart whose first repair was handed back. That repair's box said the zoom, and the cart's next close-up
+    // said it on this hint, minutes before the keys; the café's scene loading after them is the chapter changing, not a game picked
+    // up again (Spine.CartTaught, from the save). On the café's later days a game loaded still gets it; a Help press still shows it
+    // for the rest of the close-up, as on any day.
+    static bool TheCartSaidTheZoom()
+    {
+        DayClock clock = DayClock.Instance;
+        return !Spine.OnCart && clock != null && clock.Day == 1 && Spine.CartTaught(Spine.CartLesson.TheFirstRepair);
     }
 
     // ------------------------------------------------------------------ the steps

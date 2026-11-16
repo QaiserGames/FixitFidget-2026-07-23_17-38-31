@@ -31,7 +31,9 @@ using UnityEngine.UI;
 //                     replies (Lab 1 reads it first, Lab 1b signs), his name on the last page.
 //     9  The keys     the card, dusk under it, the shop opening pane by pane, the zebra open; Ace walked by pad round his
 //                     barrow, over the zebra and up to his door; the last card, the café's first checkpoint on disk, the reload.
-//   Then the café's Day 1 as it has always been, with all of the cart's money, the stations back inside, the street as it was.
+//   Then the café's Day 1 as it has always been, with all of the cart's money, the stations back inside, the street as it was,
+//   and (16 Nov 2026, the ledger's hole 9) what the cart taught read back from its checkpoint as taught: the counter's marker and
+//   the first repair's card won't come again; the tray's, the bench's and the machine's markers are still the café's to teach.
 //   It fails on anyone stuck, any prompt missing, any step that doesn't land, and the reload not reaching the café's Day 1.
 // Fixit Fidget > Spine > Lab 1c - The cart, the first customer turned away (lab, drives itself)
 //   The path no lab covered on 10 Nov: the Officer's coffee is turned away by pad (the talk's second reply). The morning must
@@ -304,6 +306,10 @@ public sealed class SpineLab : PlayLab
             Note($"Ace's body ({aceBody.BodyName}): shoulders {aceBody.ShoulderHeight:0.00} m up, {aceBody.ArmReach:0.00} m from a shoulder to a fist's middle; " +
                  $"the grips are {grip.y - CartChapter.PavementY:0.00} m up, {movement.transform.position.x - grip.x:0.00} m ahead of him, {AceCart.GripHalf:0.00} m either side");
             Check(HandsOn(aceBody), $"his hands are on its grips ({HandsWords(aceBody)})");
+            int hung = aceBody.sidekickLeftOff != null ? aceBody.sidekickLeftOff.Length : 0;
+            Check(hung > 0 && aceBody.LeftOff == hung,
+                $"he wears no blade: {aceBody.LeftOff} of the {hung} piece(s) hung on his outfit that a café's owner doesn't carry {(hung == 1 ? "is" : "are")} left off his body " +
+                $"({(hung > 0 ? string.Join(", ", aceBody.sidekickLeftOff) : "none listed")}; the photo from the side shows his hips)");
             if (aceBody.Drawn) yield return CloseLook("frame-1-dawn--his-hands", grip + new Vector3(1.5f, .75f, -2.1f), Vector3.Lerp(grip, barrow.Grip(false), .5f) + new Vector3(.1f, .25f, 0f));
         }
         else Note("Ace wears the stand-in body (or none): his hands' reach is the city look's own, not measured here");
@@ -1255,6 +1261,19 @@ public sealed class SpineLab : PlayLab
         Check(Money == moneyAtKeys, $"the till holds all the cart made: ${Money} (HQ paid the deposit; nothing was taken off)");
         Check(Quests.Done(Quests.CartKeys) && Quests.CartMornings == morningsPlayed && Quests.Main != null && Quests.Main.id == Quests.SecondAces,
             $"the cart's quest is done on record ({Quests.CartMornings} mornings), and the café's is \"{(Quests.Main != null ? Quests.Main.title : "none")}\"");
+        // 16 Nov 2026 (the ledger's hole 9; the lead's call: "what the cart taught counts as taught"): the café reads it from its
+        // checkpoint, reloaded from the file (Spine.CartTaught: the quests' own hand-over counters). This morning handed coffees and
+        // repairs over, so the counter's marker counts as taught and the first repair's teaching is off; the tray's, the bench's and
+        // the machine's are still the café's to teach. (What then comes out on the café's Day 1, counted on the screen, is the Day 1
+        // guide lab's, after the cart: it starts from such a checkpoint.)
+        int soldThere = Quests.Counter(Quests.CountCartDrinks), fixedThere = Quests.Counter(Quests.CountCartRepairs);
+        bool counterTaught = FloorMarker.Taught(FloorMarker.Place.Counter), firstRepairOn = Spine.FirstRepair(clock);
+        Check(soldThere > 0 && fixedThere > 0 && Spine.CartTaught(Spine.CartLesson.TheTill) && Spine.CartTaught(Spine.CartLesson.TheFirstRepair)
+              && counterTaught && !firstRepairOn
+              && !FloorMarker.Taught(FloorMarker.Place.Tray) && !FloorMarker.Taught(FloorMarker.Place.Bench) && !FloorMarker.Taught(FloorMarker.Place.Machine),
+            $"what the cart taught counts as taught, from the café's checkpoint ({soldThere} coffee(s) and {fixedThere} repair(s) handed over there): the counter's " +
+            $"marker won't come out ({(counterTaught ? "taught" : "NOT taught")}), the first repair's card won't show ({(firstRepairOn ? "IT WOULD" : "off")}); " +
+            "the tray's, the bench's and the machine's are still the café's to teach");
 
         // The stations are the café's again, where the scene has them; the patio is dressed; the street's routes are whole.
         Transform till = interactor.CounterStation.StandPoint, drinks = interactor.DrinksStation.StandPoint, bench = Bench().StandPoint;
