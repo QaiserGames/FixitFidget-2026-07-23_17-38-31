@@ -67,8 +67,12 @@ public sealed class PauseCheck : PlayLab
     const string PauseNote = "A note that runs out in two seconds.";
     // The switch just above the morning's row (20 Oct: since 15 Oct "Vibration" sits under "Swap the sticks", so the route down
     // onto Full starts from it; the swap switch is still checked by its own steps above).
-    const string AboveMorningKey = "vibration";
-    const string ReadingKey = "dyslexia";   // 7 Nov 2026 (Round 5, S): the Reading switch between the Mornings and the Picture
+    // 16 Nov 2026 (the settings most games have): the page in the usual groups, Sound, Controls, Display, Accessibility, Game, then Back
+    // to defaults. The switch just above the morning's row is Accessibility's dyslexia-friendly text now, and under the row Back to
+    // defaults' button (a row of one).
+    const string AboveMorningKey = "dyslexia";
+    const string ReadingKey = "dyslexia";   // 7 Nov 2026 (Round 5, S): the dyslexia-friendly text's switch (Accessibility since 16 Nov)
+    const string UnderMorningKey = "defaults";
     static readonly DayIntroMode[] Mornings = { DayIntroMode.Full, DayIntroMode.Short, DayIntroMode.Off };
 
     protected override string Title => "The phone by day (the pause) and the HUD's corners - play check";
@@ -102,6 +106,11 @@ public sealed class PauseCheck : PlayLab
     bool swapWas, swapTouched;
     DayIntroMode introWas;
     bool introTouched;
+    // 16 Nov 2026: the new settings as they were, put back at the end whatever happens.
+    float ambienceWas = -1f, fovWas = -1f;
+    bool backgroundWas, backgroundTouched, windowTouched, rateTouched, fovForNow;
+    WindowChoice windowWas;
+    FrameRateChoice rateWas;
     // 23 Oct 2026: the reads of the phone's look (colours, the ring, photos), and any made while it still moved.
     int looks;
     readonly System.Collections.Generic.List<string> lookedMoving = new System.Collections.Generic.List<string>();
@@ -422,11 +431,16 @@ public sealed class PauseCheck : PlayLab
         Check(!phone.Settled && switchLeft <= .25f + .001f, $"switching to Settings slides it in and settles within 0.25 s ({switchLeft:0.000} s of motion)");
         yield return Frames(2);
         string settings = phone.ContentText();
-        // 7 Nov 2026: the sections in title case (they were in capitals: his 19 Oct standard, no label in capitals).
-        int mornings = settings.IndexOf("Mornings", StringComparison.Ordinal), picture = settings.IndexOf("Picture", StringComparison.Ordinal);
-        Check(settings.Contains("Sound") && settings.Contains("Controls") && mornings >= 0 && picture > mornings && settings.Contains("Quit")
-              && !settings.Contains("SOUND") && !settings.Contains("CONTROLS") && !settings.Contains("MORNINGS") && !settings.Contains("PICTURE"),
-            "Settings: Sound, Controls, Mornings (above the picture), Picture, and Quit, in title case");
+        // 7 Nov 2026: the sections in title case (they were in capitals: his 19 Oct standard, no label in capitals). 16 Nov 2026: in the
+        // usual groups, the most used first (Sound, Controls, Display, Accessibility, Game), then Back to defaults and Quit.
+        string[] sectionOrder = { "Sound", "Controls", "Display", "Accessibility", "Game", "Back to defaults", "Quit" };
+        int[] sectionAt = sectionOrder.Select(section => settings.IndexOf(section, StringComparison.Ordinal)).ToArray();
+        bool sectionsInOrder = sectionAt.All(found => found >= 0)
+            && Enumerable.Range(1, sectionAt.Length - 1).All(next => sectionAt[next] > sectionAt[next - 1]);
+        Check(sectionsInOrder && !settings.Contains("Mornings") && !settings.Contains("Picture") && !settings.Contains("Reading")
+              && !settings.Contains("SOUND") && !settings.Contains("CONTROLS") && !settings.Contains("DISPLAY") && !settings.Contains("ACCESSIBILITY"),
+            "Settings: Sound, Controls, Display, Accessibility, Game, Back to defaults and Quit, in that order and in title case " +
+            $"(at {string.Join(", ", sectionAt)})");
         yield return Settle();
         bool settingsBar = BarRight(phone, false, out string barOnSettings);
         Check(settingsBar, "...and the bar under Settings, its tile lit: " + barOnSettings);
@@ -458,6 +472,9 @@ public sealed class PauseCheck : PlayLab
             Check(GameSettings.InvertY == invertWas, "and back");
             invertTouched = false;
         }
+
+        // 16 Nov 2026: the rows the review of twelve hits added, each changing its setting, kept, and put back; Back to defaults asking.
+        yield return TheNewSettings(phone);
 
         // The two settings the other leads read (12-13 Oct).
         yield return TheBenchSticks(phone);
@@ -615,6 +632,181 @@ public sealed class PauseCheck : PlayLab
     // Settings › Mornings: "The morning", Full / Short / Off. Each pill sets GameSettings.DayIntro, kept in PlayerPrefs at once
     // (FixitFidget.Settings.DayIntro: 0, 1 or 2) and read back as kept, its pill in green and the others not; a whole turn
     // from Short. Then a pad, and back as it was.
+    // 16 Nov 2026 (his note of 15 Nov: "the settings tab should show and work settings that most games tend to have"; the review of
+    // twelve hits in claude/six-answers-2026-11-16.md): the rows it added. Each changes its setting at once, is kept (read back after
+    // GameSettings.Reload) and is put back. In a lab the frame rate and the field of view don't act on the game (the editor's own
+    // rate, the scene's own lens), so a lab measures what it always has; the field of view is shown acting through a check's own
+    // FieldOfViewForNow. The window and its size act in a built game only (the editor's Game view keeps its own). Back to defaults is
+    // pressed once only: its question, never its second press.
+    IEnumerator TheNewSettings(RecapPhone phone)
+    {
+        string text = phone.ContentText();
+        Check(text.Contains("Ambience") && text.Contains("Pause in the background") && text.Contains("Window") && text.Contains("Resolution")
+              && text.Contains("Frame rate") && text.Contains("Field of view") && text.Contains("Dyslexia-friendly text") && text.Contains("Back to defaults"),
+            "the new rows are on the page: Ambience, Pause in the background, Window, Resolution, Frame rate, Field of view, Back to defaults");
+
+        // Ambience: the beds' buses (the café's room, the street), not the world's sounds.
+        Slider ambience = phone.ContentSlider("ambience");
+        Check(ambience != null && Mathf.Abs(ambience.value - GameSettings.Ambience) < .001f, $"the ambience slider reads the setting ({GameSettings.Ambience:0.00})");
+        if (ambience != null)
+        {
+            ambienceWas = GameSettings.Ambience;
+            ambience.value = .3f;
+            GameSettings.Reload();
+            Check(Mathf.Abs(GameSettings.Ambience - .3f) < .001f && Mathf.Abs(GameSettings.BusVolume(SoundBus.Ambience) - .3f) < .001f
+                  && Mathf.Abs(GameSettings.BusVolume(SoundBus.Outside) - .3f) < .001f
+                  && Mathf.Abs(GameSettings.BusVolume(SoundBus.World) - GameSettings.Effects) < .001f,
+                $"moving it to 30% sets the ambience, kept (read back {GameSettings.Ambience:0.00}): the café's room and the street at 30%, " +
+                $"the world's sounds still at the effects' {GameSettings.Effects:0.00}");
+            Slider again = phone.ContentSlider("ambience");
+            if (again != null) again.value = ambienceWas;
+            else GameSettings.Ambience = ambienceWas;
+            Check(Mathf.Abs(GameSettings.Ambience - ambienceWas) < .001f, "and back");
+            ambienceWas = -1f;
+        }
+
+        // Pause in the background: kept; the editor's own Run In Background stands (the lab queue's, on for a run), so the game never
+        // waits or falls silent in a lab.
+        Button pauseAway = phone.ContentButton("pauseaway");
+        Check(pauseAway != null, "Pause in the background has its switch");
+        if (pauseAway != null)
+        {
+            backgroundWas = GameSettings.PauseInBackground;
+            backgroundTouched = true;
+            bool runWas = Application.runInBackground;
+            pauseAway.onClick.Invoke();
+            yield return Frames(2);
+            int kept = PlayerPrefs.GetInt(GameSettings.PauseInBackgroundKey, -1);
+            GameSettings.Reload();
+            Check(GameSettings.PauseInBackground != backgroundWas && kept == (GameSettings.PauseInBackground ? 1 : 0),
+                $"its switch turns it {(GameSettings.PauseInBackground ? "on" : "off")}, kept as {kept}");
+            Check(Application.runInBackground == runWas && Mathf.Abs(AudioListener.volume - GameSettings.Master) < .001f,
+                $"...and in the editor the editor's own Run In Background stands ({(Application.runInBackground ? "on" : "off")}), the listener at the " +
+                $"master's {GameSettings.Master:0.00} (the editor {(Application.isFocused ? "in front" : "behind another window")})");
+            Button back = phone.ContentButton("pauseaway");
+            if (back != null) back.onClick.Invoke();
+            yield return Frames(2);
+            Check(GameSettings.PauseInBackground == backgroundWas, "and back");
+            backgroundTouched = false;
+        }
+
+        // The window: two pills, kept; the editor's Game view keeps its own.
+        windowWas = GameSettings.Window;
+        windowTouched = true;
+        Button windowed = phone.ContentButton("window:Windowed");
+        Check(windowed != null && phone.ContentButton("window:Full screen") != null, "Window has its two pills, Full screen and Windowed");
+        if (windowed != null)
+        {
+            windowed.onClick.Invoke();
+            yield return Frames(2);
+            int kept = PlayerPrefs.GetInt(GameSettings.WindowKey, -1);
+            GameSettings.Reload();
+            Vector2Int fit = GameSettings.WindowedFit(GameSettings.ScreenSize);
+            Check(GameSettings.Window == WindowChoice.Windowed && kept == (int)WindowChoice.Windowed,
+                $"\"Windowed\" sets the window, kept as {kept}; its size {GameSettings.SizeWords(GameSettings.Resolution)} (a first window opens at the " +
+                $"16:9 fit, {GameSettings.SizeWords(fit)}, of the screen's {GameSettings.SizeWords(GameSettings.ScreenSize)}); the editor's Game view keeps its own");
+            Button full = phone.ContentButton("window:Full screen");
+            if (full != null) full.onClick.Invoke();
+            yield return Frames(2);
+            Check(GameSettings.Window == WindowChoice.FullScreen, "\"Full screen\" sets it back");
+        }
+        GameSettings.Window = windowWas;
+        windowTouched = false;
+        phone.RebuildNow();
+        yield return Frames(2);
+
+        // The resolution: a stepper showing the size in force.
+        Check(phone.ContentButton("resolution:back") != null && phone.ContentButton("resolution:on") != null
+              && phone.ContentText().Contains(GameSettings.SizeWords(GameSettings.Resolution)),
+            $"Resolution steps with its two arrows, showing {GameSettings.SizeWords(GameSettings.Resolution)} " +
+            $"({GameSettings.ResolutionChoices().Length} choice(s) here: the editor knows the screen's own size only)");
+
+        // The frame rate: a stepper, kept; the game's own rate untouched in a lab.
+        rateWas = GameSettings.FrameRate;
+        rateTouched = true;
+        int targetWas = Application.targetFrameRate, vSyncWas = QualitySettings.vSyncCount;
+        GameSettings.FrameRate = FrameRateChoice.VSync;
+        phone.RebuildNow();
+        yield return Frames(2);
+        Button rateOn = phone.ContentButton("framerate:on");
+        Check(rateOn != null && phone.ContentButton("framerate:back") != null && phone.ContentText().Contains("V-sync"),
+            "Frame rate steps with its two arrows, from V-sync");
+        if (rateOn != null)
+        {
+            rateOn.onClick.Invoke();
+            yield return Frames(2);
+            int kept = PlayerPrefs.GetInt(GameSettings.FrameRateKey, -1);
+            GameSettings.Reload();
+            Check(GameSettings.FrameRate == FrameRateChoice.Thirty && kept == (int)FrameRateChoice.Thirty && phone.ContentText().Contains("30 fps"),
+                $"its right arrow steps to 30 fps, kept as {kept} ({GameSettings.FrameRateWords(GameSettings.FrameRate)} on the row)");
+            Check(Application.targetFrameRate == targetWas && QualitySettings.vSyncCount == vSyncWas,
+                $"...and in a lab the game's own rate is left alone (target {Application.targetFrameRate}, V-sync count {QualitySettings.vSyncCount})");
+            Button rateBack = phone.ContentButton("framerate:back");
+            if (rateBack != null) rateBack.onClick.Invoke();
+            yield return Frames(2);
+            Check(GameSettings.FrameRate == FrameRateChoice.VSync, "its left arrow steps back to V-sync");
+        }
+        GameSettings.FrameRate = rateWas;
+        rateTouched = false;
+        phone.RebuildNow();
+        yield return Frames(2);
+
+        // The field of view: the walking first-person camera only; kept; in a lab the scene's own lens unless a check asks.
+        CafeViewMode view = FindAnyObjectByType<CafeViewMode>();
+        float lensWas = view != null ? view.WalkingFieldOfView : 0f;
+        Slider fov = phone.ContentSlider("fov");
+        Check(fov != null && Mathf.Abs(fov.value - GameSettings.FieldOfView) < .001f && phone.ContentText().Contains(GameSettings.Degrees(GameSettings.FieldOfView)),
+            $"the field of view's slider reads the setting ({GameSettings.Degrees(GameSettings.FieldOfView)}; the walking lens {lensWas:0.0}°)");
+        if (fov != null)
+        {
+            fovWas = GameSettings.FieldOfView;
+            fov.value = 75f;
+            float kept = PlayerPrefs.GetFloat(GameSettings.FieldOfViewKey, -1f);
+            GameSettings.Reload();
+            Check(Mathf.Abs(GameSettings.FieldOfView - 75f) < .001f && Mathf.Abs(kept - 75f) < .001f,
+                $"moving it to 75° sets the field of view, kept as {kept:0} (read back {GameSettings.Degrees(GameSettings.FieldOfView)})");
+            Check(view != null && Mathf.Abs(view.WalkingFieldOfView - lensWas) < .01f,
+                $"...and in a lab the walking camera keeps the scene's own lens ({(view != null ? view.WalkingFieldOfView : 0f):0.0}°)");
+            fovForNow = true;
+            GameSettings.FieldOfViewForNow(75f);
+            Check(view != null && Mathf.Abs(view.WalkingFieldOfView - 75f) < .01f,
+                $"asked for by a check, the walking lens takes 75° ({(view != null ? view.WalkingFieldOfView : 0f):0.0}°)");
+            GameSettings.FieldOfViewForNow(null);
+            fovForNow = false;
+            Check(view != null && Mathf.Abs(view.WalkingFieldOfView - lensWas) < .01f, "and gives it back to the scene's own");
+            Slider again = phone.ContentSlider("fov");
+            if (again != null) again.value = fovWas;
+            else GameSettings.FieldOfView = fovWas;
+            fovWas = -1f;
+        }
+        phone.RevealKey("fov");
+        yield return Frames(2);
+        yield return Settle();
+        yield return Shot("14d-settings-display");
+
+        // Back to defaults: the first press asks again and changes nothing; opening another app takes the question back.
+        Button defaults = phone.ContentButton("defaults");
+        Check(defaults != null && !phone.DefaultsArmed, "Back to defaults has its button");
+        if (defaults != null)
+        {
+            string before = GameSettings.Describe();
+            defaults.onClick.Invoke();   // once only: the second press would put every setting back
+            yield return Frames(2);
+            Check(phone.DefaultsArmed && phone.ContentText().Contains("Press again to put them back") && GameSettings.Describe() == before,
+                "a first press of Back to defaults asks again, in red, and changes nothing yet");
+            phone.RevealKey("defaults");
+            yield return Frames(2);
+            yield return Settle();
+            yield return Shot("14e-settings-back-to-defaults-asks");
+            phone.Open(RecapPhone.App.Reviews);
+            yield return Frames(2);
+            Check(!phone.DefaultsArmed, "opening another app takes the question back");
+            phone.Open(RecapPhone.App.Settings);
+            yield return Frames(2);
+            yield return Settle();
+        }
+    }
+
     IEnumerator TheMorning(RecapPhone phone)
     {
         string text = phone.ContentText();
@@ -652,27 +844,26 @@ public sealed class PauseCheck : PlayLab
     }
 
     // A pad reaches the morning the way it reaches the picture's quality. First the routes the D-pad follows (the phone's
-    // WireNavigation): down from the switch above onto Full, along the row to Short and Off, down onto the Reading switch (7 Nov
-    // 2026, Round 5 S: "Dyslexia-friendly text" sits between the Mornings and the Picture), down again to the quality's pills
-    // (the switch over Medium) and back up. Then the D-pad and A themselves, on a virtual pad added for this and removed after.
+    // WireNavigation): down from the switch above onto Full, along the row to Short and Off, down onto Back to defaults (16 Nov 2026:
+    // the page in the usual groups, so the dyslexia-friendly text's switch is above the row, under Accessibility, and Back to
+    // defaults' button under it, a row of one) and back up. Then the D-pad and A themselves, on a virtual pad added for this and
+    // removed after.
     IEnumerator PadToTheMorning(RecapPhone phone)
     {
         Button swap = phone.ContentButton(AboveMorningKey) ?? phone.ContentButton(SwapKey), full = phone.ContentButton("morning:Full"), shortPill = phone.ContentButton("morning:Short"),
-            off = phone.ContentButton("morning:Off"), reading = phone.ContentButton(ReadingKey), low = phone.ContentButton("quality:Low"), medium = phone.ContentButton("quality:Medium");
-        if (swap == null || full == null || shortPill == null || off == null || reading == null || low == null || medium == null)
+            off = phone.ContentButton("morning:Off"), under = phone.ContentButton(UnderMorningKey);
+        if (swap == null || full == null || shortPill == null || off == null || under == null)
         {
-            Check(false, "the pad's routes: the switch, the morning's three pills, the Reading switch and the quality's Low and Medium are all on the phone");
+            Check(false, "the pad's routes: the switch above, the morning's three pills and Back to defaults' button are all on the phone");
             yield break;
         }
-        // The phone's rows (WireNavigation): down from a column lands on the same column of the next row, or its last. The Reading
-        // switch is a row of one, so down from any pill lands on it, down from it lands on the quality's first pill (Low), and up
-        // from Medium (column 1) lands on it too.
+        // The phone's rows (WireNavigation): down from a column lands on the same column of the next row, or its last. Back to
+        // defaults' button is a row of one, so down from any pill lands on it, and up from it lands on the row's first pill (Full).
         Check(swap.navigation.selectOnDown == full && full.navigation.selectOnUp == swap && full.navigation.selectOnRight == shortPill
               && shortPill.navigation.selectOnLeft == full && shortPill.navigation.selectOnRight == off && off.navigation.selectOnRight == null
-              && shortPill.navigation.selectOnDown == reading && reading.navigation.selectOnUp == full
-              && reading.navigation.selectOnDown == low && medium.navigation.selectOnUp == reading,
-            "the pad's routes: down from the switch onto Full, along to Short and Off, down onto the Reading switch, down to the quality's (its first pill), and back up " +
-            $"(Short down: {Name(shortPill.navigation.selectOnDown)}; Reading up: {Name(reading.navigation.selectOnUp)}, down: {Name(reading.navigation.selectOnDown)}; Medium up: {Name(medium.navigation.selectOnUp)})");
+              && shortPill.navigation.selectOnDown == under && under.navigation.selectOnUp == full,
+            "the pad's routes: down from the dyslexia-friendly text's switch onto Full, along to Short and Off, down onto Back to defaults, and back up " +
+            $"(Short down: {Name(shortPill.navigation.selectOnDown)}; Back to defaults up: {Name(under.navigation.selectOnUp)})");
 
         PlugInPad("Pause check pad (settings)");
         // The UI's D-pad steps come through PlayerInput's actions, which listen to the devices of the control scheme it last
@@ -822,6 +1013,12 @@ public sealed class PauseCheck : PlayLab
         if (invertTouched) GameSettings.InvertY = invertWas;
         if (swapTouched) GameSettings.SwapBenchSticks = swapWas;
         if (introTouched) GameSettings.DayIntro = introWas;
+        if (ambienceWas >= 0f) GameSettings.Ambience = ambienceWas;
+        if (backgroundTouched) GameSettings.PauseInBackground = backgroundWas;
+        if (windowTouched) GameSettings.Window = windowWas;
+        if (rateTouched) GameSettings.FrameRate = rateWas;
+        if (fovWas >= 0f) GameSettings.FieldOfView = fovWas;
+        if (fovForNow) GameSettings.FieldOfViewForNow(null);
         GameSettings.Save();
         if (Time.timeScale <= 0f && !RecapUI.Showing) Time.timeScale = 1f;
     }

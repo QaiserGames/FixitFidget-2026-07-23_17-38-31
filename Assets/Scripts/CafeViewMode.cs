@@ -355,6 +355,30 @@ public sealed class CafeViewMode : MonoBehaviour
         // Let the authored walking camera face the cafe on first entry.
         yaw = firstPersonCamera != null ? firstPersonCamera.transform.eulerAngles.y : isoYaw;
         if (firstPersonCamera != null) firstPersonCamera.Priority = 0;
+        if (firstPersonCamera != null) authoredFieldOfView = firstPersonCamera.Lens.FieldOfView;
+        ApplyFieldOfView();
+    }
+
+    // THE FIELD OF VIEW (16 Nov 2026; Settings › Display; claude/six-answers-2026-11-16.md): the walking first-person camera's lens
+    // follows the player's setting (up and down in degrees, 50-80; the scene's 65 the default). Only this camera: the talk, the bench,
+    // the counter, the inspect, the drink station and the title keep their own framing. In a lab session the scene's own lens stays,
+    // unless a check asks (GameSettings.FieldOfViewForNow), so a lab measures what it always has.
+    float authoredFieldOfView = GameSettings.FieldOfViewDefault;
+
+    /// <summary>The walking camera's lens as the setting (or a check) has it now.</summary>
+    public void ApplyFieldOfView()
+    {
+        if (firstPersonCamera == null) return;
+        firstPersonCamera.Lens.FieldOfView = GameSettings.FieldOfViewInForce ?? authoredFieldOfView;
+    }
+
+    /// <summary>The walking first-person camera's lens now (the checks).</summary>
+    public float WalkingFieldOfView => firstPersonCamera != null ? firstPersonCamera.Lens.FieldOfView : 0f;
+
+    /// <summary>Every walking view in the open scenes takes the field of view in force (the setting just changed).</summary>
+    public static void ApplyFieldOfViewEverywhere()
+    {
+        foreach (CafeViewMode view in FindObjectsByType<CafeViewMode>(FindObjectsInactive.Exclude)) view.ApplyFieldOfView();
     }
 
     // THE WALLS, READIED AHEAD OF TIME (30 Sept 2026, the performance pass)

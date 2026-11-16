@@ -228,8 +228,11 @@ public sealed class StartScreenLab : PlayLab
             Check(phone.SettingsOnly && phone.DockApps.Count == 0, $"...Settings alone: no tiles of the day on its bar ({phone.DockApps.Count})");
             Check(!settings.Contains("Quit") && !settings.Contains("Leaving"),
                 "...and no Quit in it: the title's own Quit is the last slab (his N005, \"why can I quit from the settings?\")");
-            Check(settings.Contains("Reading") && settings.Contains("Dyslexia-friendly text"),
-                "...with the Reading row: dyslexia-friendly text (his D8 A)");
+            // 16 Nov 2026: the page in the usual groups; the dyslexia-friendly text under Accessibility (it was "Reading"), and the
+            // display's rows there over the title too, where a first launch sets the window.
+            Check(settings.Contains("Accessibility") && settings.Contains("Dyslexia-friendly text") && settings.Contains("Display")
+                  && settings.Contains("Resolution") && settings.Contains("Back to defaults"),
+                "...with Display (the window, its size), Accessibility's dyslexia-friendly text (his D8 A) and Back to defaults");
             yield return Photo("05-settings-from-the-title");
             yield return PadPress(GamepadButton.East);
             yield return Until(() => !PausePhone.Paused && menu.MenuShowing, 3f, "Back puts the phone away, the menu again");

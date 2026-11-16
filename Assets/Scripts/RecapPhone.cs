@@ -778,7 +778,7 @@ public sealed class RecapPhone : MonoBehaviour
         bool moving = Root != null && Root.activeInHierarchy && !closing;
         float offset = ScrollOffset;
         Current = app;
-        quitArmed = false;   // anything else opened takes Quit's question back
+        quitArmed = resetArmed = false;   // anything else opened takes Quit's question back
         scrollToTop = !moving || app != was;
         Layout();
         if (moving && app != was) cascadeDue = true;
@@ -818,8 +818,11 @@ public sealed class RecapPhone : MonoBehaviour
     /// <summary>"Quit" pressed twice in Settings (PausePhone quits).</summary>
     public event Action QuitPressed;
     bool quitArmed;
+    bool resetArmed;   // 16 Nov 2026: Back to defaults asked again (DefaultsCard)
     /// <summary>True after Quit's first press, until anything else is opened.</summary>
     public bool QuitArmed => quitArmed;
+    /// <summary>16 Nov 2026: Back to defaults has been pressed once and asks again (the checks).</summary>
+    public bool DefaultsArmed => resetArmed;
 
     /// <summary>
     /// Opens the pause phone: by day on Today, at night on Notes. 7 Nov 2026 (his N5: "I'm gonna press start to see on the
@@ -836,7 +839,7 @@ public sealed class RecapPhone : MonoBehaviour
         taskWords = (task ?? "").Trim();
         this.taskIcon = taskIcon ?? "";
         OpenPerson = "";
-        quitArmed = false;
+        quitArmed = resetArmed = false;
         scrollToTop = true;
         dirty = true;
         hintWritten = false;
@@ -852,7 +855,7 @@ public sealed class RecapPhone : MonoBehaviour
     /// <summary>Puts the pause phone away: it drops out of sight (PutAway) while the game already has its input back.</summary>
     public void ClosePause()
     {
-        quitArmed = false;
+        quitArmed = resetArmed = false;
         PutAway();
     }
 
@@ -1312,7 +1315,7 @@ public sealed class RecapPhone : MonoBehaviour
         FinishMotion();
         Sfx.Play2D("phone.tap");
         Buzz();   // a pad's press (LB/RB, A on a tab): a light rumble; nothing on the keys or the mouse
-        quitArmed = false;
+        quitArmed = resetArmed = false;
         Open(app);
     }
 
@@ -3630,7 +3633,12 @@ public sealed class RecapPhone : MonoBehaviour
 
     // ------------------------------------------------------------------ Settings (the phone by day and at night)
 
-    // Sound, controls and the picture, each kept as it changes (GameSettings); then Quit.
+    // Sound, controls, the display, accessibility and the game, each kept as it changes (GameSettings); back to defaults; then Quit.
+    // 16 NOV 2026 (his note of 15 Nov: "the settings tab should show and work settings that most games tend to have"; the review of
+    // twelve hits on PCGamingWiki in claude/six-answers-2026-11-16.md): the usual groups, the most used first. The sound and the
+    // controls are what a player reaches for in the middle of a day; the display is set once; then accessibility and the game's own.
+    // "Picture" became Display (the window, its size, the frame rate and the field of view joined the quality and the UI size),
+    // "Reading" Accessibility, "Mornings" Game. PLACEHOLDER COPY throughout (his sister's words come later).
     float BuildSettings(float y)
     {
         y = AppHeader(y, gear, SettingsSoft, SettingsInk, "Settings", "Kept for next time.");
@@ -3643,6 +3651,13 @@ public sealed class RecapPhone : MonoBehaviour
         cy = SliderRow(sound, cy, "Music", GameSettings.Music, 0f, 1f, Percent, v => GameSettings.Music = v, "music");
         cy = Rule(sound, cy);
         cy = SliderRow(sound, cy, "Effects", GameSettings.Effects, 0f, 1f, Percent, v => GameSettings.Effects = v, "effects");
+        // 16 Nov 2026: the beds under everything (the café's room, the street, the night) on their own slider, and what the game does
+        // while another window is in front (on: it waits, silent, as 7 of 11 hits fall silent; Stardew Valley's own switch).
+        cy = Rule(sound, cy);
+        cy = SliderRow(sound, cy, "Ambience", GameSettings.Ambience, 0f, 1f, Percent, v => GameSettings.Ambience = v, "ambience");
+        cy = Rule(sound, cy);
+        cy = SwitchRow(sound, cy, "Pause in the background", "When you click away, the game waits, quiet, until you're back.",
+            GameSettings.PauseInBackground, () => Flip(() => GameSettings.PauseInBackground = !GameSettings.PauseInBackground), "pauseaway");
         y = FinishCard(sound, cy + 2f, y);
 
         y = Section(y, "Controls");
@@ -3676,38 +3691,92 @@ public sealed class RecapPhone : MonoBehaviour
             () => Flip(() => GameSettings.Vibration = !GameSettings.Vibration), "vibration");
         y = FinishCard(controls, cy + 2f, y);
 
-        // The morning's few seconds of the café waking up (12 Oct, his 6: every day, skippable, with Short and Off here). A
-        // section of its own above the picture: it's the game's rhythm, not its controls or its looks. PLACEHOLDER COPY.
-        y = Section(y, "Mornings");
-        RectTransform mornings = CardBox("Mornings", y);
-        cy = ChoiceRow(mornings, 12f, "The morning", "A few seconds of the café waking up, every day. Short: just the title.",
-            MorningWords, GameSettings.DayIntro.ToString(), "morning", word => GameSettings.DayIntro = MorningOf(word));
-        y = FinishCard(mornings, cy + 2f, y);
-
-        // 7 Nov 2026 (Round 5, his D8 A: "a dyslexia-friendly text toggle in Settings (font and spacing)"): the dialogue in the
-        // reading set (UiSkin.Reading). Its own section: it is about reading, not the picture. A line already up changes with it.
-        y = Section(y, "Reading");
-        RectTransform readingCard = CardBox("Reading", y);
-        cy = SwitchRow(readingCard, 12f, "Dyslexia-friendly text", "What people say: a plainer font, more room between letters, words and lines.",
-            GameSettings.DyslexiaText, () => Flip(() => GameSettings.DyslexiaText = !GameSettings.DyslexiaText), "dyslexia");
-        y = FinishCard(readingCard, cy + 2f, y);
-
-        y = Section(y, "Picture");
-        RectTransform picture = CardBox("Picture", y);
-        cy = QualityRow(picture, 12f);
-        // 15 Nov 2026 (the UI pass; his note: "it just overall feels big"): the HUD at Small, Medium (the default) or Large, the
-        // size it was before the pass (GameSettings.UiSize; Stardew Valley's UI scale is the pattern). Under the quality, in the
-        // picture's card: both are about what is on the screen. PLACEHOLDER COPY.
-        cy = Rule(picture, cy);
-        cy = ChoiceRow(picture, cy, "UI size", "The clock, the money, tickets and what people say. Large is the size it was.",
+        // 16 Nov 2026: the display, as most PC games have it (the review: a window in 12 of 12, borderless in 9, a resolution in 12, a
+        // V-sync choice in 7 and 3 more always on, a field of view in all 3 first-person ones). The window and its size act in a
+        // built game only; in the editor their line says so. Then the quality and the HUD's size as before (15 Nov 2026: Stardew
+        // Valley's UI scale is the pattern; Large is the size it was), and the walking view's field of view.
+        y = Section(y, "Display");
+        RectTransform display = CardBox("Display", y);
+        string editorOnly = Application.isEditor ? "In the built game: the editor keeps its own window." : null;
+        cy = ChoiceRow(display, 12f, "Window", editorOnly ?? "The whole screen, or a window beside your others.", WindowWords,
+            WindowWordOf(GameSettings.Window), "window", word => GameSettings.Window = WindowOf(word));
+        cy = Rule(display, cy);
+        Vector2Int[] sizes = GameSettings.ResolutionChoices();
+        int sizeAt = Array.IndexOf(sizes, GameSettings.Resolution);
+        cy = StepperRow(display, cy, "Resolution", editorOnly ?? "Your screen's own is the sharpest.", GameSettings.SizeWords(GameSettings.Resolution),
+            "resolution", sizeAt <= 0, sizeAt < 0 || sizeAt >= sizes.Length - 1, StepResolution);
+        cy = Rule(display, cy);
+        int rateAt = Array.IndexOf(FrameRates, GameSettings.FrameRate);
+        cy = StepperRow(display, cy, "Frame rate", "V-sync keeps to your screen. A lower cap runs cooler on a laptop.",
+            GameSettings.FrameRateWords(GameSettings.FrameRate), "framerate", rateAt <= 0, rateAt >= FrameRates.Length - 1, StepFrameRate);
+        cy = Rule(display, cy);
+        cy = QualityRow(display, cy);
+        cy = Rule(display, cy);
+        cy = ChoiceRow(display, cy, "UI size", "The clock, the money, tickets and what people say. Large is the size it was.",
             UiSizeWords, GameSettings.UiSize.ToString(), "uisize", word => GameSettings.UiSize = UiSizeOf(word));
-        y = FinishCard(picture, cy + 2f, y);
+        cy = Rule(display, cy);
+        cy = SliderRow(display, cy, "Field of view", GameSettings.FieldOfView, GameSettings.FieldOfViewMin, GameSettings.FieldOfViewMax,
+            GameSettings.Degrees, v => GameSettings.FieldOfView = v, "fov");
+        y = FinishCard(display, cy + 2f, y);
+
+        // 7 Nov 2026 (Round 5, his D8 A: "a dyslexia-friendly text toggle in Settings (font and spacing)", Overcooked! All You Can Eat's
+        // own): the dialogue in the reading set (UiSkin.Reading). 16 Nov 2026: under Accessibility, the name games give it, its line
+        // saying who it is for (he had not known why it was there).
+        y = Section(y, "Accessibility");
+        RectTransform access = CardBox("Accessibility", y);
+        cy = SwitchRow(access, 12f, "Dyslexia-friendly text",
+            "For dyslexic readers: what people say in a plainer font, with more room between letters, words and lines.",
+            GameSettings.DyslexiaText, () => Flip(() => GameSettings.DyslexiaText = !GameSettings.DyslexiaText), "dyslexia");
+        y = FinishCard(access, cy + 2f, y);
+
+        // The morning's few seconds of the café waking up (12 Oct, his 6: every day, skippable, with Short and Off here). 16 Nov 2026:
+        // under Game, the game's own rhythm.
+        y = Section(y, "Game");
+        RectTransform game = CardBox("Game", y);
+        cy = ChoiceRow(game, 12f, "The morning", "A few seconds of the café waking up, every day. Short: just the title.",
+            MorningWords, GameSettings.DayIntro.ToString(), "morning", word => GameSettings.DayIntro = MorningOf(word));
+        y = FinishCard(game, cy + 2f, y);
+
+        // 16 Nov 2026: every setting on the page as the game came, the first press asking again (as Quit does).
+        y = DefaultsCard(y);
 
         // 7 Nov 2026 (his N005 at the title: "why can I quit from the settings?"): over the start screen there is no Leaving card;
         // the title's own Quit is a row under Credits (SettingsOnly). By day and at night it stays the phone's last row.
         if (SettingsOnly && Kind != Mode.Recap) return y;
         y = Section(y, "Leaving");
         return QuitCard(y);
+    }
+
+    // 16 Nov 2026: the window's two choices in the row's order, and their words on the pills.
+    static readonly WindowChoice[] Windows = { WindowChoice.FullScreen, WindowChoice.Windowed };
+    static readonly string[] WindowWords = { "Full screen", "Windowed" };
+
+    static string WindowWordOf(WindowChoice choice) => WindowWords[Mathf.Max(0, Array.IndexOf(Windows, choice))];
+
+    static WindowChoice WindowOf(string word)
+    {
+        int at = Array.IndexOf(WindowWords, word);
+        return at >= 0 ? Windows[at] : WindowChoice.FullScreen;
+    }
+
+    // 16 Nov 2026: the frame rates in the stepper's order: V-sync (the default) first, then the caps, then none.
+    static readonly FrameRateChoice[] FrameRates =
+        { FrameRateChoice.VSync, FrameRateChoice.Thirty, FrameRateChoice.Sixty, FrameRateChoice.OneTwenty, FrameRateChoice.Unlimited };
+
+    void StepResolution(int by)
+    {
+        Vector2Int[] sizes = GameSettings.ResolutionChoices();
+        if (sizes.Length == 0) return;
+        int at = Array.IndexOf(sizes, GameSettings.Resolution);
+        int next = Mathf.Clamp((at < 0 ? sizes.Length - 1 : at) + by, 0, sizes.Length - 1);
+        if (next != at) GameSettings.Resolution = sizes[next];
+    }
+
+    void StepFrameRate(int by)
+    {
+        int at = Mathf.Max(0, Array.IndexOf(FrameRates, GameSettings.FrameRate));
+        int next = Mathf.Clamp(at + by, 0, FrameRates.Length - 1);
+        if (next != at) GameSettings.FrameRate = FrameRates[next];
     }
 
     // The morning's three ways in the row's order (the setting's own), and their words on the pills: Full, Short, Off.
@@ -3746,7 +3815,7 @@ public sealed class RecapPhone : MonoBehaviour
     void Flip(Action change)
     {
         change();
-        quitArmed = false;   // the press has tapped already (Pressed)
+        quitArmed = resetArmed = false;   // the press has tapped already (Pressed)
         RebuildNow();
     }
 
@@ -3813,7 +3882,7 @@ public sealed class RecapPhone : MonoBehaviour
         slider.onValueChanged.AddListener(v =>
         {
             set(v);
-            quitArmed = false;
+            quitArmed = resetArmed = false;
             shown.text = format(v);
             KnobFollows(slider);   // the knob glides after the value (23 Oct): a D-pad step, a click along it; not a mouse drag
         });
@@ -3887,6 +3956,75 @@ public sealed class RecapPhone : MonoBehaviour
         return top + height + 12f;
     }
 
+    // 16 Nov 2026: a name, a line saying what it does, and its value between two arrows, for a list too long for pills side by side
+    // (the screen's sizes, the frame rates). ‹ steps back and › on, each a pill a pad reaches as it reaches a choice's (keys
+    // "<key>:back" and "<key>:on"; left and right along the row, up and down to the rows above and under); a press steps and builds
+    // the app again (Flip), the pad keeping its place. At either end its arrow is faint and its press does nothing.
+    float StepperRow(RectTransform card, float cy, string label, string detail, string value, string key, bool atFirst, bool atLast,
+                     Action<int> step)
+    {
+        float width = ContentWidth - 2f * CardPadX;
+        TMP_Text name = Words(card, label, CardPadX, cy, width, TypeBody, Ink, style: FontStyles.Bold, rich: false);
+        float top = Bottom(name.rectTransform) + 2f;
+        top = Bottom(Words(card, detail, CardPadX, top, width, TypeBody, Soft, rich: false).rectTransform) + 9f;
+        const float height = 46f, arrow = 64f, gap = 8f;
+        float middle = width - 2f * (arrow + gap);
+        StepArrow(card, CardPadX, top, arrow, height, "‹", key + ":back", atFirst, () => step(-1));
+        RectTransform box = Box("Value: " + key, card, CardPadX + arrow + gap, top, middle, height);
+        Paint(box, Track, height / 2f);
+        TMP_Text shown = Words(box, value, 0f, 0f, middle, TypeBody, Ink, TextAlignmentOptions.Center, wrap: false, style: FontStyles.Bold,
+            rich: false);
+        Place(shown.rectTransform, 0f, 0f, middle, height);
+        sameRow = true;
+        StepArrow(card, CardPadX + width - arrow, top, arrow, height, "›", key + ":on", atLast, () => step(1));
+        sameRow = false;
+        return top + height + 12f;
+    }
+
+    void StepArrow(RectTransform card, float x, float top, float w, float h, string glyph, string key, bool atEnd, Action step)
+    {
+        RectTransform pill = Box("Button: " + key, card, x, top, w, h);
+        Image face = Paint(pill, ButtonOff, h / 2f);
+        TMP_Text words = Words(pill, glyph, 0f, 0f, w, TypeTitle, atEnd ? Faint : Ink, TextAlignmentOptions.Center, wrap: false,
+            style: FontStyles.Bold, rich: false);
+        Place(words.rectTransform, 0f, 0f, w, h);
+        Pressable(pill, face, key, () => Flip(() => { if (!atEnd) step(); }), dark: false);
+    }
+
+    // 16 Nov 2026: Back to defaults. Every setting on the page as the game came (GameSettings.ResetAll). The first press asks again
+    // (in red, as Quit does); the second puts them back; anything else pressed or opened takes the question back.
+    float DefaultsCard(float y)
+    {
+        RectTransform card = CardBox("Defaults", y);
+        float width = ContentWidth - 2f * CardPadX;
+        TMP_Text title = Words(card, "Back to defaults", CardPadX, 14f, width, TypeBody, Ink, style: FontStyles.Bold, rich: false);
+        TMP_Text words = Words(card, "Every setting on this page, as the game came.", CardPadX, Bottom(title.rectTransform) + 2f, width,
+            TypeBody, resetArmed ? Red : Soft, rich: false);
+        float top = Bottom(words.rectTransform) + 12f;
+        RectTransform rect = Box("Button: defaults", card, CardPadX, top, width, 52f);
+        Image face = Paint(rect, resetArmed ? Red : ButtonOff, 16f);
+        TMP_Text label = Words(rect, resetArmed ? "Press again to put them back" : "Back to defaults", 0f, 0f, width, TypeBody,
+            resetArmed ? Color.white : Ink, TextAlignmentOptions.Center, wrap: false, style: FontStyles.Bold, rich: false);
+        Place(label.rectTransform, 0f, 0f, width, 52f);
+        Pressable(rect, face, "defaults", PressDefaults, dark: resetArmed);
+        return FinishCard(card, top + 52f + 14f, y);
+    }
+
+    void PressDefaults()
+    {
+        // The press has tapped already (Pressed).
+        quitArmed = false;
+        if (!resetArmed)
+        {
+            resetArmed = true;
+            RebuildNow();
+            return;
+        }
+        resetArmed = false;
+        GameSettings.ResetAll();
+        RebuildNow();
+    }
+
     // Quit, saying plainly what isn't kept. The first press asks again (in red); the second quits (PausePhone).
     float QuitCard(float y)
     {
@@ -3910,13 +4048,14 @@ public sealed class RecapPhone : MonoBehaviour
     void PressQuit()
     {
         // The press has tapped already (Pressed).
+        resetArmed = false;   // 16 Nov 2026: Back to defaults' question is taken back by any other press
         if (!quitArmed)
         {
             quitArmed = true;
             RebuildNow();
             return;
         }
-        quitArmed = false;
+        quitArmed = resetArmed = false;
         QuitPressed?.Invoke();
     }
 

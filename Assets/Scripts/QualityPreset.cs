@@ -71,6 +71,7 @@ public static class QualityPreset
         }
         if (level != QualitySettings.GetQualityLevel()) QualitySettings.SetQualityLevel(level, applyExpensiveChanges: true);
         ApplyCameraAntiAliasing();   // 6 Nov 2026 (3.14): the camera's post AA follows the level (the note at the top)
+        GameSettings.ApplyFrameRate();   // 16 Nov 2026: a level carries its own V-sync; the player's frame rate stands over it
         if (remember)
         {
             PlayerPrefs.SetString(PrefKey, QualitySettings.names[level]);

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 // ---------------------------------------------------------------------------
@@ -24,6 +25,23 @@ using UnityEngine;
 //
 // Defaults are the game as it played before there were settings: every multiplier 1, the volumes full but music at
 // four-fifths, nothing inverted, both helps on (the aim help at Light since 23 Oct 2026: AimLevel).
+//
+// 16 NOV 2026: THE SETTINGS MOST GAMES HAVE (his note of 15 Nov: "the settings tab should show and work settings that most games
+// tend to have"; claude/six-answers-2026-11-16.md, the review of twelve hits on PCGamingWiki). New:
+//   Display    Window (Full screen, borderless, or Windowed: 12 of the 12 have a window, 9 borderless), Resolution (12 of 12; full
+//              screen and the window each keep their own size), Frame rate (V-sync, 30, 60, 120 or Unlimited: 7 offer V-sync, 3 more
+//              have it always on, 8 run past 120), Field of view (the walking first-person camera only, 50-80 degrees up and down,
+//              the scene's 65 the default: all three first-person games of the twelve have one). The window and its size act in a
+//              built game only (the editor's Game view keeps its own); the frame rate and the field of view everywhere.
+//   Sound      Ambience (the street, the café's room and the night: SoundBus.Ambience and Outside, which Effects scaled until now;
+//              4 of the 9 hits that list their sliders have one) and Pause in the background (on: when another window comes in front
+//              the game waits, silent, until the player is back: 7 of 11 hits fall silent; Stardew Valley's "Pause when game window is
+//              inactive" and Spiritfarer's Run In Background are the same switch). In a built game it is Unity's Run In Background,
+//              turned over; in the editor the editor's own stands (the lab queue turns it on for a run), and the listener only falls
+//              silent when the game isn't running behind another window.
+//   ResetAll   Back to defaults: every setting on the page as the game came (the quality the machine's own guess).
+// In a lab session (CafeLab.Active) the frame rate and the field of view stay the editor's and the scene's own, and the game never
+// falls silent for focus, so nothing the player chose changes what a lab measures; a check that wants one asks (FieldOfViewForNow).
 //
 // 12-13 OCT 2026 (the big session after his controller playtest; claude/playtest-4-findings-and-proposals.md §1b and §6).
 // Two settings the other leads read, by these names (the Producer's contract; the UI lead owns them, nobody else writes
@@ -67,6 +85,32 @@ public enum UiSizeMode
     Large = 2,
 }
 
+/// <summary>
+/// The game's window (Settings › Display; GameSettings.Window; 16 Nov 2026). The numbers are what PlayerPrefs keeps: never reorder them.
+/// </summary>
+public enum WindowChoice
+{
+    /// <summary>The whole screen, borderless (FullScreenMode.FullScreenWindow): what "full screen" means on Windows 10/11 and macOS now.</summary>
+    FullScreen = 0,
+    /// <summary>A window among the others, its size kept apart from the full screen's.</summary>
+    Windowed = 1,
+}
+
+/// <summary>
+/// How fast the game draws (Settings › Display; GameSettings.FrameRate; 16 Nov 2026). The numbers are what PlayerPrefs keeps: never
+/// reorder them.
+/// </summary>
+public enum FrameRateChoice
+{
+    /// <summary>The default: as fast as the screen refreshes, no faster (no tearing, no wasted heat).</summary>
+    VSync = 0,
+    Thirty = 1,
+    Sixty = 2,
+    OneTwenty = 3,
+    /// <summary>As fast as the machine can.</summary>
+    Unlimited = 4,
+}
+
 public static class GameSettings
 {
     const string Prefix = "FixitFidget.Settings.";
@@ -81,6 +125,16 @@ public static class GameSettings
     public const string DyslexiaTextKey = Prefix + "DyslexiaText";
     /// <summary>Where UiSize is kept (UiSizeMode as an int).</summary>
     public const string UiSizeKey = Prefix + "UiSize";
+    /// <summary>16 Nov 2026: where the display's and the new sound's settings are kept.</summary>
+    public const string WindowKey = Prefix + "Window", FullScreenWidthKey = Prefix + "FullScreenWidth", FullScreenHeightKey = Prefix + "FullScreenHeight",
+        WindowWidthKey = Prefix + "WindowWidth", WindowHeightKey = Prefix + "WindowHeight", FrameRateKey = Prefix + "FrameRate",
+        FieldOfViewKey = Prefix + "FieldOfView", AmbienceKey = Prefix + "Ambience", PauseInBackgroundKey = Prefix + "PauseInBackground";
+
+    /// <summary>The walking first-person camera's field of view, up and down in degrees (the scene's lens is 65).</summary>
+    public const float FieldOfViewMin = 50f, FieldOfViewMax = 80f, FieldOfViewDefault = 65f;
+
+    /// <summary>The smallest picture the Resolution row offers (the HUD's floor is measured at 1080p; under 720 it can't be read).</summary>
+    public const int SmallestWidth = 1280, SmallestHeight = 720;
 
     /// <summary>The ranges the sliders cover.</summary>
     public const float LookMin = .25f, LookMax = 3f, PadLookMin = .5f, PadLookMax = 2f;
@@ -89,6 +143,11 @@ public static class GameSettings
     static bool? invert, swapSticks, vibration, dyslexiaText;
     static DayIntroMode? dayIntro;
     static UiSizeMode? uiSize;
+    static float? ambience, fieldOfView, fieldOfViewForNow;
+    static bool? pauseInBackground;
+    static WindowChoice? window;
+    static FrameRateChoice? frameRate;
+    static bool focused = true;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() => Reload();
@@ -104,6 +163,10 @@ public static class GameSettings
         invert = swapSticks = vibration = dyslexiaText = null;
         dayIntro = null;
         uiSize = null;
+        ambience = fieldOfView = null;
+        pauseInBackground = null;
+        window = null;
+        frameRate = null;
         AimAssist.Reload();
     }
 
@@ -115,11 +178,25 @@ public static class GameSettings
     /// </summary>
     public const string AimHelpResetKey = "FixitFidget.AimHelp.Reset19Oct";
 
-    // The master volume is the listener's, so it's set as the game starts; the one-time aim help reset runs here too.
+    // The master volume is the listener's, so it's set as the game starts; the one-time aim help reset runs here too. 16 Nov 2026:
+    // the window, its size and the frame rate too (the window before the first scene, so a built game opens the way it was left),
+    // and the listener follows the focus (Sound in the background). A lab session is left as the editor has it (the note at the top).
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    static void ApplyScreenOnLaunch()
+    {
+        ApplyScreen();
+        ApplyFrameRate();
+        ApplyRunInBackground();
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void ApplyOnLaunch()
     {
-        AudioListener.volume = Master;
+        focused = Application.isFocused;
+        Application.focusChanged -= FocusChanged;
+        Application.focusChanged += FocusChanged;
+        ApplyListenerVolume();
+        ApplyFrameRate();   // again: a quality level carries its own V-sync, and the quality is set before the first scene too
         ResetAimHelpOnce();
     }
 
@@ -160,11 +237,11 @@ public static class GameSettings
 
     // ------------------------------------------------------------------ sound
 
-    /// <summary>The whole game's volume, 0-1 (the listener's).</summary>
+    /// <summary>The whole game's volume, 0-1 (the listener's; silent while another window is in front unless Sound in the background).</summary>
     public static float Master
     {
         get => Get(ref master, MasterKey, 1f, 0f, 1f);
-        set { Set(ref master, MasterKey, value, 0f, 1f); AudioListener.volume = master.Value; }
+        set { Set(ref master, MasterKey, value, 0f, 1f); ApplyListenerVolume(); }
     }
 
     /// <summary>The music bus, 0-1.</summary>
@@ -174,15 +251,59 @@ public static class GameSettings
         set => Set(ref music, MusicKey, value, 0f, 1f);
     }
 
-    /// <summary>Everything else the sound bank plays, 0-1.</summary>
+    /// <summary>Everything else the sound bank plays but the ambience, 0-1: the world's sounds, Ace's, the screens'.</summary>
     public static float Effects
     {
         get => Get(ref effects, EffectsKey, 1f, 0f, 1f);
         set => Set(ref effects, EffectsKey, value, 0f, 1f);
     }
 
+    /// <summary>16 Nov 2026: the beds under everything, 0-1: the café's room, the street, the night (SoundBus.Ambience and Outside).</summary>
+    public static float Ambience
+    {
+        get => Get(ref ambience, AmbienceKey, 1f, 0f, 1f);
+        set => Set(ref ambience, AmbienceKey, value, 0f, 1f);
+    }
+
     /// <summary>What a bus's sounds are scaled by (the master is the listener's, on top).</summary>
-    public static float BusVolume(SoundBus bus) => bus == SoundBus.Music ? Music : Effects;
+    public static float BusVolume(SoundBus bus) =>
+        bus == SoundBus.Music ? Music : bus == SoundBus.Ambience || bus == SoundBus.Outside ? Ambience : Effects;
+
+    /// <summary>
+    /// 16 Nov 2026: when another window comes in front, the game waits, silent, until the player is back (on, the default: 7 of the 11
+    /// hits the review could tell fall silent; Stardew Valley's "Pause when game window is inactive", Spiritfarer's Run In Background).
+    /// Off: it keeps running and sounding behind the other window. In a built game this is Unity's Run In Background, turned over; the
+    /// editor keeps its own (the lab queue turns it on for a run, so a lab never waits or falls silent).
+    /// </summary>
+    public static bool PauseInBackground
+    {
+        get => GetSwitch(ref pauseInBackground, PauseInBackgroundKey, true);
+        set
+        {
+            SetSwitch(ref pauseInBackground, PauseInBackgroundKey, value);
+            ApplyRunInBackground();
+            ApplyListenerVolume();
+        }
+    }
+
+    // A built game runs behind another window only when the player asks; the editor's (and the lab queue's) own setting is left alone.
+    static void ApplyRunInBackground()
+    {
+        if (Application.isEditor) return;
+        Application.runInBackground = !PauseInBackground;
+    }
+
+    /// <summary>The listener's volume as the settings and the focus have it now: silent only while another window is in front and the
+    /// game isn't running behind it (never in a café lab session).</summary>
+    public static float ListenerVolume => Master * (focused || Application.runInBackground || CafeLab.Active ? 1f : 0f);
+
+    static void ApplyListenerVolume() => AudioListener.volume = ListenerVolume;
+
+    static void FocusChanged(bool has)
+    {
+        focused = has;
+        ApplyListenerVolume();
+    }
 
     // ------------------------------------------------------------------ controls
 
@@ -349,6 +470,234 @@ public static class GameSettings
         set => QualityPreset.Set(value, remember: true);
     }
 
+    // ------------------------------------------------------------------ display (16 Nov 2026; the note at the top)
+
+    /// <summary>Full screen (borderless; the default) or Windowed. Acts in a built game; the editor's Game view keeps its own.</summary>
+    public static WindowChoice Window
+    {
+        get
+        {
+            window ??= PlayerPrefs.GetInt(WindowKey, (int)WindowChoice.FullScreen) == (int)WindowChoice.Windowed
+                ? WindowChoice.Windowed : WindowChoice.FullScreen;
+            return window.Value;
+        }
+        set
+        {
+            window = value == WindowChoice.Windowed ? WindowChoice.Windowed : WindowChoice.FullScreen;
+            PlayerPrefs.SetInt(WindowKey, (int)window.Value);
+            ApplyScreen();
+        }
+    }
+
+    /// <summary>The whole screen's own size in pixels (the display's native resolution).</summary>
+    public static Vector2Int ScreenSize
+    {
+        get
+        {
+            Display display = Display.main;
+            int w = display != null && display.systemWidth > 0 ? display.systemWidth : Screen.currentResolution.width;
+            int h = display != null && display.systemHeight > 0 ? display.systemHeight : Screen.currentResolution.height;
+            return new Vector2Int(Mathf.Max(1, w), Mathf.Max(1, h));
+        }
+    }
+
+    /// <summary>
+    /// The picture's size for the window in force: full screen keeps its own (the screen's own unless the player picked another), the
+    /// window its own (the largest 16:9 size inside 80% of the screen unless the player picked another that fits). Setting it keeps it
+    /// for that window only.
+    /// </summary>
+    public static Vector2Int Resolution
+    {
+        get => Window == WindowChoice.Windowed ? WindowSize(ScreenSize) : FullScreenSize(ScreenSize);
+        set
+        {
+            bool windowed = Window == WindowChoice.Windowed;
+            PlayerPrefs.SetInt(windowed ? WindowWidthKey : FullScreenWidthKey, value.x);
+            PlayerPrefs.SetInt(windowed ? WindowHeightKey : FullScreenHeightKey, value.y);
+            ApplyScreen();
+        }
+    }
+
+    static Vector2Int FullScreenSize(Vector2Int screen)
+    {
+        var kept = new Vector2Int(PlayerPrefs.GetInt(FullScreenWidthKey, 0), PlayerPrefs.GetInt(FullScreenHeightKey, 0));
+        return kept.x >= SmallestWidth && kept.y >= SmallestHeight && kept.x <= screen.x && kept.y <= screen.y ? kept : screen;
+    }
+
+    static Vector2Int WindowSize(Vector2Int screen)
+    {
+        var kept = new Vector2Int(PlayerPrefs.GetInt(WindowWidthKey, 0), PlayerPrefs.GetInt(WindowHeightKey, 0));
+        return FitsInAWindow(kept, screen) ? kept : WindowedFit(screen);
+    }
+
+    /// <summary>A window this size can be seen whole on this screen, its title bar too: smaller than the screen both ways.</summary>
+    public static bool FitsInAWindow(Vector2Int size, Vector2Int screen) =>
+        size.x >= SmallestWidth / 2 && size.y >= SmallestHeight / 2 && size.x < screen.x && size.y < screen.y;
+
+    /// <summary>
+    /// The window a first switch to Windowed opens at: the largest 16:9 size inside 80% of the screen each way (1920 x 1080 gives
+    /// 1536 x 864; 2560 x 1440 gives 2048 x 1152; a Steam Deck's 1280 x 800 gives 1024 x 576). Pure (the rule checks).
+    /// </summary>
+    public static Vector2Int WindowedFit(Vector2Int screen)
+    {
+        int w = Mathf.FloorToInt(screen.x * .8f), h = Mathf.FloorToInt(screen.y * .8f);
+        if (w * 9 > h * 16) w = h * 16 / 9;
+        else h = w * 9 / 16;
+        return new Vector2Int(Mathf.Max(2, w - w % 2), Mathf.Max(2, h - h % 2));
+    }
+
+    /// <summary>
+    /// The sizes the Resolution row steps through for the window in force, smallest first: the screen's own modes (one each, 1280 x
+    /// 720 or more), every one the screen holds whole; for a window only those smaller than the screen, and the 80% fit. The editor
+    /// knows one mode only, so there it is the screen's own size alone.
+    /// </summary>
+    public static Vector2Int[] ResolutionChoices()
+    {
+        Vector2Int screen = ScreenSize;
+        bool windowed = Window == WindowChoice.Windowed;
+        var sizes = new List<Vector2Int>();
+        foreach (UnityEngine.Resolution mode in Screen.resolutions)
+        {
+            var size = new Vector2Int(mode.width, mode.height);
+            bool fits = windowed ? FitsInAWindow(size, screen) : size.x <= screen.x && size.y <= screen.y;
+            if (size.x >= SmallestWidth && size.y >= SmallestHeight && fits && !sizes.Contains(size)) sizes.Add(size);
+        }
+        Vector2Int own = windowed ? WindowedFit(screen) : screen;
+        if (!sizes.Contains(own)) sizes.Add(own);
+        Vector2Int current = Resolution;
+        if (!sizes.Contains(current)) sizes.Add(current);
+        sizes.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y));
+        return sizes.ToArray();
+    }
+
+    /// <summary>"1920 × 1080".</summary>
+    public static string SizeWords(Vector2Int size) => $"{size.x} × {size.y}";
+
+    /// <summary>
+    /// The window and its size as the settings have them, in a built game (the editor's Game view keeps its own); nothing happens when
+    /// the screen is already so (no flash on launch).
+    /// </summary>
+    public static void ApplyScreen()
+    {
+        if (Application.isEditor) return;
+        Vector2Int size = Resolution;
+        FullScreenMode mode = Window == WindowChoice.Windowed ? FullScreenMode.Windowed : FullScreenMode.FullScreenWindow;
+        if (Screen.fullScreenMode == mode && Screen.width == size.x && Screen.height == size.y) return;
+        Screen.SetResolution(size.x, size.y, mode);
+    }
+
+    /// <summary>V-sync (the default), 30, 60, 120 or Unlimited.</summary>
+    public static FrameRateChoice FrameRate
+    {
+        get
+        {
+            frameRate ??= KnownRate(PlayerPrefs.GetInt(FrameRateKey, (int)FrameRateChoice.VSync));
+            return frameRate.Value;
+        }
+        set
+        {
+            frameRate = KnownRate((int)value);
+            PlayerPrefs.SetInt(FrameRateKey, (int)frameRate.Value);
+            ApplyFrameRate();
+        }
+    }
+
+    static FrameRateChoice KnownRate(int kept) =>
+        kept >= (int)FrameRateChoice.VSync && kept <= (int)FrameRateChoice.Unlimited ? (FrameRateChoice)kept : FrameRateChoice.VSync;
+
+    /// <summary>What a choice asks of Unity: the V-sync count and the target frame rate (-1: none). Pure (the rule checks).</summary>
+    public static (int vSync, int target) FrameRateNumbers(FrameRateChoice choice) => choice switch
+    {
+        FrameRateChoice.Thirty => (0, 30),
+        FrameRateChoice.Sixty => (0, 60),
+        FrameRateChoice.OneTwenty => (0, 120),
+        FrameRateChoice.Unlimited => (0, -1),
+        _ => (1, -1),
+    };
+
+    /// <summary>The words for a choice on the row: "V-sync", "30 fps", "60 fps", "120 fps", "Unlimited".</summary>
+    public static string FrameRateWords(FrameRateChoice choice) => choice switch
+    {
+        FrameRateChoice.Thirty => "30 fps",
+        FrameRateChoice.Sixty => "60 fps",
+        FrameRateChoice.OneTwenty => "120 fps",
+        FrameRateChoice.Unlimited => "Unlimited",
+        _ => "V-sync",
+    };
+
+    /// <summary>
+    /// The frame rate as the setting has it (QualityPreset calls it again after a level change: each level carries its own V-sync).
+    /// Not in a lab session: a lab runs at the editor's own rate whatever the player chose.
+    /// </summary>
+    public static void ApplyFrameRate()
+    {
+        if (CafeLab.Active) return;
+        (int vSync, int target) = FrameRateNumbers(FrameRate);
+        QualitySettings.vSyncCount = vSync;
+        Application.targetFrameRate = target;
+    }
+
+    /// <summary>
+    /// The walking first-person camera's field of view, up and down in degrees (50-80; the scene's 65 the default). Only that camera:
+    /// the talk, the bench, the counter, the inspect, the drink station and the title keep their own framing (CafeViewMode).
+    /// </summary>
+    public static float FieldOfView
+    {
+        get => Get(ref fieldOfView, FieldOfViewKey, FieldOfViewDefault, FieldOfViewMin, FieldOfViewMax);
+        set
+        {
+            Set(ref fieldOfView, FieldOfViewKey, Mathf.Round(value), FieldOfViewMin, FieldOfViewMax);
+            CafeViewMode.ApplyFieldOfViewEverywhere();
+        }
+    }
+
+    /// <summary>The checks: a field of view for this session only, nothing written; null gives the lens back to the setting.</summary>
+    public static void FieldOfViewForNow(float? degrees)
+    {
+        fieldOfViewForNow = degrees.HasValue ? (float?)Mathf.Clamp(degrees.Value, FieldOfViewMin, FieldOfViewMax) : null;
+        CafeViewMode.ApplyFieldOfViewEverywhere();
+    }
+
+    /// <summary>The lens the walking view takes: a check's own when one asked, none in any other lab session (the scene's own stays),
+    /// else the player's.</summary>
+    public static float? FieldOfViewInForce => fieldOfViewForNow ?? (CafeLab.Active ? (float?)null : FieldOfView);
+
+    /// <summary>"65°".</summary>
+    public static string Degrees(float value) => Mathf.RoundToInt(value) + "°";
+
+    // ------------------------------------------------------------------ back to defaults (16 Nov 2026)
+
+    /// <summary>Every key the Settings page keeps under FixitFidget.Settings (the aim help, the walk's help and the quality keep their
+    /// own: ResetAll puts those back by their own setters). The rule checks hold every key of this class to it.</summary>
+    public static readonly string[] AllKeys =
+    {
+        MasterKey, MusicKey, EffectsKey, AmbienceKey, PauseInBackgroundKey, LookKey, PadLookKey, InvertKey, SwapBenchSticksKey, VibrationKey,
+        DayIntroKey, DyslexiaTextKey, UiSizeKey, WindowKey, FullScreenWidthKey, FullScreenHeightKey, WindowWidthKey, WindowHeightKey,
+        FrameRateKey, FieldOfViewKey,
+    };
+
+    /// <summary>
+    /// Back to defaults: every setting on the page as the game came, at once (the volumes, the HUD's size, the window and its size, the
+    /// frame rate, the field of view), the aim help at Light, the walk's help on, the quality the machine's own guess. The one-time aim
+    /// help reset's mark stays (AimHelpResetKey). Written to disk.
+    /// </summary>
+    public static void ResetAll()
+    {
+        foreach (string key in AllKeys) PlayerPrefs.DeleteKey(key);
+        Reload();
+        AimLevel = AimHelpLevel.Light;
+        MovementHelp = true;
+        PlayerPrefs.DeleteKey(QualityPreset.PrefKey);
+        QualityPreset.Set(QualityPreset.Suggested(), remember: false);
+        ApplyRunInBackground();
+        ApplyListenerVolume();
+        UiSkin.ApplyUiScale();
+        ApplyScreen();
+        ApplyFrameRate();
+        CafeViewMode.ApplyFieldOfViewEverywhere();
+        PlayerPrefs.Save();
+    }
+
     /// <summary>
     /// Writes what changed to disk (the phone does it as it closes). Every setting above is put in PlayerPrefs the moment
     /// it changes (the bench's sticks and the morning too), so this one call covers them all.
@@ -360,5 +709,7 @@ public static class GameSettings
         $"Settings: master {Master:0.00}, music {Music:0.00}, effects {Effects:0.00}; look x{LookScale:0.00}, pad look x{PadLookScale:0.00}, " +
         $"invert Y {(InvertY ? "on" : "off")}, aim help {AimLevel}, movement help {(MovementHelp ? "on" : "off")}, " +
         $"swap the sticks at the bench {(SwapBenchSticks ? "on" : "off")}, vibration {(Vibration ? "on" : "off")}; the morning {DayIntro}; " +
-        $"dyslexia-friendly text {(DyslexiaText ? "on" : "off")}; UI size {UiSize}; quality {Quality}.";
+        $"dyslexia-friendly text {(DyslexiaText ? "on" : "off")}; UI size {UiSize}; quality {Quality}; ambience {Ambience:0.00}, pause in the " +
+        $"background {(PauseInBackground ? "on" : "off")}; window {Window} at {SizeWords(Resolution)}, frame rate {FrameRateWords(FrameRate)}, " +
+        $"field of view {Degrees(FieldOfView)}.";
 }
