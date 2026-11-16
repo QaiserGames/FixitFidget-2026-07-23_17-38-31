@@ -2683,9 +2683,20 @@ public sealed class GraceAtHome : MonoBehaviour
         search.Clear();
     }
 
+    // 16 Nov 2026 (round 1b; her Thursday's lab, the fifth run of the day): coming home she switches her hall light on a step over
+    // her threshold (ComeHome), and a "Hm?" stops her where she is. When she noticed Ace from her doorstep a moment before that
+    // step, the light never came on: she caught him in a house dark from the street for four seconds, against the rule that her
+    // house is never dark while she is up (the QA read's M1 and m2); whether it happened hung on a frame. The switch is by her
+    // door: noticing something in her dark hall as she comes in, she switches it on first.
+    void LightHerHallAtHerDoor()
+    {
+        if (AtHerDoorComingIn) Lamp(HallLightName, true);
+    }
+
     // "Hm?": she stops, and looks where she noticed Ace (her head; standing, she turns to face it if it's behind her).
     void StartLooking()
     {
+        LightHerHallAtHerDoor();
         mood = Mood.Looking;
         lookUntil = Time.time + GraceNight.LookSeconds;
         held = true;
@@ -3246,6 +3257,7 @@ public sealed class GraceAtHome : MonoBehaviour
             CaughtOutside();
             return;
         }
+        LightHerHallAtHerDoor();
         if (pose == Pose.Standing && aceT != null)
         {
             turnTo = Toward(aceT.position);
