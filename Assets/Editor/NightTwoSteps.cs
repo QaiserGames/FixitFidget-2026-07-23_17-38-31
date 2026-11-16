@@ -79,7 +79,9 @@ internal static class NightTwoSteps
             if (set == null) throw new InvalidOperationException("The bins aren't in the scene (Bins 1 - Put the back door and the bins behind the café).");
             TrophyShelf shelf = CityPackChecks.InScene<TrophyShelf>().FirstOrDefault();
             if (shelf == null) throw new InvalidOperationException("Ace's trophy shelf isn't in the scene (Night 1 - Put Grace's gnome and Ace's trophy shelf in the scene).");
-            GraceHouse house = CityPackChecks.InScene<GraceHouse>().FirstOrDefault();
+            // Her old rooms' GraceHouse (16 Nov 2026: once her new house is in the scene there are two; the cups' box and her street
+            // front are her old rooms', which her new house adopts as it wakes).
+            GraceHouse house = CityPackChecks.InScene<GraceHouse>().FirstOrDefault(h => h != null && !h.cell);
             Transform rooms = SceneManager.GetActiveScene().GetRootGameObjects()
                 .SelectMany(g => g.GetComponentsInChildren<Transform>(true)).FirstOrDefault(t => t.name == GraceRoot);
             if (rooms == null || house == null) throw new InvalidOperationException("Grace's house has no inside yet (Break-ins 1 - Build Grace's house inside).");
@@ -478,6 +480,8 @@ internal static class NightTwoSteps
             : "Night 2 lab: Day 2's recap, after Night 1 (the man met, Barnaby given, Nerve, Grace's morning held). Its button leads into Night 2: " +
               "the bins, his verdict, and the cups. Grace's house is the yellow house with the porch light (12 West Street); by night the cups are in her kitchen cupboard, top shelf (her neighbour said so on Day 2).")
             + $" Test save {path}; your playtest save is not used.");
+        // Her new house as it ships (16 Nov 2026): the scene's own, or a copy of its prefab for the session (her old rooms off for it).
+        GraceHomeLab.UseTheNewHouseNextPlay();
         EditorApplication.EnterPlaymode();
     }
 

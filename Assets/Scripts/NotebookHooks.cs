@@ -51,7 +51,7 @@ public static class NotebookHooks
         if (notebook == null || identity == null || !identity.IsRegular || !identity.IsGraceCameraRequest) return 0;
         // Days 1-3 (R2): her thanks on Day 1's clean visit tells the reunion. Day 2's ("my nephew takes the pictures tonight")
         // added nothing until Round 4 (7 Nov 2026, his n9 pick a: the clues come from Grace, her neighbour and the man): now it
-        // ends on her evening ("Then home for my late film. Bed by twenty past one."), which the notebook keeps, told and sure.
+        // ends on her evening ("Then home for my late film. Bed by ten to one."), which the notebook keeps, told and sure.
         // The day after she caught Ace her thanks is "Fine." (NightThings.Cold), so there's nothing to write down.
         if (identity.ColdToday) return 0;
         if (identity.GraceVisit == GraceCameraVisit.Shutter)

@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Grace's night in her new house: the Grace rules and the Night rules' pure part (Assets/Editor/GraceRuleChecks.cs,
+       Assets/Editor/NightRuleChecks.cs), run without Unity on the files they read (her plan, her ways, her night, the copy).
+       Run from the repo root:  dotnet run, with the project Tools/claude/grace_house/night, in Release
+       (nuget.config clears the package sources: nothing is downloaded). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="Stubs.cs" />
+    <!-- her plan, her ways, her night, the scare -->
+    <Compile Include="../../../../Assets/Scripts/GraceHomePlan.cs" />
+    <Compile Include="../../../../Assets/Scripts/GraceHomeWays.cs" />
+    <Compile Include="../../../../Assets/Scripts/GraceNight.cs" />
+    <Compile Include="../../../../Assets/Scripts/Weekdays.cs" />
+    <Compile Include="../../../../Assets/Scripts/NightScare.cs" />
+    <!-- the checks -->
+    <Compile Include="../../../../Assets/Editor/GraceRuleChecks.cs" />
+    <Compile Include="../../../../Assets/Editor/NightRuleChecks.cs" />
+    <!-- what the Night rules read: the night's record, the things, the story, the notebook and its copy -->
+    <Compile Include="../../../../Assets/Scripts/NightLedger.cs" />
+    <Compile Include="../../../../Assets/Scripts/StraightFaceMeter.cs" />
+    <Compile Include="../../../../Assets/Scripts/NightThings.cs" />
+    <Compile Include="../../../../Assets/Scripts/LodgerStory.cs" />
+    <Compile Include="../../../../Assets/Scripts/OfficerStory.cs" />
+    <Compile Include="../../../../Assets/Scripts/NotebookEntries.cs" />
+    <Compile Include="../../../../Assets/Scripts/Notebook.cs" />
+    <Compile Include="../../../../Assets/Scripts/NoteSubjects.cs" />
+    <Compile Include="../../../../Assets/Scripts/NotebookRecap.cs" />
+    <Compile Include="../../../../Assets/Scripts/WordBudget.cs" />
+    <Compile Include="../../../../Assets/Scripts/StreetNames.cs" />
+    <Compile Include="../../../../Assets/Scripts/Regulars.cs" />
+    <Compile Include="../../../../Assets/Scripts/GraceCameraEpisode.cs" />
+    <Compile Include="../../../../Assets/Scripts/SaveData.cs" />
+  </ItemGroup>
+</Project>

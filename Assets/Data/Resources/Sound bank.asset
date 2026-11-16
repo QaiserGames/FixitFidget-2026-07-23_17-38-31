@@ -1153,7 +1153,7 @@ MonoBehaviour:
     maxAtOnce: 1
     bus: 0
   - name: grace.tap
-    when: Her kitchen tap running into a glass (2:40 AM).
+    when: Her kitchen tap running into a glass (2:15 AM).
     clips: []
     volume: 0.3
     volumeWobble: 0.08

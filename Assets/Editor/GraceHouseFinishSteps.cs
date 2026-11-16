@@ -38,7 +38,10 @@ internal static class GraceHouseFinishSteps
     const string MaterialFolder = "Assets/Art/Materials/GraceHouse";
 
     [MenuItem(Menu + "Break-ins 5 - Grace's house: the lamps and the window at night (scene)")]
-    static void Apply()
+    static void Apply() => Debug.Log("[Break-ins 5] Retired on 16 Nov 2026: her house is her new one now (Fixit Fidget > Night > Grace's new house 3 builds its prefab, 5 puts it in the scene; 4 walks it). Her old rooms stay as they are, switched off; this step changes nothing.");
+
+    // Before her new house (kept, not on the menu: 16 Nov 2026).
+    static void ApplyBeforeHerNewHouse()
     {
         var report = new StringBuilder();
         try
@@ -163,7 +166,10 @@ internal static class GraceHouseFinishSteps
     }
 
     [MenuItem(Menu + "Break-ins 5 - Take the finish back out (scene)")]
-    static void TakeOut()
+    static void TakeOut() => Debug.Log("[Break-ins 5] Retired on 16 Nov 2026: her house is her new one now (Fixit Fidget > Night > Grace's new house 3 builds its prefab, 5 puts it in the scene; 4 walks it). Her old rooms stay as they are, switched off; this step changes nothing.");
+
+    // Before her new house (kept, not on the menu: 16 Nov 2026).
+    static void TakeOutBeforeHerNewHouse()
     {
         try
         {

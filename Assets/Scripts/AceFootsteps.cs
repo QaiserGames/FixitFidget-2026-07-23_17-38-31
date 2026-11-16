@@ -21,7 +21,7 @@ using UnityEngine;
 // isn't a step. Added to Ace while playing by SoundRig; never saved.
 //
 // At night each step is also a noise someone could hear (break-ins chunk B, NightNoise): heard within
-// 4 m walking, 1 m sneaking. A sneaking step is shorter (the crouch walk's stride) and much quieter.
+// 6 m walking (4 m until 16 Nov 2026), 1 m sneaking. A sneaking step is shorter (the crouch walk's stride) and much quieter.
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public sealed class AceFootsteps : MonoBehaviour
@@ -83,7 +83,7 @@ public sealed class AceFootsteps : MonoBehaviour
         if (sneaking) SneakSteps++;
         surfaces[surface] = (surfaces.TryGetValue(surface, out int n) ? n : 0) + 1;
         Sfx.Play(Cue(surface), feet + Vector3.up * .05f, sneaking ? SneakVolume : 1f);
-        // Heard at night: 4 m walking, 1 m sneaking (NightNoise does nothing by day); half as far once the man at the bins
+        // Heard at night: 6 m walking, 1 m sneaking (NightNoise does nothing by day); half as far once the man at the bins
         // has taught Ace Soft feet (LodgerStory.Feet, the cups' lesson).
         NoiseKind kind = sneaking ? NoiseKind.SneakStep : NoiseKind.Step;
         NightLedger night = SaveManager.Instance != null ? SaveManager.Instance.Night : null;

@@ -126,7 +126,8 @@ public static class SeeThroughMaterials
     // shader has no see-through hides instead. NightSeeThrough keeps its own books for whole
     // buildings; the two never touch the same renderer (it skips the café room and Grace's rooms).
 
-    sealed class Wearing { public int holders; public Material[] own, copy; public bool hidden; }
+    sealed class Wearing { public int holders; public Material[] own, copy; public bool hidden, glassFaded; }
+    static MaterialPropertyBlock glassBlock;
     static readonly Dictionary<Renderer, Wearing> worn = new();
 
     /// <summary>True while this renderer wears a copy (or hides in place of one).</summary>
@@ -167,6 +168,7 @@ public static class SeeThroughMaterials
         // window going dark): then what it wears now is right and is left alone.
         if (StillWears(r, w.copy)) r.sharedMaterials = w.own;
         r.SetPropertyBlock(null);
+        if (w.glassFaded) for (int m = 0; m < w.copy.Length; m++) r.SetPropertyBlock(null, m);   // its panes' own alpha back
     }
 
     static bool StillWears(Renderer r, Material[] copy)
@@ -181,8 +183,13 @@ public static class SeeThroughMaterials
     /// The dots for one worn renderer: keep = how much is drawn (1 = all, .2 = one dot in five). With to
     /// above from, the surface is solid below from (world height), the ghost above to, feathered between.
     /// A renderer that hides instead, or wears nothing, is left alone.
+    ///
+    /// fadeGlass (Grace's house, 16 Nov 2026): glass keeps its own material (already see-through: DitherCopy), so the
+    /// dots never touched it, and over a wall gone to a ghost its panes stood whole. With this on, a pane that stands
+    /// above the cut fades with its wall: its own alpha times what is kept. (It was written for the pale shards in the
+    /// house view of her dark hall, which it did not remove: those were the moon. GraceHomeBuild.MoonShell.)
     /// </summary>
-    public static void Show(Renderer r, float keep, float from = 0f, float to = 0f)
+    public static void Show(Renderer r, float keep, float from = 0f, float to = 0f, bool fadeGlass = false)
     {
         if (r == null || !worn.TryGetValue(r, out Wearing w) || w.hidden) return;
         block ??= new MaterialPropertyBlock();
@@ -191,6 +198,20 @@ public static class SeeThroughMaterials
         block.SetFloat(SeeThroughFromId, from);
         block.SetFloat(SeeThroughToId, to);
         r.SetPropertyBlock(block);
+        if (!fadeGlass) return;
+        float glassKeep = to <= from || r.bounds.center.y > from ? keep : 1f;
+        for (int m = 0; m < w.copy.Length; m++)
+        {
+            Material mat = w.copy[m];
+            if (mat == null || mat != w.own[m] || !mat.HasProperty(BaseColorId)) continue;   // only what kept its own material: glass
+            Color c = mat.GetColor(BaseColorId);
+            c.a *= glassKeep;
+            glassBlock ??= new MaterialPropertyBlock();
+            glassBlock.Clear();
+            glassBlock.SetColor(BaseColorId, c);
+            r.SetPropertyBlock(glassBlock, m);
+            w.glassFaded = true;
+        }
     }
 
     static Material DitherCopy(Material source)

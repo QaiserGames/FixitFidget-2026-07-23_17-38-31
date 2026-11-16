@@ -240,7 +240,7 @@ public sealed class SoundBank : ScriptableObject
         // Grace at home (break-ins chunk C, 6 Oct): named in the code (GraceAtHome), silent until the Sonniss files.
         C("grace.tv", SoundBus.World, true, .22f, "Her TV in the front room while she watches (a loop: voices and music, muffled through the house).", 1f, 9f, 0f, 1),
         C("grace.kettle", SoundBus.World, true, .35f, "Her kettle going on the hob, then coming to the boil.", 1f, 9f, .5f, 1),
-        C("grace.tap", SoundBus.World, true, .3f, "Her kitchen tap running into a glass (2:40 AM).", 1f, 8f, .5f, 1),
+        C("grace.tap", SoundBus.World, true, .3f, "Her kitchen tap running into a glass (2:15 AM).", 1f, 8f, .5f, 1),
         C("grace.lamp", SoundBus.World, true, .25f, "A switch clicked in her house: a lamp, a light, the TV's button.", 1f, 8f, .1f, 2),
         C("grace.door", SoundBus.World, true, .3f, "Her bedroom doors, opened or shut by her: a soft latch, no creak.", 1f, 8f, .3f, 1),
         C("grace.bed", SoundBus.World, true, .25f, "Her bed as she gets in or out: springs, the quilt.", 1f, 7f, .3f, 1),

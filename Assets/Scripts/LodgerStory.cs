@@ -28,9 +28,10 @@ using System.Collections.Generic;
 //
 // EVERY WORD HERE IS A PLACEHOLDER: Mansoor and his sister write him. Keep the ids (saves hold them). Every line keeps to
 // the word budget (WordBudget: a note or a page 12 words; the Night rules check fails on more).
-// No Unity types: the Night rules (Fixit Fidget > Checks, and Tests/NightRules) compile this file. Since 1 Nov 2026 it reads
-// Grace's bedtime from her plan (Bedtime: GraceNight.cs, and Weekdays.cs through it; both Unity-free), so a console build of
-// the Night rules lists those two files as well.
+// No Unity types: the Night rules (Fixit Fidget > Checks, and the console checks, Tools/claude/grace_house/night) compile this
+// file. Since 1 Nov 2026 it reads Grace's bedtime from her plan (Bedtime: GraceNight.cs, and Weekdays.cs through it), and since
+// 16 Nov GraceNight reads her new house's plan (GraceHomePlan.cs: her walks and her points), so a console build of the Night
+// rules lists those three files as well; all are Unity-free.
 //
 // PLAYTEST 7 (19 Oct 2026; his girlfriend, dyslexic, first time: "What's saffron how?" ... "Is this West Street or is that
 // West Street?"): Grace's house has one name everywhere the night names it: "12 West Street, the yellow house with the porch
@@ -45,9 +46,11 @@ using System.Collections.Generic;
 // the errand and points at the notebook, "Grace's cups: see notes" (seeNotes), with the notebook's key as its icon (NightCycle);
 // the note after his ask says Ace wrote down where (Hint with the night: NotedHint). Where it is, and when it's safest, live on the
 // notebook's page (NoteSubjects' errands: tonight's thing, then its house with its address and its map). His own lines still say
-// it ("Her kitchen. She's out cold by quarter to two.": the words Ace writes down; until 7 Nov "Her kitchen. A box on the
-// worktop.", until Round 4 moved the cups into her cupboard and where in her kitchen to her neighbour). A player who never
-// opens the notebook gets lost once, by design. No new rule: the same facts, routed to the page.
+// it (what Ace writes down: "Out cold by 1:30, he says.", AsleepBy, since 16 Nov and her new house's hours, "by 1:45" until then;
+// what he says at the bins: the Night lines' "Her kitchen. She's out cold by quarter to two." (BarkSteps), which her new hours
+// make "...by half past one."; until 7 Nov "Her kitchen. A box on the worktop.", until Round 4 moved the cups into her
+// cupboard and where in her kitchen to her neighbour). A player who never opens the notebook gets lost once, by design. No new
+// rule: the same facts, routed to the page.
 // ---------------------------------------------------------------------------
 public static class LodgerStory
 {
@@ -148,7 +151,7 @@ public static class LodgerStory
         /// <summary>The night's note once he has asked: where it is. {Thing} is its name as Ace knows it, capitalised.</summary>
         public string hint = "";
         /// <summary>The Now line while it is still to take (NightCycle.NowLine): where it is, in at most WordBudget.NowLine words.
-        /// {Thing} as in hint; a street as its token ("{street:west}"); {bed}, Grace's bedtime that night ("1:20": Bedtime).</summary>
+        /// {Thing} as in hint; a street as its token ("{street:west}"); {bed}, Grace's bedtime that night ("12:50": Bedtime).</summary>
         public string now = "";
         /// <summary>
         /// 2 Nov 2026 (his D10): the Now line while it is still to take once the night's addresses live only in the notebook
@@ -207,8 +210,9 @@ public static class LodgerStory
             // Playtest 1 Nov (observe-B #7; his notes: "She caught me, I guess. No. Whatever."): "Go in once she's asleep" read as a
             // rule, but her door opens all night by design (going in while she's up is the risky way: GraceHouse, GraceAtHome), so
             // he went in at 11:32 PM, she heard him in 2 s, and nothing said why. Said as advice now, with her real bedtime that
-            // night ({bed}: GraceNight's plan; 1:20 on a usual night, 1:50 on her Thursday). "Once she's asleep (bed about 1:20)"
-            // was the plan's wording; it reads 12 words with the cups' name, over the Now line's 10 (WordBudget.NowLine).
+            // night ({bed}: GraceNight's plan; 12:50 on a usual night since her new house of 16 Nov, 1:20 until then, 1:50 on her
+            // Thursday). "Once she's asleep (bed about 1:20)" was the plan's wording; it reads 12 words with the cups' name, over the
+            // Now line's 10 (WordBudget.NowLine).
             // 7 Nov 2026 (Round 4): the cups are put away at night, in her kitchen cupboard, top shelf (GraceHouse); this hint is
             // only shown where a night still teaches (D10: the cups are asked from Night 2, when the note says "see notes").
             hint = "{Thing}: Grace's kitchen cupboard, top shelf. After her bedtime.",
@@ -342,17 +346,28 @@ public static class LodgerStory
     }
 
     /// <summary>
-    /// Grace's bedtime on the night after day <paramref name="night"/>, as a line says it: "1:20" (her usual night), "1:50"
+    /// Grace's bedtime on the night after day <paramref name="night"/>, as a line says it: "12:50" (her usual night), "1:50"
     /// (her Thursday). Read from her plan (GraceNight), never a number of its own, so tuning her night retunes the words.
     /// </summary>
     public static string Bedtime(int night)
     {
         float bed = GraceNight.At(GraceNight.For(night), GraceNight.Act.Bed);
         if (bed < 0f) bed = GraceNight.UsualBed;
-        string clock = GraceNight.Clock(bed);   // "1:20 AM": the HUD's clock says AM or PM, and the line's budget is tight
+        string clock = GraceNight.Clock(bed);   // "12:50 AM": the HUD's clock says AM or PM, and the line's budget is tight
         int space = clock.IndexOf(' ');
         return space > 0 ? clock.Substring(0, space) : clock;
     }
+
+    /// <summary>
+    /// His word on when she's asleep on a usual night (16 Nov 2026, her new house: in bed about 1:18 and her lamp off about 1:23,
+    /// GraceNight.Walk; until then "1:45", her lamp off at 1:40), the first half hour on the clock after her lamp goes off: his
+    /// page ("Asleep by 1:30."), his word on the cups (NightThings: "Out cold by 1:30, he says."), and what he says at the bins
+    /// (the Night lines' "She's out cold by quarter to two.", BarkSteps, to say "half past one" with it). A clock of its own, as
+    /// he'd say it, but checked against her night as she walks it (the Night rules: never before her lamp goes off, never a
+    /// quarter of an hour after), so tuning her night can't leave his word wrong. Saved notebooks keep the words they wrote
+    /// ("Asleep by 1:45."): NoteSubjects keeps their short forms.
+    /// </summary>
+    public const string AsleepBy = "1:30";
 
     static string Said(string words, string thingName, int night)
     {
@@ -373,7 +388,7 @@ public static class LodgerStory
     /// and the yellow both, from 22% + 3% to 40.6% of the bar: an easy meter made easier, and the lesson invisible.
     /// </summary>
     public const float NerveWidens = 2.3f;
-    /// <summary>With Soft feet, Ace's steps are heard this fraction as far (walking 2 m, sneaking 0.5 m).</summary>
+    /// <summary>With Soft feet, Ace's steps are heard this fraction as far (walking 3 m, sneaking 0.5 m).</summary>
     public const float FeetQuieten = .5f;
 
     public sealed class Lesson
@@ -447,9 +462,10 @@ public static class LodgerStory
     public static IEnumerable<NotebookFactData> Pages(Func<string, bool> inTheGame = null)
     {
         // Her house as the night names it everywhere (playtest 7; 12 words as it reads). Playtest 4: her usual bedtime moved to
-        // 1:20, lamp off 1:40 (GraceNight).
+        // 1:20, lamp off 1:40 (GraceNight). 16 Nov 2026, her new house: bed 12:50, her lamp off about 1:23; asleep by 1:30
+        // (AsleepBy). The page's id is unchanged (saves hold it); a notebook that has the old words keeps them.
         yield return Page("lodger.page.grace", Notebook.Kinds.Schedule,
-            "Grace: 12 " + StreetNames.Token(GraceStreet) + ", the yellow house, porch light. Asleep by 1:45.");
+            "Grace: 12 " + StreetNames.Token(GraceStreet) + ", the yellow house, porch light. Asleep by " + AsleepBy + ".");
         yield return Page("lodger.page.gnome", Notebook.Kinds.Possession,
             "A gnome on her step. It faces the alley.");
         yield return Page("lodger.page.windows", Notebook.Kinds.Schedule,

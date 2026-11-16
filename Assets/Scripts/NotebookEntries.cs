@@ -56,14 +56,20 @@ public static class NotebookEntries
     /// <summary>
     /// Round 4 (7 Nov 2026; his n9 pick a: "Clues from Grace, her neighbour and the man; the rest talk about themselves"): her
     /// evening, from her own mouth, as she thanks Ace for taking the shutter on Day 2 (GraceCameraEpisode.ShutterAcceptedLine:
-    /// "Then home for my late film. Bed by twenty past one."). Until 7 Nov a stranger at a table said it ("Grace never misses
-    /// her late film. Bed by half one.": gossip.grace.film, retired below), the "thieves' guild" he heard. Told, sure. 9 words.
+    /// "Then home for my late film. Bed by twenty past one.", which her new house's hours make "...Bed by ten to one."). Until 7
+    /// Nov a stranger at a table said it ("Grace never misses her late film. Bed by half one.": gossip.grace.film, retired below),
+    /// the "thieves' guild" he heard. Told, sure. 9 words.
     /// </summary>
     public static NotebookFactData GraceEvening(string name) =>
-        Told(GraceEveningId, GraceId, string.IsNullOrWhiteSpace(name) ? GraceName : name, Notebook.Kinds.Schedule,
-            "Her late film after the reunion. Bed about 1:20.");
+        Told(GraceEveningId, GraceId, string.IsNullOrWhiteSpace(name) ? GraceName : name, Notebook.Kinds.Schedule, GraceEveningText);
 
     public const string GraceEveningId = "grace.evening";
+    /// <summary>
+    /// What Ace writes of her evening: her bedtime on a usual night as her plan has it (GraceNight.UsualBed, 12:50 since her new
+    /// house of 16 Nov 2026; the Night rules hold the words to it). Until then "Her late film after the reunion. Bed about 1:20."
+    /// (a notebook that wrote it keeps it, and its short form: NoteSubjects).
+    /// </summary>
+    public const string GraceEveningText = "Her late film after the reunion. Bed about 12:50.";
 
     /// <summary>
     /// Grace's neighbour (Round 4, his n9 pick a: "her neighbour"; the brief: "one named regular who lives on West Street; pick
@@ -240,7 +246,9 @@ public static class NotebookEntries
                      fact = "Walter: good cups, kitchen cupboard, top shelf." },
                      // (2 Nov 2026 twinned this with the night's thing, NightThings.GraceCups, so the cups said twice showed once;
                      // 7 Nov 2026, Round 4 E: the two say different things now, where and when, so both show: no twin.)
-        // Retired 7 Nov 2026: a stranger knowing her bedtime. She says her evening herself now (GraceEvening, on Day 2).
+        // Retired 7 Nov 2026: a stranger knowing her bedtime. She says her evening herself now (GraceEvening, on Day 2). Its
+        // words are her old house's hours (1:20) and stay as they were: it's never dealt again, and a notebook that learned it
+        // keeps its own copy whatever the table says.
         new Gossip { id = GossipGraceFilm, who = GraceId, name = GraceName, kind = Notebook.Kinds.Schedule, retired = true,
                      line = "Grace never misses her late film. Bed by half one.",
                      fact = "TV from 11, in bed about 1:20.", sameAs = GraceEveningId },

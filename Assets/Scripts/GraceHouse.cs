@@ -53,8 +53,8 @@ using UnityEngine.Rendering;
 // HER NEW HOUSE, A SET OF ITS OWN (16 Nov 2026; claude/grace-house-kitpass-design-2026-11-16.md). His note of 15 Nov: "it
 // should be wider or bigger, because its very constricted when i go inside the house". Her new house (8 x 14 m a floor, two
 // floors: GraceHomePlan) doesn't fit behind her street front, a row house, so it stands off the street at (640, 0, -640), turned
-// as her street front is, and this component runs it with Cell on (Fixit Fidget > Night > Grace's new house 3; the old rooms
-// are switched off under her street front, never deleted). The plan's metres are the same as ever (x = X along the street from
+// as her street front is, and this component runs it with Cell on (Fixit Fidget > Night > Grace's new house 3 builds its prefab,
+// 5 puts it in the scene; the old rooms are switched off under her street front, never deleted). The plan's metres are the same as ever (x = X along the street from
 // the south wall, y = Y from the back wall toward the street, z up: World), so the house's own space is still (-x, z, y).
 //   * Her street door works as before (E on her stoop lets Ace in); once Ace walks through it, the night's blink
 //     (NightCycle.Through) puts him just inside her front door in the house, and the camera cuts to the house view there
@@ -155,12 +155,19 @@ public sealed class GraceHouse : MonoBehaviour
 
     [Header("Her new house (16 Nov 2026): a set of its own, off the street")]
     [Tooltip("This house stands off the street, a set of its own (Grace's new house): her street door leads in with the night's blink, " +
-             "and her front door out the same way. Set by Fixit Fidget > Night > Grace's new house 3 - Put it in the scene.")]
+             "and her front door out the same way. Set by Fixit Fidget > Night > Grace's new house 3 - Build its prefab.")]
     public bool cell;
     [Tooltip("Her new house's doors with leaves: her front door and her bedroom's two (GraceHomeDoor).")]
     public GraceHomeDoor[] doors = Array.Empty<GraceHomeDoor>();
     [Tooltip("Her new house's lamps, the plan's thirteen (GraceHomeLamp).")]
     public GraceHomeLamp[] lamps = Array.Empty<GraceHomeLamp>();
+    [Tooltip("The street as it is, copied round her new house (what her windows look out on): drawn only while Ace is in the house.")]
+    public Transform streetCopies;
+    [Tooltip("Of those copies, what stands tall (the street's houses, its lamp posts): first person only. From above they would stand between the camera and Ace.")]
+    public Transform tallCopies;
+
+    /// <summary>Her stairs among her furniture (they fade as it does while they stand in the way, but never while Ace is on them).</summary>
+    public const string StairsPiece = "stairs";
 
     // ---- the undo record (Fixit Fidget > Night > Break-ins 1 - Take Grace's house back out) ----
     [HideInInspector] public MeshFilter[] changedParts = Array.Empty<MeshFilter>();
@@ -308,6 +315,106 @@ public sealed class GraceHouse : MonoBehaviour
         return "";
     }
 
+    // ------------------------------------------------------------------ her lamps light their own rooms (16 Nov 2026)
+
+    /// <summary>
+    /// The light layer (1 to 7; 0: none) of a room of her new house. A lamp that casts no shadow shines through walls and floors,
+    /// and only three of her thirteen cast one: so the dark room beside a lit one showed lit, where her eyes (lit by room: 7 m,
+    /// dark 3 m) find it dark. Each lamp lights its own room's layer and nothing else; what the house is made of carries its
+    /// room's layer (GraceHomeBuild), and who walks her rooms takes the room's as they go (LightWhoWalksHerRooms). His project
+    /// has seven light layers and her house nine rooms, so two pairs share one: rooms no lamp of the other can reach (the build
+    /// checks every lamp's reach against this table, and says PROBLEM if one could).
+    /// </summary>
+    public static int LightLayerOf(string room) => room switch
+    {
+        "Front room" => 1, "Box room" => 1,
+        "Dining room" => 2,
+        "Kitchen" => 3, "Her bedroom" => 3,
+        "Hall" => 4,
+        "Photo room" => 5,
+        "Bath" => 6,
+        "Landing" => 7,
+        _ => 0,
+    };
+
+    /// <summary>Every room's layer at once: a lamp that casts a shadow lights through her doorways, as a lamp does.</summary>
+    public const uint AllRoomLayers = 0xFEu;
+
+    /// <summary>The layer bits of the room at (x, y) on a storey (the place brought inside the house first); 0 if no room is there.</summary>
+    public static uint RoomLayersAt(int storey, float x, float y)
+    {
+        int layer = LightLayerOf(RoomAt(storey, Mathf.Clamp(x, 0f, GraceHomePlan.W), Mathf.Clamp(y, 0f, GraceHomePlan.D)));
+        return layer > 0 ? 1u << layer : 0u;
+    }
+
+    /// <summary>The layer bits for who or what stands at a place (plan metres, z up from her ground floor): the room's; on her
+    /// stairs, the hall's and the landing's (the stairwell is lit from both ends).</summary>
+    public static uint RoomLayersFor(Vector3 plan)
+    {
+        if (plan.z > .3f && plan.z < GraceHomePlan.Up - .1f && plan.x <= GraceHomePlan.Hall + .1f)
+            return (1u << LightLayerOf("Hall")) | (1u << LightLayerOf("Landing"));
+        return RoomLayersAt(plan.z < GraceHomePlan.Up - .1f ? 0 : 1, plan.x, plan.y);
+    }
+
+    // Who walks her rooms: Ace (and what he carries) and Grace. Each takes the layer of the room they stand in, every frame Ace
+    // is in the house, and gives it back as he leaves. What lies in her rooms without being the house's own (her cups, their
+    // box: they come from her old rooms as the house wakes) takes its room's once.
+    Renderer[] aceParts = Array.Empty<Renderer>(), herParts = Array.Empty<Renderer>();
+    float partsAt = -10f;
+    bool roomsWorn;
+
+    void LayWhatLiesInHerRooms()
+    {
+        foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+        {
+            if (r == null || (r.renderingLayerMask & AllRoomLayers) != 0) continue;
+            if (streetCopies != null && r.transform.IsChildOf(streetCopies)) continue;
+            if (r.name.EndsWith(MoonStop, StringComparison.Ordinal)) continue;   // the moon's alone: no room's lamp casts from it
+            // Where it is (a renderer that is switched off has no bounds: then where its object is); only what is inside her walls.
+            Bounds b = r.bounds;
+            Vector3 p = transform.InverseTransformPoint(b.size.sqrMagnitude > 1e-6f ? b.center : r.transform.position);
+            var at = new Vector3(-p.x, p.z, p.y);
+            if (at.x < -.3f || at.x > GraceHomePlan.W + .3f || at.y < -.3f || at.y > GraceHomePlan.D + .8f || at.z < -.3f) continue;
+            uint layers = RoomLayersFor(at);
+            if (layers != 0) r.renderingLayerMask |= layers;
+        }
+    }
+
+    void LightWhoWalksHerRooms()
+    {
+        if (!cell || !Application.isPlaying) return;
+        if (!viewing || aceT == null)
+        {
+            if (roomsWorn) { Wear(aceParts, 0u); Wear(herParts, 0u); roomsWorn = false; partsAt = -10f; }
+            return;
+        }
+        if (Time.unscaledTime - partsAt > .5f)   // what he carries changes; her body is put on once a night
+        {
+            partsAt = Time.unscaledTime;
+            aceParts = aceT.GetComponentsInChildren<Renderer>(true);
+            Transform her = resident != null ? resident.Body : null;
+            herParts = her != null ? her.GetComponentsInChildren<Renderer>(true) : Array.Empty<Renderer>();
+        }
+        Vector3 feet = view != null ? view.AceFeet : aceT.position;
+        Wear(aceParts, InCell(feet) ? RoomLayersFor(Plan(feet)) : 0u);
+        if (herParts.Length > 0 && resident != null && resident.Body != null)
+        {
+            Vector3 hers = resident.Body.position;
+            Wear(herParts, InCell(hers) ? RoomLayersFor(Plan(hers)) : 0u);
+        }
+        roomsWorn = true;
+    }
+
+    static void Wear(Renderer[] parts, uint layers)
+    {
+        foreach (Renderer r in parts)
+        {
+            if (r == null) continue;
+            uint next = (r.renderingLayerMask & ~AllRoomLayers) | layers;
+            if (r.renderingLayerMask != next) r.renderingLayerMask = next;
+        }
+    }
+
     /// <summary>Her new house's lamp by the plan's name, or null.</summary>
     public GraceHomeLamp Lamp(string name)
     {
@@ -338,6 +445,39 @@ public sealed class GraceHouse : MonoBehaviour
         return false;
     }
 
+    /// <summary>How much of a lamp's range counts as its light in the picture (as her outside lights' pools are read,
+    /// GraceAtHome.LitOutside): it is all but dark over the last fifth.</summary>
+    public const float LampReach = .8f;
+
+    /// <summary>
+    /// Whether a point (world) of a room of the plan stands in the light of one of that room's lamps that is on, as the picture
+    /// draws it: within its reach (LampReach of its range). For the labs' reports only: her eyes go by the room (RoomLit), and
+    /// this says where the two part (lit for her, dim on screen: the far corners of a room on one small lamp).
+    /// </summary>
+    public bool LitAt(int storey, string room, Vector3 world)
+    {
+        foreach (GraceHomeLamp l in lamps)
+        {
+            if (l == null || !l.On || l.storey != storey || l.room != room) continue;
+            if (l.source == null) return true;
+            float reach = l.source.range * LampReach;
+            if ((world - l.source.transform.position).sqrMagnitude < reach * reach) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// What a solid's name ends with when her eyes pass it though Ace can't (GraceAtHome.Clear): her stairs' balusters and the
+    /// rail round her stairwell. The picture shows them open, and the player looks through them; so does she.
+    /// </summary>
+    public const string EyesPass = "(her eyes pass)";
+    /// <summary>
+    /// Ends the name of a renderer that only casts the moon's shadow (never drawn): the shell in her outside walls and the twins
+    /// of their panes of glass (GraceHomeBuild). They carry the default light layer alone, so the moon and Ace's torch are stopped
+    /// by them and her own lamps are not (a light casts from what it lights); nothing here gives them a room's layer.
+    /// </summary>
+    public const string MoonStop = "(the moon stops here)";
+
     /// <summary>Her new house's door with leaves by name (GraceHomeDoor.Front, .BedroomFromLanding, .BedroomFromPhotoRoom), or null.</summary>
     public GraceHomeDoor Door(string name)
     {
@@ -362,10 +502,10 @@ public sealed class GraceHouse : MonoBehaviour
     // The door's words: how long Ace has been on her stoop without walking away, this visit to it (and whether he came onto it
     // with something in hand, and what was said), when each line was last said, and a line still to clear.
     float atDoorFor;
-    bool onStoopVisit, arrivedCarrying, carriedLastFrame;
+    bool onStoopVisit, arrivedCarrying, carriedLastFrame, cameOut;
     string saidThisVisit = "", lineToClear = "";
     readonly Dictionary<string, float> lineSaidAt = new Dictionary<string, float>();
-    bool lightsOn, viewing, upstairs, shellHidden, holdingDoor, aceWasGrounded, labStarted, onStoop, wasNight, saidTonight;
+    bool lightsOn, viewing, upstairs, shellHidden, holdingDoor, aceWasGrounded, aceOnStairs, labStarted, onStoop, wasNight, saidTonight;
     readonly List<(Renderer renderer, ShadowCastingMode mode)> shell = new();
     Renderer[] upstairsParts = Array.Empty<Renderer>();
     readonly Dictionary<Renderer, int> hideReasons = new();
@@ -389,13 +529,24 @@ public sealed class GraceHouse : MonoBehaviour
     {
         Instance = this;
         resident = GetComponent<GraceAtHome>();
-        if (cell && Application.isPlaying) AdoptTheStreetSide();
+        if (cell && Application.isPlaying)
+        {
+            // Her street side first (her door, her hall behind it, her nets): what is solid by night is listed after it's made.
+            AdoptTheStreetSide();
+            StopAtTheFrontDoor();
+            MakeTheStreetHall();
+            MakeTheNets();
+            LayWhatLiesInHerRooms();
+            ShowTheStreet(false);
+            if (door == null)
+                Debug.LogError("[Grace's house] Her new house found no street door: her old rooms (the GraceHouse under her street front, switched off) " +
+                               "hold it, and they aren't in this scene. Nobody can go in. (Fixit Fidget > Night > Grace's new house 5 keeps them.)", this);
+        }
         if (house != null) NightHomes.RealGroundFloors.Add(house);
         leafCollider = door != null && door.hinge != null ? door.hinge.GetComponentInChildren<Collider>(true) : null;
         SetLights(false);
         SetSolid(false);
         if (Application.isPlaying && !cell) KeepAceOffTheStairwellEdge();
-        if (Application.isPlaying && cell) { StopAtTheFrontDoor(); MakeTheStreetHall(); }
     }
 
     // ------------------------------------------------------------------ her new house and her street front (16 Nov 2026)
@@ -471,6 +622,248 @@ public sealed class GraceHouse : MonoBehaviour
         Slab("Ceiling", gap.from - .2f, y0 - .2f, top, gap.to + .2f, y1, top + .1f, streetHallWalls);
     }
 
+    [Tooltip("Her nets at her street window (made while playing): lit by her front room's lamps.")]
+    public Material streetNets;
+    const string StreetNetsName = "Her nets at her street window (made while playing)";
+    /// <summary>The room behind her street window, in the plan's words: its lamps light her nets.</summary>
+    public const string NetsRoom = "Front room";
+    /// <summary>How brightly a lamp's light shows on her nets (its colour times its intensity times this); her television's glow
+    /// far less than a lamp's (it stands across the room from the window, and it is a flicker, not a light); and never brighter
+    /// than this in any colour: a lit window with its curtains drawn, not a lamp in the street (the first photo was white).</summary>
+    const float NetsGlow = .36f, NetsTv = .3f, NetsBrightest = .72f;
+    /// <summary>
+    /// And with her front room dark but a lamp on elsewhere in her house (her hall, her kitchen, her landing: not her bedroom's,
+    /// whose doors are shut on it and whose own bay shows it), her nets glow this faintly, in that lamp's colour: light down her
+    /// hall and through her front room's doorway. The QA read of 16 Nov (M1, m2): her front room went dark the moment she stepped
+    /// into her hall on her way to bed, and for the 15 s she then took to reach her bedroom every window was dark with her up and
+    /// about (and for a minute on a Thursday, home and in her kitchen), while her door still said "Her lights are still on."
+    /// Now the street reads: bright (she's in her front room), faint (she's up, somewhere in the house), her bay (in her bedroom),
+    /// dark (asleep, or out).
+    /// </summary>
+    public const float NetsFaint = .2f;
+    /// <summary>The room whose lamps never show at her nets (her bedroom, upstairs: its own bay shows them).</summary>
+    public const string BedroomRoom = "Her bedroom";
+    static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
+    Renderer nets;
+    MaterialPropertyBlock netsBlock;
+    Color netsLit = new Color(-1f, 0f, 0f);
+    // The nets' own frame (the pane's space): which of its axes runs across the window and which through it, where the nets hang
+    // on the one through it and which way is in, and the pane's sides; and her shape behind them while she's at her window.
+    int netsThin = 2, netsWide;
+    float netsAt, netsInto = 1f, netsFrom, netsTo, shapeIn, twitchAt = -10f;
+    Vector3 netsHome;
+    Transform herShape;
+    Material herShapeMaterial;
+    /// <summary>Her shape shows at her street window now (checks): she's at her window, looking out.</summary>
+    public bool HerShapeAtTheWindow => herShape != null && herShape.gameObject.activeSelf && shapeIn > .5f;
+
+    /// <summary>Her nets at her street window, if they were made (checks).</summary>
+    public Renderer StreetNets => nets;
+    /// <summary>How brightly they glow now (checks): black with every lamp of her house off (but her bedroom's).</summary>
+    public Color StreetNetsGlow => netsLit.r < 0f ? Color.black : netsLit;
+    /// <summary>Whether the street shows a light of hers now (checks; her door's "Her lights are still on." should never be said
+    /// to a dark house): her nets glowing, bright or faint, or her bedroom's bay lit (NightHomes, as her bedside lamp says).</summary>
+    public bool StreetShowsLight
+    {
+        get
+        {
+            if (StreetNetsGlow.maxColorComponent > .01f) return true;
+            NightWalk night = NightWalk.Instance;
+            return night != null && night.Homes != null && house != null && night.Homes.LitOn(house, 1) > 0;
+        }
+    }
+
+    // Behind her street window's pane, her nets, drawn across. Her rooms aren't behind that glass any more (they stand off the
+    // street), so without them her window showed an empty shell, day and night (the QA read of 16 Nov). Nets are what a house
+    // like hers has: by day nobody sees in; at night they glow with her front room's lamps, and flicker with her television
+    // (LightTheNets). She sees out through them: they have no collider, so her eyes pass (GraceAtHome.Clear), as the glass lets them.
+    // A pleated sheet the size of the pane, a hand's width behind it, facing the street.
+    void MakeTheNets()
+    {
+        if (house == null || door == null || nets != null) return;
+        if (streetNets == null)
+        {
+            Debug.LogWarning("[Grace's house] No material for her nets (Street Nets): her street window stays bare. Build the house's prefab again " +
+                             "(Fixit Fidget > Night > Grace's new house 3).", this);
+            return;
+        }
+        Transform had = house.Find(StreetNetsName);
+        if (had != null) { nets = had.GetComponent<Renderer>(); return; }
+        Transform pane = Find(house, FrontGlassName);
+        MeshFilter glass = pane != null ? pane.GetComponent<MeshFilter>() : null;
+        if (glass == null || glass.sharedMesh == null)
+        {
+            Debug.LogWarning("[Grace's house] Her street window's pane ('" + FrontGlassName + "') wasn't found: no nets behind it.", this);
+            return;
+        }
+        Bounds g = glass.sharedMesh.bounds;                               // in the pane's own space
+        Vector3 inward = pane.InverseTransformDirection(-door.Outward);   // into the house, in that space
+        int thin = Mathf.Abs(inward.x) > Mathf.Abs(inward.z) ? 0 : 2, wide = thin == 0 ? 2 : 0;
+        float into = Mathf.Sign(inward[thin]);
+        float at = g.center[thin] + into * (g.extents[thin] + .05f), amplitude = .012f;
+        float w0 = g.min[wide] + .01f, w1 = g.max[wide] - .01f, y0 = g.min.y + .01f, y1 = g.max.y - .01f;
+        int folds = Mathf.Clamp(Mathf.RoundToInt((w1 - w0) / .09f), 6, 60);
+        var v = new List<Vector3>();
+        var n = new List<Vector3>();
+        var tris = new List<int>();
+        Vector3 P(float w, float y, float depth) { Vector3 p = Vector3.zero; p[wide] = w; p.y = y; p[thin] = at + depth; return p; }
+        Vector3 outward = Vector3.zero;
+        outward[thin] = -into;
+        for (int i = 0; i < folds; i++)
+        {
+            float wa = Mathf.Lerp(w0, w1, i / (float)folds), wb = Mathf.Lerp(w0, w1, (i + 1) / (float)folds);
+            float da = i % 2 == 0 ? amplitude : -amplitude, db = -da;
+            Vector3 a = P(wa, y0, da), b = P(wb, y0, db), c = P(wb, y1, db), d = P(wa, y1, da);
+            Vector3 normal = Vector3.Cross(b - a, d - a).normalized;
+            bool flip = Vector3.Dot(normal, outward) < 0f;
+            if (flip) normal = -normal;
+            int k = v.Count;
+            v.Add(a); v.Add(b); v.Add(c); v.Add(d);
+            for (int j = 0; j < 4; j++) n.Add(normal);
+            tris.AddRange(flip ? new[] { k, k + 2, k + 1, k, k + 3, k + 2 } : new[] { k, k + 1, k + 2, k, k + 2, k + 3 });
+        }
+        var mesh = new Mesh { name = StreetNetsName, hideFlags = HideFlags.DontSave };
+        mesh.SetVertices(v);
+        mesh.SetNormals(n);
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateBounds();
+        var go = new GameObject(StreetNetsName) { hideFlags = PlaySessionLeftovers.RuntimeFlags };
+        go.transform.SetParent(pane.parent, false);
+        go.transform.localPosition = pane.localPosition;
+        go.transform.localRotation = pane.localRotation;
+        go.transform.localScale = pane.localScale;
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var r = go.AddComponent<MeshRenderer>();
+        r.sharedMaterial = streetNets;
+        r.shadowCastingMode = ShadowCastingMode.Off;
+        nets = r;
+        netsLit = new Color(-1f, 0f, 0f);
+        netsThin = thin; netsWide = wide; netsAt = at; netsInto = into; netsFrom = w0; netsTo = w1;
+        netsHome = go.transform.localPosition;
+    }
+
+    // Her at her window, seen from the street (the design's call 2; GraceAtHome.AtTheWindow): her rooms aren't behind this glass
+    // any more, so what the street sees of her window watch is her shape against her lit nets, head and shoulders and her bun,
+    // where her eyes are (GraceAtHome.WindowEyeNow), and the nets stirring as she comes to them and as she goes. The tell that
+    // she is looking out, as her standing at the glass was in her old house. Nothing decides here: her eyes are GraceAtHome's.
+    const float ShapeSeconds = .45f, TwitchSeconds = .6f, HeadUp = .33f;
+
+    void HerAtTheWindow()
+    {
+        if (nets == null) return;
+        bool there = lightsOn && resident != null && resident.isActiveAndEnabled && resident.AtHerGlass;
+        bool was = shapeIn > 0f;
+        shapeIn = Mathf.MoveTowards(shapeIn, there ? 1f : 0f, Time.deltaTime / ShapeSeconds);
+        if (there && !was || !there && shapeIn > 0f && shapeIn < 1f && Time.time - twitchAt > TwitchSeconds * 2f) twitchAt = Time.time;
+        // The nets stir: a quick shiver across the window that dies away.
+        float since = Time.time - twitchAt;
+        Vector3 stir = Vector3.zero;
+        if (since >= 0f && since < TwitchSeconds) stir[netsWide] = Mathf.Sin(since * 38f) * .007f * (1f - since / TwitchSeconds);
+        nets.transform.localPosition = netsHome + nets.transform.localRotation * Vector3.Scale(stir, nets.transform.localScale);
+        if (shapeIn <= 0f)
+        {
+            if (herShape != null && herShape.gameObject.activeSelf) herShape.gameObject.SetActive(false);
+            return;
+        }
+        if (herShape == null) MakeHerShape();
+        if (herShape == null) return;
+        if (!herShape.gameObject.activeSelf) herShape.gameObject.SetActive(true);
+        Vector3 eye = nets.transform.InverseTransformPoint(resident != null ? resident.WindowEyeNow : nets.bounds.center);
+        float ease = Mathf.SmoothStep(0f, 1f, shapeIn);
+        Vector3 p = Vector3.zero;
+        // She steps up to the glass from the room's side of the window, and sways a little as she stands.
+        p[netsWide] = Mathf.Clamp(eye[netsWide], netsFrom + .28f, netsTo - .28f) + (1f - ease) * .32f + Mathf.Sin(Time.time * 1.1f) * .008f;
+        p.y = eye.y - HeadUp;
+        p[netsThin] = netsAt - netsInto * .024f;
+        herShape.localPosition = p;
+    }
+
+    // Her shape: head and shoulders and her bun, a dark flat cut-out a finger's width in front of her nets (between them and the
+    // glass), facing the street. In the nets' own space; its middle line at local 0 across, its neck's foot at local y 0.
+    void MakeHerShape()
+    {
+        if (nets == null || streetNets == null) return;
+        // The outline, anticlockwise seen from the street (metres: across, up from the foot of her neck): her shoulders down to
+        // well below the sill (the wall hides what's under the pane), her neck, her head, her bun on top.
+        var outline = new List<Vector2>
+        {
+            new(-.24f, -1.2f), new(.24f, -1.2f), new(.24f, .0f), new(.21f, .10f), new(.12f, .17f), new(.055f, .19f), new(.05f, .23f),
+            new(.085f, .27f), new(.098f, .33f), new(.09f, .39f), new(.06f, .435f), new(.035f, .45f), new(.045f, .48f), new(.035f, .515f),
+            new(0f, .53f), new(-.035f, .515f), new(-.045f, .48f), new(-.035f, .45f), new(-.06f, .435f), new(-.09f, .39f), new(-.098f, .33f),
+            new(-.085f, .27f), new(-.05f, .23f), new(-.055f, .19f), new(-.12f, .17f), new(-.21f, .10f), new(-.24f, .0f),
+        };
+        var v = new List<Vector3>();
+        var n = new List<Vector3>();
+        var tris = new List<int>();
+        Vector3 outward = Vector3.zero;
+        outward[netsThin] = -netsInto;
+        Vector3 P(Vector2 o) { Vector3 q = Vector3.zero; q[netsWide] = o.x; q.y = o.y; return q; }
+        Vector3 centre = P(new Vector2(0f, .21f));   // in her neck: every point of the outline is seen from it
+        v.Add(centre);
+        n.Add(outward);
+        foreach (Vector2 o in outline) { v.Add(P(o)); n.Add(outward); }
+        for (int i = 0; i < outline.Count; i++)
+        {
+            int a = 1 + i, b = 1 + (i + 1) % outline.Count;
+            bool flip = Vector3.Dot(Vector3.Cross(v[a] - centre, v[b] - centre), outward) < 0f;
+            tris.AddRange(flip ? new[] { 0, b, a } : new[] { 0, a, b });
+        }
+        var mesh = new Mesh { name = "Her shape at her street window", hideFlags = HideFlags.DontSave };
+        mesh.SetVertices(v);
+        mesh.SetNormals(n);
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateBounds();
+        var go = new GameObject("Her shape at her street window (made while playing)") { hideFlags = PlaySessionLeftovers.RuntimeFlags };
+        go.transform.SetParent(nets.transform, false);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var r = go.AddComponent<MeshRenderer>();
+        herShapeMaterial = new Material(streetNets) { name = "Her shape (made while playing)", hideFlags = HideFlags.DontSave };
+        herShapeMaterial.SetColor("_BaseColor", new Color(.07f, .06f, .065f));
+        herShapeMaterial.SetColor("_EmissionColor", Color.black);
+        herShapeMaterial.SetFloat("_Smoothness", 0f);
+        r.sharedMaterial = herShapeMaterial;
+        r.shadowCastingMode = ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        go.SetActive(false);
+        herShape = go.transform;
+    }
+
+    // Her nets glow with whatever is lit in her front room: each lamp's own colour and strength (her standard lamp's warm light,
+    // her television's blue as it flickers); faintly with her front room dark and a lamp on elsewhere in her house (NetsFaint);
+    // nothing with her house dark or by day.
+    void LightTheNets()
+    {
+        if (nets == null) return;
+        Color lit = Color.black, elsewhere = Color.black;
+        if (lightsOn)
+            foreach (GraceHomeLamp l in lamps)
+            {
+                if (l == null || l.source == null || !l.source.enabled) continue;
+                if (l.storey == 0 && l.room == NetsRoom)
+                    lit += l.source.color * (l.source.intensity * NetsGlow * (l.lampName == GraceAtHome.TvName ? NetsTv : 1f));
+                else if (!(l.storey == 1 && l.room == BedroomRoom))
+                    elsewhere += l.source.color * l.source.intensity;
+            }
+        float brightest = lit.maxColorComponent;
+        if (brightest > NetsBrightest) lit *= NetsBrightest / brightest;
+        float far = elsewhere.maxColorComponent;
+        if (far > 0f && lit.maxColorComponent < NetsFaint) lit = elsewhere * (NetsFaint / far);
+        lit.a = 1f;
+        if (lit == netsLit) return;
+        netsLit = lit;
+        netsBlock ??= new MaterialPropertyBlock();
+        nets.GetPropertyBlock(netsBlock);
+        netsBlock.SetColor(EmissionColor, lit);
+        nets.SetPropertyBlock(netsBlock);
+    }
+
+    // The street copied round her house is drawn only while Ace is in it (nobody else looks out of her windows): a thousand
+    // meshes and four lamps that would otherwise be alive all day, far from everything. From above, only what lies low is drawn.
+    void ShowTheStreet(bool show)
+    {
+        if (streetCopies != null && streetCopies.gameObject.activeSelf != show) streetCopies.gameObject.SetActive(show);
+    }
+
     // A SLIMMER ACE AT THE TOP OF HER STAIRS (playtest 3, 7 Oct 2026; claude/playtest-3-sessions-2-6-plan.md §2.4)
     //
     // Upstairs, the floor in front of her stairwell is drawn from Y 2.90 but solid only from Y 3.40, so that Ace climbing
@@ -504,6 +897,8 @@ public sealed class GraceHouse : MonoBehaviour
         if (leafCollider != null) leafCollider.enabled = true;
         SetLights(false);
         SetSolid(true);
+        ShowTheStreet(true);
+        if (tallCopies != null && !tallCopies.gameObject.activeSelf) tallCopies.gameObject.SetActive(true);
         if (house != null) NightHomes.RealGroundFloors.Remove(house);
         if (blinkTo != null) { if (Application.isPlaying) Destroy(blinkTo.gameObject); else DestroyImmediate(blinkTo.gameObject); }
         if (Instance == this) Instance = null;
@@ -515,6 +910,10 @@ public sealed class GraceHouse : MonoBehaviour
         bool nightNow = night != null && night.Active;
         if (nightNow != lightsOn) SetLights(nightNow);
         if (nightNow != solidOn) SetSolid(nightNow);
+        LightTheNets();
+        HerAtTheWindow();
+        LightWhoWalksHerRooms();
+        TheCupsCupboard(nightNow);
         if (labRequest == WholeGameLab && night != null && CafeLab.Active)
         {
             // The whole game from Day 1: nothing moves; her door simply opens for Ace in every night of this session.
@@ -544,6 +943,8 @@ public sealed class GraceHouse : MonoBehaviour
             letInUntil = 0f;
             onStoop = breakIns == false && aceT != null && door != null && OnStoop(aceT.position);
             if (leafCollider != null && !leafCollider.enabled) leafCollider.enabled = true;
+            // Her front door still opens for her (home on a Thursday: HoldFrontDoor), break-ins or not, Ace or not.
+            if (cell && nightNow) FrontDoorLeaves(false);
             return;
         }
 
@@ -572,11 +973,60 @@ public sealed class GraceHouse : MonoBehaviour
     /// Her new house (16 Nov 2026): the middle one of her three wall cupboards past the cooker (GraceHomePlan.Cupboards' 'cups',
     /// x 5.8-6.5, 0.1-0.45 from the back wall, 1.5-2.3 m up), on its shelf, its bottom on the shelf.
     /// </summary>
-    public static readonly Vector3 CellCupsShelf = new Vector3(6.15f, .27f, 1.88f);
+    public static readonly Vector3 CellCupsShelf = new Vector3(6.15f, .27f, 1.89f);
     /// <summary>Where her good cups are at night in this house.</summary>
     public Vector3 CupsShelf => cell ? CellCupsShelf : GoodCupsShelf;
     /// <summary>The reunion cups' box on her worktop (Break-ins 1: GH_CupBox), put away with them at night.</summary>
     public const string CupBoxName = "GH_CupBox";
+
+    [Header("Her new house: her cups' cupboard (its door opens for Ace at night)")]
+    [Tooltip("The door of the wall cupboard her good cups are in (the kitchen run's child \"Door\", hinged on its own origin).")]
+    public Transform cupsDoor;
+    [Tooltip("Degrees about its own up that open it toward the room (the art's word).")]
+    public float cupsDoorOpens = 100f;
+    /// <summary>How far her cups' cupboard stands open (0 shut, 1 open): the labs read it.</summary>
+    public float CupsDoorOpen { get; private set; }
+    Quaternion cupsDoorShut;
+    bool cupsDoorKnown;
+    const float CupsDoorReach = 1.35f, CupsDoorSeconds = .3f;
+
+    // Her cups' cupboard: its door swings open while Ace stands at it by night, and shut again as he steps away, so what he
+    // takes is seen before it is taken and the shelf is seen bare after. It is his hand on it: no sound of its own, nothing she
+    // hears. (The plan's cupboard is 0.35 m deep at 1.5 m up: he reaches it from the floor in front of her counter.)
+    void TheCupsCupboard(bool nightNow)
+    {
+        if (!cell || cupsDoor == null || !Application.isPlaying) return;
+        if (!cupsDoorKnown)
+        {
+            cupsDoorShut = cupsDoor.localRotation;
+            cupsDoorKnown = true;
+            // Which way opens it: the turn that carries its middle away from the back wall, into the room (whatever sign the art's
+            // number has in this frame).
+            Renderer leaf = cupsDoor.GetComponentInChildren<Renderer>(true);
+            Transform run = cupsDoor.parent;
+            if (leaf != null && run != null)
+            {
+                Vector3 fromHinge = run.InverseTransformPoint(leaf.bounds.center) - cupsDoor.localPosition;
+                float turn = Mathf.Abs(cupsDoorOpens);
+                Quaternion back = Quaternion.Inverse(cupsDoorShut);
+                Vector3 plus = run.TransformPoint(cupsDoor.localPosition + cupsDoorShut * Quaternion.Euler(0f, turn, 0f) * back * fromHinge);
+                Vector3 minus = run.TransformPoint(cupsDoor.localPosition + cupsDoorShut * Quaternion.Euler(0f, -turn, 0f) * back * fromHinge);
+                cupsDoorOpens = Plan(plus).y >= Plan(minus).y ? turn : -turn;
+            }
+        }
+        bool at = false;
+        if (nightNow && viewing && aceT != null)
+        {
+            Vector3 feet = Plan(view != null ? view.AceFeet : aceT.position);
+            float dx = feet.x - CellCupsShelf.x, dy = feet.y - CellCupsShelf.y;
+            at = feet.z < 1f && dx * dx + dy * dy < CupsDoorReach * CupsDoorReach;
+        }
+        float to = at ? 1f : 0f;
+        if (Mathf.Approximately(CupsDoorOpen, to)) return;
+        CupsDoorOpen = Mathf.MoveTowards(CupsDoorOpen, to, Time.deltaTime / CupsDoorSeconds);
+        float eased = CupsDoorOpen * CupsDoorOpen * (3f - 2f * CupsDoorOpen);
+        cupsDoor.localRotation = cupsDoorShut * Quaternion.Euler(0f, cupsDoorOpens * eased, 0f);
+    }
 
     /// <summary>The cups are on her cupboard's top shelf tonight (checks), and the box is put away.</summary>
     public bool GoodCupsPutAway { get; private set; }
@@ -682,6 +1132,9 @@ public sealed class GraceHouse : MonoBehaviour
         // pick-up's press, not a try at her door, and must not put "Hands full" up behind "Bring Barnaby back…".
         bool carrying = Carrying, carriedBefore = carriedLastFrame;
         carriedLastFrame = carrying;
+        // Out of her new house by the blink, Ace lands on her stoop standing still: that isn't walking up to her door. Nothing is
+        // said until he has stepped off her stoop (a press of E there is still answered).
+        if (cameOut && !onStoop && !viewing && !NightCycle.Blinking) cameOut = false;
         if (lineToClear.Length > 0 && (viewing || !onStoop))
         {
             if (NightCycle.NoteShowing != lineToClear) NightCycle.ClearNote(lineToClear);
@@ -704,7 +1157,7 @@ public sealed class GraceHouse : MonoBehaviour
         bool walkingAway = v.sqrMagnitude > .04f && Vector3.Dot(v.normalized, door.Outward) > .5f;
         atDoorFor = walkingAway ? 0f : atDoorFor + Time.deltaTime;
         bool pressed = carrying && carriedBefore && PressedHere();
-        if (!pressed && atDoorFor < DoorLineAfter) return;
+        if (!pressed && (cameOut || atDoorFor < DoorLineAfter)) return;
         if (carrying)
         {
             if (arrivedCarrying || pressed) SayAtTheDoor(HandsFull());
@@ -780,12 +1233,19 @@ public sealed class GraceHouse : MonoBehaviour
         if (solid == null)
         {
             var list = new List<Collider>();
-            foreach (Collider c in GetComponentsInChildren<Collider>(true)) if (c.enabled) list.Add(c);
+            // Her new house stands off the street, where by day nothing looks and nobody walks: its own rooms stay solid always (a
+            // check that ends the night with Ace still inside must not drop him through her floor, and her doors' leaves are
+            // their own to switch: GraceHomeDoor). What is solid by night only is on her street front: the hall behind her door.
+            if (!cell)
+                foreach (Collider c in GetComponentsInChildren<Collider>(true)) if (c.enabled) list.Add(c);
             // And the brackets over her door (a part of the house, not of the rooms): at 2.35 m they only matter to
             // Ace's head at night; by day they hid her doorstep from the zoomed-out camera at 4 of 36 turns.
             Transform brackets = house != null ? house.Find(BracketsName) : null;
             if (brackets != null)
                 foreach (Collider c in brackets.GetComponents<Collider>()) if (c.enabled) list.Add(c);
+            Transform hall = cell && house != null ? house.Find(StreetHallName) : null;
+            if (hall != null)
+                foreach (Collider c in hall.GetComponentsInChildren<Collider>(true)) if (c.enabled) list.Add(c);
             solid = list.ToArray();
         }
         solidOn = on;
@@ -902,13 +1362,25 @@ public sealed class GraceHouse : MonoBehaviour
     // door opens as Ace comes up to it from inside (anyone's way out of a house; GraceAtHome holds it open for her on Thursdays),
     // and he walks into it. Her front door makes no night noise, as her street door never did (LetAceIn): Ace's own steps do.
     const float FrontDoorNear = 1.4f, FrontDoorInto = .3f, InsideTheDoor = 1.6f, OnTheStoop = 1.0f;
-    const string FrontStopName = "Her front door's far side (made while playing: keeps Ace in the house if the blink can't run)";
+    // Her eyes pass it (EyesPass): it stands in her open doorway, between her on her step and her hall (home on a Thursday).
+    const string FrontStopName = "Her front door's far side (made while playing: keeps Ace in the house if the blink can't run) " + EyesPass;
     Transform blinkTo;
     float frontHeldUntil;
 
     /// <summary>Her front door, from inside, opens for whoever comes to it: GraceAtHome holds it for her (Thursdays, home through
     /// it) a moment at a time, as Ace's coming up to it holds it for him.</summary>
     public void HoldFrontDoor(float seconds = .3f) => frontHeldUntil = Mathf.Max(frontHeldUntil, Time.time + seconds);
+
+    // Her front door's leaves, from inside: open while Ace is at it, or while it's held for her (GraceAtHome, a moment at a time);
+    // shut otherwise. Every frame of the night, whoever is about.
+    void FrontDoorLeaves(bool aceAtIt)
+    {
+        GraceHomeDoor front = Door(GraceHomeDoor.Front);
+        if (front == null) return;
+        bool wanted = aceAtIt || Time.time < frontHeldUntil;
+        if (wanted && front.Target < .5f) front.Open(.45f);
+        else if (!wanted && front.Target > .5f) front.Shut(.8f);
+    }
 
     void Doorways()
     {
@@ -920,12 +1392,7 @@ public sealed class GraceHouse : MonoBehaviour
         var gap = FrontDoorGap;
         bool near = inside && at.z < GraceHomePlan.Up - .5f && at.x > gap.from - .4f && at.x < gap.to + .4f
                     && at.y > GraceHomePlan.D - FrontDoorNear;
-        if (front != null)
-        {
-            bool wanted = near || Time.time < frontHeldUntil;
-            if (wanted && front.Target < .5f) front.Open(.45f);
-            else if (!wanted && front.Target > .5f) front.Shut(.8f);
-        }
+        FrontDoorLeaves(near);
         if (NightCycle.Blinking) return;
         if (!inside)
         {
@@ -970,6 +1437,7 @@ public sealed class GraceHouse : MonoBehaviour
         bool going = NightCycle.Through(blinkTo, () =>
         {
             BlinksOut++;
+            cameOut = true;   // on her stoop without having walked up to her door: it says nothing (DoorWords)
             GraceHomeDoor front = Door(GraceHomeDoor.Front);
             if (front != null) front.SetNow(0f);
             if (viewing) Leave();
@@ -1013,10 +1481,12 @@ public sealed class GraceHouse : MonoBehaviour
         if (ace == null || !ace.enabled)
         {
             aceWasGrounded = false;
+            aceOnStairs = false;
             return;
         }
         bool onStairs = local.x > stairsX.x && local.x < stairsX.y && local.z > stairsZ.x && local.z < stairsZ.y
                         && local.y > -.5f && local.y < firstFloorAt + 1.5f;
+        aceOnStairs = onStairs;
         bool grounded = ace.isGrounded;
         if (onStairs && !grounded && aceWasGrounded && ace.velocity.y <= .05f)
         {
@@ -1054,6 +1524,7 @@ public sealed class GraceHouse : MonoBehaviour
         upstairsParts = firstFloor != null ? firstFloor.GetComponentsInChildren<Renderer>(true) : Array.Empty<Renderer>();
         foreach (Wall w in walls) Measure(w);
         foreach (Piece p in furniture) Measure(p);
+        ShowTheStreet(true);
     }
 
     void Leave()
@@ -1076,6 +1547,9 @@ public sealed class GraceHouse : MonoBehaviour
         }
         foreach (Renderer r in new List<Renderer>(hideReasons.Keys)) SetHidden(r, ~0, false);
         hideReasons.Clear();
+        castsAs.Clear();
+        if (cell && Application.isPlaying) ShowTheStreet(false);
+        if (tallCopies != null && !tallCopies.gameObject.activeSelf) tallCopies.gameObject.SetActive(true);
         // Only now, with everything shown as it was, may the night's see-through turn her house dotted again.
         NightSeeThrough seeThrough = NightWalk.Instance != null ? NightWalk.Instance.SeeThrough : null;
         if (seeThrough != null) seeThrough.Leave(house, false);
@@ -1085,6 +1559,8 @@ public sealed class GraceHouse : MonoBehaviour
     {
         bool overhead = view != null && view.OverheadShown;
         HideShell(overhead);
+        // From above, of the street only what lies low (its houses would stand between the camera and Ace); in first person, all of it.
+        if (tallCopies != null && tallCopies.gameObject.activeSelf == overhead) tallCopies.gameObject.SetActive(!overhead);
         float feet = AceFeetLocalY();
         if (!upstairs && feet > firstFloorAt - .3f) upstairs = true;
         else if (upstairs && feet < firstFloorAt - .5f) upstairs = false;
@@ -1116,15 +1592,33 @@ public sealed class GraceHouse : MonoBehaviour
     }
 
     // A renderer can be hidden for more than one reason at once (its floor, its wall, the ceiling rule): it is
-    // drawn again only once none of them holds.
+    // drawn again only once none of them holds. What casts a shadow goes on casting it while it's out of the camera's way (its
+    // ceiling, the floor above): otherwise the moon pours into the rooms from above in the house view, and they read as lit where
+    // her eyes find them dark (the QA read of 16 Nov: hard moonlight across her hall and dining room, none in first person).
+    readonly Dictionary<Renderer, ShadowCastingMode> castsAs = new();
+
     void SetHidden(Renderer r, int reason, bool hide)
     {
         if (r == null) return;
         hideReasons.TryGetValue(r, out int mask);
         int next = hide ? mask | reason : mask & ~reason;
-        if (next == mask && (next != 0) == r.forceRenderingOff) return;
+        bool hidden = next != 0;
+        if (!castsAs.TryGetValue(r, out ShadowCastingMode mode))
+        {
+            if (!hidden) return;                 // never hidden by us, and not now
+            castsAs[r] = mode = r.shadowCastingMode;   // as built: the first time it is hidden
+        }
         if (next == 0) hideReasons.Remove(r); else hideReasons[r] = next;
-        r.forceRenderingOff = next != 0;
+        if (mode == ShadowCastingMode.Off || mode == ShadowCastingMode.ShadowsOnly)
+        {
+            if (r.forceRenderingOff != (hidden && mode == ShadowCastingMode.Off)) r.forceRenderingOff = hidden && mode == ShadowCastingMode.Off;
+        }
+        else
+        {
+            ShadowCastingMode want = hidden ? ShadowCastingMode.ShadowsOnly : mode;
+            if (r.shadowCastingMode != want) r.shadowCastingMode = want;
+            if (r.forceRenderingOff) r.forceRenderingOff = false;
+        }
     }
 
     // Called while every wall stands as built (on the way in, before any has faded).
@@ -1191,6 +1685,8 @@ public sealed class GraceHouse : MonoBehaviour
             if (p == null || p.parts.Length == 0) continue;
             Measure(p);
             bool mine = overhead && p.measured && p.storey == storey;
+            // Her stairs stand as built while Ace is on them (their own bounds hold him then: they'd turn to a ghost under his feet).
+            if (mine && aceOnStairs && p.name == StairsPiece) mine = false;
             bool blocks = mine && (Blocks(p.full, eye, feet + Vector3.up * tall * .2f) || Blocks(p.full, eye, feet + Vector3.up * tall * .5f)
                                    || Blocks(p.full, eye, feet + Vector3.up * tall * .85f));
             if (blocks) { p.down = true; p.clearFor = 0f; }
@@ -1289,7 +1785,8 @@ public sealed class GraceHouse : MonoBehaviour
         if (!w.worn) return;
         float from = w.cutY, to = w.cutY + feather;
         SeeThroughMaterials.Show(w.upperRenderer, w.keep, from, to);
-        foreach (Renderer r in w.hanging) SeeThroughMaterials.Show(r, w.keep, from, to);
+        // What hangs in the wall fades with it, its glass too (a pane above the cut: her front door's etched lights, a window's).
+        foreach (Renderer r in w.hanging) SeeThroughMaterials.Show(r, w.keep, from, to, fadeGlass: true);
     }
 
     // ------------------------------------------------------------------ the lab

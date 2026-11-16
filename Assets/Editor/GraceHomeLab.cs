@@ -11,12 +11,14 @@ using Object = UnityEngine.Object;
 // GRACE'S NEW HOUSE, WALKED AT NIGHT (lab, nothing kept; 16 Nov 2026; claude/grace-house-kitpass-design-2026-11-16.md §3, §7)
 //
 // Fixit Fidget > Night > Grace's new house 4 - Walk through it at night (lab, nothing kept): a lab session on a test save (Day 5, a
-// Friday; his playtest save is never used), the night begun, Ace on the pavement at her door (GraceHouse's lab start). As the
-// session starts, the house is built into the playing scene only (GraceHomeBuild; her old rooms switched off for the session,
-// both undone when Play stops) with nobody home (her lamps all on), and GraceHomeWalkLab walks it: in through her door (the
-// blink, the camera's cut), along every one of Ace's ways on both floors with the stairs between, out again; stuck spots, time in
-// the air, the camera's distance at each blink; photos from the game's own cameras (first person and the house view). The end
-// line is "[Grace's new house] Walk: PASS" or "Walk: FAILED, N problem(s)". Photos and the report: Logs/Night/grace-home-walk-<time>/.
+// Friday; his playtest save is never used), the night begun, Ace on the pavement at her door (GraceHouse's lab start). The house
+// walked is the one that ships: the scene's own once step 5 has put it there, till then a copy of its prefab (step 3) for the
+// session (her old rooms switched off for it; both undone when Play stops). Nothing is built or imported while playing. She is
+// sent out for the night (her lamps all on for the photos), and GraceHomeWalkLab walks it: in through her door (the blink, the
+// camera's cut), along every one of Ace's ways on both floors with the stairs between, a push at her kitchen counter, the house
+// view from four sides on each floor, a look out of her bay, out again; stuck spots, time in the air, the camera's distance at
+// each blink, the frame time; photos from the game's own cameras (first person and the house view). The end line is
+// "[Grace's new house] Walk: PASS" or "Walk: FAILED, N problem(s)". Photos and the report: Logs/Night/grace-home-walk-<time>/.
 // ---------------------------------------------------------------------------
 [InitializeOnLoad]
 static class GraceHomeLab
@@ -53,76 +55,83 @@ static class GraceHomeLab
         PlayerPrefs.SetInt(GraceHouse.LabKey, 1);
         PlayerPrefs.Save();
         SessionState.SetBool(Key, true);
-        Debug.Log(GraceHomeBuild.Tag + $"Walk lab: a lab session on a test save (Day 5; {path}); your playtest save is not used. The house is built " +
-                  "into the playing scene only. Leave the mouse and keyboard alone for a few minutes.");
+        Debug.Log(GraceHomeBuild.Tag + $"Walk lab: a lab session on a test save (Day 5; {path}); your playtest save is not used. The house walked is " +
+                  "the scene's own, or a copy of its prefab for the session. Leave the mouse and keyboard alone for a few minutes.");
         EditorApplication.EnterPlaymode();
     }
 
     [MenuItem("Fixit Fidget/Night/Grace's new house 4 - Walk through it at night (lab, nothing kept)", true)]
     static bool CanStart() => !EditorApplication.isPlayingOrWillChangePlaymode;
 
-    static void Changed(PlayModeStateChange state)
-    {
-        if (state == PlayModeStateChange.EnteredEditMode) { SessionState.SetBool(Key, false); return; }
-        if (state != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(Key, false)) return;
-        SessionState.SetBool(Key, false);
-        try { BuildForTheSession(); }
-        catch (Exception e)
-        {
-            Debug.LogError(GraceHomeBuild.Tag + "Walk: FAILED, the house couldn't be built for the session: " + e.Message + "\n" + e);
-        }
-    }
-
-    // Into the playing scene only (Play's end throws it away): her old rooms off, the new house on, its walk lab on its root.
-    static void BuildForTheSession()
-    {
-        GraceHomeBuild.Scene scene = GraceHomeBuild.Find();
-        if (scene.old == null) throw new InvalidOperationException("no GraceHouse in the playing scene");
-        var report = new StringBuilder();
-        GraceHomeBuild.Built b = GraceHomeBuild.Build(GraceHomeBuild.CellAt, scene.rotation, scene, report);
-        MoveHerThings(scene, b, report);
-        scene.old.gameObject.SetActive(false);
-        GraceHomeBuild.Wire(b, scene);
-        b.root.gameObject.AddComponent<GraceHomeWalkLab>();
-        b.root.gameObject.SetActive(true);
-        Debug.Log(GraceHomeBuild.Tag + "Built for the walk lab (this Play session only):\n" + report);
-    }
+    const string AsyncKey = "FixitFidget.GraceHome.WalkLab.AsyncShaders", HouseKey = "FixitFidget.GraceHome.HouseNextPlay";
 
     /// <summary>
-    /// What of hers lives in her old rooms and the night needs: her good cups (the NightTrophy Night 2 takes: GraceHouse puts them
-    /// in her cupboard at nightfall) and their box on her worktop (GH_CupBox, put away at night). Moved into the new house.
+    /// For any lab of her night (Break-ins 7, Night 2's cups, the scare...): call this from the lab's menu just before it enters
+    /// Play. The Play session that follows then has her new house as it ships: the scene's own once step 5 has put it there;
+    /// till then a copy of its prefab (step 3), her old rooms switched off for the session as step 5 leaves them. Shaders compile
+    /// up front for the session (photos). Nothing in the scene or the project changes; Play's end puts it all back.
     /// </summary>
-    public static void MoveHerThings(GraceHomeBuild.Scene scene, GraceHomeBuild.Built b, StringBuilder report)
+    public static void UseTheNewHouseNextPlay() => SessionState.SetBool(HouseKey, true);
+
+    static void Changed(PlayModeStateChange state)
     {
-        int moved = 0;
-        foreach (NightTrophy t in Object.FindObjectsByType<NightTrophy>(FindObjectsInactive.Include))
-            if (t != null && t.thingId == NightThings.GraceCups && scene.old != null && t.transform.IsChildOf(scene.old.transform))
-            {
-                t.transform.SetParent(b.ground, true);
-                moved++;
-            }
-        Transform box = Find(scene.old != null ? scene.old.transform : null, GraceHouse.CupBoxName);
-        if (box != null)
+        if (state == PlayModeStateChange.EnteredEditMode)
         {
-            box.SetParent(b.ground, false);
-            // On the worktop beside the cooker, under the cups' cupboard (plan 6.15, 0.42; the worktop at 0.92).
-            box.localPosition = GraceHomeMesh.L(6.15f, .42f, .92f);
-            box.localRotation = Quaternion.LookRotation(GraceHomeMesh.LD(0f, 1f, 0f), Vector3.up);
-            moved++;
+            SessionState.SetBool(Key, false);
+            SessionState.SetBool(HouseKey, false);
+            // Shaders compile in the background again, if the lab had switched that off (and it was on before).
+            if (SessionState.GetBool(AsyncKey, false)) { ShaderUtil.allowAsyncCompilation = true; SessionState.SetBool(AsyncKey, false); }
+            return;
         }
-        report.AppendLine($"  her things moved in: {moved} (her cups, their box)");
+        if (state != PlayModeStateChange.EnteredPlayMode) return;
+        bool walk = SessionState.GetBool(Key, false), house = walk || SessionState.GetBool(HouseKey, false);
+        SessionState.SetBool(Key, false);
+        SessionState.SetBool(HouseKey, false);
+        if (!house) return;
+        // For the lab's photos, shaders compile before they're drawn: a material seen for the first time is otherwise drawn in
+        // the editor's cyan stand-in for a moment (her nets in the first photo of 16 Nov). The editor only; put back after Play.
+        if (ShaderUtil.allowAsyncCompilation) { SessionState.SetBool(AsyncKey, true); ShaderUtil.allowAsyncCompilation = false; }
+        try
+        {
+            GraceHouse there = HouseForTheSession(out string what);
+            if (walk)
+            {
+                var lab = there.gameObject.AddComponent<GraceHomeWalkLab>();
+                lab.what = what;
+            }
+            Debug.Log(GraceHomeBuild.Tag + (walk ? "Walk lab: walking " : "This Play session's house: ") + what + ".");
+        }
+        catch (Exception e)
+        {
+            Debug.LogError(GraceHomeBuild.Tag + (walk ? "Walk: FAILED, " : "") + "the house couldn't be put in the session: " + e.Message + "\n" + e);
+        }
     }
 
-    static Transform Find(Transform root, string name)
+    // The house as it ships, walked: the one in the scene if it's there (Grace's new house 5), else a copy of its prefab (Grace's new
+    // house 3) for this Play session only, her old rooms switched off for it as step 5 leaves them (Play's end puts both back).
+    // Nothing is built or imported while playing (the QA read of 16 Nov: the lab had walked a house built in Play, not the prefab;
+    // and a second house would have stood on the first once step 5 had run).
+    static GraceHouse HouseForTheSession(out string what)
     {
-        if (root == null) return null;
-        if (root.name == name) return root;
-        for (int i = 0; i < root.childCount; i++)
+        GraceHomeBuild.Scene scene = GraceHomeBuild.Find();
+        GraceHouse there = null;
+        foreach (GraceHouse h in Object.FindObjectsByType<GraceHouse>(FindObjectsInactive.Include))
+            if (h != null && h.cell && h.gameObject.scene.IsValid()) { there = h; break; }
+        what = "the house in the scene (Grace's new house 5)";
+        if (there == null)
         {
-            Transform hit = Find(root.GetChild(i), name);
-            if (hit != null) return hit;
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(GraceHomeScene.PrefabPath);
+            if (prefab == null) throw new InvalidOperationException("no prefab at " + GraceHomeScene.PrefabPath + ": run Grace's new house 3 first");
+            if (scene.old == null) throw new InvalidOperationException("no GraceHouse (her old rooms) in the playing scene");
+            scene.old.gameObject.SetActive(false);
+            GameObject copy = Object.Instantiate(prefab, GraceHomeBuild.CellAt, scene.rotation);
+            copy.name = prefab.name;
+            there = copy.GetComponent<GraceHouse>();
+            if (there == null) throw new InvalidOperationException("the prefab has no GraceHouse on its root");
+            what = "a copy of its prefab for this Play session only (her old rooms off for it, as step 5 leaves them)";
         }
-        return null;
+        else if (!there.gameObject.activeInHierarchy) throw new InvalidOperationException("the house in the scene is switched off");
+        return there;
     }
 }
 #endif

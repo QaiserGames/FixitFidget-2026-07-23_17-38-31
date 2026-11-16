@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 // far that noise will reach")
 //
 // Each sound Ace makes where someone could hear it is drawn as a ring on the floor at its source, at the radius the game
-// already gives it (NightNoise: walking 4 m, sneaking 1 m, half that with Soft feet; the cups' rustle 3 m; a creaky tread
+// already gives it (NightNoise: walking 6 m, sneaking 1 m, half that with Soft feet; the cups' rustle 3 m; a creaky tread
 // 5 m, 2.5 m under a sneaking foot; her bedroom doors opened at a walk 5 m). It spreads to that radius in about a tenth of a
 // second and fades out within half a second. A rule shown, not a rule added: a ring is drawn only for a noise NightNoise
 // sends anyway, at the radius it is heard within (straight-line, whatever the walls, as her ears take it).
@@ -15,7 +15,7 @@ using UnityEngine.Rendering;
 // Only where it matters: a noise someone could hear (GraceAtHome.Listens: inside her walls while she's home, awake or
 // asleep). Her stoop and the street stay calm: nobody hears a sound there, so nothing is drawn, and the rings appearing as
 // Ace steps over her threshold is itself the read ("she can hear you now"). Walking and sneaking read apart: a walking
-// step's ring is four times as wide, a little brighter and a little bolder. A walk is seven steps a second, so at most one
+// step's ring is six times as wide, a little brighter and a little bolder. A walk is seven steps a second, so at most one
 // step's ring every 0.28 s (a sneak is about three a second: each one is drawn).
 //
 // Warm white, thin and faint: a ripple on her floor, not a target, the same from the overhead and in first person (depth

@@ -265,7 +265,7 @@ internal static class GraceHouseBlockout
         foreach (var spot in GraceHomePlan.Her)
         {
             bool armchair = spot.name.Contains("armchair"), scare = spot.name.Contains("scare"), bed = spot.name.Contains("bed");
-            float floor = scare ? GraceHomePlan.HalfLanding.top : spot.storey == 0 ? 0f : GraceHomePlan.Up;
+            float floor = scare ? GraceNight.Points.TheScare.h : spot.storey == 0 ? 0f : GraceHomePlan.Up;   // two treads down her upper flight (16 Nov)
             float eyeUp = armchair ? HerSeatedEye : bed ? InBedEye : HerStandingEye;
             float half = armchair ? GraceNight.TvCone * .5f : bed ? 80f : GraceNight.Cone * .5f;
             Vector3 eye = World(spot.x, spot.y, floor + eyeUp);
@@ -643,7 +643,7 @@ internal static class GraceHouseBlockout
                 Line("Ace's way: " + way.name, way.points, way.storey == 0 ? 0f : up, .02f, Paint(AceColour, true), way.storey, "ace-way");
             foreach (var spot in GraceHomePlan.Her)
             {
-                float floor = spot.name.Contains("scare") ? GraceHomePlan.HalfLanding.top : spot.storey == 0 ? 0f : up;
+                float floor = spot.name.Contains("scare") ? GraceNight.Points.TheScare.h : spot.storey == 0 ? 0f : up;
                 var disc = Shape(PrimitiveType.Cylinder, "Her spot: " + spot.name, Paint(HerColour, true), spot.storey, "her-spot", false);
                 disc.transform.position = World(spot.x, spot.y, floor + .03f);
                 disc.transform.localScale = new Vector3(.45f, .012f, .45f);

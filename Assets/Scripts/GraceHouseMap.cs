@@ -2,6 +2,19 @@ using System;
 using System.Collections.Generic;
 
 // ---------------------------------------------------------------------------
+// RETIRED (16 Nov 2026): HER OLD HOUSE'S WAYS. Used by nothing at run time.
+//
+// Her new house (8 x 14 m a floor, two floors; the kit pass's tech design, §6) has her walk the plan's ways instead:
+// GraceHomeWays (A* on a 5 cm grid per floor, the stairs between them) from and to GraceNight.Points (the plan's stations and
+// her named points: the kettle, the sink, her window, her bed, her doors, the scare's tread). The 29 spots and 33 straight ways
+// below were her old one-room house's (5.4 x 4.0 m), in its old plan frame (the first floor at 2.40); none of them is anywhere
+// in the new house. Kept, compiling and unchanged, because the old labs and steps still name them until the labs move to the
+// plan (Break-ins 7's five modes, GraceAtHomeCheck; the retired Break-ins 8 step, GraceCoverSteps): the Grace rules no longer
+// check them. The file can go once nothing names it.
+//
+// What follows is the map as it was.
+//
+// ---------------------------------------------------------------------------
 // THE WAYS GRACE WALKS IN HER OWN HOUSE (break-ins chunk C, 6 Oct 2026; claude/chunk-c-grace-at-home-plan.md §5)
 //
 // There is no navigation mesh inside her house (by day nothing walks in it, and the café's mesh stops at her door), so

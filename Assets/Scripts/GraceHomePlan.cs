@@ -65,15 +65,17 @@ public static class GraceHomePlan
         (0, "stool", 5.15f, 3.4f, 5.5f, 3.75f, .65f, "furn"),
         (0, "stool", 5.75f, 3.4f, 6.1f, 3.75f, .65f, "furn"),
         (0, "coat stand", 2f, 13.45f, 2.35f, 13.8f, 1.8f, "furn"),
+        (0, "pocket door leaf", 3.6f, 8.94f, 3.9f, 9.06f, 2.4f, "furn"),
+        (0, "pocket door leaf", 5.7f, 8.94f, 6f, 9.06f, 2.4f, "furn"),
         (1, "bed", 4f, 9.18f, 5.6f, 11.18f, .55f, "furn"),
         (1, "headboard", 4f, 9.06f, 5.6f, 9.18f, 1.1f, "furn"),
-        (1, "bedside table", 3.45f, 9.08f, 3.9f, 9.53f, .6f, "furn"),
-        (1, "her bedside table", 5.7f, 9.08f, 6.15f, 9.53f, .6f, "furn"),
+        (1, "her bedside table", 3.45f, 9.08f, 3.9f, 9.53f, .6f, "furn"),
+        (1, "bedside table", 5.7f, 9.08f, 6.15f, 9.53f, .6f, "furn"),
         (1, "blanket chest", 4.2f, 11.25f, 5.4f, 11.7f, .5f, "furn"),
         (1, "wardrobe", .15f, 11.5f, .79f, 13.48f, 1.98f, "tall"),
         (1, "dressing table", 7.4f, 11.2f, 7.95f, 12.3f, .76f, "furn"),
         (1, "bedroom armchair", 6.9f, 12.7f, 7.75f, 13.6f, 1.02f, "cover"),
-        (1, "bureau", 7.45f, 5.5f, 7.95f, 6.7f, 1f, "cover"),
+        (1, "bureau", 7.19f, 5.5f, 7.95f, 6.7f, 1f, "cover"),
         (1, "reading chair", 2.7f, 7.9f, 3.6f, 8.8f, 1.02f, "furn"),
         (1, "bath", 2.6f, .2f, 4.2f, .95f, .6f, "furn"),
         (1, "basin", 4.3f, .15f, 4.85f, .6f, .85f, "furn"),
@@ -132,10 +134,10 @@ public static class GraceHomePlan
     public static readonly (int storey, string name, float x, float y, float facing)[] Her =
     {
         (0, "11:00 her armchair", 6.45f, 13.05f, -47f),
-        (0, "11:35 the kettle", 4.7f, 1.15f, -90f),
-        (0, "12:03 her window", 5.5f, 13.55f, 90f),
-        (0, "the scare", .55f, 8f, 90f),
-        (1, "1:00 bed, her lamp on", 4.8f, 9.6f, 90f),
+        (0, "11:49 the kettle", 4.7f, 1.15f, -90f),
+        (0, "12:04 her window", 5.5f, 13.55f, 90f),
+        (0, "the scare", .55f, 5.75f, 90f),
+        (1, "1:18 bed, her lamp on", 4.8f, 9.6f, 90f),
     };
 
     /// <summary>Where her walks start and end (standing, clear of the furniture).</summary>
@@ -143,9 +145,11 @@ public static class GraceHomePlan
     {
         ("armchair", 0, 6.45f, 12.2f),
         ("kettle", 0, 4.7f, 1.15f),
+        ("sink", 0, 3.7f, 1.15f),
         ("window", 0, 5.5f, 13.55f),
         ("bed", 1, 3.6f, 10.4f),
         ("front door", 0, 1.1f, 14.35f),
+        ("inside the front door", 0, 1.1f, 13.6f),
         ("stair foot", 0, .55f, 10.9f),
         ("stair top", 1, .55f, 5f),
     };
@@ -179,14 +183,14 @@ public static class GraceHomePlan
     public static readonly (int storey, string name, float x, float y, float height, string kind, string room)[] Lamps =
     {
         (0, "her standard lamp", 7.45f, 13.55f, 1.55f, "standard", "Front room"),
-        (0, "the TV", 7.84f, 11.5f, 1f, "tv", "Front room"),
+        (0, "the TV", 7.25f, 11.5f, 1f, "tv", "Front room"),
         (0, "the hall light", 1.75f, 12.4f, 2.65f, "pendant", "Hall"),
         (0, "the back hall light", 1.75f, 2.6f, 2.65f, "pendant", "Hall"),
         (0, "the dining room light", 5.3f, 6.4f, 2.25f, "pendant", "Dining room"),
         (0, "the kitchen light", 5f, 2.4f, 2.95f, "ceiling", "Kitchen"),
         (0, "under the cupboards", 6.15f, .4f, 1.47f, "strip", "Kitchen"),
         (1, "the landing light", 1.2f, 4.6f, 2.55f, "landing", "Landing"),
-        (1, "her bedside lamp", 5.92f, 9.3f, .95f, "bedside", "Her bedroom"),
+        (1, "her bedside lamp", 3.67f, 9.3f, .95f, "bedside", "Her bedroom"),
         (1, "the bedroom light", 5.2f, 11.6f, 2.55f, "pendant", "Her bedroom"),
         (1, "her desk lamp", 7.7f, 6.45f, 1.35f, "desk", "Photo room"),
         (1, "the bath light", 3.7f, 2.2f, 2.75f, "ceiling", "Bath"),
@@ -213,10 +217,10 @@ public static class GraceHomePlan
     {
         ("to the kettle", "Tea", new[] { (0, 0f, new[] { (6.45f, 12.2f), (4.625f, 8.075f), (4.175f, 7.625f), (3.925f, 6.975f), (3.825f, 2.125f), (3.925f, 1.975f), (4.7f, 1.15f) }) }, 12.0067f, 0f, 10.0056f),
         ("back with her tea, by her window", "Sit", new[] { (0, 0f, new[] { (4.7f, 1.15f), (3.875f, 2.025f), (3.825f, 2.125f), (3.925f, 7.025f), (5.375f, 10.325f), (5.875f, 10.825f), (5.925f, 10.975f), (5.925f, 12.175f), (5.725f, 12.375f), (5.575f, 12.625f), (5.5f, 13.55f), (5.625f, 12.525f), (5.725f, 12.375f), (5.825f, 12.275f), (5.925f, 12.225f), (6.45f, 12.2f) }) }, 15.3793f, 0f, 12.8161f),
-        ("up to bed", "Bed", new[] { (0, 0f, new[] { (6.45f, 12.2f), (5.675f, 12.275f), (4.825f, 12.925f), (4.675f, 12.975f), (3.575f, 12.975f), (.55f, 10.9f) }), (1, 3.2f, new[] { (.55f, 5f), (1.225f, 5.125f), (1.375f, 5.225f), (1.475f, 5.375f), (2.025f, 9.525f), (2.725f, 10.225f), (3.6f, 10.4f) }) }, 13.8907f, 7.0947f, 18.6702f),
-        ("a glass of water, and back to bed", "Water", new[] { (1, 3.2f, new[] { (3.6f, 10.4f), (2.225f, 9.725f), (2.025f, 9.525f), (1.475f, 5.375f), (1.375f, 5.225f), (1.225f, 5.125f), (.55f, 5f) }), (0, 0f, new[] { (.55f, 10.9f), (1.175f, 10.875f), (1.325f, 10.775f), (1.425f, 10.675f), (1.475f, 10.475f), (2.025f, 7.275f), (3.325f, 5.475f), (3.825f, 2.125f), (3.925f, 1.975f), (4.7f, 1.15f), (3.875f, 2.025f), (3.825f, 2.125f), (3.075f, 5.475f), (2.875f, 6.125f), (2.025f, 7.275f), (1.475f, 10.575f), (1.375f, 10.725f), (1.275f, 10.825f), (1.075f, 10.875f), (.55f, 10.9f) }), (1, 3.2f, new[] { (.55f, 5f), (1.225f, 5.125f), (1.375f, 5.225f), (1.475f, 5.375f), (2.025f, 9.525f), (2.725f, 10.225f), (3.6f, 10.4f) }) }, 36.7399f, 14.1893f, 44.8059f),
-        ("home on a Thursday, to the kettle", "ComeHome", new[] { (0, 0f, new[] { (1.1f, 14.35f), (2.075f, 6.925f), (2.875f, 6.125f), (3.825f, 2.375f), (3.825f, 2.125f), (3.925f, 1.975f), (4.7f, 1.15f) }) }, 14.0508f, 0f, 11.709f),
-        ("to bed on a Thursday", "Bed", new[] { (0, 0f, new[] { (4.7f, 1.15f), (3.875f, 2.025f), (3.825f, 2.125f), (3.075f, 5.475f), (2.875f, 6.125f), (2.025f, 7.275f), (1.475f, 10.575f), (1.375f, 10.725f), (1.275f, 10.825f), (1.075f, 10.875f), (.55f, 10.9f) }), (1, 3.2f, new[] { (.55f, 5f), (1.225f, 5.125f), (1.375f, 5.225f), (1.475f, 5.375f), (2.025f, 9.525f), (2.725f, 10.225f), (3.6f, 10.4f) }) }, 18.372f, 7.0947f, 22.4047f),
-        ("the scare: out of bed to the half landing", "Scare", new[] { (1, 3.2f, new[] { (3.6f, 10.4f), (2.225f, 9.725f), (2.025f, 9.525f), (1.475f, 5.375f), (1.375f, 5.225f), (1.225f, 5.125f), (.55f, 5f) }) }, 7.0479f, 3.2481f, 9.1214f),
+        ("up to bed", "Bed", new[] { (0, 0f, new[] { (6.45f, 12.2f), (5.675f, 12.275f), (4.825f, 12.925f), (4.675f, 12.975f), (3.575f, 12.975f), (.55f, 10.9f) }), (1, 3.2f, new[] { (.55f, 5f), (1.225f, 5.125f), (1.375f, 5.225f), (1.475f, 5.375f), (2.025f, 9.525f), (2.725f, 10.225f), (3.6f, 10.4f) }) }, 13.8907f, 7.6363f, 19.2119f),
+        ("a glass of water, and back to bed", "Water", new[] { (1, 3.2f, new[] { (3.6f, 10.4f), (2.225f, 9.725f), (2.025f, 9.525f), (1.475f, 5.375f), (1.375f, 5.225f), (1.225f, 5.125f), (.55f, 5f) }), (0, 0f, new[] { (.55f, 10.9f), (1.175f, 10.875f), (1.325f, 10.775f), (1.425f, 10.675f), (1.475f, 10.475f), (2.025f, 7.275f), (3.325f, 5.475f), (3.7f, 1.15f), (3.175f, 5.225f), (2.875f, 6.125f), (2.025f, 7.275f), (1.475f, 10.575f), (1.375f, 10.725f), (1.275f, 10.825f), (1.075f, 10.875f), (.55f, 10.9f) }), (1, 3.2f, new[] { (.55f, 5f), (1.225f, 5.125f), (1.375f, 5.225f), (1.475f, 5.375f), (2.025f, 9.525f), (2.725f, 10.225f), (3.6f, 10.4f) }) }, 36.0117f, 15.2727f, 45.2825f),
+        ("home on a Thursday, to the kettle", "ComeHome", new[] { (0, 0f, new[] { (1.1f, 13.6f), (2.075f, 6.925f), (2.875f, 6.125f), (3.825f, 2.375f), (3.825f, 2.125f), (3.925f, 1.975f), (4.7f, 1.15f) }) }, 13.3079f, 0f, 11.0899f),
+        ("to bed on a Thursday", "Bed", new[] { (0, 0f, new[] { (4.7f, 1.15f), (3.875f, 2.025f), (3.825f, 2.125f), (3.075f, 5.475f), (2.875f, 6.125f), (2.025f, 7.275f), (1.475f, 10.575f), (1.375f, 10.725f), (1.275f, 10.825f), (1.075f, 10.875f), (.55f, 10.9f) }), (1, 3.2f, new[] { (.55f, 5f), (1.225f, 5.125f), (1.375f, 5.225f), (1.475f, 5.375f), (2.025f, 9.525f), (2.725f, 10.225f), (3.6f, 10.4f) }) }, 18.372f, 7.6363f, 22.9463f),
+        ("the scare: out of bed to two treads down her stairs", "Scare", new[] { (1, 3.2f, new[] { (3.6f, 10.4f), (2.225f, 9.725f), (2.025f, 9.525f), (1.475f, 5.375f), (1.375f, 5.225f), (1.225f, 5.125f), (.55f, 5f) }) }, 7.0479f, .9301f, 6.8034f),
     };
 }

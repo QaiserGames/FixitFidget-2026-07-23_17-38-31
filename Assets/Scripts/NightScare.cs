@@ -12,10 +12,11 @@ using System;
 //
 // The beat, once a night Ace goes into her house, between taking the thing and her front door:
 //   * a creak (her bed: she sits up, her bedside lamp on), the landing light switches on, footsteps on the stairs: she comes
-//     out of her bedroom and down the upper flight to the half landing, looks down the stairwell toward her front door, says
-//     "Hello?", listens, and goes back up; the landing light goes off about ten seconds after the creak (LightOffAfter; the
-//     brief's 8 to 12), she shuts her doors, back to bed;
-//   * Ace's part is to hold still, or crouch behind her breakfast bar, until the light goes off. Nothing new decides: moving
+//     out of her bedroom and to her stairs (her old house: down to the half landing; her new one, 16 Nov 2026: two treads down
+//     the upper flight, her hall light switched on from the top so she sees the way to her front door), looks down the
+//     stairwell toward her front door, says "Hello?", listens, and goes back up; the lights go off about ten seconds after the
+//     creak (LightOffAfter; the brief's 8 to 12), she shuts her doors, back to bed;
+//   * Ace's part is to hold still, or crouch behind her breakfast bar (in her new house: out of her lit hall), until the light goes off. Nothing new decides: moving
 //     makes the noises it always made (NightNoise: a walk heard 4 m off, sneaking 1 m), and her ears and eyes as built do the
 //     rest (a third at a sound, "Hm?", she comes to look past half, and seeing Ace fills her mark: Caught);
 //   * the first time (Ace has had no scare yet: NightLedger.Scares), it comes soon after the take (FirstDelay) and the Now line

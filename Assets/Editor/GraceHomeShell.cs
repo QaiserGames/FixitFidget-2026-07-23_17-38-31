@@ -20,6 +20,15 @@ sealed class GraceHomeMesh
     readonly List<List<int>> subs = new();
     readonly List<Material> mats = new();
 
+    /// <summary>Every mesh made since the last Reset: the build's own (the prefab step keeps exactly these beside the prefab, and
+    /// never a mesh the café's scene owns).</summary>
+    public static readonly HashSet<Mesh> Made = new();
+    public static void Reset() => Made.Clear();
+
+    /// <summary>Where a vertical face's texture starts counting up from (the height of its storey's floor, in the root's space): a
+    /// wallpaper's or a tiled dado's first row sits on the floor whichever storey it's on.</summary>
+    public float vFrom;
+
     public bool Empty => v.Count == 0;
     public int Triangles { get { int t = 0; foreach (var s in subs) t += s.Count / 3; return t; } }
 
@@ -54,7 +63,7 @@ sealed class GraceHomeMesh
     public void Vertical(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Material m)
     {
         Vector3 right = Vector3.Cross(normal, Vector3.up).normalized;
-        Vector2 U(Vector3 p) => new Vector2(Vector3.Dot(p, right), p.y);
+        Vector2 U(Vector3 p) => new Vector2(Vector3.Dot(p, right), p.y - vFrom);
         Quad(a, b, c, d, normal, U(a), U(b), U(c), U(d), m);
     }
 
@@ -140,6 +149,7 @@ sealed class GraceHomeMesh
         for (int i = 0; i < subs.Count; i++) mesh.SetTriangles(subs[i], i);
         mesh.RecalculateBounds();
         mesh.RecalculateTangents();
+        Made.Add(mesh);
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
         var r = go.AddComponent<MeshRenderer>();
         r.sharedMaterials = mats.ToArray();

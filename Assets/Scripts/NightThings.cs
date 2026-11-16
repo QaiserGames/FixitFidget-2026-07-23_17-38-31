@@ -168,11 +168,14 @@ public static class NightThings
         takenNote = "A sleeve of Grace's cups is coming home with Ace.",
         takenNoteUnknown = "A sleeve of cups is coming home with Ace.",
         // Round 4 (7 Nov 2026; his n9 pick a, "Clues from Grace, her neighbour and the man"): his word is when she sleeps, not
-        // where the cups are ("Her kitchen. She's out cold by quarter to two.", lodger.night2.04, BarkSteps); where in her
+        // where the cups are ("Her kitchen. She's out cold by quarter to two.", lodger.night2.04, BarkSteps: "...by half past
+        // one." with her new house's hours of 16 Nov, below); where in her
         // kitchen is her neighbour's to say (NotebookEntries' gossip), and the cups are no longer on the worktop (GraceHouse
         // puts them away at night: the kitchen cupboard, top shelf). Until 7 Nov: "Reunion cups in her kitchen: a box on the
-        // worktop. His word." (a notebook that has it keeps it). 11 words (the notebook's budget is 12).
-        notebookMention = "Reunion cups in her kitchen. Out cold by 1:45, he says.",
+        // worktop. His word." (a notebook that has it keeps it). 16 Nov 2026, her new house's hours: out cold by 1:30 (her lamp
+        // off about 1:23: LodgerStory.AsleepBy, which the Night rules hold to her night); until then "Out cold by 1:45, he says."
+        // (a notebook that has it keeps it, and its short form: NoteSubjects). 11 words (the notebook's budget is 12).
+        notebookMention = "Reunion cups in her kitchen. Out cold by " + LodgerStory.AsleepBy + ", he says.",
         notebookComplaint = "Someone took a sleeve of her reunion cups.",
         notebookTaken = "Took a sleeve of her reunion cups. It's on the shelf.",
         notebookTakenFor = "Took a sleeve of her cups for the man at the bins.",
@@ -202,6 +205,12 @@ public static class NightThings
         /// <summary>Where she saw Ace (NightLedger.ColdWhere), the room as the night's record keeps it.</summary>
         public const string Kitchen = "kitchen", FrontRoom = "front room", Hall = "hall", Stairs = "stairs", Landing = "landing",
                             Bedroom = "bedroom", Window = "window", Door = "door";
+        /// <summary>
+        /// 16 Nov 2026, her new house (two floors, nine rooms: GraceHomePlan.Rooms): the four rooms her old one-room house didn't
+        /// have (GraceAtHome.RoomOf names them). The old names above are the same words as before, so a save whose record holds
+        /// one still reads ("in my kitchen"); a record of a new room read by an older build says "in my house".
+        /// </summary>
+        public const string DiningRoom = "dining room", PhotoRoom = "photo room", Bathroom = "bathroom", BoxRoom = "box room";
 
         /// <summary>Her tip on a cold visit, a share of what it would have been.</summary>
         public const float Tip = .5f;
@@ -227,6 +236,10 @@ public static class NightThings
             Stairs => "on my stairs",
             Landing => "on my landing",
             Bedroom => "in my bedroom",
+            DiningRoom => "in my dining room",
+            PhotoRoom => "in my photo room",
+            Bathroom => "in my bathroom",
+            BoxRoom => "in my box room",
             Window => "outside my window",
             Door => "at my door",
             _ => "in my house",
@@ -243,7 +256,8 @@ public static class NightThings
         public static IEnumerable<string> Rooms()
         {
             yield return Kitchen; yield return FrontRoom; yield return Hall; yield return Stairs; yield return Landing;
-            yield return Bedroom; yield return Window; yield return Door; yield return "";
+            yield return Bedroom; yield return DiningRoom; yield return PhotoRoom; yield return Bathroom; yield return BoxRoom;
+            yield return Window; yield return Door; yield return "";
         }
     }
 

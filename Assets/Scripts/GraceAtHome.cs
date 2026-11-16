@@ -12,12 +12,13 @@ using UnityEngine.InputSystem;
 // His playtest: stealing her cups, "she just stays right at the door ... I faced right through her". The day visitor
 // frozen in her doorway was fixed first (989f043); this is the rest: at night she is home, and the house is hers.
 //
-// Her night (GraceNight has the times): her armchair and the TV from 11 PM, the kettle at 11:35 and again at 12:30, up to
-// bed at 1:20 (the TV and her lamp off, the landing light on the way up, her bedside lamp on, the doors shut behind her),
-// her lamp off at 1:40, a glass of water at 2:40 (her lamp, the doors, the landing light, down to the sink and back), asleep
-// again. Thursdays she's out till 1:30 AM, comes home along the pavement and in at her front door, makes tea, and is in
-// bed by 1:50. The street reads it all from her windows: the front window lit (the TV flickering through it), then a
-// bedroom bay, then dark (NightHomes lights her bays as her bedside lamp says; her front window's curtains glow while the
+// Her night (GraceNight has the times, and her night as she walks it): her armchair and the TV from 11 PM, the kettle at
+// 11:35, back to her armchair with her tea at 11:50 (a moment at her front window on the way), up to bed at 12:50 (the TV and
+// her lamp off, the hall and landing lights on and off along her way, her bedside lamp on, her bedroom door shut behind her),
+// her lamp off at 1:20, a glass of water at 2:15 (her lamp, her door, the landing and hall lights, down to the sink and back),
+// asleep again at 3:25. Thursdays she's out till 1:30 AM, comes home along the pavement and in at her front door, makes tea,
+// and is in bed by 1:50. The street reads it all from her windows: the front window lit (the TV flickering through it), then
+// a bedroom bay, then dark (NightHomes lights her bays as her bedside lamp says; her front window's curtains glow while the
 // front room's lamp is on).
 //
 // Playtest 4 (10 Oct 2026; the veteran at 12:19 AM: "From the night overhead I can't pick out her window, or tell whether
@@ -27,10 +28,11 @@ using UnityEngine.InputSystem;
 // light out of her front window onto the pavement while her standard lamp is on, the TV's colour jumping in it; her
 // bedroom's out of the bay while her bedside lamp is on (Fixit Fidget > Playtest 4 > Night > 1 puts the three lights in).
 // They are outside her walls and none of them is one of her lamps: what she sees by (7 m lit, 3 m dark) is unchanged. And
-// Listens: where a noise can be heard (inside her walls while she's home), the only place the noise rings show (NoiseRings).
+// Listens: where a noise can be heard (inside her walls while she's home; since 16 Nov her stoop too, below), the only place the
+// noise rings show (NoiseRings).
 //
 // Her body: the café's patron body in her own look, put in her house at nightfall the way the man at the bins is put in
-// his dumpster (no brain, no navigation: she walks the house's set ways, GraceHouseMap, with the café's walk, and sits in
+// his dumpster (no brain, no navigation mesh: she walks her house's own ways, GraceHomeWays, with the café's walk, and sits in
 // her armchair with the café's sit). In bed her body is put away and the slept-in quilt shows her.
 //
 // Her eyes and ears (only for Ace inside her house): she sees in a 110° cone, 7 m where it's lit and 3 m where it isn't,
@@ -38,46 +40,39 @@ using UnityEngine.InputSystem;
 // behind anything 1.1 m tall hides Ace from more than about 1.5 m); watching TV, only the 60° toward the screen, at half
 // the rate.
 // She hears what Ace's steps already send (NightNoise: walking 4 m, sneaking 1 m), the rustle of taking something
-// indoors (3 m), the creaky treads (one on each flight) and her bedroom doors opened at a walk (5 m). Her mark (the "?"
-// beside her head, NoticeMark) fills as GraceNight says: at a third "Hm?", she stops and looks where she noticed Ace;
-// with it at half or more and Ace gone from her view she comes to look there (from a spot that sees the place: round any
-// cover in the way), looks round, and goes back to what she was doing; full, she has caught Ace ("Ace?! What on earth—",
-// and the night ends on "Caught.": NightCycle.Caught). Asleep she sees nothing; a loud sound near her wakes her for 20 s:
-// her lamp on, "Hello?", a look round from her bed.
+// indoors (3 m), the creaky board and tread (one on her landing, one on her first flight) and her bedroom doors opened at a walk
+// (5 m). Her mark (the "?" beside her head, NoticeMark) fills as GraceNight says: at a third "Hm?", she stops and looks where
+// she noticed Ace; with it at half or more and Ace gone from her view she comes to look there (from a point that sees the
+// place: round any cover in the way), looks round, and goes back to what she was doing; full, she has caught Ace ("Ace?! What
+// on earth—", and the night ends on "Caught.": NightCycle.Caught). Asleep she sees nothing; a loud sound near her wakes her for
+// 20 s: her lamp on, "Hello?", a look round from her bed.
 //
 // Her front window (12 Oct 2026; playtest 4's ★1, the veteran: "on the route a careful player takes ... there is no
-// nerve"; the Producer's pick: "Grace sees out of her front window", her existing sight, no new rule). Her eyes now reach
+// nerve"; the Producer's pick: "Grace sees out of her front window", her existing sight, no new rule). Her eyes reach
 // outside her walls too: Ace in front of her house, within 7.5 m of her street wall, is looked at like Ace indoors (the
 // same cone, rates and ranges), lit by her porch light and her front window's light on the pavement (LitOutside: a spot's
 // pool, as her lamps' pools are read inside), with the same rays: her walls, the pier between her door and her window, her
 // shut door and her two curtain panels block; the clear glass of her front window doesn't (the night gives the pane a
-// collider of its own, by name: GraceHouse.FrontGlassName). The scene's geometry decides the rest, and it is narrow: from
-// her armchair the window is 66°-145° off her TV (her TV slice is ±30°), the drapes leave a 0.94 m slot of clear glass
-// (X 3.29-4.23), and her step itself is behind the pier (X 1.76-2.64) from everywhere in the room. In her old routine she
-// faced the street for half a second a night. So on her way back from the kettle with her tea she now stands at her front
-// window a moment before she sits down (windowSeconds, about 8 s: 11:49-11:59 PM and 12:44-12:54 AM): the minutes the
-// pavement in front of her door (1-3 m out, under her porch light) and the near road are watched. She stands at the
-// window's north end, by the drape (the map's spot, where her furniture leaves room), so straight out of it there is only
-// the drape: she looks out through the window's two clear middle lights, toward the pavement in front of her door and the
-// road beyond it (StreetAhead, about 32° off straight out), and her 110° cone takes in the pavement from the north end of
-// her bay to well past her door. Pressed against her door, Ace is out of her sight; out on the pavement in front of it,
-// "Hm?" in about 0.7 s and caught in about 2 s standing, twice that crouched where the glass shows him. (By the geometry, a
-// step back from her door the line from her eye to a crouched head meets her window's transom rail, about 1.3 m up, unless
-// her eye is over about 1.75 m, and the line to a crouched chest meets the rail too or runs through her railing's bars: at her
-// eye's usual 1.67-1.71 m a crouched Ace there is hidden, or glimpsed between the bars. About 2 m out the glass shows his
-// head over the rail. The window lab, 1 Nov 2026.) Her ears are unchanged (inside her walls only:
-// her step is 4.0-4.3 m from her chair, at the very edge
-// of a walking step's 4 m, so hearing it would be luck, not a rule). Seen outside at "Hm?" she looks toward the window as
-// she looks toward anything; past half she comes to the glass to look (her existing search, from the window spot); full,
-// she comes to the glass (or stays at her door), says it from there, Ace held from the moment she saw him, and the night
-// ends on "Caught." as inside (NightCycle.Caught, which says where she saw Ace from).
+// collider of its own, by name: GraceHouse.FrontGlassName). The scene's geometry decides the rest, and it is narrow: the
+// drapes leave a 0.94 m slot of clear glass, and her step itself is behind the pier. So on her way back from the kettle with
+// her tea she stands at her front window a moment before she sits down (windowSeconds, about 8 s: 12:04-12:14 AM): the
+// minutes the pavement in front of her door (1-3 m out, under her porch light) and the near road are watched. She looks out
+// from the window's north end, by the drape, through the window's two clear middle lights, toward the pavement in front of her
+// door and the road beyond it (StreetAhead, about 32° off straight out), and her 110° cone takes in the pavement from the north
+// end of her bay to well past her door. Pressed against her door, Ace is out of her sight; out on the pavement in front of it,
+// "Hm?" in about 0.7 s and caught in about 2 s standing, twice that crouched where the glass shows him. (By the geometry, a step
+// back from her door the line from her eye to a crouched head meets her window's transom rail, about 1.3 m up, unless her eye
+// is over about 1.75 m, and the line to a crouched chest meets the rail too or runs through her railing's bars: at her eye's
+// usual 1.67-1.71 m a crouched Ace there is hidden, or glimpsed between the bars. About 2 m out the glass shows his head over
+// the rail. The window lab, 1 Nov 2026.) Seen outside at "Hm?" she looks toward the window as she looks toward anything; past
+// half she comes to the glass to look (her existing search, from her window); full, she says it from the glass, Ace held from
+// the moment she saw him, and the night ends on "Caught." as inside (NightCycle.Caught, which says where she saw Ace from).
 //
-// Ace hides behind her furniture, crouched (playtest 3 session 5, 9 Oct 2026: "the hide buttons out"; her breakfast bar and
-// the boxes at the foot of her bed are the cover, claude/playtest-3-sessions-2-6-plan.md §6.1), and opens her bedroom doors
+// Ace hides behind her furniture, crouched (playtest 3 session 5, 9 Oct 2026: "the hide buttons out"; the plan's cover: her
+// sofa's back, her sideboard, the island, her bureau, the bedroom armchair, the box stacks), and opens her bedroom doors
 // (BedroomDoorsZone: at a walk at once, with a creak; sneaking, slowly and quietly). The cupboard under the stairs and her
-// wardrobe are no longer places to hide: the wardrobe is 0.635 m deep, too shallow for Ace, and a button that hides Ace
-// got him caught. Hiding (HidingPlace, Hide, ComeOut) stays for a real closet with a door, if one ever comes; nothing
-// makes a place to hide tonight.
+// wardrobe are no longer places to hide: a button that hides Ace got him caught. Hiding (HidingPlace, Hide, ComeOut) stays
+// for a real closet with a door, if one ever comes; nothing makes a place to hide tonight.
 //
 // ROUND 4 (7 Nov 2026; his n7 pick a, a7, D13b A):
 //   * At arm's length she notices Ace (D13b A, the integrator's question after clip r3943 of 1 Nov: she passed a metre from Ace,
@@ -86,33 +81,95 @@ using UnityEngine.InputSystem;
 //     3 s dark, half as fast sneaking or while the TV has her). Behind her (more than BehindFrom off her front) and sneaking,
 //     she doesn't. Asleep she sees nothing, as before.
 //   * The scare on the way out (NightScare has the rules): once a night Ace goes into her house, between taking the thing and
-//     her door, a creak, the landing light, footsteps on the stairs: she comes down to the half landing, looks down the
-//     stairwell, "Hello?", listens, and goes back up; the light goes off about 10 s after the creak. A step of her routine
-//     (TheScare), like her glass of water, so whatever she hears meanwhile pauses it and her ears and eyes decide the rest.
-//     The take is the rustle (Heard). Her footsteps on the stairs are heard (the soft creak, ScareSteps) the whole way.
+//     her door, a creak, the landing light, footsteps on the stairs: she comes down her stairs, looks down the stairwell, "Hello?",
+//     listens, and goes back up; the light goes off about 10 s after the creak. A step of her routine (TheScare), like her glass
+//     of water, so whatever she hears meanwhile pauses it and her ears and eyes decide the rest. The take is the rustle (Heard).
+//     Her footsteps on the stairs are heard (the soft creak, ScareSteps) the whole way.
 //   * When she catches Ace, why (the Caught card says it, NightCycle.Caught): she heard Ace (a sound brought her) or saw Ace,
 //     and where (RoomOf: in her kitchen, on her stairs...); the night's record keeps it for her cold day (NightLedger.CaughtBy).
 //
-// While Ace is elsewhere nothing here costs more than her timeline and her walk. Nothing new allocates a frame.
-// Built by Fixit Fidget > Night > Break-ins 6 - Put Grace at home (GraceAtHomeSteps), on her rooms' root beside GraceHouse.
+// HER NEW HOUSE (16 Nov 2026; the kit pass's tech design, claude/grace-house-kitpass-design-2026-11-16.md §1, §3, §6). His note
+// of 15 Nov: "it should be wider or bigger, because its very constricted when i go inside the house ... remember everyones
+// interior design of the houses should be open, so that ace can sneak around in the houses". Her house is now 8 x 14 m a floor
+// on two floors, nine rooms, a set of its own off the street (GraceHouse.cell: her street door leads in with the night's blink).
+// What that changed here, and why; what the player knows of her (her mark, "Hm?", her searches, the cups, the cover, the TV,
+// the quilt, the scare's beat) is as it was:
+//   * Her map is the plan's: she walks GraceHomeWays (her body kept 0.34 m clear of the walls and furniture, the stairs between
+//     the floors) from and to GraceNight.Points (the plan's stations: her armchair, the kettle, her window, her bed, her front
+//     door, the foot and top of the stairs; and her named points: the sink under the window, the TV's screen, her pillow, her
+//     doors' middles, the scare's tread), at walkSpeed on the flat and stairsSpeed on the flights (the route's points carry their
+//     height). Her old house's 29 spots and 33 ways (GraceHouseMap) are retired.
+//   * Her hours are new (GraceNight: one cup of tea, bed at 12:50, water at 2:15), timed by these very walks.
+//   * Her lamps are the plan's, by name (GraceHomeLamp: the glow follows the light), switched along her way as she steps from
+//     room to room (WayLamps); lamps she never touches stay off (her hall's two pendants are on one switch). Lit is the
+//     room's: a room is lit while one of its lamps is on (GraceHouse.RoomLit), per storey; on her stairs, the hall's or the
+//     landing's (the stairwell is open between them).
+//   * Her bedroom has two doors (a pair of leaves each: from the landing and from the photo room), her pillow 2.4 m from each:
+//     opened at a walk, a creak she hears; sneaking, nothing. The photo room's stays shut all night (she doesn't use it; found
+//     open as she goes back to bed, she shuts it too); the landing's stands open while she's up, is shut behind her at bedtime,
+//     and opened and shut again for her water and the scare.
+//   * A creaky board on her landing just outside her landing door (3.2 m from her pillow: a creak at a walk wakes her) and a
+//     creaky tread on her first flight (the third from the bottom; 5.4 m from her pillow, just out of it), as her old house had
+//     its creaky treads; a step that crosses either at any frame rate creaks (a quick step can't skip a 0.25 m tread at 15 fps).
+//   * Her window watch: the street front is as it was, so at her window her eyes look out from the street front's own window,
+//     in the street frame (GraceHouse.Street: her new house's plan laid out from her street door), through its clear glass or
+//     her open door only (ThroughTheFrontWall: the street front's own geometry, whatever colliders it keeps tonight), with the
+//     street's own colliders (her railing, her step), as they did before. The plan's window (her bay, 5.5 m along) stands 0.9 m
+//     along from where the street front's window is, so her eye is shifted there (StreetEye). From anywhere else in her house
+//     she never sees the street.
+//   * Her ears reach across her front door only for what is done to the door itself (a knock, a lock pick: neither in the game
+//     yet), heard where it would be in her house, just outside her front door (GraceHouse.StreetToCell: the two frames are
+//     turned alike); a step on her stoop, the pavement and the street stay as calm as they were (her old house heard nothing
+//     outside its walls).
+//   * The scare (the design's call 5): she comes out of her bedroom, along her landing and two treads down her upper flight from
+//     the top, and looks down the stairwell toward her front door: "Hello?" about 8.1 s after the creak, the landing light off at
+//     the top about 10.5 s after it, as before (NightScare's numbers unchanged; to the half landing the light would go off 16 to
+//     17 s after the creak).
+//   * Thursdays her way home along the pavement is as it was, and it is one walk, never a move: drawn on the street, or in the
+//     street's copy round her house while Ace is inside to see her come up her step and in at her front door (ComeHome).
+//
+// THE QA READ OF HER NIGHT (16 Nov 2026, later; claude/qa-grace-night-2026-11-16.md: 2 blockers, 5 majors, 7 minors, found by
+// reading and by a probe of 37,786 places, before any play). What changed, each where it is noted in full:
+//   * B1: she always arrives. A floor point beside the foot or the top of her stairs was routed as a point ON her stairs; she
+//     stopped beside it for good, her search never ended and her night never ran again (GoTo, OnTheLine).
+//   * B2: on the street her mark, "Hm?" and her caught line show at her street window or her street door (Speaker,
+//     PlaceStreetVoice): they were pinned to her body, 900 m away in her house.
+//   * M1: a step on her stoop isn't heard (HearsAt), and the street shows a faint light at her nets whenever a lamp is on
+//     anywhere in her house (GraceHouse.NetsFaint): no more dark house with her up and about.
+//   * M2: Thursday, above.
+//   * M3: the scare has teeth: her eyes pass her balusters (Clear, GraceHouse.EyesPass), a walking step carries 6 m
+//     (NightNoise), and "Hold still." goes when Ace leaves her house (TheScare's note has the numbers).
+//   * M4: walking 6 m (NightNoise has the table and the reasons).
+//   * M5: her hall's two pendants are on one switch (Lamp); lit stays the room's (Lit has why).
+//   * m1 her shape at her nets follows her eyes (AtHerGlass); m3 a noise high in a ground-floor room is not "upstairs"
+//     (LookFrom); m5 the pocket doors' leaf ends are solid and in the plan; m6 no list made a frame she walks (DoorInHerWay);
+//     m7 the rules count one check a way (GraceRuleChecks). m2 is M1's faint light. m4 (bed 14 minutes late if Ace left her
+//     photo room door open) is kept: her bay still shows her lamp on, so the street tells the truth.
+//   * In her old house (GraceHouse.cell off: its rooms are switched off in the scene) she says so once and stays out of sight.
+//
+// While Ace is elsewhere nothing here costs more than her timeline and her walk. Nothing new allocates a frame: her ways are
+// built once, at nightfall (GraceHomeWays: two floors' grids, a few tens of milliseconds), and a way is found once a walk.
+// Built by Fixit Fidget > Night > Grace's new house (GraceHomeBuild), on her house's root beside GraceHouse.
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(30)]   // after NightWalk (0) moves the clock on; before her body's look and city body (120, 150)
 public sealed class GraceAtHome : MonoBehaviour
 {
-    [Header("Built by Fixit Fidget > Night > Break-ins 6 - Put Grace at home")]
+    [Header("Built by Fixit Fidget > Night > Grace's new house (GraceHomeBuild)")]
     public GraceHouse house;
     [Tooltip("Her look at night: her stand-in look by day (Character_BusinessWoman), a city look nobody else wears.")]
     public GameObject look;
+    [Tooltip("The Lights of her lamps (the plan's \"her standard lamp\", \"her bedside lamp\", \"the landing light\", \"the kitchen light\"): " +
+             "she switches the lamps themselves by their names (GraceHomeLamp), so their glow follows; these are for the reports and checks.")]
     public Light standardLamp, bedsideLamp, landingLight, kitchenLight;
-    [Tooltip("The TV's light over the front room (night only; it flickers while the TV is on).")]
+    [Tooltip("The TV's light over the front room (the plan's lamp \"the TV\"; night only; it flickers while the TV is on).")]
     public Light tvLight;
     [Tooltip("The TV: its screen glows while it's on.")]
     public Renderer tv;
-    [Tooltip("Her front window's curtains: they glow toward the street while the front room's lamp is on.")]
+    [Tooltip("Her front window's curtains on the street front: they glow toward the street while the front room's lamp is on.")]
     public Renderer frontCurtains;
     public GameObject quiltMade, quiltAsleep;
-    [Tooltip("The bedroom doors' hinges (Bedroom door, west leaf / east leaf).")]
+    [Tooltip("Her old house's bedroom doors' hinges (west leaf / east leaf). Not set in her new house: her doors there are GraceHouse.Door.")]
     public Transform westLeaf, eastLeaf;
     public float westClosedYaw = 0f, westOpenYaw = 175f, eastClosedYaw = 180f, eastOpenYaw = 5f;
     [Tooltip("Her armchair (GH_Armchair): she sits back into it, facing the TV.")]
@@ -134,12 +191,12 @@ public sealed class GraceAtHome : MonoBehaviour
     [Tooltip("On her way back from the kettle with her tea she stands at her front window this long (seconds) before she sits down, " +
              "looking out at the street: the minutes the pavement in front of her door is watched. 0: straight back to her chair, " +
              "and her eyes never rest on the street.")]
-    [Range(0f, 30f)] public float windowSeconds = 8f;
+    [Range(0f, 30f)] public float windowSeconds = GraceNight.WindowSeconds;
 
     [Header("Her pace")]
-    [Range(.5f, 1.6f)] public float walkSpeed = 1.2f;
-    [Range(.3f, 1.2f)] public float stairsSpeed = .85f;
-    [Range(90f, 720f)] public float turnSpeed = 320f;
+    [Range(.5f, 1.6f)] public float walkSpeed = GraceHomePlan.HerWalk;
+    [Range(.3f, 1.2f)] public float stairsSpeed = GraceHomePlan.HerStairs;
+    [Range(90f, 720f)] public float turnSpeed = GraceNight.TurnSpeed;
 
     [Header("Thursdays: home along the pavement")]
     [Tooltip("Her way home (world points, the far end first, ending on the pavement level with her door): from the corner the " +
@@ -148,68 +205,119 @@ public sealed class GraceAtHome : MonoBehaviour
              "nearest point of it the camera can't see, timed to be at her door at 1:30.")]
     public Vector3[] wayHome = { new Vector3(-15.9f, -.02f, 19.4f), new Vector3(-15f, -.02f, 18f), new Vector3(-15f, -.02f, -3.6f) };
 
-    // ---- where things are, in plan metres (GraceHouseSteps; Tools/Blender/plan_v2.py AS_BUILT) ----
-    static readonly Vector3 TvScreen = new Vector3(5.10f, 2.83f, .80f);
-    static readonly Vector3 KettleTop = new Vector3(3.385f, .42f, 1.0f);
-    static readonly Vector3 SinkTap = new Vector3(4.16f, .30f, 1.0f);
-    static readonly Vector3 BedMiddle = new Vector3(4.41f, 3.28f, 2.95f);
-    static readonly Vector3 DoorsMiddle = new Vector3(3.05f, 1.51f, 3.40f);
-    static readonly Vector3 Pillow = new Vector3(5.05f, 3.28f, 3.15f);       // her eyes in bed (sat up a little)
-    static readonly Vector3 RoomFromBed = new Vector3(3.0f, 2.2f, 3.2f);     // the way she looks from her bed
-    static readonly Vector3 StoopFront = new Vector3(1.11f, 5.30f, 0f), StoopTop = new Vector3(1.11f, 4.55f, 0f);
-    // The creaky treads: the upper flight's fourth (within 5 m of her pillow), the lower flight's third (just out of it).
-    static readonly Vector3 UpperCreak = new Vector3(2.24f, .70f, 2.0f), LowerCreak = new Vector3(.70f, 2.00f, .60f);
-    // The bedroom doorway, Ace's way through her doors: middle and size (X, Y, Z) in plan metres.
-    static readonly Vector3 DoorwayMiddle = new Vector3(3.05f, 1.51f, 3.50f), DoorwaySize = new Vector3(1.40f, 1.60f, 2.2f);
-    const float SoftCreak = 2.5f;          // a creaky tread under a sneaking foot: heard this far (not as far as her pillow)
+    // ---- where things are in her house (plan metres: x east, y toward the street, z up from the ground floor; GraceNight.Points
+    // reads them from the plan) ----
+    static Vector3 V((float x, float y, float h) p) => new Vector3(p.x, p.y, p.h);
+    static readonly Vector3 ArmchairPoint = V(GraceNight.Points.Armchair), KettlePoint = V(GraceNight.Points.Kettle),
+        SinkPoint = V(GraceNight.Points.Sink), WindowPoint = V(GraceNight.Points.Window), BedPoint = V(GraceNight.Points.Bed),
+        StairFootPoint = V(GraceNight.Points.StairFoot), StairTopPoint = V(GraceNight.Points.StairTop),
+        InsideTheFrontDoor = V(GraceNight.Points.InsideTheFrontDoor), ScarePoint = V(GraceNight.Points.TheScare);
+    static readonly Vector3 TvScreen = V(GraceNight.Points.TvScreen), KettleTop = V(GraceNight.Points.KettleTop), SinkTap = V(GraceNight.Points.SinkTap);
+    static readonly Vector3 BedMiddle = V(GraceNight.Points.BedMiddle), Pillow = V(GraceNight.Points.Pillow), RoomFromBed = V(GraceNight.Points.RoomFromBed);
+    static readonly Vector3 LandingDoorMiddle = V(GraceNight.Points.LandingDoor), PhotoRoomDoorMiddle = V(GraceNight.Points.PhotoRoomDoor),
+        FrontDoorMiddle = V(GraceNight.Points.FrontDoorMiddle);
+    static readonly Vector3 CreakyBoard = V(GraceNight.Points.CreakyBoard), CreakyTread = V(GraceNight.Points.CreakyTread);
+    /// <summary>Her body and the room her ways keep round it (metres): walks.py's, so the plan's walks are hers.</summary>
+    const float Radius = GraceHomePlan.HerRadius + GraceHomePlan.WayMargin;
+    // The creaky board and tread as boxes (half sizes, plan metres): the board across the landing (the landing is 1.26 m wide
+    // there: Ace's middle is always on it) and a metre along it, so every way to her door crosses it; the tread its own 0.25 m
+    // deep and the flight's width. Ace's feet within half a metre of their tops.
+    static readonly Vector3 BoardHalf = new Vector3(.3f, .5f, .4f), TreadHalf = new Vector3(GraceHomePlan.Stair * .5f, .125f, .5f);
+    const float SoftCreak = GraceNight.SoftCreakCarries;   // a creak under a sneaking foot: heard this far (not as far as her pillow)
     const float LookEvery = .5f;           // her eyes look twice a second
     // Where on Ace's capsule she looks: its head, this far under its top, and its chest, this much of its height up (1.8 and
     // 1.1 m standing, 0.8 and 0.55 m crouched: claude/playtest-3-sessions-2-6-plan.md §6.1).
     const float HeadUnderTop = .20f, ChestUp = .55f;
-    // Coming to look: the spots within this of the place (metres, flat) that see it, a crouched head there (0.8 m) from a
-    // standing eye (1.6 m) over whatever stands between.
-    const float LookFromReach = 3.5f, StandingEye = 1.6f, CrouchedHead = .8f;
-    const float InBedBeforeLampOff = 4f;   // seconds in bed before her lamp goes off, at the earliest
+    // Coming to look: points within this of the place (metres, flat) that see it, a crouched head there (0.8 m) from a
+    // standing eye (1.6 m) over whatever stands between; rings from a step away.
+    const float LookFromReach = 3.5f, LookFromNearest = .8f, StandingEye = 1.6f, CrouchedHead = .8f;
+    const float InBedBeforeLampOff = GraceNight.InBedBeforeLampOff;   // seconds in bed before her lamp goes off, at the earliest
     /// <summary>
     /// Round 4 (D13b A): within this (metres, flat, on her floor) an awake Grace notices Ace whatever her cone, unless Ace is
     /// behind her (more than BehindFrom degrees off her front) and sneaking. A long arm's reach: her capsule and Ace's touch at
     /// about 0.6 m, so this is a step away.
     /// </summary>
     public const float ArmsLength = .9f, BehindFrom = 120f;
-    // The scare: where she stops on her stairs (the half landing at the foot of the upper flight), and what she looks at from
-    // there (the foot of the stairs, toward her front door); the gap between her footsteps on the stairs (seconds).
-    static readonly Vector3 FootOfTheStairs = new Vector3(.72f, 3.05f, 0f);
+    // Her doors on her way (a search through a shut door): she reaches for one this far from its line (metres), and stops for it
+    // here if it isn't open yet: clear of its 0.6 m leaves whichever way they swing.
+    const float DoorReach = 1.5f, DoorStandOff = .9f;
+    // Her front door on a Thursday: she holds it open while she's this near it (the design's), for a second at most before she's
+    // through.
+    const float FrontDoorHold = 1.5f;
+    /// <summary>Coming home on the street itself she leaves it once her street door has shut behind her (it takes 0.6 s; Ace may
+    /// hold it): no longer than this (seconds). Coming home where Ace is inside to see it, she waits this far (metres) from her
+    /// street wall for her front door to stand open.</summary>
+    const float StreetDoorShutWait = 2.5f, FrontDoorStandOff = .34f;
+    // At her window: she's at it within this of its station (metres, flat).
+    const float AtTheWindowWithin = .35f;
+    // The gap between her footsteps on the stairs in the scare (seconds).
     const float ScareStepEvery = .42f;
     static readonly GraceNight.Step[] OutAll = { new GraceNight.Step(23f, GraceNight.Act.Out) };
 
-    // ---- her front window, in plan metres, read from the scene and the house's meshes (12 Oct 2026) ----
-    // The opening cut through her street wall (GraceHouseSteps; the lining's inside face at Y 4.02, the shell's outside face at
-    // 4.11); the pane in front of the shell (Y 4.175-4.225: clear glass, hers to look through); its cream trim 10 cm deep in
-    // front of the glass (Y 4.195-4.295): a 9 cm jamb each side, a 4.5 cm mullion up the middle, a 6.5 cm transom rail at
-    // 1.3 m, which divide the window into four lights and block a grazing look along the wall; her two curtain panels (Break-ins
-    // 1 and 5), hanging 0.5 m wide at each side at Y 4.22-4.24, which leave the two middle lights clear (X 3.29-3.74 and
-    // 3.78-4.23); her door; her pavement's height.
-    public const float StreetWallInside = 4.02f, StreetWallOutside = 4.11f, GlassY = 4.20f, TrimFrom = 4.195f, TrimTo = 4.295f, DrapesY = 4.23f;
-    public const float WindowSouth = 2.635f, WindowNorth = 4.885f, WindowSill = .605f, WindowHead = 2.055f;
-    public const float JambSouthFrom = 2.59f, JambSouthTo = 2.68f, JambNorthFrom = 4.84f, JambNorthTo = 4.93f;
-    public const float MullionFrom = 3.738f, MullionTo = 3.783f, TransomFrom = 1.297f, TransomTo = 1.363f;
-    public const float DrapeSouthFrom = 2.792f, DrapeSouthTo = 3.287f, DrapeNorthFrom = 4.233f, DrapeNorthTo = 4.728f, DrapeBottom = .655f, DrapeTop = 2.005f;
-    public const float DoorSouth = .46f, DoorNorth = 1.76f, DoorHead = 2.19f;
+    // ---- her lamps and her doors, by the plan's names (GraceHomePlan.Lamps; GraceHomeDoor) ----
+    /// <summary>The lamps her night switches (the plan's names). The house's others stay off: she doesn't go there at night.</summary>
+    public const string StandardLampName = "her standard lamp", TvName = "the TV", HallLightName = "the hall light",
+                        KitchenLightName = "the kitchen light", LandingLightName = "the landing light", BedsideLampName = "her bedside lamp";
+    /// <summary>Her hall's second pendant, at its far end by the kitchen door: on the hall light's switch (Lamp).</summary>
+    public const string BackHallLightName = "the back hall light";
+    // The plan's rooms her lamps follow (GraceHomePlan.Rooms), and her stairs (no room of the plan's: between two).
+    const string HallRoom = "Hall", FrontRoom = "Front room", KitchenRoom = "Kitchen", LandingRoom = "Landing", BedroomRoom = "Her bedroom",
+                 DiningRoomRoom = "Dining room", PhotoRoomRoom = "Photo room", BathRoom = "Bath", BoxRoomRoom = "Box room", StairsRoom = "the stairs";
+
+    // ---- her street front, in the street frame (12 Oct 2026, read from the scene and the house's meshes; 16 Nov, moved) ----
+    // The street front is as it was (the design's call 2), so its numbers are the old house's, measured in its plan (X along West
+    // Street from the south wall, Y from the back wall toward the street, z up: GraceHouseSteps), and moved into the street frame
+    // (GraceHouse.Street: her new house's plan laid out from her street door) by where her street door's doorway stands in each:
+    // X 1.11, Y 4.31 in the old plan (StreetDoorSteps' bay-window recipe puts the doorway's marker 0.20 m in front of the shell's
+    // face, which is Y 4.11; the break-ins' widening left it where it was), StreetDoorX, StreetDoorY in the new. Heights are the
+    // same in both (z 0 is the doorway's floor). The opening cut through her street wall (the lining's inside face at old Y 4.02,
+    // the shell's outside face at 4.11); the pane in front of the shell (old Y 4.175-4.225: clear glass, hers to look through); its
+    // cream trim 10 cm deep in front of the glass (old Y 4.195-4.295): a 9 cm jamb each side, a 4.5 cm mullion up the middle, a
+    // 6.5 cm transom rail at 1.3 m, which divide the window into four lights and block a grazing look along the wall; her two
+    // curtain panels (Break-ins 1 and 5), hanging 0.5 m wide at each side at old Y 4.22-4.24, which leave the two middle lights
+    // clear; her door; her pavement's height.
+    const float OldDoorX = 1.11f, OldDoorY = 4.31f;
+    /// <summary>Her street door's doorway in the street frame: her front door's middle in her new house's plan (GraceHouse.FrontDoorX,
+    /// the plan's 'f' gap) on its street wall's middle plane (GraceHouse.StreetFrame).</summary>
+    public const float StreetDoorX = 1.1f, StreetDoorY = GraceHomePlan.D + GraceHomePlan.ExtT * .5f;
+    /// <summary>The old house's plan metres to the street frame's: add these (FromTheOldPlan).</summary>
+    public const float FromOldX = StreetDoorX - OldDoorX, FromOldY = StreetDoorY - OldDoorY;
+    public const float StreetWallInside = 4.02f + FromOldY, StreetWallOutside = 4.11f + FromOldY, GlassY = 4.20f + FromOldY,
+                       TrimFrom = 4.195f + FromOldY, TrimTo = 4.295f + FromOldY, DrapesY = 4.23f + FromOldY;
+    public const float WindowSouth = 2.635f + FromOldX, WindowNorth = 4.885f + FromOldX, WindowSill = .605f, WindowHead = 2.055f;
+    public const float JambSouthFrom = 2.59f + FromOldX, JambSouthTo = 2.68f + FromOldX, JambNorthFrom = 4.84f + FromOldX, JambNorthTo = 4.93f + FromOldX;
+    public const float MullionFrom = 3.738f + FromOldX, MullionTo = 3.783f + FromOldX, TransomFrom = 1.297f, TransomTo = 1.363f;
+    public const float DrapeSouthFrom = 2.792f + FromOldX, DrapeSouthTo = 3.287f + FromOldX, DrapeNorthFrom = 4.233f + FromOldX,
+                       DrapeNorthTo = 4.728f + FromOldX, DrapeBottom = .655f, DrapeTop = 2.005f;
+    public const float DoorSouth = .46f + FromOldX, DoorNorth = 1.76f + FromOldX, DoorHead = 2.19f;
     /// <summary>How far in front of her street wall Ace is hers to look at (metres); her eyes' own 7 m lit / 3 m dark do the rest.</summary>
     public const float OutsideReach = 7.5f;
-    /// <summary>Her pavement, under her ground floor (plan metres).</summary>
+    /// <summary>Her pavement, under her ground floor (metres: the same in both frames).</summary>
     public const float Pavement = -.15f;
+    /// <summary>A point of the old house's plan (the street front's own numbers, the old labs' probe points) in the street frame.</summary>
+    public static Vector3 FromTheOldPlan(float x, float y, float z = 0f) => new Vector3(x + FromOldX, y + FromOldY, z);
     /// <summary>
-    /// What she looks at from her front window (plan metres): the road in front of her door. Her spot at the window is at
-    /// its north end, behind the north drape (where her armchair, her sideboard and her coat stand leave room), so straight
-    /// out of it there is only the drape; she looks out through the two clear middle lights, down toward her door, about 32°
-    /// off straight out, and her 110° cone then reaches from the north end of her bay to well past her door (the pavement
-    /// a pace from her door is 26-30° off her middle, 2 m out in front of it 20-22°, under her window 9-11°).
+    /// What she looks at from her front window (the street frame): the road in front of her door. She looks out from the window's
+    /// north end, behind the north drape (where her old house's furniture left room: the old map's spot "at her front window"), so
+    /// straight out of it there is only the drape; she looks out through the two clear middle lights, down toward her door, about
+    /// 32° off straight out, and her 110° cone then reaches from the north end of her bay to well past her door (the pavement a pace
+    /// from her door is 26-30° off her middle, 2 m out in front of it 20-22°, under her window 9-11°).
     /// </summary>
-    public static readonly Vector3 StreetAhead = new Vector3(1.11f, 9.0f, 0f);
+    public static readonly Vector3 StreetAhead = FromTheOldPlan(1.11f, 9.0f);
+    /// <summary>
+    /// Where her eyes look out from at her window watch, on the street (the street frame): the old window spot, at the street front
+    /// window's north end, 0.57 m behind its glass (12 Oct 2026). Her new house's window (the plan's station, in her bay) stands
+    /// 0.9 m along her street wall from where the street front's window is, so her eye at it is shifted here (StreetEye): from the
+    /// street frame's own image of the station she'd look out of the north wall's inside face, past the window's end.
+    /// </summary>
+    public static readonly Vector3 WindowSpotOnTheStreet = FromTheOldPlan(4.62f, 3.45f);
+    // Her street door, for her way home (the street frame): the old map's "in her doorway" and "in the entry" (inside her door,
+    // where the dark of the street front's hall hides her), and the foot and top of her front steps.
+    static readonly Vector3 StreetDoorway = FromTheOldPlan(1.11f, 4.05f), InsideHerStreetDoor = FromTheOldPlan(1.11f, 3.35f);
+    static readonly Vector3 StoopFront = FromTheOldPlan(1.11f, 5.30f), StoopTop = FromTheOldPlan(1.11f, 4.55f);
     // How long she may take to come to the glass when she has caught Ace outside before she says it from wherever she has
-    // got to; and how far out her search looks from.
-    const float CatchWalkLimit = 4f, LookFromReachOutside = 6f;
+    // got to.
+    const float CatchWalkLimit = 4f;
 
     public enum Mood { Calm, Looking, Searching, Woken, Caught }
     /// <summary>What the line she saw Ace along crossed: nothing (Ace indoors), the clear glass of her front window, her open
@@ -217,11 +325,35 @@ public sealed class GraceAtHome : MonoBehaviour
     public enum Through { Inside, Window, Door, Wall }
     enum Pose { Standing, SittingDown, Seated, StandingUp, InBed }
     enum Station { Away, Armchair, Kettle, InBed, Asleep }
+    // What a walk of her routine switches as she steps from room to room (RoomChanged).
+    enum WayLamps { None, Kitchen, ToBed, WaterDown, WaterUp, Home }
 
     public static GraceAtHome Instance { get; private set; }
+    static bool saidOldHouse;
+    static GraceHomeWays[] ways;
+    // Her stairs' line (GraceHomeWays.Flights: the flights and the half landing), and the steps on and off it from the foot of her
+    // stairs and to their top (the plan's stations), foot to top: her ways' grids keep 0.34 m clear of the flights, so the 0.4 m at
+    // the foot and the 0.25 m at the top are on no floor's way, and she walks them along the line, as she walks the flights.
+    static readonly (float x, float y, float h)[] Flight = StairsLine();
+    static readonly (float x, float y, float h) FlightTop = GraceHomeWays.Flights()[GraceHomeWays.Flights().Length - 1];
+
+    static (float x, float y, float h)[] StairsLine()
+    {
+        var line = new List<(float x, float y, float h)> { (GraceNight.Points.StairFoot.x, GraceNight.Points.StairFoot.y, 0f) };
+        line.AddRange(GraceHomeWays.Flights());
+        line.Add((GraceNight.Points.StairTop.x, GraceNight.Points.StairTop.y, GraceHomePlan.Up));
+        return line.ToArray();
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() => Instance = null;
+    static void ResetStatics()
+    {
+        Instance = null;
+        saidOldHouse = false;
+    }
+
+    /// <summary>Her ways round her house, both floors (built once: the plan doesn't change while the game runs).</summary>
+    static GraceHomeWays[] Ways => ways ??= new[] { new GraceHomeWays(0), new GraceHomeWays(1) };
 
     // ---- for checks and reports ----
     public bool NightOn => nightOn;
@@ -237,41 +369,61 @@ public sealed class GraceAtHome : MonoBehaviour
     public float Mark => mark;
     public bool SeesAce => seeing;
     /// <summary>
-    /// The last time she saw Ace (her look, twice a second): her eye as it was, and the point on Ace's capsule she saw it by
-    /// (its head, or else its chest), world. For the checks: the cover check measures that very line against her bar as
-    /// drawn (playtest 4: a line from 1.6 m straight over her feet isn't the one she looks along).
+    /// How many looks her eyes have taken tonight (twice a second: LookEvery). SeesAce is what the last one found, so it is up
+    /// to half a second old: a check that has just moved Ace waits for a look taken since before it reads it (16 Nov 2026: the
+    /// lab's eyes trials read the look before, and called three hidden places seen in one frame).
+    /// </summary>
+    public int Looks { get; private set; }
+    /// <summary>
+    /// The last time she saw Ace (her look, twice a second): her eye as it was (on the street, at her window watch), and the point
+    /// on Ace's capsule she saw it by (its head, or else its chest), world. For the checks: the cover check measures that very
+    /// line against the cover as drawn (playtest 4: a line from 1.6 m straight over her feet isn't the one she looks along).
     /// </summary>
     public Vector3 SawFromEye { get; private set; }
     public Vector3 SawPoint { get; private set; }
     /// <summary>What that line crossed: nothing (Ace indoors), her front window's clear glass, or her open doorway.</summary>
     public Through SawThrough => sawThrough;
-    /// <summary>Her last look saw Ace outside her walls (through her front window or her open door).</summary>
+    /// <summary>Her last look saw Ace outside her walls (through her front window).</summary>
     public bool SeesOutside => seeing && seeingOutside;
     /// <summary>Looks (twice a second) that saw Ace outside her walls, this night.</summary>
     public int OutsideSightings { get; private set; }
-    /// <summary>Catches of Ace outside her walls (through her window or her door), this night.</summary>
+    /// <summary>Catches of Ace outside her walls (through her window), this night.</summary>
     public int OutsideCatches { get; private set; }
     /// <summary>She stands at her front window with her tea, looking out (her routine's pause on the way back from the kettle).</summary>
     public bool AtTheWindow { get; private set; }
+    /// <summary>She stands at her glass now, where her eyes reach the street (CanSeeOutside: her window watch, and when she has
+    /// come to the glass for Ace caught outside). What the street shows of her (GraceHouse: her shape at her nets) follows this,
+    /// not her routine's flag: that stayed up while a "Hm?" had walked her off to look (the QA read of 16 Nov, m1).</summary>
+    public bool AtHerGlass => nightOn && !away && body != null && CanSeeOutside;
     /// <summary>How often her routine has brought her to her front window, this night.</summary>
     public int WindowLooks { get; private set; }
-    /// <summary>She has caught Ace outside and is on her way to the glass (or her door) to say it; the night ends once she has.</summary>
+    /// <summary>She has caught Ace outside and is on her way to the glass to say it; the night ends once she has.</summary>
     public bool Catching => mood == Mood.Caught && catching;
     /// <summary>Ace's feet where she last saw Ace (world).</summary>
     public Vector3 LastSeenFeet => lastSeen;
-    /// <summary>Where her eyes are now (world): her head bone a little forward, or her pillow in bed. For the checks, which work
-    /// out from it what the glass should show her (ThroughTheFrontWall) before they put Ace there.</summary>
+    /// <summary>Where her eyes are now (world): her head bone a little forward, or her pillow in bed. For the checks.</summary>
     public Vector3 EyeNow => body == null ? (house != null ? W(Pillow) : transform.position) : Eye(out _, out _, out _);
+    /// <summary>Where her eyes look out onto the street from now (world, on the street: her window watch's eye, StreetEye), for the
+    /// checks, which work out from it what the glass should show her (ThroughTheFrontWall) before they put Ace there.</summary>
+    public Vector3 WindowEyeNow => StreetEye(EyeNow);
     public bool TvOn => tvOn;
-    public bool DoorsShut => doors <= 0f && doorsTo <= 0f;
-    public bool DoorsOpen => doors >= 1f && doorsTo >= 1f;
+    /// <summary>Both her bedroom doors shut (and not opening). No doors built: true.</summary>
+    public bool DoorsShut => IsShut(landingDoor) && IsShut(photoRoomDoor);
+    /// <summary>Her way's bedroom door (the landing's) open (and not shutting). No door built: false.</summary>
+    public bool DoorsOpen => landingDoor != null && landingDoor.IsOpen && landingDoor.Target > .5f;
     public bool AceHidden => hiddenIn != null;
-    public BedroomDoorsZone DoorsZone => doorsZone;
+    /// <summary>Ace's way through her landing door (BedroomDoorsZone); the photo room's is PhotoRoomDoorsZone.</summary>
+    public BedroomDoorsZone DoorsZone => landingZone;
+    public BedroomDoorsZone PhotoRoomDoorsZone => photoRoomZone;
     public Transform Body => body != null ? body.transform : null;
-    /// <summary>Where she is (plan metres: X north, Y to the street, Z up).</summary>
+    /// <summary>Where she is (plan metres: her house's, x east, y toward the street, z up from the ground floor; on her Thursday's
+    /// way home along the pavement, the street frame's).</summary>
     public Vector3 Feet => feet;
-    /// <summary>The house spot she's at or last passed (GraceHouseMap), or -1.</summary>
-    public int Spot => lastSpot;
+    /// <summary>The named point of her house she's at, or last reached (GraceNight.Points' names: "armchair", "kettle", "sink",
+    /// "window", "bed", "front door", "stair top", "the scare"...); "" on the street or when she has come to look somewhere.</summary>
+    public string At => pointName;
+    /// <summary>Retired with her old house's map (GraceHouseMap's spots, 16 Nov 2026): always -1. Where she is: At, Feet.</summary>
+    public int Spot => -1;
     public GraceNight.Act Step => plan != null && stepNow >= 0 && stepNow < plan.Length ? plan[stepNow].act : GraceNight.Act.Out;
     public bool Thursday => plan == GraceNight.Thursday;
     public int Notices { get; private set; }
@@ -295,7 +447,7 @@ public sealed class GraceAtHome : MonoBehaviour
     public float LandingLitAt { get; private set; } = -1f;
     public float LandingDarkAt { get; private set; } = -1f;
     /// <summary>The first scare's Now line is up: from the creak until the landing light goes off (NightCycle.NowLine).</summary>
-    public bool HoldStillShowing => scareOn && scareTeaching && LandingDarkAt < ScareStartedAt;
+    public bool HoldStillShowing => scareOn && scareTeaching && LandingDarkAt < ScareStartedAt && house != null && house.Viewing;
     /// <summary>When Ace took a thing in her house tonight (the rustle; Time.time), or -1.</summary>
     public float TookAt => tookAt;
     /// <summary>When the scare is due tonight (Time.time), or -1: none due (nothing taken yet, or it has played).</summary>
@@ -307,12 +459,14 @@ public sealed class GraceAtHome : MonoBehaviour
     /// <summary>What woke her last (asleep, a loud sound near her).</summary>
     public NoiseKind WokeTo { get; private set; }
     public float SearchedNearest { get; private set; } = float.MaxValue;
-    /// <summary>The spot she last came to look from (GraceHouseMap), or -1.</summary>
-    public int SearchedFrom { get; private set; } = -1;
+    /// <summary>Retired with her old house's map (16 Nov 2026): always -1. Where she last came to look from: SearchedFromPoint.</summary>
+    public int SearchedFrom => -1;
+    /// <summary>Where she last came to look from (plan metres), or NaN before she has.</summary>
+    public Vector3 SearchedFromPoint { get; private set; } = new Vector3(float.NaN, float.NaN, float.NaN);
     public string Why { get; private set; } = "";
 
     // ---- the night ----
-    bool nightOn, away, street, outAllNight;
+    bool nightOn, away, street, outAllNight, homecoming;
     GraceNight.Step[] plan;
     int stepNow = -1, stepDone = -1, jumpsSeen;
     float hour;
@@ -330,7 +484,8 @@ public sealed class GraceAtHome : MonoBehaviour
     NpcPosture spine;
     NpcSeating seating;
     NpcLocomotion locomotion;
-    Transform voice;
+    Transform voice, streetVoice;
+    bool noticedOutside;
     Renderer[] bodyParts = Array.Empty<Renderer>();
     GameObject partsOf;
     bool bodyDrawn = true, hasWalkRate, hasWalking, hasSeated;
@@ -340,14 +495,14 @@ public sealed class GraceAtHome : MonoBehaviour
     static readonly int SittingState = Animator.StringToHash("Sitting");
     static readonly int IdleState = Animator.StringToHash("CharacterArmature|Idle");
 
-    // ---- the mover (plan metres) ----
-    Vector3 feet, segmentFrom, seatFeet;
+    // ---- the mover (plan metres: in her house; on her Thursday's way home, the street frame) ----
+    Vector3 feet, segmentFrom, seatFeet, feetBefore;
     float yaw, seatYaw, walkChange;
     readonly List<Vector3> route = new List<Vector3>();
-    readonly List<int> routeSpots = new List<int>();
-    readonly List<int> pathBuffer = new List<int>();
-    int lastSpot = -1, goal = -1;
-    bool held, walkingNow, walkingShown, turning, herOnUpper, herOnLower;
+    Vector3 goal;
+    bool hasGoal;
+    string goalName = "", pointName = "";
+    bool held, walkingNow, walkingShown, turning, saidNoWay;
     Vector3 turnTo;
     Pose pose = Pose.Standing;
     float poseT, poseSeconds;
@@ -362,7 +517,6 @@ public sealed class GraceAtHome : MonoBehaviour
     // A look out of her window crosses the glass, a drape, the pier's boxes, the shell and whatever stands on the pavement:
     // room for all of them (a full buffer would drop a hit and let her see through something).
     static readonly RaycastHit[] Hits = new RaycastHit[32];
-    Light[] lamps = Array.Empty<Light>();
     Light[] outsideLights = Array.Empty<Light>();   // her porch light and her front window's light on the pavement
     // Caught outside: the beat (she comes to the glass, says it) runs on its own while her mood is Caught, Ace held meanwhile.
     readonly Stack<IEnumerator> beat = new Stack<IEnumerator>();
@@ -375,9 +529,10 @@ public sealed class GraceAtHome : MonoBehaviour
     CharacterController aceController;
     CafeViewMode view;
     HidingPlace hiddenIn;
-    BedroomDoorsZone doorsZone;
+    BedroomDoorsZone landingZone, photoRoomZone;
     float hiddenSince;
-    bool aceOnUpper, aceOnLower;
+    Vector3 aceFeetBefore;
+    bool aceFeetKnown, aceOnBoard, aceOnTread, herOnBoard, herOnTread;
     readonly object doorsHold = new object();
 
     // ---- the scare on the way out (Round 4) ----
@@ -387,7 +542,7 @@ public sealed class GraceAtHome : MonoBehaviour
     float scareAt = -1f, tookAt = -1f, nextScareStep;
 
     // ---- the house ----
-    float doors = 1f, doorsTo = 1f, doorsRate = 1f;
+    GraceHomeDoor landingDoor, photoRoomDoor, aceDoor;
     bool aceAtDoors;
     Collider[] leafColliders = Array.Empty<Collider>();
     bool tvOn;
@@ -399,7 +554,7 @@ public sealed class GraceAtHome : MonoBehaviour
     SfxLoop tvSound;
     Material[] curtainsLit, curtainsDark;
     bool curtainsGlow = true;
-    bool holdingFrontDoor;
+    bool holdingStreetDoor;
     float liveSince;
     // Her front window's light on the pavement as the step set it (the TV's flicker moves around it, and back).
     float frontSpillBase = -1f;
@@ -415,7 +570,6 @@ public sealed class GraceAtHome : MonoBehaviour
         if (house == null) house = GetComponent<GraceHouse>();
         // Her house's upstairs rooms follow her lamps, not the night's guess (NightHomes).
         if (house != null && house.house != null) NightHomes.Drive(house.house, 1, false);
-        lamps = new[] { standardLamp, bedsideLamp, landingLight, kitchenLight, tvLight };
         outsideLights = new[] { porchLight, frontSpill };
     }
 
@@ -426,6 +580,25 @@ public sealed class GraceAtHome : MonoBehaviour
         if (Instance == this) Instance = null;
     }
 
+    // Her old rooms, a moment into a night they sit out: with her new house in the scene too (a lab plays it there before it is
+    // put in for good) nothing is wrong, and it is a plain line; a warning only when there is no new house to play her night in.
+    // Never said at all if her old rooms were switched off meanwhile (this never runs then).
+    void SayOldHouse()
+    {
+        if (sayOldHouseAt < 0f || Time.time < sayOldHouseAt) return;
+        sayOldHouseAt = -1f;
+        if (saidOldHouse) return;
+        saidOldHouse = true;
+        bool newHouseHere = false;
+        foreach (GraceAtHome other in FindObjectsByType<GraceAtHome>())
+            if (other != this && other.house != null && other.house.cell) { newHouseHere = true; break; }
+        if (newHouseHere) Debug.Log("[Grace at home] Her old rooms stay out of tonight: her new house is in the scene, and her night runs there.");
+        else Debug.LogWarning("[Grace at home] Her house here is the old one (GraceHouse.cell is off): her night runs in her new house only " +
+                              "(Fixit Fidget > Night > Grace's new house), so she stays out of sight tonight.");
+    }
+
+    float sayOldHouseAt = -1f;
+
     void Update()
     {
         NightWalk night = NightWalk.Instance;
@@ -433,6 +606,7 @@ public sealed class GraceAtHome : MonoBehaviour
         if (on && !nightOn) BeginNight(night);
         else if (!on && nightOn) EndNight();
         if (!nightOn) return;
+        SayOldHouse();
         hour = night.Hour;
         if (night.Jumps != jumpsSeen)
         {
@@ -445,9 +619,12 @@ public sealed class GraceAtHome : MonoBehaviour
         WatchForTheScare();
         RunRoutine();
         if (catching) Advance(beat);   // caught outside: she comes to the glass and says it
+        feetBefore = feet;
         Move(dt);
         ScareSteps();
-        SwingDoors(dt);
+        HerCreaks();
+        Doors();
+        HoldHerFrontDoor();
         Flicker(dt);
         Creak();
         Hidden();
@@ -471,14 +648,25 @@ public sealed class GraceAtHome : MonoBehaviour
         FindAce();
         int day = DayClock.Instance != null ? DayClock.Instance.Day : 0;
         plan = outAllNight ? OutAll : GraceNight.For(day);
-        lamps = new[] { standardLamp, bedsideLamp, landingLight, kitchenLight, tvLight };
         outsideLights = new[] { porchLight, frontSpill };
+        if (plan != OutAll && !house.cell)
+        {
+            // Her old house's rooms are switched off in the scene (her new house is a set of its own): nothing here walks them.
+            Why = "her old house (GraceHouse.cell is off): she lives in her new house now";
+            plan = OutAll;
+            // Said a moment into the night, not now (SayOldHouse): a lab puts her new house into the playing scene as Play begins
+            // and switches her old rooms off, a frame or two after a night that starts at once has begun here.
+            if (!saidOldHouse && sayOldHouseAt < 0f) sayOldHouseAt = Time.time + 1.5f;
+        }
         if (plan != OutAll && !MakeBody())
         {
             Why = "no body to put in her house (the patron prefab is missing): she's out tonight";
             plan = OutAll;
         }
+        // Her ways (both floors' grids, a few tens of milliseconds) at nightfall, not on her first walk.
+        if (plan != OutAll && Ways == null) plan = OutAll;
         MakeVoice();
+        FindHerDoors();
         MakeZones();
         leafColliders = LeafColliders();
         RememberCurtains();
@@ -493,12 +681,17 @@ public sealed class GraceAtHome : MonoBehaviour
         hour = night.Hour;
         mark = 0f;
         mood = Mood.Calm;
-        seeingOutside = catching = false;
+        seeingOutside = catching = homecoming = noticedOutside = false;
+        aceFeetKnown = false;
+        saidNoWay = false;
         OutsideSightings = OutsideCatches = WindowLooks = 0;
         AtTheWindow = false;
         beat.Clear();
         ResetTheScare();
+        // Every lamp of her house off before her night lights the ones it uses (lamps she never touches stay off).
+        AllHerLampsOff();
         Settle(hour);
+        feetBefore = feet;
         Debug.Log($"[Grace at home] {Weekdays.Label(day)}, the night: " + (plan == OutAll ? "she's out all night" + (Why.Length > 0 ? $" ({Why})" : "")
             : plan == GraceNight.Thursday ? "her Thursday (" + GraceNight.Describe(plan) + ")"
             : "her usual night (" + GraceNight.Describe(plan) + ")") +
@@ -510,23 +703,28 @@ public sealed class GraceAtHome : MonoBehaviour
         nightOn = false;
         NightNoise.Made -= Heard;
         if (hiddenIn != null) ComeOut(false);
-        if (aceAtDoors) { aceAtDoors = false; PlayerMovement.Release(doorsHold); }
-        ReleaseFrontDoor();
-        foreach (Light l in lamps) if (l != null) l.enabled = false;
+        if (aceAtDoors) { aceAtDoors = false; aceDoor = null; PlayerMovement.Release(doorsHold); }
+        ReleaseTheStreetDoor();
+        homecoming = false;
+        AllHerLampsOff();
+        foreach (Light l in new[] { standardLamp, bedsideLamp, landingLight, kitchenLight, tvLight }) if (l != null) l.enabled = false;
         SetTv(false, false);
         OutsideLights();   // the night is over: the porch light and her windows' light on the pavement off
         if (tvLight != null && tvBaseKnown) tvLight.intensity = tvBase;
         if (house != null && house.house != null) NightHomes.Drive(house.house, 1, false);
         RestoreCurtains();
         Quilt(false);
-        doors = doorsTo = 1f;
-        ApplyDoors();
+        // By day her doors stand as the house was built (nobody walks in it by day).
+        foreach (GraceHomeDoor d in new[] { landingDoor, photoRoomDoor }) if (d != null) d.SetNow(d.startOpen);
         foreach (Collider c in leafColliders) if (c != null) c.enabled = true;
         RemoveZones();
         if (body != null) Destroy(body);
         body = null;
         if (voice != null) Destroy(voice.gameObject);
         voice = null;
+        if (streetVoice != null) Destroy(streetVoice.gameObject);
+        streetVoice = null;
+        noticedOutside = false;
         NoticeMark.Hide();
         if (tvScreenLit != null) Destroy(tvScreenLit);
         tvScreenLit = null;
@@ -551,8 +749,8 @@ public sealed class GraceAtHome : MonoBehaviour
     // ================================================================== her body
 
     // The café's patron body, made inside a switched-off holder so nothing of the café's wakes up in it (no brain, no
-    // navigation agent off the navigation mesh, no café glances), in her look; under her rooms' root, so the house's
-    // shell and floors never count it as theirs.
+    // navigation agent off the navigation mesh, no café glances), in her look; under her house's root, so the house's
+    // floors never count it as theirs.
     bool MakeBody()
     {
         if (body != null) return true;
@@ -615,13 +813,19 @@ public sealed class GraceAtHome : MonoBehaviour
         var go = new GameObject("Grace's voice, in bed (while the night runs)");
         go.transform.SetParent(transform, false);
         voice = go.transform;
-        voice.position = W(new Vector3(Pillow.x, Pillow.y, 2.40f + .62f)) + Vector3.up * (.45f - 2.15f);
+        voice.position = W(new Vector3(Pillow.x, Pillow.y, GraceHomePlan.Up + .62f)) + Vector3.up * (.45f - 2.15f);
+        if (streetVoice == null)
+        {
+            var onTheStreet = new GameObject("Grace's voice, at her street front (while the night runs)");
+            onTheStreet.transform.SetParent(transform, false);
+            streetVoice = onTheStreet.transform;
+        }
     }
 
     // Where she sits: the café's own sum (NpcSeating.Placement) for a seat at the armchair's cushion, facing the TV.
     void WorkOutTheSeat()
     {
-        Vector3 standAt = SpotAt(GraceHouseMap.Armchair);
+        Vector3 standAt = ArmchairPoint;
         seatFeet = standAt;
         seatYaw = YawToward(standAt, TvScreen);
         if (armchair == null) return;
@@ -643,12 +847,13 @@ public sealed class GraceAtHome : MonoBehaviour
         }
     }
 
-    // Drawn, or not: away, in bed (the quilt shows her), or upstairs while the house hides its first floor (Ace downstairs,
-    // looking in from the street). The city body's own parts, looked up again whenever its look changes.
+    // Drawn, or not: away, in bed (the quilt shows her), or on her upstairs floor while the house hides it (Ace downstairs,
+    // looking in from the street; on her stairs she's drawn, with them). The city body's own parts, looked up again whenever
+    // its look changes.
     void Show()
     {
         if (body == null) { NoticeMark.Hide(); return; }
-        bool drawn = !away && pose != Pose.InBed && !(house.FirstFloorHidden && feet.z > 1.8f);
+        bool drawn = !away && pose != Pose.InBed && !(!street && house.FirstFloorHidden && feet.z > GraceHomePlan.Up - .1f);
         GameObject instance = visual != null ? visual.VisualInstance : null;
         if (instance != partsOf || bodyParts.Length == 0)
         {
@@ -665,14 +870,28 @@ public sealed class GraceAtHome : MonoBehaviour
         if (lookAt != null)
         {
             bool looking = mood != Mood.Calm && pose != Pose.InBed;
-            if (looking) lookAt.LookAt(mood == Mood.Caught && aceT != null ? aceT.position + Vector3.up * .6f : noticePoint + Vector3.up * 1.1f, 1f);
+            if (looking) lookAt.LookAt(mood == Mood.Caught && aceT != null ? Toward(aceT.position) + Vector3.up * .6f : Toward(noticePoint) + Vector3.up * 1.1f, 1f);
             else lookAt.Clear();
         }
         NoticeMark.Show(Speaker, away || street ? 0f : mark);
     }
 
-    /// <summary>Where her lines and her mark are pinned: her body, or her pillow while she's in bed.</summary>
-    public Transform Speaker => pose == Pose.InBed || body == null ? voice : body.transform;
+    /// <summary>Where her lines and her mark are pinned: her body, or her pillow while she's in bed; and while what she has noticed
+    /// is outside her house, a point on the street at her window (or her street door), where Ace can see it. Her body is in her
+    /// house, off the street (16 Nov 2026): pinned to it, her "?", her "Hm?" and "Ace?! What on earth—" never showed to an Ace on
+    /// the pavement, and he was caught at her window watch with no tell (the QA read of 16 Nov, B2). As it was in her old house:
+    /// the "?" fills at her glass, "Hm?" pops there.</summary>
+    public Transform Speaker => noticedOutside && streetVoice != null ? streetVoice : pose == Pose.InBed || body == null ? voice : body.transform;
+
+    // Her voice at her street front, placed where her eyes are on the street (her window watch's eye) or at her street door (she
+    // saw Ace through it, open). Barks and the mark pin 2.15 m over the point they are given.
+    void PlaceStreetVoice()
+    {
+        if (streetVoice == null || house == null) return;
+        bool door = sawThrough == Through.Door && house.door != null;
+        Vector3 head = door ? house.door.DoorwayPoint + Vector3.up * 1.6f : WindowEyeNow;
+        streetVoice.position = head + Vector3.up * (.45f - 2.15f);
+    }
 
     // ================================================================== her night
 
@@ -746,20 +965,21 @@ public sealed class GraceAtHome : MonoBehaviour
         bool withHerTea = station == Station.Kettle && pose == Pose.Standing && !away;
         station = Station.Armchair;
         if (pose == Pose.InBed) GetOutOfBed();
-        Lamp(standardLamp, true);
+        Lamp(StandardLampName, true);
         if (withHerTea && windowSeconds > 0f) yield return AtHerWindow();
         yield return SitInHerChair();
-        Lamp(kitchenLight, false);   // already off: it goes off behind her as she leaves the kitchen (Passed)
+        Lamp(KitchenLightName, false);   // already off: it goes off behind her as she leaves the kitchen
         SetTv(true, true);
     }
 
     // With her tea, she stands at her front window and looks out at the street before she sits down (playtest 4's ★1, 12 Oct
     // 2026): the minutes the pavement in front of her door is watched. Her existing walk and her existing eyes; the only thing
-    // new is where she stops. A "Hm?" meanwhile pauses the routine where it is (RunRoutine) and resumes it after.
+    // new is where she stops. A "Hm?" meanwhile pauses the routine where it is (RunRoutine) and resumes it after. She faces the
+    // way the street front's window looks (its spot to the road in front of her door): the two frames are turned alike.
     IEnumerator AtHerWindow()
     {
-        yield return GoTo(GraceHouseMap.FrontWindow);
-        yield return Face(W(StreetAhead));
+        yield return Walk(WindowPoint, GraceNight.Points.WindowName, WayLamps.Kitchen);
+        yield return Face(W(feet + (StreetAhead - WindowSpotOnTheStreet)));
         WindowLooks++;
         AtTheWindow = true;
         float until = Time.time + windowSeconds;
@@ -768,21 +988,19 @@ public sealed class GraceAtHome : MonoBehaviour
     }
 
     /// <summary>
-    /// The hours her routine brings her to her front window ("11:49-11:59 PM and 12:44-12:54 AM"), by the night's clock: each
-    /// Sit step after a Tea step (GraceNight.WindowPauses), the walk from the kettle (about 3 s), then Window Seconds there.
-    /// "never" when she doesn't (a Thursday, or Window Seconds 0).
+    /// The hours her routine brings her to her front window ("12:04 AM-12:14 AM"), by the night's clock: each Sit step after a
+    /// Tea step (GraceNight.WindowPauses), once she has walked there from the kettle (her real walk: GraceNight.WindowWatches, at
+    /// her pace and the night's speed), then Window Seconds there. "never" when she doesn't (a Thursday, or Window Seconds 0).
     /// </summary>
     public string WindowHours()
     {
-        float[] pauses = GraceNight.WindowPauses(plan ?? GraceNight.Usual);
-        if (pauses.Length == 0 || windowSeconds <= 0f) return "never";
-        float perSecond = HoursPerSecond;
+        var watches = GraceNight.WindowWatches(plan ?? GraceNight.Usual, 1f / HoursPerSecond, walkSpeed, stairsSpeed, windowSeconds);
+        if (watches.Length == 0) return "never";
         var text = new System.Text.StringBuilder();
-        for (int i = 0; i < pauses.Length; i++)
+        for (int i = 0; i < watches.Length; i++)
         {
-            float from = pauses[i] + 3f * perSecond, to = from + windowSeconds * perSecond;
-            if (i > 0) text.Append(i == pauses.Length - 1 ? " and " : ", ");
-            text.Append(GraceNight.Clock(from)).Append('-').Append(GraceNight.Clock(to));
+            if (i > 0) text.Append(i == watches.Length - 1 ? " and " : ", ");
+            text.Append(GraceNight.Clock(watches[i].from)).Append('-').Append(GraceNight.Clock(watches[i].to));
         }
         return text.ToString();
     }
@@ -793,7 +1011,7 @@ public sealed class GraceAtHome : MonoBehaviour
         {
             if (pose == Pose.Standing)
             {
-                if (lastSpot != GraceHouseMap.Armchair || route.Count > 0) yield return GoTo(GraceHouseMap.Armchair);
+                if (!AtPoint(ArmchairPoint) || route.Count > 0) yield return Walk(ArmchairPoint, GraceNight.Points.ArmchairName, WayLamps.Kitchen);
                 else
                 {
                     yield return Face(W(TvScreen));
@@ -807,60 +1025,27 @@ public sealed class GraceAtHome : MonoBehaviour
     IEnumerator GoMakeTea()
     {
         station = Station.Kettle;
-        yield return IntoTheKitchen(GraceHouseMap.Kettle);
+        yield return Walk(KettlePoint, GraceNight.Points.KettleName, WayLamps.Kitchen);
+        Lamp(KitchenLightName, true);   // on as she stepped into the kitchen; on whatever her way
         yield return Face(W(KettleTop));
         Sfx.Play("grace.kettle", W(KettleTop));
         if (spine != null) spine.Sway(1.2f, 6f);
-    }
-
-    // On her way to a spot in her kitchen: the kitchen light goes on as she steps into the kitchen (when the next spot on
-    // her way is in it), as anyone's would at the switch by the door, not once she's at the worktop.
-    IEnumerator IntoTheKitchen(int spot)
-    {
-        IEnumerator going = GoTo(spot);
-        while (going.MoveNext())
-        {
-            if (!Lit(kitchenLight) && routeSpots.Count > 0 && InTheKitchen(routeSpots[0])) Lamp(kitchenLight, true);
-            yield return going.Current;
-        }
-        Lamp(kitchenLight, true);
-    }
-
-    static bool InTheKitchen(int spot) =>
-        spot == GraceHouseMap.Kettle || spot == GraceHouseMap.Kitchen || spot == GraceHouseMap.Sink || spot == GraceHouseMap.Fridge
-        || spot == GraceHouseMap.CupboardCorner;
-
-    // As she passes a spot on her way: out of the kitchen on her routine and not on her way to the kettle, its light goes
-    // off behind her (going to look where she heard something leaves it on: she's coming back).
-    void Passed(int spot)
-    {
-        if (spot >= 0 && mood == Mood.Calm && station != Station.Kettle && !InTheKitchen(spot) && Lit(kitchenLight)) Lamp(kitchenLight, false);
     }
 
     IEnumerator GoToBed()
     {
         station = Station.InBed;
         if (pose == Pose.InBed) yield break;
-        if (pose == Pose.Seated || pose == Pose.SittingDown) SetTv(false, true);
-        yield return GoTo(GraceHouseMap.FootOfStairs);
-        Lamp(kitchenLight, false);   // already off if she came from the kettle (Passed)
+        if (pose == Pose.Seated || pose == Pose.SittingDown) SetTv(false, true);   // the TV off as she gets up
+        yield return Walk(BedPoint, GraceNight.Points.BedName, WayLamps.ToBed);
+        // Whatever her way switched (a "Hm?" on it can leave a room's change unmet): downstairs dark, her bedside lamp on.
+        Lamp(KitchenLightName, false);
+        Lamp(StandardLampName, false);
         SetTv(false, true);
-        Lamp(landingLight, true);
-        Lamp(standardLamp, false);
-        yield return GoTo(GraceHouseMap.LandingUpstairs);
-        if (!DoorsOpen)
-        {
-            yield return Face(W(DoorsMiddle));
-            SwingTheDoors(true, .8f, true);
-            while (!DoorsOpen) yield return null;
-        }
-        yield return GoTo(GraceHouseMap.InsideBedroomDoor);
-        Lamp(bedsideLamp, true);
-        Lamp(landingLight, false);
-        yield return Face(W(DoorsMiddle));
-        SwingTheDoors(false, 1.1f, true);
-        while (!DoorsShut) yield return null;
-        yield return GoTo(GraceHouseMap.Bedside);
+        Lamp(HallLightName, false);
+        Lamp(LandingLightName, false);
+        Lamp(BedsideLampName, true);
+        yield return ShutHerDoors();
         yield return Face(W(BedMiddle));
         GetInBed();
     }
@@ -875,7 +1060,7 @@ public sealed class GraceAtHome : MonoBehaviour
             station = Station.Asleep;
         }
         while (Time.time - inBedSince < InBedBeforeLampOff) yield return null;
-        Lamp(bedsideLamp, false);
+        Lamp(BedsideLampName, false);
     }
 
     IEnumerator GetWater()
@@ -883,38 +1068,46 @@ public sealed class GraceAtHome : MonoBehaviour
         station = Station.InBed;
         if (pose == Pose.InBed)
         {
-            Lamp(bedsideLamp, true);
-            float sitUp = Time.time + 1.2f;
+            Lamp(BedsideLampName, true);
+            float sitUp = Time.time + GraceNight.SitUpForWater;
             while (Time.time < sitUp) yield return null;
             GetOutOfBed();
         }
-        yield return GoTo(GraceHouseMap.InsideBedroomDoor);
-        if (!DoorsOpen)
-        {
-            yield return Face(W(DoorsMiddle));
-            SwingTheDoors(true, .9f, true);
-            while (!DoorsOpen) yield return null;
-        }
-        Lamp(landingLight, true);
-        yield return IntoTheKitchen(GraceHouseMap.Sink);
+        yield return HerDoor(true, GraceNight.OpenForWater);
+        Lamp(LandingLightName, true);
+        yield return Walk(SinkPoint, GraceNight.Points.SinkName, WayLamps.WaterDown);
+        Lamp(KitchenLightName, true);
         yield return Face(W(SinkTap));
         Sfx.Play("grace.tap", W(SinkTap));
-        float drinking = Time.time + 4f;
+        float drinking = Time.time + GraceNight.DrinkSeconds;
         while (Time.time < drinking) yield return null;
-        yield return GoTo(GraceHouseMap.InsideBedroomDoor);   // the kitchen light goes off behind her (Passed)
-        Lamp(kitchenLight, false);
-        Lamp(landingLight, false);
-        yield return Face(W(DoorsMiddle));
-        SwingTheDoors(false, 1.1f, true);
-        while (!DoorsShut) yield return null;
-        yield return GoTo(GraceHouseMap.Bedside);
+        yield return Walk(BedPoint, GraceNight.Points.BedName, WayLamps.WaterUp);   // her lamps off behind her as she goes
+        Lamp(KitchenLightName, false);
+        Lamp(HallLightName, false);
+        Lamp(LandingLightName, false);
+        yield return ShutHerDoors();
         yield return Face(W(BedMiddle));
         GetInBed();
     }
 
-    // Thursdays: along the pavement from up the street, up her steps, in at her front door at 1:30 (it opens for her as for
-    // anyone coming home), through to the kitchen and the kettle. Until she has to set off she's out of sight; she appears at
-    // the nearest point of her way home the camera can't see, never in view (at once if the clock has been moved on).
+    // Thursdays: along the pavement from up the street, up her steps and in at her door at 1:30, her hall light on, through to the
+    // kitchen and the kettle. Until she has to set off she's out of sight; she appears at the nearest point of her way home the
+    // camera can't see, never in view (at once if the clock has been moved on).
+    //
+    // 16 Nov 2026, later (the QA read, M2): she is never moved. Her way home is one walk in the street frame's own points, which
+    // are her house's plan carried out through her door (her stoop at y about 14.3 to 15.1, the pavement beyond), and she is DRAWN
+    // where the camera is (Drawn): on the street itself, where her street door opens for her and she leaves the street only once
+    // it has shut behind her (StreetDoor's own rule for anyone going in); or, while Ace is in her house, in the copy of the street
+    // that stands round it, where she comes along the pavement and up her step, her front door opens for her, and she walks in
+    // (as a player inside her old house saw her come up to the door and walk in). The two can't be seen together, and Ace goes
+    // from one to the other only through the night's blink, so nobody sees her change places. Before, she stopped inside her
+    // street door, let it go, and half a second later was set down in her hall: gone from the street with the door still part
+    // open, and in her hall out of nothing, on top of Ace if he stood there.
+    //
+    // On the street she is blind and deaf, as she has always been (Ace may be out there: a neighbour on the pavement is nobody
+    // to catch), and waits for Ace in her way. On her own step with Ace in her house she is home (OnHerStep): her eyes and ears
+    // are hers from there, so an Ace standing in her hall as her door opens is seen as anyone would see him, with her mark
+    // filling over her head in the doorway; and she still never walks through him (AtHerDoorComingIn).
     IEnumerator ComeHome()
     {
         station = Station.Kettle;
@@ -932,16 +1125,50 @@ public sealed class GraceAtHome : MonoBehaviour
             street = true;
             pose = Pose.Standing;
             Quilt(false);
-            while (route.Count > 0 || street)
+            while (route.Count > 0 && !OnHerStep)
             {
-                HoldTheFrontDoor();
-                if (route.Count == 0) street = false;
+                HoldTheStreetDoor();
+                HoldHerFrontDoorComingIn();
                 yield return null;
             }
-            ReleaseFrontDoor();
+            if (route.Count > 0)
+            {
+                // On her own step, Ace in her house: she is home. The rest of the same walk takes her in at her front door (it
+                // opens for her: HoldHerFrontDoor; she waits for it, and for Ace in her way: Move).
+                ReleaseTheStreetDoor();
+                street = false;
+                homecoming = true;
+                while (route.Count > 0)
+                {
+                    if (feet.y < GraceHomePlan.D - .05f) Lamp(HallLightName, true);   // over her threshold: the switch by her door
+                    yield return null;
+                }
+            }
+            else if (!DrawnInHerHouse)
+            {
+                // In at her door on the street itself: she stands in the dark of the street front's hall and lets her street door
+                // go, and leaves the street only once it has shut behind her (a moment longer if Ace holds it; if he goes in
+                // through it, the blink takes him, and she is in her hall behind him).
+                ReleaseTheStreetDoor();
+                StreetDoor streetDoor = house.door;
+                float shutBy = Time.time + StreetDoorShutWait;
+                while (streetDoor != null && !streetDoor.IsClosed && Time.time < shutBy && !DrawnInHerHouse) yield return null;
+            }
+            ReleaseTheStreetDoor();
+            street = false;       // in her hall, a pace inside her front door, where her walk left her: her eyes and ears are hers
+            homecoming = true;    // her front door stays open for her until she has walked on (HoldHerFrontDoor)
+            route.Clear();
+            hasGoal = false;
+            segmentFrom = feet;
+            pointName = "";
+            Place();
+            Lamp(HallLightName, true);   // she switches on her hall light as she comes in
         }
         street = false;
-        yield return IntoTheKitchen(GraceHouseMap.Kettle);
+        yield return Walk(KettlePoint, GraceNight.Points.KettleName, WayLamps.Home);
+        homecoming = false;
+        Lamp(KitchenLightName, true);
+        Lamp(HallLightName, false);
         yield return Face(W(KettleTop));
         Sfx.Play("grace.kettle", W(KettleTop));
         if (spine != null) spine.Sway(1.2f, 6f);
@@ -949,13 +1176,13 @@ public sealed class GraceAtHome : MonoBehaviour
 
     // Where on her way home she appears: the nearest point of it, from her steps outward a metre at a time, that the camera
     // can't see (the far end if it sees all of it); which stretch of the way that is, and the seconds from there to inside her
-    // door at her pace (a second for the door).
+    // street door at her pace (a second for her doors: the street door shutting behind her, her front door opening for her).
     int WhereSheComesFrom(out Vector3 from, out float seconds)
     {
         int last = wayHome != null ? wayHome.Length - 1 : -1;
         if (last < 0)
         {
-            from = W(StoopFront);
+            from = WS(StoopFront);
             seconds = StoopWay(from) / Mathf.Max(.1f, walkSpeed) + 1f;
             return -1;
         }
@@ -969,7 +1196,7 @@ public sealed class GraceAtHome : MonoBehaviour
             for (float back = 0f; back <= length + .01f; back += 1f)
             {
                 Vector3 p = Vector3.MoveTowards(b, a, back);
-                if (InView(p)) continue;
+                if (InView(SeenAt(p))) continue;
                 from = p;
                 segment = k;
                 found = true;
@@ -988,70 +1215,114 @@ public sealed class GraceAtHome : MonoBehaviour
         return segment;
     }
 
-    // From the pavement in front of her steps, up them and in at her door.
-    float StoopWay(Vector3 from) =>
-        Vector3.Distance(from, W(StoopFront)) + Vector3.Distance(W(StoopFront), W(StoopTop)) + Vector3.Distance(W(StoopTop), SpotWorld(GraceHouseMap.Doorway))
-        + Vector3.Distance(SpotWorld(GraceHouseMap.Doorway), SpotWorld(GraceHouseMap.Entry));
+    // A point of the street, where the camera would see her at it: there, or in the street's copy round her house while Ace is
+    // in it (Drawn).
+    Vector3 SeenAt(Vector3 onTheStreet) => house != null && house.cell && house.Viewing ? house.StreetToCell(onTheStreet) : onTheStreet;
 
-    Vector3 SpotWorld(int spot) => W(SpotAt(spot));
+    // From the pavement in front of her steps, up them and in at her street door (the street frame's points, in the world).
+    float StoopWay(Vector3 from) =>
+        Vector3.Distance(from, WS(StoopFront)) + Vector3.Distance(WS(StoopFront), WS(StoopTop)) + Vector3.Distance(WS(StoopTop), WS(StreetDoorway))
+        + Vector3.Distance(WS(StreetDoorway), WS(InsideHerStreetDoor));
 
     static float HoursPerSecond
     {
         get
         {
             NightWalk walk = NightWalk.Instance;
-            return walk != null && walk.HoursPerSecond > 0f ? walk.HoursPerSecond : 1f / 48f;
+            return walk != null && walk.HoursPerSecond > 0f ? walk.HoursPerSecond : 1f / GraceNight.SecondsAnHour;
         }
     }
 
     /// <summary>Thursdays: where she appeared on her way home (for the checks).</summary>
     public Vector3 SetOffFrom { get; private set; }
 
-    /// <summary>The foot of her front steps (world): where her way home leaves the pavement.</summary>
-    public Vector3 StepsFront => house != null ? W(StoopFront) : Vector3.zero;
+    /// <summary>The foot of her front steps (world, on the street): where her way home leaves the pavement.</summary>
+    public Vector3 StepsFront => house != null ? WS(StoopFront) : Vector3.zero;
 
+    // Her way home in the street frame (her feet in it while she's on the street): the rest of the pavement, her steps, her
+    // street door's doorway and the dark just inside it.
     void BuildTheWayHome(Vector3 from, int segment)
     {
         route.Clear();
-        routeSpots.Clear();
         feet = house.Plan(Ground(from));
         segmentFrom = feet;
-        for (int i = segment + 1; wayHome != null && i < wayHome.Length; i++) AddFree(house.Plan(Ground(wayHome[i])), -1);
-        AddFree(house.Plan(Ground(W(StoopFront))), -1);
-        AddFree(house.Plan(Ground(W(StoopTop))), -1);
-        AddFree(SpotAt(GraceHouseMap.Doorway), GraceHouseMap.Doorway);
-        AddFree(SpotAt(GraceHouseMap.Entry), GraceHouseMap.Entry);
-        goal = GraceHouseMap.Entry;
-        lastSpot = -1;
+        for (int i = segment + 1; wayHome != null && i < wayHome.Length; i++) route.Add(house.Plan(Ground(wayHome[i])));
+        route.Add(house.Plan(Ground(WS(StoopFront))));
+        route.Add(house.Plan(Ground(WS(StoopTop))));
+        route.Add(StreetDoorway);
+        route.Add(InsideHerStreetDoor);
+        goal = InsideHerStreetDoor;
+        hasGoal = true;
+        goalName = pointName = "";
         yaw = route.Count > 0 ? YawToward(feet, route[0]) : yaw;
         Place();
     }
 
-    void AddFree(Vector3 plan, int spot)
-    {
-        route.Add(plan);
-        routeSpots.Add(spot);
-    }
-
-    // Her front door opens for her as she comes up to it, and stays open until she's in (StreetDoor holds; at 1:30 AM
+    // Her street door opens for her as she comes up to it, and stays open until she's in (StreetDoor holds; at 1:30 AM
     // nobody else is using it).
-    void HoldTheFrontDoor()
+    void HoldTheStreetDoor()
     {
         StreetDoor door = house != null ? house.door : null;
         if (door == null || body == null) return;
         Vector3 at = body.transform.position - door.DoorwayPoint;
         at.y = 0f;
-        bool near = at.magnitude < 2.4f && feet.y > SpotAt(GraceHouseMap.Entry).y - .3f;
-        if (near) { door.Hold(this, .4f); holdingFrontDoor = true; }
-        else ReleaseFrontDoor();
+        bool near = street && !DrawnInHerHouse && at.magnitude < 2.4f;
+        if (near) { door.Hold(this, .4f); holdingStreetDoor = true; }
+        else ReleaseTheStreetDoor();
     }
 
-    void ReleaseFrontDoor()
+    void ReleaseTheStreetDoor()
     {
-        if (!holdingFrontDoor) return;
-        holdingFrontDoor = false;
+        if (!holdingStreetDoor) return;
+        holdingStreetDoor = false;
         if (house != null && house.door != null) house.door.Release(this);
     }
+
+    // Home on a Thursday, through her front door in her house: she holds it open while she's within FrontDoorHold of it
+    // (GraceHouse swings it for her, as it does for Ace coming to it from inside), and lets it shut behind her.
+    void HoldHerFrontDoor()
+    {
+        if (!homecoming || house == null || street) return;
+        Vector3 d = feet - FrontDoorMiddle;
+        d.z = 0f;
+        if (d.magnitude < FrontDoorHold && feet.z < .5f) house.HoldFrontDoor();
+    }
+
+    // Coming up to it from outside, where Ace is in her house to see it (Drawn): it opens for her from the same reach.
+    void HoldHerFrontDoorComingIn()
+    {
+        if (!street || !DrawnInHerHouse || house == null) return;
+        Vector3 d = feet - FrontDoorMiddle;
+        d.z = 0f;
+        if (d.magnitude < FrontDoorHold) house.HoldFrontDoor();
+    }
+
+    // And she waits for it, a short step back from it (its leaves swing in, away from her), until it stands open.
+    bool FrontDoorInHerWay()
+    {
+        if (!DrawnInHerHouse || route.Count == 0 || house == null) return false;
+        GraceHomeDoor front = house.Door(GraceHomeDoor.Front);
+        if (front == null || front.IsOpen) return false;
+        float face = GraceHomePlan.D + GraceHomePlan.ExtT;   // her street wall's outer face
+        return feet.y > face && route[0].y < feet.y && feet.y - face < FrontDoorStandOff;
+    }
+
+    // On her way home, come to her own front door where Ace is in her house (Drawn): from the reach her door opens for her at
+    // (FrontDoorHold), she is home. Further than Ace in her way can stop her from (he can stand no nearer the street than her
+    // doorway, and she stops 1.3 m short of him): she is never held up blind in front of an Ace standing in her open door.
+    bool OnHerStep
+    {
+        get
+        {
+            if (!street || !DrawnInHerHouse) return false;
+            Vector3 d = feet - FrontDoorMiddle;
+            d.z = 0f;
+            return d.magnitude < FrontDoorHold;
+        }
+    }
+
+    // Home, and still at her front door (on her step, or in her doorway): she waits there for her door, and for Ace in her way.
+    bool AtHerDoorComingIn => homecoming && !street && feet.z < .5f && feet.y > GraceHomePlan.D - 1f;
 
     // ---------------------------------------------------------------- where each step leaves her
 
@@ -1061,7 +1332,7 @@ public sealed class GraceAtHome : MonoBehaviour
         {
             case Station.Away: return true;
             case Station.Armchair: return pose == Pose.Seated;
-            case Station.Kettle: return pose == Pose.Standing && lastSpot == GraceHouseMap.Kettle && route.Count == 0;
+            case Station.Kettle: return pose == Pose.Standing && AtPoint(KettlePoint) && route.Count == 0;
             default: return pose == Pose.InBed;
         }
     }
@@ -1075,12 +1346,13 @@ public sealed class GraceAtHome : MonoBehaviour
                 yield return SitInHerChair();
                 break;
             case Station.Kettle:
-                yield return GoTo(GraceHouseMap.Kettle);
+                yield return Walk(KettlePoint, GraceNight.Points.KettleName, WayLamps.Kitchen);
                 yield return Face(W(KettleTop));
                 break;
             case Station.InBed:
             case Station.Asleep:
-                yield return GoTo(GraceHouseMap.Bedside);
+                yield return Walk(BedPoint, GraceNight.Points.BedName, WayLamps.Kitchen);
+                yield return ShutHerDoors();
                 yield return Face(W(BedMiddle));
                 GetInBed();
                 break;
@@ -1093,9 +1365,10 @@ public sealed class GraceAtHome : MonoBehaviour
         routine.Clear();
         search.Clear();
         AtTheWindow = false;
-        if (scareOn) { scareOn = false; LandingDarkAt = Time.time; }   // a jump in the clock ends the scare where it was
+        if (scareOn) { scareOn = false; LandingDarkAt = Time.time; Lamp(HallLightName, false, false); }   // a jump in the clock ends the scare where it was
         // Caught outside and still on her way to the glass: she says it from where she is, and the night ends.
         if (catching) SayItAndEnd();
+        homecoming = false;
         if (plan == null) return;
         int i = GraceNight.Now(plan, h);
         stepNow = stepDone = i;
@@ -1127,23 +1400,22 @@ public sealed class GraceAtHome : MonoBehaviour
     {
         station = s;
         route.Clear();
-        routeSpots.Clear();
-        goal = -1;
+        hasGoal = false;
         turning = false;
         street = false;
-        ReleaseFrontDoor();
+        ReleaseTheStreetDoor();
         bool live = Time.time >= liveSince;
         if (spine != null) spine.Sway(0f);
         switch (s)
         {
             case Station.Away:
                 away = true;
-                StandNow(GraceHouseMap.Entry);
+                StandNow(InsideTheFrontDoor, GraceNight.Points.FrontDoorName);
                 Lights(false, false, false, false, false);
                 SetTv(false, false);
                 DoorsNow(true);
                 Quilt(false);
-                lastSpot = -1;
+                pointName = "";
                 break;
             case Station.Armchair:
                 away = false;
@@ -1155,7 +1427,7 @@ public sealed class GraceAtHome : MonoBehaviour
                 break;
             case Station.Kettle:
                 away = false;
-                StandNow(GraceHouseMap.Kettle);
+                StandNow(KettlePoint, GraceNight.Points.KettleName);
                 yaw = YawToward(feet, KettleTop);
                 Lights(frontRoomLit, false, false, true, live);
                 SetTv(frontRoomLit, false);
@@ -1165,7 +1437,7 @@ public sealed class GraceAtHome : MonoBehaviour
             case Station.InBed:
             case Station.Asleep:
                 away = false;
-                StandNow(GraceHouseMap.Bedside);
+                StandNow(BedPoint, GraceNight.Points.BedName);
                 pose = Pose.InBed;
                 inBedSince = Time.time - InBedBeforeLampOff;
                 Lights(false, s == Station.InBed, false, false, live);
@@ -1178,25 +1450,31 @@ public sealed class GraceAtHome : MonoBehaviour
         Place();
     }
 
+    // Her lamps as a station leaves them; the hall light is only ever on while she's on her way through her hall.
     void Lights(bool standard, bool bedside, bool landing, bool kitchen, bool click)
     {
-        Lamp(standardLamp, standard, click);
-        Lamp(bedsideLamp, bedside, click);
-        Lamp(landingLight, landing, click);
-        Lamp(kitchenLight, kitchen, click);
+        Lamp(StandardLampName, standard, click);
+        Lamp(BedsideLampName, bedside, click);
+        Lamp(LandingLightName, landing, click);
+        Lamp(KitchenLightName, kitchen, click);
+        Lamp(HallLightName, false, click);
     }
 
     // ================================================================== moving her
 
-    Vector3 SpotAt(int i)
-    {
-        GraceHouseMap.Spot s = GraceHouseMap.Spots[i];
-        return new Vector3(s.X, s.Y, s.Z);
-    }
-
+    // Plan metres to the world: her house's frame (GraceHouse.World), or the street frame (GraceHouse.Street) for her Thursday's
+    // way home and her street front; her feet in whichever she's in.
     Vector3 W(Vector3 plan) => house.World(plan.x, plan.y, plan.z);
+    Vector3 WS(Vector3 plan) => house.Street(plan.x, plan.y, plan.z);
+    // Where she is drawn. In her house, her plan's own place. On her way home (street) she walks the street frame's points: on the
+    // street itself, or, while Ace is in her house (GraceHouse.Viewing: he went in by the blink, and can't see the street from
+    // there), in the copy of the street that stands round her house, which is the same points in her house's own frame
+    // (GraceHouse.StreetToCell is that shift). See ComeHome.
+    bool DrawnInHerHouse => !street || house != null && house.cell && house.Viewing;
+    Vector3 Drawn(Vector3 plan) => DrawnInHerHouse ? W(plan) : WS(plan);
+    Vector3 FeetWorld => Drawn(feet);
 
-    // World yaw from one plan point toward another.
+    // World yaw from one plan point toward another (both in the same frame: the two are turned alike).
     float YawToward(Vector3 fromPlan, Vector3 toPlan)
     {
         Vector3 d = W(toPlan) - W(fromPlan);
@@ -1204,7 +1482,17 @@ public sealed class GraceAtHome : MonoBehaviour
         return d.sqrMagnitude < 1e-6f ? yaw : Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
     }
 
-    void StandNow(int spot)
+    static int StoreyOf(Vector3 plan) => plan.z > GraceHomePlan.Up * .5f ? 1 : 0;
+
+    // At a point of her house: on it (within 2 cm, flat) and on its floor.
+    bool AtPoint(Vector3 point)
+    {
+        if (street) return false;
+        Vector3 d = feet - point;
+        return Mathf.Abs(d.z) < .5f && d.x * d.x + d.y * d.y < .02f * .02f;
+    }
+
+    void StandNow(Vector3 point, string name)
     {
         if (pose != Pose.Standing && animator != null && animator.isActiveAndEnabled)
         {
@@ -1213,13 +1501,13 @@ public sealed class GraceAtHome : MonoBehaviour
         }
         if (visual != null) visual.Seated = false;
         pose = Pose.Standing;
-        feet = segmentFrom = SpotAt(spot);
-        lastSpot = spot;
+        feet = segmentFrom = point;
+        pointName = name ?? "";
     }
 
     void SeatNow()
     {
-        StandNow(GraceHouseMap.Armchair);
+        StandNow(ArmchairPoint, GraceNight.Points.ArmchairName);
         feet = seatFeet;
         yaw = seatYaw;
         pose = Pose.Seated;
@@ -1231,8 +1519,8 @@ public sealed class GraceAtHome : MonoBehaviour
         }
     }
 
-    // On her way to a spot of the house, from wherever she is (a spot, or partway between two).
-    IEnumerator GoTo(int spot)
+    // On her way to a point of her house, from wherever she is (a point, partway along a way, or on her stairs).
+    IEnumerator GoTo(Vector3 target, string name)
     {
         while (true)
         {
@@ -1240,43 +1528,235 @@ public sealed class GraceAtHome : MonoBehaviour
             else if (pose == Pose.InBed) GetOutOfBed();
             else if (pose == Pose.Standing)
             {
-                if (route.Count == 0 && lastSpot == spot) yield break;
-                if (goal != spot || route.Count == 0) Route(spot);
+                if (route.Count == 0 && AtPoint(target))
+                {
+                    pointName = name ?? "";
+                    yield break;
+                }
+                if (!hasGoal || (goal - target).sqrMagnitude > 1e-4f || route.Count == 0)
+                {
+                    RouteTo(target, name);
+                    // No way further (the route came back empty) and she isn't there: her walk ends where she stands. Her night
+                    // never stands still for want of a way (the QA read of 16 Nov, B1: an empty route was planned again every
+                    // frame for the rest of the night, her search never ended and her routine never ran again).
+                    if (route.Count == 0 && !AtPoint(target))
+                    {
+                        pointName = "";
+                        yield break;
+                    }
+                }
             }
             yield return null;
         }
     }
 
-    // The shortest way to a spot: from the last spot she passed, or the one she was heading for, whichever is shorter
-    // from where she stands (she's always on a straight way between the two).
-    void Route(int spot)
+    // One of her routine's walks: GoTo, and as she steps from one room into another, the lamps that walk switches (WayLamps).
+    IEnumerator Walk(Vector3 target, string name, WayLamps lamps)
     {
-        int next = routeSpots.Count > 0 ? routeSpots[0] : -1;
-        int from = -1;
-        float best = float.MaxValue;
-        foreach (int start in new[] { lastSpot, next })
+        string goalRoom = RoomKey(target), was = RoomKey(feet);
+        IEnumerator going = GoTo(target, name);
+        while (going.MoveNext())
         {
-            if (start < 0) continue;
-            float d = Vector3.Distance(feet, SpotAt(start)) + GraceHouseMap.PathLength(start, spot);
-            if (d < best) { best = d; from = start; }
+            string now = RoomKey(feet);
+            if (now != was) { RoomChanged(lamps, was, now, goalRoom); was = now; }
+            yield return going.Current;
         }
-        if (from < 0) from = GraceHouseMap.Nearest(feet.x, feet.y, feet.z);
+        string last = RoomKey(feet);
+        if (last != was) RoomChanged(lamps, was, last, goalRoom);
+    }
+
+    // Her lamps along her way (16 Nov 2026; the brief: "as before but in the bigger house"): the kitchen light on as she steps
+    // into the kitchen on her way to it and off behind her as she leaves it for anywhere else; going up to bed, her standard lamp
+    // and the TV off as she leaves the front room, the hall light on as she steps into the hall, the landing light on and the
+    // hall light off as she reaches the stairs (the switches at their foot), her bedside lamp on and the landing light off as she
+    // steps into her bedroom; down for her water the hall light on as she starts down her stairs (the landing light is on already)
+    // and the kitchen light as she steps into the kitchen, and on the way back each off behind her; home on a Thursday the hall
+    // lights off as the kitchen's comes on, and from the kettle to bed the kitchen's off as her hall's come on (never a dark
+    // house between two of her lamps). A walk to look where she heard or saw something switches nothing:
+    // she's coming back (as her old kitchen light did).
+    void RoomChanged(WayLamps lamps, string from, string to, string goalRoom)
+    {
+        switch (lamps)
+        {
+            case WayLamps.Kitchen:
+                if (to == KitchenRoom && goalRoom == KitchenRoom) Lamp(KitchenLightName, true);
+                if (from == KitchenRoom && goalRoom != KitchenRoom) Lamp(KitchenLightName, false);
+                break;
+            case WayLamps.ToBed:
+                // The kitchen's light goes off once her hall's is on (on a Thursday her way from the kettle crosses her dining
+                // room: off behind her at the kitchen's door, she walked it in the dark, and her house showed no light from
+                // the street for two seconds with her up; the play lab of 16 Nov).
+                if (from == FrontRoom) { Lamp(StandardLampName, false); SetTv(false, true); }
+                if (to == HallRoom) { Lamp(HallLightName, true); Lamp(KitchenLightName, false); }
+                if (to == StairsRoom) { Lamp(LandingLightName, true); Lamp(HallLightName, false); }
+                if (to == BedroomRoom) { Lamp(BedsideLampName, true); Lamp(LandingLightName, false); }
+                break;
+            case WayLamps.WaterDown:
+                if (to == StairsRoom) Lamp(HallLightName, true);   // the switch at the top of her stairs, as at their foot
+                if (to == KitchenRoom) Lamp(KitchenLightName, true);
+                break;
+            case WayLamps.WaterUp:
+                if (from == KitchenRoom) Lamp(KitchenLightName, false);
+                if (to == StairsRoom) Lamp(HallLightName, false);
+                if (to == BedroomRoom) Lamp(LandingLightName, false);
+                break;
+            case WayLamps.Home:
+                // Her hall's lights go off once the kitchen's is on (the same dark dining room between them).
+                if (to == KitchenRoom) { Lamp(KitchenLightName, true); Lamp(HallLightName, false); }
+                break;
+        }
+    }
+
+    // The room of the plan a point of her house is in (GraceHouse.RoomAt, on its storey), or her stairs (between two); "" on the
+    // street.
+    string RoomKey(Vector3 plan)
+    {
+        if (street) return "";
+        if (OnTheFlights(plan)) return StairsRoom;
+        int storey = StoreyOf(plan);
+        return GraceHouse.RoomAt(storey, plan.x, plan.y);
+    }
+
+    // On her stairs' line (from the foot of her stairs to their top, the flights and the half landing between: her feet follow it).
+    static bool OnTheFlights(Vector3 p) =>
+        p.x > -.05f && p.x < GraceHomePlan.Stair + .05f && p.y > Flight[Flight.Length - 1].y - .005f && p.y < Flight[0].y + .005f
+        && p.z > -.05f && p.z < GraceHomePlan.Up + .05f;
+
+    // On her stairs' line itself (flat, within less than the 2 cm AtPoint asks, and at its height): a tread she stands on, the
+    // scare's. A floor point by the foot or the top of her stairs lies inside OnTheFlights' box and is NOT on her stairs (the QA
+    // read of 16 Nov, B1: she walked to the line beside such a point, was never "at" it, and stood there for good). The lead's
+    // probe of 16 Nov, with this and GoTo's end: from 13 places of hers, to every suspect place and one in nine of the other
+    // 37,786 on both floors, and to 728 on her stairs, she arrives every time and no walk ends short (at 6 cm, 274 ended 2 to
+    // 6 cm short of a goal that near the line).
+    static bool OnTheLine(Vector3 p)
+    {
+        if (!OnTheFlights(p)) return false;
+        Vector3 on = LineAt(p.y);
+        return Mathf.Abs(p.x - on.x) < .019f && Mathf.Abs(p.z - on.z) < .12f;
+    }
+
+    // The point of her stairs' line at y (its x and its height there).
+    static Vector3 LineAt(float y)
+    {
+        for (int i = 1; i < Flight.Length; i++)
+        {
+            var a = Flight[i - 1];
+            var b = Flight[i];
+            if (y > a.y || y < b.y) continue;
+            float t = Mathf.Abs(a.y - b.y) < 1e-4f ? 1f : (a.y - y) / (a.y - b.y);
+            return new Vector3(a.x + (b.x - a.x) * t, y, a.h + (b.h - a.h) * t);
+        }
+        var end = y > Flight[0].y ? Flight[0] : Flight[Flight.Length - 1];
+        return new Vector3(end.x, y, end.h);
+    }
+
+    // A point onto her route, unless it's where the route already is.
+    void AddPoint(Vector3 p)
+    {
+        if (route.Count == 0 ? (p - feet).sqrMagnitude > 1e-6f : (p - route[route.Count - 1]).sqrMagnitude > 1e-6f) route.Add(p);
+    }
+
+    // Her way to a point of her house (GraceHomeWays, both floors and the stairs between): the corners she walks through, her
+    // own start left out. From her stairs she walks on along them to the end on her goal's side first, and a point on her stairs
+    // (the scare's tread) is reached along them from the end on her side. With no way (a plan bug), straight there: her night
+    // never stands still for want of one.
+    void RouteTo(Vector3 target, string name)
+    {
         route.Clear();
-        routeSpots.Clear();
-        goal = spot;
-        if (from < 0 || !GraceHouseMap.Path(from, spot, pathBuffer)) return;
+        goal = target;
+        goalName = name ?? "";
+        hasGoal = true;
         segmentFrom = feet;
-        foreach (int s in pathBuffer)
+        Vector3 at = feet;
+        // From her own step (home on a Thursday with Ace inside: ComeHome), in at her front door first, to the pace inside it her
+        // walk home ends at: her ways are inside her walls, and a way asked for from outside them would be a straight line.
+        if (!street && at.z < .5f && at.y > GraceHomePlan.D - .02f)
         {
-            if (route.Count == 0 && Vector3.Distance(SpotAt(s), feet) < .02f) { lastSpot = s; continue; }
-            route.Add(SpotAt(s));
-            routeSpots.Add(s);
+            at = InsideHerStreetDoor;
+            AddPoint(at);
         }
+        bool fromStairs = OnTheLine(at), toStairs = OnTheLine(target);
+        if (fromStairs && toStairs)
+        {
+            AlongTheFlight(at.y, target.y);
+            return;
+        }
+        if (fromStairs)
+        {
+            bool up = StoreyOf(target) == 1;
+            AlongTheFlight(at.y, up ? Flight[Flight.Length - 1].y : Flight[0].y);
+            at = up ? StairTopPoint : StairFootPoint;
+            AddPoint(at);
+        }
+        int fromStorey = StoreyOf(at);
+        if (toStairs)
+        {
+            bool fromTop = fromStorey == 1;
+            AddWay(fromStorey, at, fromTop ? StairTopPoint : StairFootPoint);
+            AlongTheFlight(fromTop ? Flight[Flight.Length - 1].y : Flight[0].y, target.y);
+            return;
+        }
+        AddWay(fromStorey, at, target);
+    }
+
+    // Along her stairs' line from one y to another: its corners between, then the point at the far y.
+    void AlongTheFlight(float fromY, float toY)
+    {
+        if (fromY > toY)
+        {
+            for (int i = 0; i < Flight.Length; i++)
+                if (Flight[i].y < fromY - 1e-3f && Flight[i].y > toY + 1e-3f) AddPoint(new Vector3(Flight[i].x, Flight[i].y, Flight[i].h));
+        }
+        else
+        {
+            for (int i = Flight.Length - 1; i >= 0; i--)
+                if (Flight[i].y > fromY + 1e-3f && Flight[i].y < toY - 1e-3f) AddPoint(new Vector3(Flight[i].x, Flight[i].y, Flight[i].h));
+        }
+        AddPoint(LineAt(toY));
+    }
+
+    // Her way between two points of her house on floors (GraceHomeWays.Route), added to her route.
+    void AddWay(int fromStorey, Vector3 from, Vector3 to)
+    {
+        List<(int storey, float x, float y, float h)> way = GraceHomeWays.Route(Ways, fromStorey, from.x, from.y, StoreyOf(to), to.x, to.y, Radius);
+        if (way == null)
+        {
+            if (!saidNoWay)
+            {
+                saidNoWay = true;
+                Debug.LogWarning($"[Grace at home] No way for her from plan ({from.x:0.00}, {from.y:0.00}) to ({to.x:0.00}, {to.y:0.00}) " +
+                                 $"({(goalName.Length > 0 ? goalName : "a look")}): she walks straight there. Her ways: GraceHomeWays; the plan: GraceHomePlan.");
+            }
+            route.Add(to);
+            return;
+        }
+        Vector3 last = route.Count > 0 ? route[route.Count - 1] : from;
+        foreach (var p in way)
+        {
+            var point = new Vector3(p.x, p.y, p.h);
+            if ((point - last).sqrMagnitude < 1e-6f) continue;
+            route.Add(point);
+            last = point;
+        }
+        if (route.Count == 0 || (route[route.Count - 1] - to).sqrMagnitude > 1e-6f) route.Add(to);
+    }
+
+    // A point to face (world) as she is: in her own frame. A point on the street while she's in her house: through her window, as
+    // her eyes look at it from the street front's (StreetEye); a noise heard across her front door, where it is in her house. A
+    // point in her house while she's on the street: where it is on the street.
+    Vector3 Toward(Vector3 world)
+    {
+        if (house == null || !house.cell) return world;
+        bool inHouse = house.InCell(world);
+        if (street) return inHouse ? house.CellToStreet(world) : world;
+        if (inHouse) return world;
+        if (body != null && CanSeeOutside) return body.transform.position + (world - StreetEye(EyePoint()));
+        return house.StreetToCell(world);
     }
 
     IEnumerator Face(Vector3 worldPoint)
     {
-        Vector3 d = worldPoint - (body != null ? body.transform.position : W(feet));
+        Vector3 d = worldPoint - (body != null ? body.transform.position : FeetWorld);
         d.y = 0f;
         if (d.sqrMagnitude < 1e-4f) yield break;
         turnTo = worldPoint;
@@ -1289,7 +1769,7 @@ public sealed class GraceAtHome : MonoBehaviour
         if (pose != Pose.Standing) return;
         pose = Pose.SittingDown;
         poseT = 0f;
-        poseSeconds = seating != null && seating.Data != null ? seating.Data.enterLength : 1.3f;
+        poseSeconds = seating != null && seating.Data != null ? seating.Data.enterLength : GraceNight.SitDownSeconds;
         poseFrom = feet;
         poseTo = seatFeet;
         if (animator != null && hasSeated) animator.SetBool(SeatedHash, true);
@@ -1302,9 +1782,9 @@ public sealed class GraceAtHome : MonoBehaviour
         if (pose != Pose.Seated) return;
         pose = Pose.StandingUp;
         poseT = 0f;
-        poseSeconds = seating != null && seating.Data != null ? seating.Data.exitLength : 1.03f;
+        poseSeconds = seating != null && seating.Data != null ? seating.Data.exitLength : GraceNight.StandUpSeconds;
         poseFrom = feet;
-        poseTo = SpotAt(GraceHouseMap.Armchair);
+        poseTo = ArmchairPoint;
         if (animator != null && hasSeated) animator.SetBool(SeatedHash, false);
         Sfx.Play("chair.stand", W(feet), .6f);
     }
@@ -1314,9 +1794,8 @@ public sealed class GraceAtHome : MonoBehaviour
         pose = Pose.InBed;
         inBedSince = Time.time;
         route.Clear();
-        routeSpots.Clear();
-        goal = -1;
-        lastSpot = GraceHouseMap.Bedside;
+        hasGoal = false;
+        pointName = GraceNight.Points.BedName;
         Quilt(true);
         Sfx.Play("grace.bed", W(BedMiddle), .7f);
     }
@@ -1324,7 +1803,7 @@ public sealed class GraceAtHome : MonoBehaviour
     void GetOutOfBed()
     {
         if (pose != Pose.InBed) return;
-        StandNow(GraceHouseMap.Bedside);
+        StandNow(BedPoint, GraceNight.Points.BedName);
         yaw = YawToward(BedMiddle, feet);
         // Placeholder until a quilt thrown back: the made one shows while she's up (the slept-in one has her in it).
         Quilt(false);
@@ -1352,17 +1831,19 @@ public sealed class GraceAtHome : MonoBehaviour
                     {
                         pose = Pose.Standing;
                         if (visual != null) visual.Seated = false;
-                        lastSpot = GraceHouseMap.Armchair;
+                        pointName = GraceNight.Points.ArmchairName;
                         segmentFrom = feet;
                     }
                 }
                 break;
             case Pose.Standing:
-                // Caught outside she walks to the glass to say it (catching); caught indoors, or stopped by a "Hm?", she stands.
-                bool wait = (held || mood == Mood.Caught) && !catching || street && AceInTheWay();
+                // Caught outside she walks to the glass to say it (catching); caught indoors, or stopped by a "Hm?", she stands;
+                // on the street she waits for Ace to step out of her way; at one of her doors she waits for it to open.
+                bool wait = (held || mood == Mood.Caught) && !catching
+                            || (street || AtHerDoorComingIn) && (AceInTheWay() || FrontDoorInHerWay()) || DoorInHerWay();
                 if (!wait && route.Count > 0)
                 {
-                    float speed = Mathf.Abs(route[0].z - segmentFrom.z) > .3f ? stairsSpeed : walkSpeed;
+                    float speed = StairsPace(segmentFrom, route[0]) ? stairsSpeed : walkSpeed;
                     float left = speed * dt;
                     for (int guard = 0; left > 0f && route.Count > 0 && guard < 4; guard++)
                     {
@@ -1373,12 +1854,9 @@ public sealed class GraceAtHome : MonoBehaviour
                         {
                             feet = target;
                             left -= distance;
-                            lastSpot = routeSpots[0];
                             segmentFrom = target;
                             route.RemoveAt(0);
-                            routeSpots.RemoveAt(0);
-                            Passed(lastSpot);
-                            if (lastSpot >= 0 && lastSpot == GraceHouseMap.Doorway) street = false;
+                            if (route.Count > 0 && StairsPace(segmentFrom, route[0]) != (speed == stairsSpeed)) break;   // her pace changes there
                             continue;
                         }
                         feet += delta / distance * left;
@@ -1387,8 +1865,7 @@ public sealed class GraceAtHome : MonoBehaviour
                     if (route.Count > 0) yaw = Mathf.MoveTowardsAngle(yaw, YawToward(feet, route[0]), 420f * dt);
                     walkingNow = true;
                     speedNow = speed;
-                    if (route.Count == 0) goal = goal >= 0 && lastSpot == goal ? goal : -1;
-                    HerCreaks();
+                    if (route.Count == 0 && hasGoal && (feet - goal).sqrMagnitude < 1e-4f) pointName = goalName;
                 }
                 else if (turning)
                 {
@@ -1402,6 +1879,60 @@ public sealed class GraceAtHome : MonoBehaviour
         }
         Animate(walkingNow, speedNow, dt);
         Place();
+    }
+
+    // A stretch of her way at her stairs' pace: in her house, one up or down a flight (steeper than a ramp anyone walks at their
+    // walk: the half landing and the steps on and off the flights are at her walk, as GraceNight.StairsSeconds times them); on the
+    // street, as before her new house, a rise of more than 0.3 m (her stoop's steps are at her walk).
+    bool StairsPace(Vector3 from, Vector3 to)
+    {
+        float dz = Mathf.Abs(to.z - from.z), flat = new Vector2(to.x - from.x, to.y - from.y).magnitude;
+        return street ? dz > .3f : dz > .05f && dz > .3f * flat;
+    }
+
+    // One of her bedroom doors ahead of her, shut or not yet open (a search through the photo room's, or a door Ace left
+    // swinging): as she comes to it she reaches for it and it swings open at her pace; at its stand-off she waits for it. Her
+    // routine opens her landing door itself before she sets out (HerDoor), so this is for the ways it doesn't plan.
+    bool DoorInHerWay()
+    {
+        if (street || route.Count == 0) return false;
+        for (int which = 0; which < 2; which++)   // her two bedroom doors, without a list made each frame she walks (the QA read, m6)
+        {
+            GraceHomeDoor door = which == 0 ? landingDoor : photoRoomDoor;
+            if (door == null || door.IsOpen) continue;
+            Vector3 middle = door == landingDoor ? LandingDoorMiddle : PhotoRoomDoorMiddle;
+            float width = door == landingDoor ? GraceNight.Points.LandingDoorWidth : GraceNight.Points.PhotoRoomDoorWidth;
+            bool alongX = door == photoRoomDoor;   // the photo room's door is on a wall along x; the landing's on one along y
+            if (!Crosses(feet, route[0], middle, width, alongX, out float off)) continue;
+            if (off > DoorReach) continue;
+            if (door.Target < .5f)
+            {
+                door.Open(GraceNight.OpenForWater);
+                Sfx.Play("grace.door", W(middle + Vector3.forward * 1f), .6f);
+            }
+            if (off > DoorStandOff) return false;
+            turnTo = W(middle);
+            Vector3 d = turnTo - body.transform.position;
+            d.y = 0f;
+            if (d.sqrMagnitude > 1e-6f) yaw = Mathf.MoveTowardsAngle(yaw, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, turnSpeed * Time.deltaTime);
+            return true;
+        }
+        return false;
+    }
+
+    // Whether a step from a to b (plan, upstairs) goes through a doorway (its middle, its width, its wall along x or along y), and
+    // how far a is from the doorway's line (metres).
+    static bool Crosses(Vector3 a, Vector3 b, Vector3 middle, float width, bool wallAlongX, out float off)
+    {
+        off = float.MaxValue;
+        if (StoreyOf(a) != 1 || StoreyOf(b) != 1) return false;
+        float sa = wallAlongX ? a.y - middle.y : a.x - middle.x, sb = wallAlongX ? b.y - middle.y : b.x - middle.x;
+        if (sa * sb > 0f || Mathf.Abs(sa - sb) < 1e-5f) return false;
+        float t = sa / (sa - sb);
+        float along = wallAlongX ? a.x + (b.x - a.x) * t - middle.x : a.y + (b.y - a.y) * t - middle.y;
+        if (Mathf.Abs(along) > width * .5f + .05f) return false;
+        off = Mathf.Abs(sa);
+        return true;
     }
 
     // Different start and stop thresholds with a short hold, so the walk clip doesn't flicker at a corner (as NpcJourney).
@@ -1425,14 +1956,15 @@ public sealed class GraceAtHome : MonoBehaviour
     void Place()
     {
         if (body == null || house == null) return;
-        body.transform.SetPositionAndRotation(W(feet), Quaternion.Euler(0f, yaw, 0f));
+        body.transform.SetPositionAndRotation(FeetWorld, Quaternion.Euler(0f, yaw, 0f));
     }
 
-    // On the street (Thursday), she waits for Ace to step out of her way rather than walk through.
+    // On her way home (Thursday), she waits for Ace to step out of her way rather than walk through: on the street, and at her
+    // front door in her house if that is where he is (he stands where she will step).
     bool AceInTheWay()
     {
         if (aceT == null || route.Count == 0) return false;
-        Vector3 here = W(feet), ahead = W(route[0]);
+        Vector3 here = FeetWorld, ahead = Drawn(route[0]);
         Vector3 d = ahead - here;
         d.y = 0f;
         Vector3 probe = here + (d.sqrMagnitude > 1e-4f ? d.normalized * .7f : Vector3.zero);
@@ -1466,20 +1998,40 @@ public sealed class GraceAtHome : MonoBehaviour
 
     // ================================================================== her lamps, the TV, the windows, the quilt
 
-    void Lamp(Light l, bool on, bool click = true)
+    // One of her lamps by the plan's name (GraceHomeLamp: its light and its glow), with the click of its switch.
+    //
+    // Her hall has two pendants, 10 m apart in a hall 14 m long, and one switch works both (the QA read of 16 Nov, M5: she
+    // switched only the one by her front door, her eyes took the whole hall as lit, and a still Ace by the kitchen door, 10 m from
+    // that lamp in a hall drawn dark, was seen from 6 m). One click.
+    void Lamp(string name, bool on, bool click = true)
     {
-        if (l == null || l.enabled == on) return;
-        l.enabled = on;
-        if (click && nightOn && Time.time >= liveSince) Sfx.Play("grace.lamp", l.transform.position, .5f);
+        GraceHomeLamp lamp = house != null ? house.Lamp(name) : null;
+        if (name == HallLightName && house != null)
+        {
+            GraceHomeLamp far = house.Lamp(BackHallLightName);
+            if (far != null && far.On != on) far.Set(on);
+        }
+        if (lamp == null || lamp.On == on) return;
+        lamp.Set(on);
+        if (click && nightOn && Time.time >= liveSince) Sfx.Play("grace.lamp", lamp.transform.position, .5f);
         Windows();
     }
 
+    bool LampOn(string name) => house != null && house.LampOn(name);
+
+    // The night over (or begun): every lamp of her house off, those she never touches too.
+    void AllHerLampsOff()
+    {
+        if (house == null) return;
+        foreach (GraceHomeLamp l in house.lamps) if (l != null && l.On) l.Set(false);
+    }
+
     // The street reads her lamps: a bedroom bay lit while her bedside lamp is on (NightHomes), her front window's curtains
-    // glowing while the front room's lamp is on (and the real rooms behind its clear glass, lit or dark).
+    // glowing while the front room's lamp is on.
     void Windows()
     {
-        if (house != null && house.house != null) NightHomes.Drive(house.house, 1, bedsideLamp != null && bedsideLamp.enabled);
-        bool glow = standardLamp == null || standardLamp.enabled;
+        if (house != null && house.house != null) NightHomes.Drive(house.house, 1, LampOn(BedsideLampName));
+        bool glow = LampOn(StandardLampName);
         if (frontCurtains != null && curtainsLit != null && glow != curtainsGlow)
         {
             // Only over what was put on them here: if anything else has changed them since, they're left as they are.
@@ -1495,7 +2047,7 @@ public sealed class GraceAtHome : MonoBehaviour
     // lamp is. Off whenever the night isn't running.
     void OutsideLights()
     {
-        bool front = nightOn && Lit(standardLamp), bedroom = nightOn && Lit(bedsideLamp);
+        bool front = nightOn && LampOn(StandardLampName), bedroom = nightOn && LampOn(BedsideLampName);
         if (porchLight != null && porchLight.enabled != nightOn) porchLight.enabled = nightOn;
         if (bedroomSpill != null && bedroomSpill.enabled != bedroom) bedroomSpill.enabled = bedroom;
         if (frontSpill != null && frontSpill.enabled != front) frontSpill.enabled = front;
@@ -1561,11 +2113,14 @@ public sealed class GraceAtHome : MonoBehaviour
         }
     }
 
+    // The TV: its lamp (the plan's "the TV": the front room is lit by it), its light, its screen and its sound.
     void SetTv(bool on, bool click)
     {
-        if (tvOn == on && (on || tvLight == null || !tvLight.enabled)) return;
+        if (tvOn == on && (on || (tvLight == null || !tvLight.enabled) && !LampOn(TvName))) return;
         tvOn = on;
         if (!on) SteadySpill();
+        GraceHomeLamp lamp = house != null ? house.Lamp(TvName) : null;
+        if (lamp != null && lamp.On != on) lamp.Set(on);
         if (tvLight != null) tvLight.enabled = on;
         if (tv != null && tvSlot >= 0)
         {
@@ -1624,73 +2179,117 @@ public sealed class GraceAtHome : MonoBehaviour
 
     // ================================================================== her bedroom doors
 
+    // Her bedroom's two doors, by the house's names (GraceHomeDoor: a pair of leaves each).
+    void FindHerDoors()
+    {
+        landingDoor = house != null ? house.Door(GraceHomeDoor.BedroomFromLanding) : null;
+        photoRoomDoor = house != null ? house.Door(GraceHomeDoor.BedroomFromPhotoRoom) : null;
+    }
+
+    static bool IsShut(GraceHomeDoor door) => door == null || door.IsShut && door.Target < .5f;
+
+    // The leaves' own colliders (solid only while still: GraceHomeDoor), so that none is ever solid inside Ace (Doors).
     Collider[] LeafColliders()
     {
         var list = new List<Collider>();
-        foreach (Transform hinge in new[] { westLeaf, eastLeaf })
-            if (hinge != null) list.AddRange(hinge.GetComponentsInChildren<Collider>(true));
+        foreach (GraceHomeDoor door in new[] { landingDoor, photoRoomDoor })
+        {
+            if (door == null) continue;
+            foreach (Transform leaf in door.leaves)
+                if (leaf != null)
+                    foreach (Collider c in leaf.GetComponentsInChildren<Collider>(true))
+                        if (!c.isTrigger) list.Add(c);
+        }
         return list.ToArray();
     }
 
-    void DoorsNow(bool open)
+    // Where a station leaves her doors: the landing's open while she's up or out (she's coming up later), shut in bed; the photo
+    // room's shut all night (she doesn't use it at night; Ace's loop through it opens it).
+    void DoorsNow(bool landingOpen)
     {
-        doors = doorsTo = open ? 1f : 0f;
-        ApplyDoors();
+        if (landingDoor != null) landingDoor.SetNow(landingOpen ? 1f : 0f);
+        if (photoRoomDoor != null) photoRoomDoor.SetNow(0f);
     }
 
-    void SwingTheDoors(bool open, float seconds, bool hers)
+    // At her bedside (1.2 m from her landing door: clear of its leaves whichever way they swing) she turns to it and swings it
+    // open (her water, the scare) or shut behind her (bedtime, back to bed), at her pace, its sound hers (never a noise she
+    // hears: her own door), and waits for it, a moment at most past its swing. No door built: nothing to wait for.
+    IEnumerator HerDoor(bool open, float seconds)
     {
-        doorsTo = open ? 1f : 0f;
-        doorsRate = 1f / Mathf.Max(.1f, seconds);
-        if (hers) Sfx.Play("grace.door", W(DoorsMiddle), .6f);
+        GraceHomeDoor door = landingDoor;
+        if (door == null) yield break;
+        if (open ? door.IsOpen && door.Target > .5f : door.IsShut && door.Target < .5f) yield break;
+        yield return Face(W(LandingDoorMiddle));
+        if (open) door.Open(seconds); else door.Shut(seconds);
+        Sfx.Play("grace.door", W(LandingDoorMiddle + Vector3.forward * 1f), .6f);
+        float until = Time.time + seconds + 1f;
+        while (Time.time < until && (open ? !door.IsOpen : !door.IsShut)) yield return null;
     }
 
-    void SwingDoors(float dt)
+    // Back in her bedroom for the night (bedtime, after her water, after the scare): her landing door shut behind her from her
+    // bedside (HerDoor), and her bedroom's other pair, from the photo room, if it stands open (she doesn't use it at night: Ace,
+    // or her own look round, opened it): she goes over to it, shuts it, and comes back to her bedside. Both pairs shut behind
+    // her at bedtime, as her one pair was in her old house.
+    IEnumerator ShutHerDoors()
     {
-        if (!Mathf.Approximately(doors, doorsTo))
-        {
-            doors = Mathf.MoveTowards(doors, doorsTo, dt * doorsRate);
-            ApplyDoors();
-        }
-        else if (aceAtDoors)
+        yield return HerDoor(false, GraceNight.ShutBehindHer);
+        GraceHomeDoor other = photoRoomDoor;
+        if (other == null || IsShut(other)) yield break;
+        // On her bedroom's side of it, clear of its leaves (DoorStandOff), where she fits.
+        var near = Ways[1].Nearest(PhotoRoomDoorMiddle.x, PhotoRoomDoorMiddle.y + DoorStandOff, Radius, 1f);
+        Vector3 front = near.HasValue ? new Vector3(near.Value.x, near.Value.y, GraceHomePlan.Up)
+                                      : PhotoRoomDoorMiddle + new Vector3(0f, DoorStandOff, 0f);
+        yield return GoTo(front, "");
+        yield return Face(W(PhotoRoomDoorMiddle));
+        other.Shut(GraceNight.ShutBehindHer);
+        Sfx.Play("grace.door", W(PhotoRoomDoorMiddle + Vector3.forward * 1f), .6f);
+        float until = Time.time + GraceNight.ShutBehindHer + 1f;
+        while (Time.time < until && !other.IsShut) yield return null;
+        yield return GoTo(BedPoint, GraceNight.Points.BedName);
+    }
+
+    // Every frame: Ace is let go once the door he opened stands still; and a leaf is never solid inside Ace (it swings through
+    // the room, where Ace may stand: GraceHomeDoor makes it solid when it stops, and it waits until he's clear).
+    void Doors()
+    {
+        if (aceAtDoors && (aceDoor == null || !aceDoor.Moving))
         {
             aceAtDoors = false;
+            aceDoor = null;
             PlayerMovement.Release(doorsHold);
         }
-        // A leaf is solid only while it stands still, and never into Ace (it swings through the room, where Ace may stand).
-        bool still = Mathf.Approximately(doors, doorsTo);
         foreach (Collider c in leafColliders)
         {
             if (c == null) continue;
-            bool want = still && !(aceController != null && aceController.enabled && c.bounds.Intersects(aceController.bounds));
+            GraceHomeDoor door = c.GetComponentInParent<GraceHomeDoor>();
+            if (door != null && door.Moving) continue;   // a moving leaf is never solid (GraceHomeDoor)
+            bool want = !(aceController != null && aceController.enabled && c.bounds.Intersects(aceController.bounds));
             if (c.enabled != want) c.enabled = want;
         }
     }
 
-    void ApplyDoors()
-    {
-        float e = Mathf.SmoothStep(0f, 1f, doors);
-        if (westLeaf != null) westLeaf.localRotation = Quaternion.Euler(0f, Mathf.Lerp(westClosedYaw, westOpenYaw, e), 0f);
-        if (eastLeaf != null) eastLeaf.localRotation = Quaternion.Euler(0f, Mathf.Lerp(eastClosedYaw, eastOpenYaw, e), 0f);
-    }
-
-    /// <summary>Ace can open the doors: shut and still, Ace in the doorway (either side), nothing else going on.</summary>
+    /// <summary>Ace can open a pair of her doors: shut and still, Ace in its doorway (either side), nothing else going on.</summary>
     public bool CanOpenDoors(BedroomDoorsZone zone) =>
-        nightOn && DoorsShut && !aceAtDoors && hiddenIn == null && mood != Mood.Caught && aceT != null && zone != null && zone.Holds(aceT.position);
+        nightOn && zone != null && IsShut(DoorOf(zone)) && DoorOf(zone) != null && !aceAtDoors && hiddenIn == null && mood != Mood.Caught
+        && aceT != null && zone.Holds(aceT.position);
+
+    GraceHomeDoor DoorOf(BedroomDoorsZone zone) => zone == null ? null : zone == landingZone ? landingDoor : zone == photoRoomZone ? photoRoomDoor : null;
 
     /// <summary>
-    /// E in the doorway: at a walk the doors swing open at once and creak (heard 5 m away: her bed is nearer than that);
+    /// E in a doorway of hers: at a walk the doors swing open at once and creak (heard 5 m away: her pillow is 2.4 m from each);
     /// sneaking, Ace eases them open over about 2 s, quietly. Ace stands still while they swing.
     /// </summary>
     public void AceOpensTheDoors()
     {
-        if (!CanOpenDoors(doorsZone)) return;
+        BedroomDoorsZone zone = CanOpenDoors(landingZone) ? landingZone : CanOpenDoors(photoRoomZone) ? photoRoomZone : null;
+        if (zone == null) return;
+        GraceHomeDoor door = DoorOf(zone);
         bool quietly = ace != null && ace.Sneaking;
-        doorsTo = 1f;
-        doorsRate = 1f / (quietly ? 2f : .6f);
+        door.Open(quietly ? 2f : .6f);
+        aceDoor = door;
         aceAtDoors = true;
         PlayerMovement.Hold(doorsHold);
-        Vector3 at = W(DoorsMiddle);
+        Vector3 at = W((door == landingDoor ? LandingDoorMiddle : PhotoRoomDoorMiddle) + Vector3.forward * 1f);
         if (quietly)
         {
             QuietOpens++;
@@ -1706,15 +2305,26 @@ public sealed class GraceAtHome : MonoBehaviour
 
     // ================================================================== the places in her house (made while the night runs)
 
-    // Her bedroom doors, for Ace. No places to hide since session 5 (cover instead: see the top of this file).
+    // Her bedroom doors, for Ace: a trigger over each doorway, 0.8 m each side of its line, its doorway's width, 2.2 m high. No
+    // places to hide since session 5 (cover instead: see the top of this file).
     void MakeZones()
     {
         RemoveZones();
-        doorsZone = MakeZone<BedroomDoorsZone>("Ace's way through her bedroom doors (while the night runs)", DoorwayMiddle, DoorwaySize);
-        doorsZone.home = this;
+        if (landingDoor != null)
+        {
+            landingZone = MakeZone<BedroomDoorsZone>("Ace's way through her bedroom door from the landing (while the night runs)",
+                LandingDoorMiddle + Vector3.forward * 1.1f, new Vector3(1.6f, GraceNight.Points.LandingDoorWidth, 2.2f));
+            landingZone.home = this;
+        }
+        if (photoRoomDoor != null)
+        {
+            photoRoomZone = MakeZone<BedroomDoorsZone>("Ace's way through her bedroom door from the photo room (while the night runs)",
+                PhotoRoomDoorMiddle + Vector3.forward * 1.1f, new Vector3(GraceNight.Points.PhotoRoomDoorWidth, 1.6f, 2.2f));
+            photoRoomZone.home = this;
+        }
     }
 
-    // A trigger at a place of her house: its middle and size in plan metres, turned with the house.
+    // A trigger at a place of her house: its middle and size in plan metres (x, y, z), turned with the house.
     T MakeZone<T>(string name, Vector3 middle, Vector3 size) where T : Component
     {
         var go = new GameObject(name) { hideFlags = PlaySessionLeftovers.RuntimeFlags };
@@ -1722,7 +2332,7 @@ public sealed class GraceAtHome : MonoBehaviour
         go.transform.SetPositionAndRotation(W(middle), transform.rotation);
         var box = go.AddComponent<BoxCollider>();
         box.isTrigger = true;
-        box.size = new Vector3(size.x, size.z, size.y);   // the rooms' own space is (-X, z, Y)
+        box.size = new Vector3(size.x, size.z, size.y);   // the house's own space is (-x, z, y)
         T zone = go.AddComponent<T>();
         go.SetActive(true);
         return zone;
@@ -1730,8 +2340,9 @@ public sealed class GraceAtHome : MonoBehaviour
 
     void RemoveZones()
     {
-        if (doorsZone != null) Destroy(doorsZone.gameObject);
-        doorsZone = null;
+        if (landingZone != null) Destroy(landingZone.gameObject);
+        if (photoRoomZone != null) Destroy(photoRoomZone.gameObject);
+        landingZone = photoRoomZone = null;
     }
 
     // ================================================================== Ace hiding (no place offers it since session 5; kept for a real closet)
@@ -1844,54 +2455,64 @@ public sealed class GraceAtHome : MonoBehaviour
         return true;
     }
 
-    // A creak (she sits up in bed, her lamp on), her doors, the landing light, footsteps down the upper flight to the half
-    // landing; there she faces down the stairwell toward her front door, "Hello?", and listens; then back up, the landing light
-    // off at the top (about LightOffAfter after the creak), her doors shut behind her, back to bed. Her lamp goes off a moment
-    // after if she was asleep before it.
+    // A creak (she sits up in bed, her lamp on), her landing door, the landing light, footsteps along her landing and two treads
+    // down her upper flight from the top (GraceNight.Points.TheScare; the design's call 5: footsteps on the stairs, his a7, and the
+    // light off on time; to the half landing it would go off 16 to 17 s after the creak); there she faces down the stairwell
+    // toward her front door, "Hello?", and listens; then back up, the landing light off at the top (about LightOffAfter after the
+    // creak), her doors shut behind her, back to bed. Her lamp goes off a moment after if she was asleep before it.
     IEnumerator TheScare()
     {
         bool wasAsleep = station == Station.Asleep;
         if (pose == Pose.InBed)
         {
-            Lamp(bedsideLamp, true);
+            Lamp(BedsideLampName, true);
             Sfx.Play("grace.bed", W(BedMiddle), .9f);
             float sitUp = Time.time + NightScare.SitUpSeconds;
             while (Time.time < sitUp) yield return null;
             GetOutOfBed();
         }
-        yield return GoTo(GraceHouseMap.InsideBedroomDoor);
-        if (!DoorsOpen)
-        {
-            yield return Face(W(DoorsMiddle));
-            SwingTheDoors(true, .6f, true);
-            while (!DoorsOpen) yield return null;
-        }
-        Lamp(landingLight, true);
+        yield return HerDoor(true, GraceNight.OpenForTheScare);
+        Lamp(LandingLightName, true);
         LandingLitAt = Time.time;
-        yield return GoTo(GraceHouseMap.UpperFlightFoot);
-        yield return Face(W(FootOfTheStairs));
+        // At the top of her stairs she switches her hall lights on too (the two-way switch at a stair's head; both pendants are on
+        // it, so the one by the kitchen door comes on a few steps from where Ace took the cups), and off again as she goes back.
+        // The lead's call of 16 Nov on this file's flag: two treads down in a house this size she stands 4.4 m above a dark hall,
+        // where her eyes reach 3 m, so the scare had teeth only on her stairs. His a7: "a light switches on".
+        //
+        // What that gave, measured (the QA read of 16 Nov, M3, and the lead's probe after it). With her stairs' side a wall to
+        // her eyes she saw 1.1 m2 at the stair foot and none of Ace's way out, and heard none of it (a step carried 4 m; her ear is
+        // 4.5 m over the hall floor): "Hold still." was advice nobody needed. Now her eyes pass her balusters as the player's do
+        // (GraceHouse.EyesPass) and a walking step carries 6 m (NightNoise): from the tread she sees the stair foot and a strip of
+        // the hall passage beside her stairs (2.8 m2; 5.3 m of his 16.2 m way from the cups to her door; a standing Ace there is
+        // caught in 1.8 s at the soonest) and hears a walking step on 7.6 m of that way. So "Hold still." is the truth: he waits
+        // out of the hall, as he waited behind her breakfast bar, or creeps. Nothing new decides (her eyes, her ears and her
+        // lamps as built); NightScare's numbers are as they were.
+        yield return GoTo(StairTopPoint, GraceNight.Points.StairTopName);
+        Lamp(HallLightName, true);
+        yield return GoTo(ScarePoint, GraceNight.Points.ScareName);
+        yield return Face(W(FrontDoorMiddle));
         NightLines lines = NightLines.Current;
         Say(lines != null ? lines.FindLine("grace.notice.03")?.text : null, "Hello?");
-        // Long enough that the light goes off on time once she has walked back up (the upper flight and the top of the stairs).
-        float walkBack = GraceHouseMap.Length(GraceHouseMap.UpperFlightFoot, GraceHouseMap.UpperFlightTop) / Mathf.Max(.1f, stairsSpeed)
-                         + GraceHouseMap.Length(GraceHouseMap.UpperFlightTop, GraceHouseMap.TopOfStairs) / Mathf.Max(.1f, walkSpeed);
+        // Long enough that the light goes off on time once she has walked back up (the flight to its top, and on to the top of
+        // her stairs on the landing).
+        Vector3 flightTop = new Vector3(FlightTop.x, FlightTop.y, FlightTop.h);
+        float walkBack = Vector3.Distance(ScarePoint, flightTop) / Mathf.Max(.1f, stairsSpeed)
+                         + Vector3.Distance(flightTop, StairTopPoint) / Mathf.Max(.1f, walkSpeed);
         float listenUntil = Time.time + NightScare.ListenFor(Time.time - ScareStartedAt, walkBack);
         while (Time.time < listenUntil) yield return null;
-        yield return GoTo(GraceHouseMap.TopOfStairs);
-        Lamp(landingLight, false);
+        yield return GoTo(StairTopPoint, GraceNight.Points.StairTopName);
+        Lamp(HallLightName, false);
+        Lamp(LandingLightName, false);
         LandingDarkAt = Time.time;
-        yield return GoTo(GraceHouseMap.InsideBedroomDoor);
-        yield return Face(W(DoorsMiddle));
-        SwingTheDoors(false, 1.1f, true);
-        while (!DoorsShut) yield return null;
-        yield return GoTo(GraceHouseMap.Bedside);
+        yield return GoTo(BedPoint, GraceNight.Points.BedName);
+        yield return ShutHerDoors();
         yield return Face(W(BedMiddle));
         GetInBed();
         scareOn = false;
         if (wasAsleep)
         {
             while (Time.time - inBedSince < InBedBeforeLampOff) yield return null;
-            Lamp(bedsideLamp, false);
+            Lamp(BedsideLampName, false);
         }
     }
 
@@ -1902,59 +2523,105 @@ public sealed class GraceAtHome : MonoBehaviour
     {
         if (!scareOn || !walkingNow || pose != Pose.Standing || feet.z < .1f || Time.time < nextScareStep) return;
         nextScareStep = Time.time + ScareStepEvery;
-        Sfx.Play("night.stair.creak.soft", W(feet), .45f);
+        Sfx.Play("night.stair.creak.soft", FeetWorld, .45f);
     }
 
     /// <summary>
-    /// The room a point of her house is in, as the night's record keeps it (NightThings.Cold: kitchen, front room, hall,
-    /// stairs, landing, bedroom; in front of her house, her door or her window): where she saw Ace (plan metres from the world).
+    /// The room a point of her house is in, as the night's record keeps it (NightThings.Cold: kitchen, front room, dining room,
+    /// hall, stairs, landing, bedroom, photo room, bathroom, box room; in front of her house, her door or her window): where she
+    /// saw Ace (the plan's rooms, GraceHouse.RoomAt, by the world point).
     /// </summary>
     public string RoomOf(Vector3 world)
     {
         if (house == null) return "";
         Vector3 p = house.Plan(world);
-        if (p.y > StreetWallInside) return p.x >= DoorSouth - .3f && p.x <= DoorNorth + .3f ? NightThings.Cold.Door : NightThings.Cold.Window;
-        if (p.z > .15f && p.z < 2.2f) return NightThings.Cold.Stairs;
-        if (p.z >= 2.2f) return p.y < 1.46f ? NightThings.Cold.Landing : NightThings.Cold.Bedroom;
-        if (p.x < 1.46f) return NightThings.Cold.Hall;                       // the entry, the foot of the stairs
-        if (p.y < 2.06f && p.x > 2.6f) return NightThings.Cold.Kitchen;
-        if (p.y < 2.6f && p.x <= 2.6f) return NightThings.Cold.Hall;         // the pocket by the cupboard under the stairs
-        return NightThings.Cold.FrontRoom;
+        if (!house.InCell(world)) return p.x >= DoorSouth - .3f && p.x <= DoorNorth + .3f ? NightThings.Cold.Door : NightThings.Cold.Window;
+        if (InTheStairwell(p) && p.z < GraceHomePlan.Up - .1f) return NightThings.Cold.Stairs;
+        int storey = StoreyOf(p);
+        switch (GraceHouse.RoomAt(storey, p.x, p.y))
+        {
+            case HallRoom: return NightThings.Cold.Hall;
+            case FrontRoom: return NightThings.Cold.FrontRoom;
+            case DiningRoomRoom: return NightThings.Cold.DiningRoom;
+            case KitchenRoom: return NightThings.Cold.Kitchen;
+            case LandingRoom: return NightThings.Cold.Landing;
+            case BedroomRoom: return NightThings.Cold.Bedroom;
+            case PhotoRoomRoom: return NightThings.Cold.PhotoRoom;
+            case BathRoom: return NightThings.Cold.Bathroom;
+            case BoxRoomRoom: return NightThings.Cold.BoxRoom;
+            default: return "";
+        }
     }
 
-    // ================================================================== the creaky treads
+    // Over her stairs (the stairwell's footprint, the plan's Void, from just over the hall floor to upstairs' ceiling).
+    static bool InTheStairwell(Vector3 p) =>
+        p.x >= 0f && p.x <= GraceHomePlan.Stair && p.y >= GraceHomePlan.Void.y0 && p.y <= GraceHomePlan.Void.y1
+        && p.z > .1f && p.z < GraceHomePlan.Up + GraceHomePlan.Ceil1;
 
+    // ================================================================== the creaky board and tread
+
+    // Ace's feet crossing the board or the tread since the last frame (the line between, so a quick step at a low frame rate can't
+    // skip a 0.25 m tread), from off it: a creak.
     void Creak()
     {
-        if (view == null || hiddenIn != null || house == null) return;
-        Vector3 f = house.Plan(view.AceFeet);
-        bool upper = OnUpperCreak(f), lower = OnLowerCreak(f);
-        if (upper && !aceOnUpper) Creaked(UpperCreak);
-        if (lower && !aceOnLower) Creaked(LowerCreak);
-        aceOnUpper = upper;
-        aceOnLower = lower;
+        if (view == null || hiddenIn != null || house == null || !house.cell) { aceFeetKnown = false; return; }
+        Vector3 world = view.AceFeet;
+        if (!house.InCell(world)) { aceFeetKnown = false; aceOnBoard = aceOnTread = false; return; }
+        Vector3 f = house.Plan(world);
+        if (!aceFeetKnown || (f - aceFeetBefore).sqrMagnitude > 1.5f * 1.5f) aceFeetBefore = f;   // just in (the blink): nothing crossed
+        bool board = Crosses(aceFeetBefore, f, CreakyBoard + new Vector3(0f, 0f, .1f), BoardHalf);
+        bool tread = Crosses(aceFeetBefore, f, CreakyTread, TreadHalf);
+        if (board && !aceOnBoard) Creaked(CreakyBoard);
+        if (tread && !aceOnTread) Creaked(CreakyTread);
+        aceOnBoard = Within(f, CreakyBoard + new Vector3(0f, 0f, .1f), BoardHalf);
+        aceOnTread = Within(f, CreakyTread, TreadHalf);
+        aceFeetBefore = f;
+        aceFeetKnown = true;
     }
 
-    static bool OnUpperCreak(Vector3 f) => Mathf.Abs(f.x - UpperCreak.x) < .13f && Mathf.Abs(f.y - UpperCreak.y) < .7f && Mathf.Abs(f.z - UpperCreak.z) < .5f;
-    static bool OnLowerCreak(Vector3 f) => Mathf.Abs(f.y - LowerCreak.y) < .13f && Mathf.Abs(f.x - LowerCreak.x) < .7f && Mathf.Abs(f.z - LowerCreak.z) < .5f;
+    // Whether a step from a to b crosses a box (its middle, its half sizes): the segment against the box's three slabs.
+    static bool Crosses(Vector3 a, Vector3 b, Vector3 middle, Vector3 half)
+    {
+        float t0 = 0f, t1 = 1f;
+        for (int k = 0; k < 3; k++)
+        {
+            float start = a[k], d = b[k] - a[k], lo = middle[k] - half[k], hi = middle[k] + half[k];
+            if (Mathf.Abs(d) < 1e-6f)
+            {
+                if (start < lo || start > hi) return false;
+                continue;
+            }
+            float u0 = (lo - start) / d, u1 = (hi - start) / d;
+            if (u0 > u1) { float swap = u0; u0 = u1; u1 = swap; }
+            t0 = Mathf.Max(t0, u0);
+            t1 = Mathf.Min(t1, u1);
+            if (t0 > t1) return false;
+        }
+        return true;
+    }
 
-    // Under Ace: heard 5 m away at a walk (her pillow is 4 m from the upper one), 2.5 m under a sneaking foot.
-    void Creaked(Vector3 tread)
+    static bool Within(Vector3 p, Vector3 middle, Vector3 half) =>
+        Mathf.Abs(p.x - middle.x) <= half.x && Mathf.Abs(p.y - middle.y) <= half.y && Mathf.Abs(p.z - middle.z) <= half.z;
+
+    // Under Ace: heard 5 m away at a walk (her pillow is 3.2 m from the board, 5.4 m from the tread), 2.5 m under a sneaking foot.
+    void Creaked(Vector3 where)
     {
         bool soft = ace != null && ace.Sneaking;
-        Vector3 at = W(tread);
+        Vector3 at = W(where);
         Creaks++;
         Sfx.Play(soft ? "night.stair.creak.soft" : "night.stair.creak", at, soft ? .5f : 1f);
         NightNoise.Make(at, soft ? SoftCreak : NightNoise.CreakyStairRadius, NoiseKind.CreakyStair);
     }
 
-    // Under her own feet: the same board, only the sound (once the files are in, the player hears her on the stairs).
+    // Under her own feet: the same board and tread, only the sound (the player hears her on them).
     void HerCreaks()
     {
-        bool upper = OnUpperCreak(feet), lower = OnLowerCreak(feet);
-        if (upper && !herOnUpper || lower && !herOnLower) Sfx.Play("night.stair.creak.soft", W(feet), .6f);
-        herOnUpper = upper;
-        herOnLower = lower;
+        if (street || body == null) return;
+        bool board = Crosses(feetBefore, feet, CreakyBoard + new Vector3(0f, 0f, .1f), BoardHalf);
+        bool tread = Crosses(feetBefore, feet, CreakyTread, TreadHalf);
+        if (board && !herOnBoard || tread && !herOnTread) Sfx.Play("night.stair.creak.soft", FeetWorld, .6f);
+        herOnBoard = Within(feet, CreakyBoard + new Vector3(0f, 0f, .1f), BoardHalf);
+        herOnTread = Within(feet, CreakyTread, TreadHalf);
     }
 
     // ================================================================== her eyes and ears
@@ -1970,6 +2637,7 @@ public sealed class GraceAtHome : MonoBehaviour
         if (now >= nextLook)
         {
             nextLook = now + LookEvery;
+            Looks++;
             Look();
         }
         if (seeing)
@@ -1979,6 +2647,7 @@ public sealed class GraceAtHome : MonoBehaviour
             noticePoint = lastSeen;
         }
         else if (now - lastNoticed > GraceNight.DrainAfter) mark = GraceNight.Drained(mark, dt);
+        if (mark <= 0f && mood == Mood.Calm) noticedOutside = false;   // her mark is empty: the next thing she notices says where
         if (GraceNight.Caught(mark) && CanNotice) { Catch(); return; }
 
         switch (mood)
@@ -2001,7 +2670,7 @@ public sealed class GraceAtHome : MonoBehaviour
                 if (now >= wokenUntil && mark < GraceNight.Third * .75f)
                 {
                     BackToCalm();
-                    if (station == Station.Asleep && pose == Pose.InBed) Lamp(bedsideLamp, false);
+                    if (station == Station.Asleep && pose == Pose.InBed) Lamp(BedsideLampName, false);
                 }
                 break;
         }
@@ -2022,76 +2691,88 @@ public sealed class GraceAtHome : MonoBehaviour
         held = true;
         Notices++;
         Say(Barks.PoolLine("grace", "grace.notice"), "Hm?");
-        Sfx.Play("grace.notice", Speaker != null ? Speaker.position : W(feet), .7f);
+        Sfx.Play("grace.notice", Speaker != null ? Speaker.position : FeetWorld, .7f);
         if (pose == Pose.Standing && body != null)
         {
-            Vector3 d = noticePoint - body.transform.position;
+            Vector3 toward = Toward(noticePoint);
+            Vector3 d = toward - body.transform.position;
             d.y = 0f;
             if (d.sqrMagnitude > 1e-4f && Vector3.Angle(body.transform.forward, d) > 70f)
             {
-                turnTo = noticePoint;
+                turnTo = toward;
                 turning = true;
             }
         }
     }
 
-    // She comes to look where she last saw or heard Ace, from the spot of her house nearest the place that sees it
+    // She comes to look where she last saw or heard Ace, from the point of her house nearest the place that sees it
     // (LookFrom: cover hides Ace from a glance, not from someone who walks round it), and goes back to what she was doing.
-    // A place outside her walls (seen through her front window): from the spot that sees it through the glass, as far as 6 m
-    // (her window spot is 3.6 m from the pavement in front of her door); if nothing inside sees it, she comes to her front
-    // door (the entry, inside, the door shut) and looks from there.
+    // A place on the street (seen through her front window): from her window, the one place her eyes reach the street from. A
+    // noise heard across her front door (on her stoop, at her door): from just inside it, the door shut.
     void StartSearch(Vector3 point)
     {
         mood = Mood.Searching;
         held = false;
         Searches++;
-        bool outside = !Inside(point);
-        SearchedFrom = LookFrom(house.Plan(point), outside ? LookFromReachOutside : LookFromReach, out bool sees);
-        if (outside && !sees) SearchedFrom = GraceHouseMap.Entry;
+        Vector3 from;
+        string name = "";
+        if (!house.InCell(point)) { from = WindowPoint; name = GraceNight.Points.WindowName; }
+        else if (!Inside(point)) { from = InsideTheFrontDoor; name = GraceNight.Points.FrontDoorName; }
+        else LookFrom(house.Plan(point), out from);
+        SearchedFromPoint = from;
         search.Clear();
-        search.Push(Search(point, SearchedFrom));
+        search.Push(Search(point, from, name));
     }
 
     // There: she faces the place and looks round.
-    IEnumerator Search(Vector3 point, int spot)
+    IEnumerator Search(Vector3 point, Vector3 from, string name)
     {
-        if (spot < 0) yield break;
-        yield return GoTo(spot);
-        SearchedNearest = Mathf.Min(SearchedNearest, Vector3.Distance(W(feet), point));
-        yield return Face(point);
+        yield return GoTo(from, name);
+        SearchedNearest = Mathf.Min(SearchedNearest, Vector3.Distance(FeetWorld, Toward(point)));
+        yield return Face(Toward(point));
         if (beats != null) beats.PlayClip(NpcBeats.Clip.LookingAround, GraceNight.SearchSeconds);
         float until = Time.time + GraceNight.SearchSeconds;
         while (Time.time < until) yield return null;
     }
 
     /// <summary>
-    /// Where she'd come to look at a place from (plan metres): the spot nearest it, on its floor and within 3.5 m, from
-    /// which a crouched Ace's head there (0.8 m up) is in plain sight of a standing eye (1.6 m: nothing solid between); the
-    /// nearest spot on its floor if none sees it; -1 if there is none.
+    /// Where she'd come to look at a place of her house from (plan metres, on its floor): the point nearest it, from a step away
+    /// (0.8 m) out to 3.5 m in rings, where she fits (her ways' room round her body) and a standing eye (1.6 m) has a crouched Ace's
+    /// head there (0.8 m up) in plain sight (nothing solid between), the nearer to her of two at the same distance. False when no
+    /// such point sees it: then the nearest point to it she fits at.
     /// </summary>
-    public int LookFrom(Vector3 plan) => LookFrom(plan, LookFromReach, out _);
-
-    // The same, within <paramref name="reach"/> metres (flat); <paramref name="sees"/> says whether the spot found sees the place
-    // or is only the nearest one.
-    int LookFrom(Vector3 plan, float reach, out bool sees)
+    public bool LookFrom(Vector3 plan, out Vector3 from)
     {
-        int best = -1;
-        float bestDistance = float.MaxValue;
-        Vector3 target = W(plan) + Vector3.up * CrouchedHead;
-        GraceHouseMap.Spot[] spots = GraceHouseMap.Spots;
-        for (int i = 0; i < spots.Length; i++)
+        from = plan;
+        if (house == null) return false;
+        // The floor the place stands on: upstairs only from upstairs' floor up (less half a metre, as Lit cuts). By the half-way
+        // height a noise high in a ground-floor room was taken for one upstairs (the QA read of 16 Nov, m3: the cups' rustle, made
+        // 2 m up in her wall cupboard, sent her out of her kitchen and up to her box room to look).
+        int storey = plan.z > GraceHomePlan.Up - .5f ? 1 : 0;
+        float floor = storey == 0 ? 0f : GraceHomePlan.Up;
+        GraceHomeWays floorWays = Ways[storey];
+        Vector3 target = W(new Vector3(plan.x, plan.y, plan.z + CrouchedHead));
+        for (float ring = LookFromNearest; ring <= LookFromReach + 1e-3f; ring += .45f)
         {
-            GraceHouseMap.Spot s = spots[i];
-            if (Mathf.Abs(s.Z - plan.z) > 1f) continue;
-            float dx = s.X - plan.x, dy = s.Y - plan.y;
-            float d = Mathf.Sqrt(dx * dx + dy * dy);
-            if (d > reach || d >= bestDistance) continue;
-            if (!Clear(W(new Vector3(s.X, s.Y, s.Z + StandingEye)), target)) continue;
-            best = i;
-            bestDistance = d;
+            bool found = false;
+            float best = float.MaxValue;
+            for (int k = 0; k < 16; k++)
+            {
+                float a = k * Mathf.PI / 8f;
+                float x = plan.x + ring * Mathf.Cos(a), y = plan.y + ring * Mathf.Sin(a);
+                if (!floorWays.Fits(x, y, Radius)) continue;
+                if (!Clear(W(new Vector3(x, y, floor + StandingEye)), target)) continue;
+                float d = (x - feet.x) * (x - feet.x) + (y - feet.y) * (y - feet.y);
+                if (d >= best) continue;
+                best = d;
+                from = new Vector3(x, y, floor);
+                found = true;
+            }
+            if (found) return true;
         }
-        sees = best >= 0;
-        return best >= 0 ? best : GraceHouseMap.Nearest(plan.x, plan.y, plan.z);
+        (float x, float y)? near = floorWays.Nearest(plan.x, plan.y, Radius, LookFromReach);
+        from = near.HasValue ? new Vector3(near.Value.x, near.Value.y, floor) : new Vector3(plan.x, plan.y, floor);
+        return false;
     }
 
     // Asleep, a loud sound near her: her lamp on, "Hello?", and a look round from her bed for 20 s.
@@ -2100,7 +2781,7 @@ public sealed class GraceAtHome : MonoBehaviour
         mood = Mood.Woken;
         wokenUntil = Time.time + GraceNight.WakeSeconds;
         Wakes++;
-        Lamp(bedsideLamp, true);
+        Lamp(BedsideLampName, true);
         mark = GraceNight.Heard(mark);
         lastSoundAt = lastNoticed = Time.time;
         noticePoint = at;
@@ -2114,17 +2795,18 @@ public sealed class GraceAtHome : MonoBehaviour
         // Round 4: taking something indoors rustles (NightTrophy): that is the take, heard or not, and the scare's clock starts.
         if (nightOn && house != null && noise.kind == NoiseKind.Rustle && Inside(noise.position) && tookAt < 0f) tookAt = Time.time;
         if (!nightOn || body == null || away || street || mood == Mood.Caught || house == null) return;
-        if (!Inside(noise.position)) return;
-        if (!noise.HeardAt(Ear())) return;
+        if (!HearsAt(noise.position, noise.kind, out Vector3 at)) return;
+        if ((Ear() - at).sqrMagnitude > noise.radius * noise.radius) return;
+        noticedOutside = false;   // a sound in her house: her "Hm?" is hers again, where she is
         if (Asleep)
         {
             if (!Loud(noise.kind)) return;
             WokeTo = noise.kind;
-            Wake(noise.position);
+            Wake(at);
             return;
         }
         float now = Time.time;
-        if (!seeing) noticePoint = noise.position;
+        if (!seeing) noticePoint = at;
         lastNoticed = now;
         if (mood == Mood.Woken) wokenUntil = now + GraceNight.WakeSeconds;
         if (now - lastSoundAt < GraceNight.SoundGap) return;
@@ -2134,21 +2816,52 @@ public sealed class GraceAtHome : MonoBehaviour
         mark = GraceNight.Heard(mark);
     }
 
+    // Where she hears a noise made at a world point: in her house where it is (inside her walls); outside it, at her street door
+    // (AtHerDoor: her stoop, her doorstep, the dark just inside it), where it would be in her house, at her front door (the
+    // design's §3, "a noise near her street front (the knock 5 m, the lock pick 4 m, steps on her stoop) is heard at its cell
+    // place": GraceHouse.StreetToCell, the two frames turned alike). Nowhere else: the pavement and the street stay as calm as
+    // they always were (her old house heard nothing outside its walls; mapped in from the pavement in front of her front room, a
+    // walking step would reach her armchair, 1.8 m from her street wall, and the street would be hers to hear).
+    //
+    // 16 Nov 2026, later (the QA read, M1): a STEP on her stoop is not heard. Her stoop is where the player stands to read her
+    // house, and in her old house a step there was never heard; heard across her door, a player who went in as her front room
+    // went dark was noticed from her hall and caught as the blink lifted, with no tell the street could show. So only what is done
+    // to her door itself passes it (a knock, a lock pick: neither is in the game yet); steps, like the pavement, stay calm.
+    bool HearsAt(Vector3 world, NoiseKind kind, out Vector3 at)
+    {
+        at = world;
+        if (house == null) return false;
+        if (Inside(world)) return true;
+        if (kind != NoiseKind.Knock && kind != NoiseKind.LockPick) return false;
+        if (!house.cell || house.InCell(world) || !AtHerDoor(world)) return false;
+        at = house.StreetToCell(world);
+        return true;
+    }
+
+    // Her street door, outside her house (the street frame): her stoop and her doorstep (out to 1.6 m in front of her street
+    // wall, her steps' foot 1.2 m out), the dark just inside it, and her door's width with half a metre each side.
+    bool AtHerDoor(Vector3 world)
+    {
+        Vector3 p = house.Plan(world);
+        return p.x > DoorSouth - .5f && p.x < DoorNorth + .5f && p.y > GraceHomePlan.D - 1.6f && p.y < StreetWallOutside + 1.6f
+               && p.z > -1f && p.z < 2.6f;
+    }
+
     static bool Loud(NoiseKind kind) =>
         kind == NoiseKind.Step || kind == NoiseKind.CreakyStair || kind == NoiseKind.Door || kind == NoiseKind.Knock || kind == NoiseKind.LockPick;
 
     /// <summary>
-    /// Whether a noise made at <paramref name="at"/> is one she could hear: she's home (not out, not on her way home along the
-    /// pavement), awake or asleep, and it's made inside her walls (Heard takes no other). Where the noise rings show
-    /// (NoiseRings, playtest 4): a ring on her stoop or the street would draw a sound nobody hears.
+    /// Whether a step made at <paramref name="at"/> is one she could hear: she's home (not out, not on her way home along the
+    /// pavement), awake or asleep, and it's made inside her walls (Heard takes no other step: her stoop, like the pavement, is
+    /// calm). Where the noise rings show (NoiseRings, playtest 4): a ring anywhere else would draw a sound nobody hears.
     /// </summary>
-    public bool Listens(Vector3 at) => nightOn && body != null && !away && !street && mood != Mood.Caught && house != null && Inside(at);
+    public bool Listens(Vector3 at) => nightOn && body != null && !away && !street && mood != Mood.Caught && house != null && HearsAt(at, NoiseKind.Step, out _);
 
     // Twice a second: can she see Ace? Two points on Ace's capsule, its head and its chest (since session 5: until then two
     // points on the drawn body, still 1.09 m up crouched, so nothing 1 m tall could hide Ace), from her eyes: in her view,
-    // within her range for the light where Ace is, and nothing solid between. Since 12 Oct Ace outside her walls too, in
-    // front of her house (InFront), while she's downstairs and not in bed: the same eyes, lit by her outside lights, through
-    // her front window's glass or her open door, and never through a wall, the pier, a drape or a shut door (Clear).
+    // within her range for the light where Ace is, and nothing solid between. Ace outside her walls too, in front of her house
+    // (InFront), at her window watch only: the same eyes on the street (StreetEye), lit by her outside lights, through her
+    // front window's glass, and never through a wall, the pier, a drape or a shut door (Clear).
     void Look()
     {
         seeing = false;
@@ -2159,6 +2872,7 @@ public sealed class GraceAtHome : MonoBehaviour
         bool inside = Inside(aceFeet + Vector3.up * .5f);
         if (!inside && !(CanSeeOutside && InFront(aceFeet))) return;
         Vector3 eye = Eye(out Vector3 forward, out float half, out bool tvHasHer);
+        if (!inside) eye = StreetEye(eye);
         float tall = AceTall;
         bool sneaking = ace != null && ace.Sneaking;
         NightTorch torchNow = NightWalk.Instance != null ? NightWalk.Instance.Torch : null;
@@ -2173,12 +2887,18 @@ public sealed class GraceAtHome : MonoBehaviour
             float off = flat.sqrMagnitude > 1e-6f && flatForward.sqrMagnitude > 1e-6f ? Vector3.Angle(flatForward, flat) : 0f;
             bool lit = inside ? Lit(point) : LitOutside(point);
             float rate = GraceNight.SeeRate(lit, distance, GraceNight.Range(lit, torch), off, half, sneaking, torch, tvHasHer);
-            if (rate <= 0f || !Clear(eye, point)) continue;
+            if (rate <= 0f) continue;
+            // Outside, the street front's own geometry first (its wall, the pier, the window's frame, her drapes, her shut door:
+            // ThroughTheFrontWall), then the rays: the street front is her old house's, its rooms switched off (16 Nov 2026), so
+            // whatever colliders it keeps tonight, she looks out through its clear glass or her open door only, as she always did.
+            Through through = inside ? Through.Inside : ThroughTheFrontWall(house.Plan(eye), house.Plan(point), out _, out _);
+            if (!inside && through != Through.Window && !(through == Through.Door && house.door != null && house.door.OpenAmount >= .3f)) continue;
+            if (!Clear(eye, point)) continue;
             if (!seeing)
             {
                 SawFromEye = eye;
                 SawPoint = point;
-                sawThrough = inside ? Through.Inside : ThroughTheFrontWall(house.Plan(eye), house.Plan(point), out _, out _);
+                sawThrough = through;
             }
             seeing = true;
             seeRate = Mathf.Max(seeRate, rate);
@@ -2190,7 +2910,8 @@ public sealed class GraceAtHome : MonoBehaviour
         {
             lastSeen = aceFeet;
             seeingOutside = !inside;
-            if (!inside) OutsideSightings++;
+            noticedOutside = !inside;
+            if (!inside) { OutsideSightings++; PlaceStreetVoice(); }
         }
     }
 
@@ -2201,7 +2922,7 @@ public sealed class GraceAtHome : MonoBehaviour
     void AtArmsLength(Vector3 eye, Vector3 aceFeet, float tall, bool sneaking, bool tvHasHer)
     {
         if (house == null) return;
-        Vector3 her = pose == Pose.InBed ? W(Pillow) : body != null ? body.transform.position : W(feet);
+        Vector3 her = pose == Pose.InBed ? W(Pillow) : body != null ? body.transform.position : FeetWorld;
         Vector3 d = aceFeet - her;
         float rise = Mathf.Abs(d.y);
         d.y = 0f;
@@ -2227,28 +2948,48 @@ public sealed class GraceAtHome : MonoBehaviour
         ArmsLengthNotices++;
     }
 
-    // Downstairs and up (in her chair or on her feet), she can look out; in bed, or upstairs, she can't (the bays are over her bed
-    // and her landing, and she looks round her room from her pillow).
-    bool CanSeeOutside => pose != Pose.InBed && feet.z < 1.8f;
-
-    /// <summary>
-    /// A point outside her walls that her eyes may reach: in front of her house, from her street wall out to Outside Reach
-    /// (the pavement and the near road, not the far side of the street), along her frontage and a little beyond it, at street
-    /// level (plan metres; the world is turned into them here).
-    /// </summary>
-    public bool InFront(Vector3 world)
+    // She sees the street only from her window (the design's §3, her window watch): standing at it, in her house. In bed, upstairs
+    // or anywhere else downstairs her eyes never reach it.
+    bool CanSeeOutside
     {
-        Vector3 p = house.Plan(world);
-        return p.y > StreetWallInside && p.y < StreetWallInside + OutsideReach && p.x > -1.5f && p.x < 7f && p.z > -1f && p.z < 2.6f;
+        get
+        {
+            if (house == null || !house.cell || street || pose != Pose.Standing) return false;
+            Vector3 d = feet - WindowPoint;
+            return Mathf.Abs(d.z) < .5f && d.x * d.x + d.y * d.y < AtTheWindowWithin * AtTheWindowWithin;
+        }
+    }
+
+    // Her eye at her window watch on the street (world): her eye in her house moved into the street frame by the shift from the
+    // plan's window to the street front's window spot (WindowSpotOnTheStreet), its height as it is. The same direction in both.
+    Vector3 StreetEye(Vector3 eyeInHouse)
+    {
+        if (house == null || !house.cell) return eyeInHouse;
+        Vector3 p = house.Plan(eyeInHouse);
+        Vector3 shift = WindowSpotOnTheStreet - new Vector3(WindowPoint.x, WindowPoint.y, 0f);
+        return house.Street(p.x + shift.x, p.y + shift.y, p.z);
     }
 
     /// <summary>
-    /// Where a straight line from an eye inside her front room to a point outside gets through her street wall (plan metres):
-    /// through the clear glass of her front window (Window: in at the opening through the wall, past the trim's jambs, mullion
-    /// and transom rail, between the drapes), through her doorway (Door: seen through only while her door stands open), or not
-    /// at all (Wall: the wall, the pier between her door and her window, the frame, a drape). <paramref name="crossX"/> and
-    /// <paramref name="crossZ"/> say where it meets the wall's inside face, and <paramref name="blockedBy"/> names what stopped
-    /// it. Pure geometry, for the checks and the reports; her eyes use the rays (Clear), which agree with it.
+    /// A point outside her walls that her eyes may reach (from her window): in front of her house on the street, from her street
+    /// wall out to Outside Reach (the pavement and the near road, not the far side of the street), along her frontage and a little
+    /// beyond it, at street level (the street frame's plan metres; the world is turned into them here).
+    /// </summary>
+    public bool InFront(Vector3 world)
+    {
+        if (house == null || house.cell && house.InCell(world)) return false;
+        Vector3 p = house.Plan(world);
+        return p.y > StreetWallInside && p.y < StreetWallInside + OutsideReach && p.x > -1.5f + FromOldX && p.x < 7f + FromOldX && p.z > -1f && p.z < 2.6f;
+    }
+
+    /// <summary>
+    /// Where a straight line from an eye behind her street front's window to a point outside gets through her street wall (the
+    /// street frame's plan metres): through the clear glass of her front window (Window: in at the opening through the wall, past
+    /// the trim's jambs, mullion and transom rail, between the drapes), through her doorway (Door: seen through only while her
+    /// door stands open), or not at all (Wall: the wall, the pier between her door and her window, the frame, a drape).
+    /// <paramref name="crossX"/> and <paramref name="crossZ"/> say where it meets the wall's inside face, and
+    /// <paramref name="blockedBy"/> names what stopped it. Pure geometry, for the checks and the reports; her eyes use the rays
+    /// (Clear), which agree with it.
     /// </summary>
     public static Through ThroughTheFrontWall(Vector3 eyePlan, Vector3 pointPlan, out float crossX, out float crossZ, out string blockedBy)
     {
@@ -2275,15 +3016,21 @@ public sealed class GraceAtHome : MonoBehaviour
             blockedBy = inside.x > DoorNorth && inside.x < WindowSouth ? "the pier" : "the wall";
             return Through.Wall;
         }
-        // The trim, 10 cm deep: a line meets it if at any depth it is within a jamb, the mullion or the transom rail.
-        for (int k = 0; k <= 4; k++)
-        {
-            Vector2 p = At(Mathf.Lerp(TrimFrom, TrimTo, k * .25f));
-            bool withinFrame = p.x >= JambSouthFrom && p.x <= JambNorthTo;
-            if (p.x >= JambSouthFrom && p.x <= JambSouthTo || p.x >= JambNorthFrom && p.x <= JambNorthTo) { blockedBy = "the window's jamb"; return Through.Wall; }
-            if (p.x >= MullionFrom && p.x <= MullionTo) { blockedBy = "the window's mullion"; return Through.Wall; }
-            if (withinFrame && p.y >= TransomFrom && p.y <= TransomTo) { blockedBy = "the window's transom rail"; return Through.Wall; }
-        }
+        // The trim, 10 cm deep, the glass in it between its jambs: a line gets through only if all the way through that depth it
+        // stays between the jambs and clear of the mullion and the transom rail. Exact for a straight line (across and up both
+        // run evenly with depth), so nothing thin is stepped over.
+        // 16 Nov 2026: five samples of the depth and a test for "inside a jamb" let a grazing line through that had left the
+        // opening at the wall's outside face and was already past the jamb's outer edge by the trim. Her doorstep was seen
+        // "through the window" from an eye 15 to 25 cm back from where she usually holds it, and most of her step from
+        // somewhere within 25 cm of it (the window lab: she turned to a step in her hall and caught an Ace pressed to her door,
+        // the one place the design calls out of her sight from the glass). Now her whole step, from her door out to 0.65 m
+        // from her wall, is hidden from every eye she can have at her window (the Night rules hold it to that).
+        Vector2 trimIn = At(TrimFrom), trimOut = At(TrimTo);
+        float acrossFrom = Mathf.Min(trimIn.x, trimOut.x), acrossTo = Mathf.Max(trimIn.x, trimOut.x);
+        float upFrom = Mathf.Min(trimIn.y, trimOut.y), upTo = Mathf.Max(trimIn.y, trimOut.y);
+        if (acrossFrom <= JambSouthTo || acrossTo >= JambNorthFrom) { blockedBy = "the window's jamb"; return Through.Wall; }
+        if (acrossFrom <= MullionTo && acrossTo >= MullionFrom) { blockedBy = "the window's mullion"; return Through.Wall; }
+        if (upFrom <= TransomTo && upTo >= TransomFrom) { blockedBy = "the window's transom rail"; return Through.Wall; }
         Vector2 d = At(DrapesY);
         if (d.y >= DrapeBottom && d.y <= DrapeTop && (d.x >= DrapeSouthFrom && d.x <= DrapeSouthTo || d.x >= DrapeNorthFrom && d.x <= DrapeNorthTo))
         {
@@ -2324,9 +3071,8 @@ public sealed class GraceAtHome : MonoBehaviour
             return pillow;
         }
         Transform b = body.transform;
-        Transform head = lookAt != null ? lookAt.HeadBone : null;
         bool sat = pose == Pose.Seated || pose == Pose.SittingDown;
-        Vector3 eye = head != null ? head.position + b.forward * .08f : b.position + Vector3.up * (sat ? 1.35f : 1.85f);
+        Vector3 eye = EyePoint();
         forward = b.forward;
         if (WatchingTv)
         {
@@ -2337,7 +3083,7 @@ public sealed class GraceAtHome : MonoBehaviour
         half = GraceNight.Cone * .5f;
         if (mood != Mood.Calm)
         {
-            Vector3 want = (mood == Mood.Caught && aceT != null ? aceT.position : noticePoint) - b.position;
+            Vector3 want = Toward(mood == Mood.Caught && aceT != null ? aceT.position : noticePoint) - b.position;
             want.y = 0f;
             if (want.sqrMagnitude > 1e-4f)
             {
@@ -2349,6 +3095,19 @@ public sealed class GraceAtHome : MonoBehaviour
         return eye;
     }
 
+    // Where her eyes are (world), whatever they look at: her pillow in bed, her head bone a little forward, or her height. On its
+    // own because Toward needs it to say where a point of the street lies for her at her window, and Eye needs Toward to say which
+    // way she looks at what she has noticed: asked of each other they never came back (16 Nov 2026: the window lab's first "Hm?"
+    // at an Ace on her pavement, in her new house, was a stack overflow).
+    Vector3 EyePoint()
+    {
+        if (body == null || pose == Pose.InBed) return house != null ? W(Pillow) : transform.position;
+        Transform b = body.transform;
+        Transform head = lookAt != null ? lookAt.HeadBone : null;
+        bool sat = pose == Pose.Seated || pose == Pose.SittingDown;
+        return head != null ? head.position + b.forward * .08f : b.position + Vector3.up * (sat ? 1.35f : 1.85f);
+    }
+
     Vector3 Ear()
     {
         if (pose == Pose.InBed || body == null) return W(Pillow);
@@ -2356,23 +3115,29 @@ public sealed class GraceAtHome : MonoBehaviour
         return head != null ? head.position : body.transform.position + Vector3.up * 1.7f;
     }
 
-    // Lit where Ace is: one of her lights on and near (its reach, less a little: the edge of a lamp's pool is dark), on
-    // that floor.
-    bool Lit(Vector3 point)
+    // Lit where Ace is (her eyes: 7 m in a lit room, 3 m in a dark one): a room of the plan is lit while one of its lamps is on
+    // (GraceHouse.RoomLit), the room the seen point is in on its own storey (her old house's 2.2 m from a lamp, now a storey); over
+    // her stairs, the hall's light or the landing's (the stairwell is open from one to the other).
+    //
+    // 16 Nov 2026, later (the QA read, M5: "lit is the room's, the light is the lamp's"). Of its two fixes the lead took the
+    // first: her hall, the one room far longer than a lamp's reach, has both its pendants on its switch (Lamp), so it is drawn
+    // lit where her eyes say it is. The second (lit only within a lamp's reach) was tried and put back: it made the west half of
+    // her own lit front room dark to her eyes (Ace standing up behind her sofa, 3.5 m from her armchair, went unseen: the cover
+    // lab's trial), and "the room's lamp is on" is a rule a player can learn where a circle he can't see is not. What it leaves:
+    // the far corners of a room on one small lamp are lit for her and dim in the picture (her bedroom on her bedside lamp; the
+    // bay tells the street her lamp is on). GraceHouse.LitAt says where the two part, for the labs' reports.
+    bool Lit(Vector3 world)
     {
-        foreach (Light l in lamps)
-        {
-            if (l == null || !l.enabled || !l.gameObject.activeInHierarchy) continue;
-            Vector3 d = point - l.transform.position;
-            if (Mathf.Abs(d.y) > 2.2f) continue;
-            float reach = l.range * (l == tvLight ? .6f : .8f);
-            if (d.sqrMagnitude < reach * reach) return true;
-        }
-        return false;
+        if (house == null || !house.InCell(world)) return false;
+        Vector3 p = house.Plan(world);
+        if (InTheStairwell(p)) return house.RoomLit(0, HallRoom) || house.RoomLit(1, LandingRoom);
+        int storey = p.z > GraceHomePlan.Up - .5f ? 1 : 0;
+        string room = GraceHouse.RoomAt(storey, p.x, p.y);
+        return room.Length > 0 && house.RoomLit(storey, room);
     }
 
     // Lit where Ace is outside: in the pool of her porch light or her front window's light on the pavement (a spot: within its
-    // cone and its reach, less a little, as her lamps' pools inside). Her bedroom's light on the pavement doesn't count: it's
+    // cone and its reach, less a little, as her lamps' pools were read). Her bedroom's light on the pavement doesn't count: it's
     // on while she's in bed, when she doesn't look out. The street's own lamps don't either: what she sees by is hers.
     bool LitOutside(Vector3 point)
     {
@@ -2399,19 +3164,20 @@ public sealed class GraceAtHome : MonoBehaviour
     public bool LineClear(Vector3 eye, Vector3 point) => Clear(eye, point);
 
     /// <summary>
-    /// Whether her eyes, as they are this moment (where her eye is, which way she looks, how wide), could take in a point
-    /// outside, by the geometry alone: in front of her house, through the clear glass or her open doorway (ThroughTheFrontWall),
-    /// inside her cone, and within her reach for how her outside lights light it (no torch). <paramref name="why"/> says what
-    /// rules it out, or how it's seen. For the checks and the reports: her eyes themselves use the rays (Look), which agree.
+    /// Whether her eyes, as they are this moment (at her window watch: her eye on the street, which way she looks, how wide),
+    /// could take in a point outside, by the geometry alone: in front of her house, through the clear glass or her open doorway
+    /// (ThroughTheFrontWall), inside her cone, and within her reach for how her outside lights light it (no torch).
+    /// <paramref name="why"/> says what rules it out, or how it's seen. For the checks and the reports: her eyes themselves use
+    /// the rays (Look), which agree.
     /// </summary>
     public bool CouldSeeOutside(Vector3 world, out float offAxis, out float distance, out string why)
     {
         offAxis = 0f;
         distance = 0f;
         if (house == null) { why = "no house"; return false; }
-        if (!CanSeeOutside) { why = pose == Pose.InBed ? "she's in bed" : "she's upstairs"; return false; }
+        if (!CanSeeOutside) { why = pose == Pose.InBed ? "she's in bed" : "she isn't at her window"; return false; }
         if (!InFront(world)) { why = "not in front of her house, within her reach"; return false; }
-        Vector3 eye = Eye(out Vector3 forward, out float half, out _);
+        Vector3 eye = StreetEye(Eye(out Vector3 forward, out float half, out _));
         Through through = ThroughTheFrontWall(house.Plan(eye), house.Plan(world), out _, out _, out string blockedBy);
         if (through != Through.Window && through != Through.Door) { why = blockedBy; return false; }
         if (through == Through.Door && (house.door == null || house.door.OpenAmount < .3f)) { why = "her door, shut"; return false; }
@@ -2443,22 +3209,27 @@ public sealed class GraceAtHome : MonoBehaviour
             if (aceT != null && c.transform.IsChildOf(aceT)) continue;
             if (body != null && c.transform.IsChildOf(body.transform)) continue;
             if (c.name.EndsWith(GraceHouse.FrontGlassName, StringComparison.Ordinal)) continue;
+            // Her stairs' balusters and the rail round her stairwell: solid to Ace, open to her eyes, as they are to the player's
+            // (GraceHouse.EyesPass; the build names those solids).
+            if (c.name.EndsWith(GraceHouse.EyesPass, StringComparison.Ordinal)) continue;
             return false;
         }
         return true;
     }
 
-    // In her house: inside its walls, from the cellar of the ground floor to the top of the first.
+    // In her house: inside its walls (the plan's 8 x 14 m footprint), from below the ground floor to upstairs' ceiling.
     bool Inside(Vector3 world)
     {
+        if (house == null || !house.cell || !house.InCell(world)) return false;
         Vector3 p = house.Plan(world);
-        return p.x > -.05f && p.x < 5.47f && p.y > -.05f && p.y < 4.07f && p.z > -.6f && p.z < 5f;
+        return p.x > -.05f && p.x < GraceHomePlan.W + .05f && p.y > -.05f && p.y < GraceHomePlan.D + .05f
+               && p.z > -.6f && p.z < GraceHomePlan.Up + GraceHomePlan.Ceil1 + .2f;
     }
 
     // Full: she has caught Ace. "Ace?! What on earth—", and the night ends on "Caught." (NightCycle.Caught: the placeholder
-    // until getting caught has its own chunk; whatever Ace took tonight goes back). Caught outside (through her front window
-    // or her open door, 12 Oct 2026), the moment needs a beat that reads: Ace is held where she saw him, she comes to the
-    // glass (or stays at her door) and says it from there, then the night ends the same way.
+    // until getting caught has its own chunk; whatever Ace took tonight goes back). Caught outside (through her front window,
+    // 12 Oct 2026), the moment needs a beat that reads: Ace is held where she saw him, she comes to the glass and says it from
+    // there, then the night ends the same way.
     void Catch()
     {
         bool outside = seeingOutside;
@@ -2477,7 +3248,7 @@ public sealed class GraceAtHome : MonoBehaviour
         }
         if (pose == Pose.Standing && aceT != null)
         {
-            turnTo = aceT.position;
+            turnTo = Toward(aceT.position);
             turning = true;
         }
         Say(Barks.PoolLine("grace", "grace.caught"), "Ace?! What on earth—", 3f, force: true);
@@ -2500,18 +3271,19 @@ public sealed class GraceAtHome : MonoBehaviour
                   (sawThrough == Through.Door ? "open door" : "front window") + ": she comes to say it.");
     }
 
-    // She stands (if she was sitting) and comes to her front window, or to her entry if she saw Ace through her open door, faces
-    // him and says it; a few seconds at most, then she says it from wherever she has got to. Her walk is her own (Move lets her
-    // walk while catching); Ace can't move.
+    // She comes to her front window (she is at it: her window watch is the one place she sees the street from; inside her front
+    // door had she seen Ace through it), faces him and says it; a few seconds at most, then she says it from wherever she has got
+    // to. Her walk is her own (Move lets her walk while catching); Ace can't move.
     IEnumerator ComeToTheGlass()
     {
-        int spot = sawThrough == Through.Door ? GraceHouseMap.Entry : GraceHouseMap.FrontWindow;
+        bool door = sawThrough == Through.Door;
+        Vector3 spot = door ? InsideTheFrontDoor : WindowPoint;
         float limit = Time.time + CatchWalkLimit;
-        IEnumerator go = GoTo(spot);
+        IEnumerator go = GoTo(spot, door ? GraceNight.Points.FrontDoorName : GraceNight.Points.WindowName);
         while (Time.time < limit && go.MoveNext()) yield return null;
         if (aceT != null)
         {
-            IEnumerator face = Face(aceT.position);
+            IEnumerator face = Face(Toward(aceT.position));
             while (Time.time < limit + 1f && face.MoveNext()) yield return null;
         }
         SayItAndEnd();
@@ -2574,10 +3346,10 @@ public sealed class GraceAtHome : MonoBehaviour
                 case Pose.Seated: return tvOn ? "in her armchair, watching TV" : "in her armchair";
                 case Pose.SittingDown: return "sitting down in her armchair";
                 case Pose.StandingUp: return "getting up from her armchair";
-                case Pose.InBed: return station == Station.Asleep ? (bedsideLamp != null && bedsideLamp.enabled ? "in bed, about to turn her lamp off" : "asleep") : "in bed, her lamp on";
+                case Pose.InBed: return station == Station.Asleep ? (LampOn(BedsideLampName) ? "in bed, about to turn her lamp off" : "asleep") : "in bed, her lamp on";
             }
-            if (route.Count > 0) return $"walking ({Step}), to {(goal >= 0 ? GraceHouseMap.Spots[goal].name : "the next spot")}";
-            return lastSpot >= 0 ? GraceHouseMap.Spots[lastSpot].name : "standing";
+            if (route.Count > 0) return $"walking ({Step}), to {(goalName.Length > 0 ? "the " + goalName : "look somewhere")}";
+            return pointName.Length > 0 ? "at the " + pointName : "standing";
         }
     }
 
@@ -2585,20 +3357,24 @@ public sealed class GraceAtHome : MonoBehaviour
     public string LightsNow()
     {
         var on = new List<string>();
-        if (standardLamp != null && standardLamp.enabled) on.Add("the standard lamp");
+        if (LampOn(StandardLampName)) on.Add("the standard lamp");
         if (tvOn) on.Add("the TV");
-        if (kitchenLight != null && kitchenLight.enabled) on.Add("the kitchen light");
-        if (landingLight != null && landingLight.enabled) on.Add("the landing light");
-        if (bedsideLamp != null && bedsideLamp.enabled) on.Add("her bedside lamp");
+        if (LampOn(HallLightName)) on.Add("the hall light");
+        if (LampOn(KitchenLightName)) on.Add("the kitchen light");
+        if (LampOn(LandingLightName)) on.Add("the landing light");
+        if (LampOn(BedsideLampName)) on.Add("her bedside lamp");
         return on.Count == 0 ? "all dark" : string.Join(", ", on);
     }
 
     public bool Lit(Light l) => l != null && l.enabled;
     public bool FrontWindowGlows => curtainsLit == null || curtainsGlow;
 
+    // A door of hers in a word (reports).
+    static string DoorNow(GraceHomeDoor d) => d == null ? "not built" : d.Moving ? "swinging" : d.IsShut ? "shut" : d.IsOpen ? "open" : "ajar";
+
     public string Describe() =>
         $"Grace at home: {Doing} at {GraceNight.Clock(hour)} ({(plan == null ? "no night" : plan == GraceNight.Thursday ? "her Thursday" : plan == OutAll ? "out all night" : "her usual night")}, " +
-        $"step {stepNow}: {Step}); lights: {LightsNow()}; her bedroom doors {(DoorsShut ? "shut" : DoorsOpen ? "open" : "swinging")}; " +
+        $"step {stepNow}: {Step}); lights: {LightsNow()}; her bedroom doors: from the landing {DoorNow(landingDoor)}, from the photo room {DoorNow(photoRoomDoor)}; " +
         $"her mark {mark:0.00}{(seeing ? seeingOutside ? " (she sees Ace outside)" : " (she sees Ace)" : "")}; noticed {Notices}, came to look {Searches}, woken {Wakes}, heard {SoundsHeard}, " +
         $"creaks {Creaks}, doors opened {CreakyOpens} creaking and {QuietOpens} quietly, Ace hid {Hides}, caught {Catches} ({OutsideCatches} outside); " +
         $"her front window: at it {WindowLooks} time(s) ({WindowHours()}), {OutsideSightings} look(s) saw Ace outside; from the street: {Outside()}.";

@@ -88,7 +88,10 @@ internal static class GraceHouseCheck
     };
 
     [MenuItem("Fixit Fidget/Night/Break-ins 2 - Check Grace's house (read-only, photos)")]
-    static void Check()
+    static void Check() => Debug.Log("[Break-ins 2] Retired on 16 Nov 2026: her house is her new one now (Fixit Fidget > Night > Grace's new house 3 builds its prefab, 5 puts it in the scene; 4 walks it). Her old rooms stay as they are, switched off; this step changes nothing.");
+
+    // Before her new house (kept, not on the menu: 16 Nov 2026).
+    static void CheckBeforeHerNewHouse()
     {
         var report = new StringBuilder();
         int problems = 0;

@@ -23,13 +23,13 @@ static class Program
             ["to the kettle"] = new[] { "armchair", "kettle" },
             ["back with her tea, by her window"] = new[] { "kettle", "window", "armchair" },
             ["up to bed"] = new[] { "armchair", "bed" },
-            ["a glass of water, and back to bed"] = new[] { "bed", "kettle", "bed" },
-            ["home on a Thursday, to the kettle"] = new[] { "front door", "kettle" },
+            ["a glass of water, and back to bed"] = new[] { "bed", "sink", "bed" },
+            ["home on a Thursday, to the kettle"] = new[] { "inside the front door", "kettle" },
             ["to bed on a Thursday"] = new[] { "kettle", "bed" },
         };
         int StoreyOf(string station) { foreach (var s in GraceHomePlan.Stations) if (s.name == station) return s.storey; throw new Exception(station); }
         float stairs = GraceHomeWays.StairsSeconds();
-        Check(Math.Abs(stairs - 7.09f) < .02f, $"the stairs take {stairs:0.00} s (walks.py 7.09)");
+        Check(Math.Abs(stairs - 7.09f) < .02f, $"the stairs take {stairs:0.00} s, foot to top (7.09: walks.py's whole run of 7.64 less the 0.54 s of steps at their two ends, which her ways walk)");
         sw.Restart();
         int routes = 0;
         foreach (var w in GraceHomePlan.HerWalks)

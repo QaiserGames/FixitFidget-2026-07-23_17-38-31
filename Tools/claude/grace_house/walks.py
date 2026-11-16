@@ -13,7 +13,13 @@ WALK, STAIRS = 1.2, 0.85              # GraceAtHome.walkSpeed and stairsSpeed (m
 FIRST = math.hypot(H.stairs_first[0][1] - H.stairs_first[-1][0], H.half_landing[2])                     # 2.56 m up the slope
 SECOND = math.hypot(H.stairs_second[0][1] - H.stairs_second[-1][0], H.UP - H.half_landing[2])          # 2.76 m
 LANDING = H.half_landing[1] - H.half_landing[0]
-STAIRS_S = FIRST / STAIRS + LANDING / WALK + SECOND / STAIRS
+# The steps from her stair foot onto the first tread and off the top tread onto her landing (0.4 and 0.25 m), at her walk:
+# her ways walk them (GraceHomeWays.Route), so a run of the stairs counts them (GraceNight.StairsSeconds: the same sum).
+ENDS = abs(H.stations['stair foot'][2] - H.stairs_first[0][1]) + abs(H.stations['stair top'][2] - H.stairs_second[-1][0])
+STAIRS_S = FIRST / STAIRS + LANDING / WALK + SECOND / STAIRS + ENDS / WALK
+# The scare: two treads down her upper flight from the top (the design's call 5).
+SCARE_TREADS = 2
+SCARE_S = abs(H.stations['stair top'][2] - H.stairs_second[-1][0]) / WALK + SCARE_TREADS * math.hypot(0.25, (H.UP - H.half_landing[2]) / len(H.stairs_second)) / STAIRS
 
 
 def obstacles(storey):
@@ -97,15 +103,15 @@ def path(storey, a, b, r=PLAN_R):
 
 
 # Her walks: (name, the step of her night that sets her off, the stations in order). Between floors she takes the stairs;
-# 'half landing' (the scare) is reached from the top down the second flight.
+# 'the scare' is reached from the top, two treads down the second flight.
 WALKS = [
     ('to the kettle', 'Tea', ['armchair', 'kettle']),
     ('back with her tea, by her window', 'Sit', ['kettle', 'window', 'armchair']),
     ('up to bed', 'Bed', ['armchair', 'bed']),
-    ('a glass of water, and back to bed', 'Water', ['bed', 'kettle', 'bed']),
-    ('home on a Thursday, to the kettle', 'ComeHome', ['front door', 'kettle']),
+    ('a glass of water, and back to bed', 'Water', ['bed', 'sink', 'bed']),
+    ('home on a Thursday, to the kettle', 'ComeHome', ['inside the front door', 'kettle']),
     ('to bed on a Thursday', 'Bed', ['kettle', 'bed']),
-    ('the scare: out of bed to the half landing', 'Scare', ['bed', 'half landing']),
+    ('the scare: out of bed to two treads down her stairs', 'Scare', ['bed', 'the scare']),
 ]
 
 
@@ -123,9 +129,9 @@ def walk(stations):
     st, x, y = H.stations[stations[0]]
     here = (st, (x, y))
     for name in stations[1:]:
-        if name == 'half landing':
+        if name == 'the scare':
             top = H.stations['stair top']
-            go(1, here[1], top[1:]); stairs_s += SECOND / STAIRS
+            go(1, here[1], top[1:]); stairs_s += SCARE_S
             here = None
             continue
         nst, nx, ny = H.stations[name]

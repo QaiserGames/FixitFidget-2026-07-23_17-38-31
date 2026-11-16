@@ -51,11 +51,16 @@ using UnityEngine.UI;
 //     inks, its green growing to more than twice its width (02b, 02c);
 //   * Day 2 gave Ace two clues (NightTwoSteps.DayTwoRecap): her neighbour Walter's word on where her good cups are and her
 //     own evening; after his ask the page's line for her house is the spot ("Kitchen cupboard, top shelf. After her bedtime.");
-//   * beat 1: at night the cups are in her kitchen cupboard, top shelf (GraceHouse), inside its carcass, the box off her
-//     worktop; from her front room nothing marks or offers them (E's reach is about 2 m), at her cupboard "Take the reunion cups";
-//   * beat 2: the scare (Ace's first: the save has had none): a moment after the take the creak, her lamp, the landing light
-//     on, her steps down to the half landing; the Now line says "Hold still."; Ace holds still at her cupboard, she never
-//     knows, and the landing light goes off 8-12 s after the creak (06c, 06d); then out of her door, she back in bed;
+//   * beat 1: at night the cups are in her kitchen's wall cupboard (GraceHouse.CupsShelf), inside it, the box off her worktop;
+//     from her hall by the kitchen's door nothing marks or offers them (E's reach is about 2 m), at her cupboard "Take the reunion cups";
+//   * beat 2: the scare (Ace's first: the save has had none): a moment after the take the creak, her lamp, the landing light and
+//     her hall lights on, her steps down two treads of her upper flight; the Now line says "Hold still."; Ace holds still at her
+//     cupboard, she never knows, and the lights go off 8-11.5 s after the creak (06c, 06d); then out of her door, she back in bed;
+// 16 Nov 2026 (her new house: claude/grace-house-kitpass-design-2026-11-16.md, QA's read and the lead's calls): her house is a set of
+//   its own off the street. Her stoop and her street front are as they were (the window probe's places through
+//   GraceAtHome.FromTheOldPlan, her eye on the street WindowEyeNow); Ace goes in by E and the blink, down her hall to her kitchen
+//   (the plan's way for him), and out through her front door by the blink; her "Hm?" and her mark at the probe are on screen at her
+//   street window (QA's B2); her stoop is calm (QA's M1); the errand's band re-measured for this house (its sums in the report).
 //   * the three beats' times (in the night's own seconds), and from her stoop to out of her door within two or three minutes;
 //   * Day 3: the first meter with Nerve grows its green before the needle runs (drawn and photographed: the green's pixels
 //     more than double), the four colours drawn across the bar in order (red, orange, yellow, green and out again, found in
@@ -165,6 +170,11 @@ public sealed class NightTwoCheck : MonoBehaviour
         LodgerStory.Favour favour = LodgerStory.FindFavour(cups.id);
         NightTrophy trophy = FindObjectsByType<NightTrophy>(FindObjectsInactive.Include).FirstOrDefault(t => t.thingId == cups.id);
         TrophyShelf shelf = FindAnyObjectByType<TrophyShelf>();
+        // Her new house comes into a lab's session just after Play begins (GraceHomeLab, on the editor's EnteredPlayMode, which
+        // runs after the first Update): the first frame still has her old rooms. This check opens on the recap in that very
+        // frame, so it waits for her house before it takes it (16 Nov 2026: it took her old rooms, and stopped at her door).
+        yield return Until(() => GraceHouse.Instance != null && GraceHouse.Instance.cell, 5f,
+            "her new house is in the session (the scene's own, or a copy of its prefab: GraceHomeLab)");
         GraceHouse house = GraceHouse.Instance;
         Check(trophy != null && trophy.needsSight && trophy.visual != null && trophy.visual.activeSelf, "Grace's cups are in her kitchen, taken only in sight (Night 2 1)");
         Check(shelf != null && shelf.CopyOf(cups.id) != null, "Ace's shelf has a place for them");
@@ -324,64 +334,61 @@ public sealed class NightTwoCheck : MonoBehaviour
             yield break;
         }
 
-        // ---------- Grace's house: never through a wall ----------
-        HomeDoor door = HomeDoor.Find("home.grace");
-        Vector3 stoop = house.World(1.11f, 5.30f);
+        // ---------- Grace's house (16 Nov 2026: her new house, a set of its own off the street; in through her street door by the blink) ----------
+        Check(house.cell && house.door != null, $"Grace's house is her new one, off the street (the cell: {house.cell}; its street door {(house.door != null ? "found" : "MISSING")})");
+        if (!house.cell || house.door == null) yield break;
+        Vector3 stoop = Ground(house.door.DoorwayPoint + house.door.Outward * 1.0f);
         yield return Walk(new List<Vector3>
         {
             new Vector3(set.binSpot.position.x, 0f, BackStreet), new Vector3(WestStreet, 0f, BackStreet), new Vector3(WestStreet, 0f, stoop.z), stoop,
         }, new List<float> { .8f, .9f, .6f, .35f }, "along Back Street and down West Street to Grace's stoop");
-        Vector3 there = movement.transform.position;
-        // Round 4 (7 Nov 2026; his n7 pick a, "the thing is not in plain sight"): at nightfall her good cups went into her kitchen
-        // cupboard, top shelf, and their box off her worktop (GraceHouse).
+        // Round 4 (7 Nov 2026; his n7 pick a, "the thing is not in plain sight"): at nightfall her good cups go into her kitchen's wall
+        // cupboard (her new house: the middle one past the cooker, GraceHouse.CupsShelf), and their box off her worktop.
         Vector3 cupsPlan = house.Plan(trophy.transform.position);
-        Check(house.GoodCupsPutAway && house.BoxPutAway && Vector3.Distance(cupsPlan, GraceHouse.GoodCupsShelf) < .05f && !trophy.Taken,
-            $"at night her cups are put away: her kitchen cupboard's top shelf (plan {cupsPlan.x:0.00}, {cupsPlan.y:0.00}, {cupsPlan.z:0.00} m up), the box off her worktop");
+        Check(house.GoodCupsPutAway && house.BoxPutAway && Vector3.Distance(cupsPlan, house.CupsShelf) < .05f && !trophy.Taken,
+            $"at night her cups are put away: her kitchen's wall cupboard (plan {cupsPlan.x:0.00}, {cupsPlan.y:0.00}, {cupsPlan.z:0.00} m up; its shelf {house.CupsShelf.x:0.00}, " +
+            $"{house.CupsShelf.y:0.00}, {house.CupsShelf.z:0.00}), the box off her worktop");
         Check(InsideTheCupboard(house, trophy, out string inside), $"...inside the cupboard, out of plain sight ({inside})");
-        MoveAce(house.World(GraceHouse.GoodCupsShelf.x, -.75f));
-        yield return null;
-        yield return null;
-        yield return null;
-        Check(!trophy.Seen && !trophy.IsAvailable && interactor.CurrentPrompt != "Take " + cups.name,
-            $"behind her kitchen wall, a metre from the cups, they aren't offered (seen: {trophy.Seen}; the prompt \"{interactor.CurrentPrompt}\")");
-        MoveAce(there);
-        yield return Seconds(.3f);
-        // ---------- she's home (break-ins chunk C): Ace waits at her door until she's asleep, as a careful player would ----------
-        // Playtest 4's ★1 (12 Oct 2026): her eyes reach the pavement in front of her door through her front window while she stands
-        // at the glass with her tea (about 11:49 and 12:44), through the window's two middle lights; her step at her door is behind
-        // the window's jamb and the pier from everywhere in her front room. So the careful player waits pressed to her door, not out
-        // on the pavement; and at her first pause at the glass this check steps down a pace, as a nervous player might, to measure
-        // what that costs ("Hm?", how fast her mark fills), then steps back up before she has had a proper look.
+        Note("her new kitchen's cupboard hangs on her back wall, an outside wall, with her box room's boxes over it upstairs: no place within E's reach " +
+             "of the cups is behind a wall, so the old trial from behind her kitchen wall has no place in her new house (that they're taken only in sight " +
+             "is checked above; from her hall, out of reach, below)");
+        // ---------- she's home: Ace waits pressed to her door until her lamp is off, as a careful player would ----------
+        // Playtest 4's ★1 (12 Oct 2026): her eyes reach the pavement in front of her door through her front window while she stands at
+        // the glass with her tea (her one watch now: 12:04-12:14), through the window's two middle lights; her step at her door is behind
+        // the window's jamb and the pier. So the careful player waits pressed to her door; at her watch this check steps down a pace, as
+        // a nervous player might, to measure what that costs, then steps back up before she has had a proper look.
         GraceAtHome atHome = GraceAtHome.Instance;
-        // The errand at her house, in the night's own seconds (Time.time: the night's clock runs on it; a photo's long frame is
-        // not the player's time): from her stoop, in at her door, the take, the landing light off, out of her door.
+        // The errand at her house, in the night's own seconds (Time.time: the night's clock runs on it; a photo's long frame is not the
+        // player's time): from her stoop, in at her door, the take, the landing light off, out of her door.
         float atHerStoop = Time.time, inAt = -1f, tookAt = -1f, darkAt = -1f, outAt = -1f;
         if (atHome != null && atHome.NightOn)
         {
             Check(atHome.Home && !atHome.Asleep, $"Grace is home and up ({atHome.Doing}; {atHome.LightsNow()}; from the street: {atHome.Outside()})");
             yield return Photo("04b-her-front-window-lit");
-            yield return Walk(Plan(house, (OnHerStep.x, OnHerStep.y)), new List<float> { .2f }, "up onto her step, pressed to her door (out of her window's sight)");
-            // Playtest 1 Nov (observe-B #7: in at 11:32 PM, heard in 2 s, and nothing at her door had said she was up): at her
-            // door while she's up, her door says so; and the way in is still offered (going in while she's up is the risky way).
+            yield return Walk(Street(house, (OnHerStep.x, OnHerStep.y)), new List<float> { .2f }, "up onto her step, pressed to her door (out of her window's sight)");
+            // Playtest 1 Nov (observe-B #7): at her door while she's up, her door says so; the way in is still offered.
             yield return Until(() => house.DoorLine == GraceHouse.LightsOnLine, 3f, $"at her door while she's up it says \"{GraceHouse.LightsOnLine}\" (it said \"{house.DoorLine}\")");
             Check(house.DoorPromptShown && house.DoorPrompt == "Let yourself in" && interactor.CurrentPrompt == house.DoorPrompt,
                 $"...and the way in is still offered (\"{interactor.CurrentPrompt}\"): the door opens while she's up, by design");
             int doorLinesWaiting = house.DoorLines;
-            Note($"her front window is watched {atHome.WindowHours()} (GraceAtHome.windowSeconds {atHome.windowSeconds:0.0} s at the glass each time)");
-            // Playtest 4: she's up till 1:20 and her lamp goes off about 1:40 (GraceNight), so waiting her out costs about two
-            // minutes of the night's four. The limit is her plan's, at the night's own speed, with a margin.
+            // Her lamp off and her window watch from her plan walked (GraceNight.Walk, at her pace and the night's own speed).
             NightWalk walk = NightWalk.Instance;
-            float arrived = walk.Hour, waitFrom = Time.realtimeSinceStartup;
-            float plannedWait = (GraceNight.At(GraceNight.For(DayClock.Instance != null ? DayClock.Instance.Day : 2), GraceNight.Act.Sleep) - arrived)
-                                / Mathf.Max(1e-4f, walk.HoursPerSecond);
-            Note($"at her door at {GraceNight.Clock(arrived)}; her plan: {GraceNight.Describe(GraceNight.Usual)}; waiting for her lamp should take about {plannedWait:0} s");
+            float secondsAnHour = 1f / Mathf.Max(1e-4f, walk.HoursPerSecond);
+            GraceNight.Step[] herPlan = GraceNight.For(tonight);
+            GraceNight.Walked[] walked = GraceNight.Walk(herPlan, secondsAnHour, atHome.walkSpeed, atHome.stairsSpeed, atHome.windowSeconds);
+            float lampOff = walked.Where(w => w.act == GraceNight.Act.Sleep).Select(w => w.start).DefaultIfEmpty(-1f).First();
+            float arrived = walk.Hour, waitFrom = Time.time;
+            float plannedWait = (lampOff - arrived) * secondsAnHour;
+            var watches = GraceNight.WindowWatches(herPlan, secondsAnHour, atHome.walkSpeed, atHome.stairsSpeed, atHome.windowSeconds).Where(w => w.from > arrived).ToArray();
+            Note($"at her door at {GraceNight.Clock(arrived)}; her plan: {GraceNight.Describe(herPlan)}; walked, her lamp goes off at {GraceNight.Clock(lampOff)}: " +
+                 $"about {plannedWait:0} s of waiting; her window watch(es) still to come: {string.Join(", ", watches.Select(w => GraceNight.Clock(w.from) + "-" + GraceNight.Clock(w.to)))}");
             bool frontDark = false, probed = false, atWindowBefore = false;
             float frontDarkAfter = -1f, markAtHerDoor = 0f;
             var pauses = new List<string>();
-            float limit = Time.realtimeSinceStartup + Mathf.Max(60f, plannedWait + 45f);
-            while (!atHome.Asleep && Time.realtimeSinceStartup < limit)
+            float limit = Time.realtimeSinceStartup + Mathf.Max(60f, plannedWait * 1.5f + 45f);
+            while (!(atHome.Asleep && !house.LampOn(GraceAtHome.BedsideLampName)) && Time.realtimeSinceStartup < limit)
             {
-                if (!frontDark && !atHome.Lit(atHome.standardLamp)) { frontDark = true; frontDarkAfter = Time.realtimeSinceStartup - waitFrom; }
+                if (!frontDark && !house.LampOn(GraceAtHome.StandardLampName)) { frontDark = true; frontDarkAfter = Time.time - waitFrom; }
                 if (atHome.AtTheWindow && !atWindowBefore) pauses.Add(GraceNight.Clock(walk.Hour));
                 atWindowBefore = atHome.AtTheWindow;
                 if (!probed && atHome.AtTheWindow && atHome.Now == GraceAtHome.Mood.Calm)
@@ -393,51 +400,61 @@ public sealed class NightTwoCheck : MonoBehaviour
                 markAtHerDoor = Mathf.Max(markAtHerDoor, atHome.Mark);
                 yield return null;
             }
-            Check(atHome.Asleep, $"Ace waits at her door until she's asleep (her bedroom window goes dark){(atHome.Asleep ? "" : $" (gave up; {atHome.Doing})")}");
+            Check(atHome.Asleep && !house.LampOn(GraceAtHome.BedsideLampName), $"Ace waits at her door until her lamp is off (her bedroom bay goes dark){(atHome.Asleep ? "" : $" (gave up; {atHome.Doing})")}");
             Check(house.DoorLines <= doorLinesWaiting + 2, $"...her door said it once a visit, not over and over ({house.DoorLines - doorLinesWaiting} more line(s) while he waited)");
-            float waited = Time.realtimeSinceStartup - waitFrom, minutes = (walk.Hour - arrived) * 60f;
-            Note($"she was asleep {waited:0} s later, at {GraceNight.Clock(walk.Hour)}: {minutes:0} minutes of the night " +
-                 $"(her front window went dark after {frontDarkAfter:0} s); her glass of water at 2:40 is {(GraceNight.UsualWater - walk.Hour) / walk.HoursPerSecond:0} s away");
-            Check(waited >= 90f, $"waiting her out costs a careful player real time ({waited:0} s; it was 52 s before playtest 4)");
-            Check(pauses.Count >= 2, $"meanwhile she stood at her front window with her tea {pauses.Count} time(s) (at {string.Join(" and ", pauses)}): " +
-                                     "the minutes the pavement in front of her door is watched");
+            float waited = Time.time - waitFrom;
+            Note($"her lamp went off at {GraceNight.Clock(walk.Hour)}, {waited:0} s (the night's seconds) after Ace reached her door; her front window went dark after {frontDarkAfter:0} s; " +
+                 $"her glass of water at {GraceNight.Clock(GraceNight.UsualWater)} is {(GraceNight.UsualWater - walk.Hour) * secondsAnHour:0} s away");
+            Check(lampOff > 0f && Mathf.Abs(waited - plannedWait) <= 4f && waited >= 60f,
+                $"waiting her out costs a careful player real time: {waited:0} s (her plan walked: her lamp off at {GraceNight.Clock(lampOff)}, {plannedWait:0} s after he reached her " +
+                "door; within 4 s: her walks' frames, her turns, the lamp's own 4 s in bed; at least a minute)");
+            Check(watches.Length >= 1 && pauses.Count == watches.Length, $"meanwhile she stood at her front window with her tea {pauses.Count} time(s) (at {string.Join(" and ", pauses)}; " +
+                                                                         $"her plan walked: {watches.Length}): the minutes the pavement in front of her door is watched");
             Check(probed && probeSeen, $"a pace back from her door while she stood at the glass, Ace was seen through her window{probeWhere}");
             Check(probed && probeHm > 0f, $"...and \"Hm?\" came {probeHm:0.00} s after she first saw him (her mark fills about {probeRate:0.00} a second there: " +
                                            $"standing still, caught in about {(probeRate > 0f ? 1f / probeRate : 0f):0.0} s)");
+            Check(probed && probeTold, $"...her \"Hm?\" and her mark on screen at her street window, before Ace was held (QA's B2, the lead's call): {probeTell}");
             Check(markAtHerDoor < GraceNight.Third && atHome.Catches == 0,
                 $"pressed to her door Ace was never seen from the glass, and she lost him there after the probe (her mark at most {markAtHerDoor:0.00} at her door; caught {atHome.Catches})");
             yield return Photo("04c-her-house-dark-she-is-asleep");
         }
         else Note("Grace isn't at home in this scene (no GraceAtHome): straight in");
         yield return Until(() => house.DoorPromptShown && house.DoorPrompt == "Let yourself in", 4f, "at her stoop the way in is offered");
+        // Sneaking inside, as a player would with her asleep upstairs.
+        movement.ScriptedSneak = true;
         house.LetAceIn();
         inAt = Time.time;
-        yield return Until(() => house.door == null || house.door.IsOpen, 3f, "her door opened");
-        // Sneaking inside, as a player would with her asleep upstairs (walking, a step near the kitchen's back corner is within
-        // 4 m of her pillow).
-        movement.ScriptedSneak = true;
+        yield return Until(() => house.door == null || house.door.IsOpen, 3f, "her street door opened");
+        int blinksIn = house.BlinksIn;
+        Vector3 inward = house.door.DoorwayPoint - house.door.Outward * 1.2f;
+        float steerUntil = Time.realtimeSinceStartup + 10f;
+        while (house.BlinksIn == blinksIn && Time.realtimeSinceStartup < steerUntil)
+        {
+            Steer(inward);
+            yield return null;
+        }
+        movement.ScriptedInput = Vector2.zero;
+        Check(house.BlinksIn > blinksIn, "in through her street door, sneaking: the blink takes Ace into her house");
+        yield return Until(() => !NightCycle.Blinking, 3f, "the blink over");
+        yield return null;
+        yield return null;
+        Vector3 inPlan = house.Plan(movement.transform.position);
+        Check(house.InCell(movement.transform.position) && house.Viewing, $"just inside her front door in her house (plan {inPlan.x:0.00}, {inPlan.y:0.00}), the house view on");
         // ---------- beat 1, in and find (Round 4: his n7 pick a) ----------
-        // In at her door to the end of her breakfast bar (playtest 3 session 5), as a player would: from her front room nothing
-        // marks her cups or offers them (the glint and the prompt come only within E's reach, about 2 m: PlayerInteractor), and
-        // nothing of them is in sight; the clue says where. Then round into her kitchen, to her cupboard.
-        // 7 Nov 2026 (run 2 on his Mac): judged by the glint and the prompt, what the player gets. IsAvailable is the line of
-        // sight alone (NightTrophy: "could be taken from here if in reach"), and from the bar's end the cupboard's door is in
-        // plain sight across her open room, 3.7 m off; the interactor's reach is what keeps the glint and the prompt away.
+        // Down her hall to the kitchen's door (the plan's way for Ace, "the hall to the cups"), as a player would: from there nothing marks
+        // her cups or offers them (the glint and the prompt come only within E's reach, about 2 m: PlayerInteractor); the clue says where.
         string take = "Take " + cups.name;
-        yield return Walk(Plan(house, (1.11f, 4.05f), (1.11f, 3.35f), (2.06f, 3.20f), (1.95f, 2.80f)),
-            new List<float> { .35f, .3f, .3f, .25f }, "in at her door and to the end of her breakfast bar, sneaking");
+        yield return Walk(Plan(house, (1.75f, 11.8f), (1.75f, 1.7f)), new List<float> { .3f, .25f }, "down her hall to the kitchen's door, sneaking");
         yield return Seconds(.3f);
-        float fromHerFrontRoom = Vector3.Distance(movement.transform.position, trophy.transform.position);
+        float fromTheHall = Vector3.Distance(movement.transform.position, trophy.transform.position);
         Check(interactor.Focused != trophy && interactor.CurrentPrompt != take,
-            $"from her front room ({fromHerFrontRoom:0.0} m from them) nothing marks the cups or offers them (the prompt \"{interactor.CurrentPrompt}\"; " +
+            $"from her hall by the kitchen's door ({fromTheHall:0.0} m from them) nothing marks the cups or offers them (the prompt \"{interactor.CurrentPrompt}\"; " +
             $"in sight from here: {trophy.Seen}, out of reach)");
-        yield return Photo("05a-her-front-room-nothing-in-sight");
-        // To her cupboard, as the clue says: round into the kitchen, then the sink under the cupboard's third door.
-        yield return Walk(Plan(house, (2.00f, 2.30f), (2.22f, 2.08f), (3.00f, 2.02f)), new List<float> { .3f, .3f, .25f }, "round toward her kitchen, sneaking");
-        Note($"at her kitchen's way in ({Vector3.Distance(movement.transform.position, trophy.transform.position):0.0} m from the cups): " +
+        yield return Photo("05a-her-hall-nothing-in-sight");
+        yield return Walk(Plan(house, (3.00f, 1.70f)), new List<float> { .25f }, "into her kitchen, sneaking");
+        Note($"in her kitchen's doorway ({Vector3.Distance(movement.transform.position, trophy.transform.position):0.0} m from the cups): " +
              (interactor.CurrentPrompt == take ? "the cupboard's glint and the prompt are already there" : "nothing offered yet"));
-        yield return Walk(Plan(house, (3.28f, 1.50f), (3.90f, 1.45f), (4.16f, 1.05f)), new List<float> { .3f, .3f, .2f },
-            "to her kitchen cupboard, as her neighbour said (top shelf), sneaking");
+        yield return Walk(Plan(house, (5.40f, 1.35f), (6.00f, 1.25f)), new List<float> { .3f, .2f }, "to her cups' cupboard past the cooker, as her neighbour said (top shelf), sneaking");
         yield return Until(() => interactor.CurrentPrompt == take, 3f, $"at her cupboard the prompt reads \"{take}\" (Ace knows them from his ask)");
         Check(trophy.Seen, "at her cupboard's door Ace can see them (the ray reaches the door they're behind)");
         yield return Photo("05-grace-kitchen-the-cups");
@@ -459,47 +476,65 @@ public sealed class NightTwoCheck : MonoBehaviour
 
         // ---------- beat 2, the scare (Round 4, 7 Nov 2026; his a7: "a real scare now and then: a light switches on, footsteps on
         // the stairs") ----------
-        // Ace's first (the save has had none): soon after the take a creak, her lamp, the landing light, her steps on the stairs;
-        // the Now line says "Hold still." until the landing light goes off. Ace holds still at her cupboard, as the line says.
         if (atHome != null && atHome.NightOn) yield return HoldStill(atHome, scaresAtTake, asleepAtTake, () => darkAt = Time.time);
         else Note("Grace isn't at home in this scene: no scare");
 
         // ---------- beat 3, out (and the morning: Day 3 below) ----------
-        yield return Walk(Plan(house, (3.90f, 1.45f), (3.28f, 1.50f), (3.20f, 1.85f), (2.40f, 2.05f), (1.98f, 2.25f), (1.95f, 2.95f), (1.90f, 3.25f),
-                (1.11f, 3.35f), (1.11f, 4.05f), (1.11f, 5.30f)),
-            new List<float> { .3f, .3f, .3f, .3f, .3f, .3f, .3f, .3f, .35f, .4f }, "out of the kitchen and out of her door, sneaking");
+        // Back the way he came, and out through her front door: it opens as he comes to it from inside; the blink puts him on her stoop.
+        yield return Walk(Plan(house, (5.40f, 1.35f), (3.00f, 1.70f), (1.75f, 1.70f), (1.75f, 11.80f), (GraceHouse.FrontDoorX, GraceHomePlan.D - 1.0f)),
+            new List<float> { .3f, .3f, .3f, .3f, .25f }, "out of her kitchen and up her hall to her front door, sneaking");
+        int blinksOut = house.BlinksOut;
+        Vector3 beyond = house.World(GraceHouse.FrontDoorX, GraceHomePlan.D + .6f);
+        steerUntil = Time.realtimeSinceStartup + 8f;
+        while (house.BlinksOut == blinksOut && Time.realtimeSinceStartup < steerUntil)
+        {
+            Steer(beyond);
+            yield return null;
+        }
+        movement.ScriptedInput = Vector2.zero;
         outAt = Time.time;
+        Check(house.BlinksOut > blinksOut, "out through her front door: the blink puts Ace on her stoop");
+        yield return Until(() => !NightCycle.Blinking, 3f, "the blink over");
         movement.ScriptedSneak = null;
         if (atHome != null && atHome.NightOn)
         {
             yield return Until(() => !atHome.ScareOn && atHome.InBed, 12f, $"she's back in bed ({atHome.Doing})");
             Check(atHome.Catches == 0 && atHome.Wakes == 0 && atHome.ScaresTonight == 1,
                 $"the scare came and went and she never knew Ace was there ({atHome.Doing}; woken {atHome.Wakes} times, caught {atHome.Catches}, scares tonight {atHome.ScaresTonight})");
-            // n7t, his pick: "Two or three minutes" once you know the house. In the night's seconds, from her stoop to out of her door.
-            float total = outAt - atHerStoop;
-            Note($"the errand at her house, in the night's seconds: waiting her out {inAt - atHerStoop:0} s; beat 1, in and find, {tookAt - inAt:0} s; " +
-                 $"beat 2, the scare, {darkAt - tookAt:0} s from the take to the landing light off; beat 3, out of her door, {outAt - darkAt:0} s");
-            Check(inAt > 0f && tookAt > inAt && darkAt > tookAt && outAt > darkAt && total >= 110f && total <= 190f,
+            // n7t, his pick: "Two or three minutes" once you know the house, from her stoop to out of her door, in the night's seconds.
+            // Re-measured for her new house (16 Nov): waiting her out from when Ace reaches her door to her lamp off (her plan walked);
+            // beat 1, E, her door, the blink and 15.3 m of her hall and kitchen at a sneak; beat 2, NightScare's first delay and its
+            // lights off (8 to 11.5 s after the creak); beat 3, the same 15.3 m back and the blink out.
+            float sneak = Mathf.Max(.1f, movement.SneakSpeed), wayIn = 15.3f / sneak, beat1 = tookAt - inAt, beat2 = darkAt - tookAt, beat3 = outAt - darkAt, total = outAt - atHerStoop;
+            Note($"the errand at her house, in the night's seconds: waiting her out {inAt - atHerStoop:0} s; beat 1, in and find, {beat1:0.0} s; " +
+                 $"beat 2, the scare, {beat2:0.0} s from the take to the landing light off; beat 3, out of her door, {beat3:0.0} s (her hall and kitchen at a sneak: {wayIn:0.0} s each way)");
+            Check(inAt > 0f && tookAt > inAt && darkAt > tookAt && outAt > darkAt && beat1 <= wayIn + 8f && beat3 <= wayIn + 6f
+                  && beat2 >= NightScare.FirstDelay + NightScare.LightOffFrom - .5f && beat2 <= NightScare.FirstDelay + 11.5f + 1f,
+                $"each beat as her new house's sums have it: in and find {beat1:0.0} s (at most {wayIn + 8f:0} s), the scare {beat2:0.0} s ({NightScare.FirstDelay + NightScare.LightOffFrom - .5f:0.0}" +
+                $"-{NightScare.FirstDelay + 12.5f:0.0}), out {beat3:0.0} s (at most {wayIn + 6f:0})");
+            Check(total >= 110f && total <= 190f,
                 $"the three beats, from her stoop to out of her door: {total:0} s ({total / 60f:0.0} minutes; his pick: two or three minutes once you know the house)");
         }
-        // Playtest 4 (N5): on her stoop with the cups in hand, her door doesn't offer the way back in: the errand's way wins.
-        yield return Walk(Plan(house, (1.11f, 4.90f)), new List<float> { .25f }, "back up onto her stoop, the cups in hand");
+        // Playtest 4 (N5): on her stoop with the cups in hand, her door doesn't offer the way back in: the errand's way wins. Out by the
+        // blink he stands on her stoop without having walked up to her door, so he steps off it and comes back up, as a player would.
+        yield return Walk(new List<Vector3> { Ground(house.door.DoorwayPoint + house.door.Outward * 2.6f), stoop }, new List<float> { .3f, .25f },
+            "off her stoop and back up to her door, the cups in hand");
         yield return null;
         yield return null;
         Check(NightCarry.Current != null && NightCarry.Current.Holding && house.AceOnStoop && !house.DoorPromptShown && interactor.CurrentPrompt != house.DoorPrompt,
             $"on her stoop with the cups in hand the way back in isn't offered (on the stoop: {house.AceOnStoop}; the prompt: \"{interactor.CurrentPrompt}\")");
-        // Playtest 1 Nov (his Night 3, 40:05: "Now I can't even go back into her house, which is weird."; his answer a8: keep the
-        // rule, and say why at the door): her door says why, in the cups' own words.
+        // Playtest 1 Nov (his Night 3, 40:05; his answer a8: keep the rule, and say why at the door): her door says why, in the cups' own words.
         string handsFull = LodgerStory.Door(LodgerStory.FindFavour(cups.id), cups.name);
         yield return Until(() => house.DoorLine == handsFull, 3f, $"...and her door says why: \"{handsFull}\" (it said \"{house.DoorLine}\")");
         Check(handsFull == "Hands full: the cups go to the man first.", $"...in the cups' own words (\"{handsFull}\")");
         yield return Until(() => NoteShowing() == handsFull, 12f, "...a note on screen, after any note already up");
         yield return Photo("06b-hands-full-at-her-door");
-        // Playtest 4 (N3): inside her house each sound was a ring at its radius; outside, nobody heard, nothing was drawn.
+        // Playtest 4 (N3): inside her house each sound was a ring at its radius; her stoop, the bins and the street none (her stoop is calm
+        // again since the lead's call on QA's M1).
         NoiseRings rings = NightWalk.Instance != null ? NightWalk.Instance.Rings : null;
         Check(rings != null && rings.ShownByKind[(int)NoiseKind.SneakStep] > 0 && rings.ShownByKind[(int)NoiseKind.Step] == 0
               && rings.ShownByKind[(int)NoiseKind.Rustle] == 1 && rings.NotHeard > 0,
-            "the noise rings: her house's sneaking steps a ring of a metre each, the rustle one; the bins and the street none " +
+            "the noise rings: her house's sneaking steps a ring of a metre each, the rustle one; her stoop, the bins and the street none " +
             $"({(rings != null ? rings.Describe() : "no rings tonight")})");
         yield return Walk(new List<Vector3>
         {
@@ -656,39 +691,41 @@ public sealed class NightTwoCheck : MonoBehaviour
         report.AppendLine("The night's ledger now: " + JsonUtility.ToJson(ledger.Snapshot()));
     }
 
-    // Plan metres: on her step, pressed to her door (the careful player's place: behind the window's jamb and the pier from the
-    // glass); and a pace back from her door on the pavement, where the glass shows her Ace through one of the window's two middle
-    // lights (which one depends on where exactly her eye is: picked against it, as GraceAtHomeCheck does).
+    // Her street front's old plan metres (the old window lab's places; her street front is as it was), laid out from her street door
+    // (GraceAtHome.FromTheOldPlan, GraceHouse.Street): on her step, pressed to her door (the careful player's place: behind the window's
+    // jamb and the pier from the glass); and a pace back from her door on the pavement, where the glass shows her Ace through one of the
+    // window's two middle lights (which one depends on where exactly her eye is: picked against it, as GraceAtHomeCheck does).
     static readonly Vector2 OnHerStep = new Vector2(1.11f, 4.78f);
     static readonly Vector2[] AStepBack = { new Vector2(1.20f, 5.50f), new Vector2(1.11f, 5.60f), new Vector2(1.35f, 5.45f), new Vector2(1.00f, 5.70f), new Vector2(1.50f, 5.40f), new Vector2(1.25f, 5.80f) };
-    bool probeSeen;
+    bool probeSeen, probeTold;
     float probeHm = -1f, probeRate;
-    string probeWhere = "";
+    string probeWhere = "", probeTell = "not measured";
 
-    // At her first pause at the glass: a pace down onto the pavement in front of her door, standing, as a nervous player might;
-    // the moment she says "Hm?" (or after 2.5 s) back up against her door; then until she has lost him. Nothing is pressed.
+    // At her window watch: a pace down onto the pavement in front of her door, standing, as a nervous player might; the moment she
+    // says "Hm?" (or after 2.5 s) back up against her door; then until she has lost him. Nothing is pressed. Her eye on the street is
+    // GraceAtHome.WindowEyeNow (her new house's window stands 0.9 m along her wall from the street front's).
     IEnumerator TheNervousPlayer(GraceAtHome atHome)
     {
         GraceHouse house = GraceHouse.Instance;   // the check's house is a local of the run; this probe finds it again
         if (house == null) yield break;
-        Vector3 eye = house.Plan(atHome.EyeNow);
+        Vector3 eye = house.Plan(atHome.WindowEyeNow);
         Vector2 back = AStepBack[0];
         string light = "none of its lights, by the geometry and her cone", how = "";
         foreach (Vector2 c in AStepBack)
         {
             // Her eyes as they are (through the glass, inside her cone, within her reach), for a standing head or chest.
-            bool head = atHome.CouldSeeOutside(house.World(c.x, c.y, GraceAtHome.Pavement + 1.8f), out _, out _, out string headHow);
-            bool chest = atHome.CouldSeeOutside(house.World(c.x, c.y, GraceAtHome.Pavement + 1.1f), out _, out _, out string chestHow);
+            bool head = atHome.CouldSeeOutside(OldStreet(house, c, GraceAtHome.Pavement + 1.8f), out _, out _, out string headHow);
+            bool chest = atHome.CouldSeeOutside(OldStreet(house, c, GraceAtHome.Pavement + 1.1f), out _, out _, out string chestHow);
             if (!head && !chest) continue;
-            GraceAtHome.ThroughTheFrontWall(eye, new Vector3(c.x, c.y, GraceAtHome.Pavement + (head ? 1.8f : 1.1f)), out float x, out _);
+            GraceAtHome.ThroughTheFrontWall(eye, GraceAtHome.FromTheOldPlan(c.x, c.y, GraceAtHome.Pavement + (head ? 1.8f : 1.1f)), out float x, out _);
             back = c;
             light = x < GraceAtHome.MullionFrom ? "its south light" : "its north light";
             how = "; " + (head ? headHow : chestHow);
             break;
         }
-        probeWhere = $" (through {light}; her eye at plan ({eye.x:0.00}, {eye.y:0.00}), Ace at ({back.x:0.00}, {back.y:0.00}){how})";
-        Note($"{GraceNight.Clock(NightWalk.Instance.Hour)}: she's at her window with her tea ({atHome.Doing}); the nervous player steps down a pace, to plan ({back.x:0.00}, {back.y:0.00})");
-        yield return Walk(Plan(house, (back.x, back.y)), new List<float> { .15f }, "down onto the pavement, a pace back from her door");
+        probeWhere = $" (through {light}; her eye on the street at ({eye.x:0.00}, {eye.y:0.00}), Ace at old plan ({back.x:0.00}, {back.y:0.00}){how})";
+        Note($"{GraceNight.Clock(NightWalk.Instance.Hour)}: she's at her window with her tea ({atHome.Doing}); the nervous player steps down a pace, to old plan ({back.x:0.00}, {back.y:0.00})");
+        yield return Walk(Street(house, (back.x, back.y)), new List<float> { .15f }, "down onto the pavement, a pace back from her door");
         int notices = atHome.Notices;
         float from = Time.realtimeSinceStartup, seenAt = -1f, markAtHm = 0f;
         while (Time.realtimeSinceStartup - from < 2.5f)
@@ -697,10 +734,37 @@ public sealed class NightTwoCheck : MonoBehaviour
             if (atHome.Notices > notices) { probeHm = Time.realtimeSinceStartup - Mathf.Max(seenAt, from); markAtHm = atHome.Mark; break; }
             yield return null;
         }
-        if (probeHm > 0f) yield return Photo("04b2-hm-from-her-window-a-pace-from-her-door");
-        yield return Walk(Plan(house, (OnHerStep.x, OnHerStep.y)), new List<float> { .2f }, "back up against her door");
+        if (probeHm > 0f)
+        {
+            yield return Seconds(.25f);
+            probeTell = AtHerStreetWindow(atHome, house, "at her \"Hm?\"", out probeTold);
+            probeTold &= !PlayerMovement.Held;
+            yield return Photo("04b2-hm-from-her-window-a-pace-from-her-door");
+        }
+        yield return Walk(Street(house, (OnHerStep.x, OnHerStep.y)), new List<float> { .2f }, "back up against her door");
         probeRate = probeHm > .05f ? markAtHm / probeHm : 0f;
         yield return Until(() => atHome.Now == GraceAtHome.Mood.Calm && atHome.Mark < .3f, 25f, $"back against her door, out of her sight, she loses him ({atHome.Doing})");
+    }
+
+    // QA's B2 (the lead's call: while what she notices is outside her house, her mark and her "Hm?" show at her street window for a
+    // sighting): measured on the screen against where her street window is on it (NoticeMark.Drawn alone is above zero when the mark is
+    // pinned 900 m off in her house). Near: within three tenths of the screen's height of her nets' middle.
+    static string AtHerStreetWindow(GraceAtHome atHome, GraceHouse house, string what, out bool ok)
+    {
+        ok = false;
+        Camera cam = Camera.main;
+        if (cam == null || house.StreetNets == null) return what + ": no camera or no nets to measure against";
+        Vector3 w = cam.WorldToScreenPoint(house.StreetNets.bounds.center);
+        var screen = new Rect(0f, 0f, Screen.width, Screen.height);
+        float near = Screen.height * .3f;
+        bool line = Barks.TryGetShown(atHome.Speaker, out Barks.Shown b) && b.alpha > .5f;
+        bool lineNear = line && w.z > 0f && screen.Contains(b.band.center) && Vector2.Distance(b.anchor, w) < near;
+        bool mark = NoticeMark.Drawn > .02f;
+        Vector2 m = NoticeMark.OnScreen;
+        bool markNear = mark && w.z > 0f && screen.Contains(m) && Vector2.Distance(m, w) < near;
+        ok = lineNear && markNear;
+        return $"{what}: her line {(line ? $"\"{b.text}\" at ({b.anchor.x:0}, {b.anchor.y:0}) px" : "NOT up")}; her mark {(mark ? $"at ({m.x:0}, {m.y:0}) px" : "not drawn")}; " +
+               $"her street window at ({w.x:0}, {w.y:0}) px{(w.z > 0f ? "" : ", behind the camera")}; within {near:0} px counts";
     }
 
     // Visit and Note: the night ends without the cups, and the morning after costs the day (playtest 3).
@@ -917,8 +981,11 @@ public sealed class NightTwoCheck : MonoBehaviour
             $"...{after:0.0} s after the take, the first scare (it teaches); the record counts it ({ledger.Scares})");
         yield return NowLine(NightScare.HoldStill, "the Now line says to hold still");
         Check(guide.NowChip == "" && guide.NowText == NightScare.HoldStill, $"...the two words alone, no chip (\"{guide.NowText}\")");
-        yield return Until(() => atHome.LandingLitAt > 0f && atHome.Lit(atHome.landingLight), 6f, "the landing light switches on");
-        yield return Until(() => atHome.Feet.z > .3f && atHome.Feet.z < 2.2f, 8f, $"footsteps on her stairs: she comes down ({atHome.Doing})");
+        GraceHouse house = GraceHouse.Instance;
+        yield return Until(() => atHome.LandingLitAt > 0f && house.LampOn(GraceAtHome.LandingLightName), 6f, "the landing light switches on");
+        yield return Until(() => house.LampOn(GraceAtHome.HallLightName) && house.LampOn("the back hall light"), 10f,
+            "...at the top of her stairs her hall lights too (both pendants, one switch: QA's M5)");
+        yield return Until(() => atHome.Feet.z > .3f && atHome.Feet.z < GraceHomePlan.Up - .1f, 8f, $"footsteps on her stairs: she comes down ({atHome.Doing})");
         yield return Photo("06c-hold-still-the-landing-light");
         // Ace holds still until the light goes off (Walk left the input at rest).
         Vector3 standing = movement.transform.position;
@@ -926,12 +993,15 @@ public sealed class NightTwoCheck : MonoBehaviour
         while (atHome.LandingDarkAt < atHome.ScareStartedAt && Time.realtimeSinceStartup < giveUp)
         {
             most = Mathf.Max(most, atHome.Mark);
-            lowest = Mathf.Min(lowest, atHome.Feet.z);
+            if (atHome.ScareOn && atHome.Feet.z > .3f) lowest = Mathf.Min(lowest, atHome.Feet.z);
             yield return null;
         }
-        float lit = atHome.LandingDarkAt - atHome.ScareStartedAt;
-        Check(atHome.LandingDarkAt >= atHome.ScareStartedAt && lit >= NightScare.LightOffFrom && lit <= NightScare.LightOffBy && !atHome.Lit(atHome.landingLight),
-            $"the landing light goes off {lit:0.0} s after the creak (8-12 s), she back up her stairs (down to {lowest:0.00} m: the half landing is 1.20)");
+        float lit = atHome.LandingDarkAt - atHome.ScareStartedAt, tread = GraceNight.Points.TheScare.h;
+        Check(atHome.LandingDarkAt >= atHome.ScareStartedAt && lit >= NightScare.LightOffFrom && lit <= NightScare.LightOffBy && lit <= 11.5f
+              && !house.LampOn(GraceAtHome.LandingLightName) && !house.LampOn(GraceAtHome.HallLightName) && !house.LampOn("the back hall light"),
+            $"the landing light and her hall lights go off together {lit:0.0} s after the creak ({NightScare.LightOffFrom:0}-{NightScare.LightOffBy:0}; the design's rule: by 11.5 s), she back up her stairs");
+        Check(Mathf.Abs(lowest - tread) < .03f,
+            $"she came down two treads of her upper flight and no further: {lowest:0.00} m up at the lowest (GraceNight.Points.TheScare: {tread:0.00}; her landing {GraceHomePlan.Up:0.0})");
         dark?.Invoke();
         Check(Flat(movement.transform.position - standing).magnitude < .05f && atHome.Notices == noticesBefore && atHome.SoundsHeard == heardBefore
               && atHome.Catches == 0 && most < GraceNight.Third,
@@ -940,25 +1010,29 @@ public sealed class NightTwoCheck : MonoBehaviour
         yield return Photo("06d-the-landing-dark-again");
     }
 
-    // The cups' sleeve inside her kitchen cupboard's carcass (GH_WallCupboards' bounds, a centimetre's give): out of plain sight.
+    // The cups' sleeve inside her cups' cupboard as the plan draws it (GraceHomePlan.Cupboards' "cups", hung CupboardFrom to CupboardTo
+    // up, two centimetres' give): out of plain sight. Her new house's cupboards are kit pieces, not one named carcass.
     static bool InsideTheCupboard(GraceHouse house, NightTrophy trophy, out string how)
     {
-        how = "no cupboard";
-        Transform cupboard = null;
-        foreach (Transform root in new[] { house.transform, house.house != null ? house.house.transform : null })
-        {
-            if (root == null || cupboard != null) continue;
-            foreach (Transform t in root.GetComponentsInChildren<Transform>(true)) if (t.name == "GH_WallCupboards") { cupboard = t; break; }
-        }
-        if (cupboard == null || trophy == null || trophy.visual == null) return false;
-        Renderer[] carcass = cupboard.GetComponentsInChildren<Renderer>(true), sleeve = trophy.visual.GetComponentsInChildren<Renderer>(true);
-        if (carcass.Length == 0 || sleeve.Length == 0) { how = "nothing drawn"; return false; }
-        Bounds c = carcass[0].bounds, s = sleeve[0].bounds;
-        foreach (Renderer r in carcass) c.Encapsulate(r.bounds);
+        how = "no cups drawn";
+        if (trophy == null || trophy.visual == null) return false;
+        Renderer[] sleeve = trophy.visual.GetComponentsInChildren<Renderer>(true);
+        if (sleeve.Length == 0) return false;
+        Bounds s = sleeve[0].bounds;
         foreach (Renderer r in sleeve) s.Encapsulate(r.bounds);
-        c.Expand(.02f);
-        how = $"the sleeve {s.min.y - house.World(0f, 0f, 0f).y:0.00}-{s.max.y - house.World(0f, 0f, 0f).y:0.00} m up, the cupboard {c.min.y - house.World(0f, 0f, 0f).y:0.00}-{c.max.y - house.World(0f, 0f, 0f).y:0.00} m";
-        return c.Contains(s.min) && c.Contains(s.max);
+        var box = GraceHomePlan.Cupboards.First(c => c.cups);
+        float x0 = float.MaxValue, x1 = float.MinValue, y0 = float.MaxValue, y1 = float.MinValue, z0 = float.MaxValue, z1 = float.MinValue;
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 corner = new Vector3((i & 1) == 0 ? s.min.x : s.max.x, (i & 2) == 0 ? s.min.y : s.max.y, (i & 4) == 0 ? s.min.z : s.max.z);
+            Vector3 p = house.Plan(corner);
+            x0 = Mathf.Min(x0, p.x); x1 = Mathf.Max(x1, p.x); y0 = Mathf.Min(y0, p.y); y1 = Mathf.Max(y1, p.y); z0 = Mathf.Min(z0, p.z); z1 = Mathf.Max(z1, p.z);
+        }
+        const float give = .02f;
+        how = $"the sleeve x {x0:0.00}-{x1:0.00}, y {y0:0.00}-{y1:0.00}, {z0:0.00}-{z1:0.00} m up; her cups' cupboard x {box.x0:0.00}-{box.x1:0.00}, " +
+              $"y {box.y0:0.00}-{box.y1:0.00}, {GraceHomePlan.CupboardFrom:0.00}-{GraceHomePlan.CupboardTo:0.00} m";
+        return x0 >= box.x0 - give && x1 <= box.x1 + give && y0 >= box.y0 - give && y1 <= box.y1 + give
+               && z0 >= GraceHomePlan.CupboardFrom - give && z1 <= GraceHomePlan.CupboardTo + give;
     }
 
     // ---------- the Nerve card (Round 4, 7 Nov 2026; his N072: "'Learned: Nerve.' Like, what? This needs to be juicier") ----------
@@ -1243,6 +1317,33 @@ public sealed class NightTwoCheck : MonoBehaviour
     }
 
     static List<Vector3> Plan(GraceHouse house, params (float X, float Y)[] stops) => stops.Select(s => house.World(s.X, s.Y)).ToList();
+
+    // Her street front's old plan metres, laid out from her street door (the street frame): where they are on the street.
+    static List<Vector3> Street(GraceHouse house, params (float X, float Y)[] oldStops) =>
+        oldStops.Select(s => { Vector3 p = GraceAtHome.FromTheOldPlan(s.X, s.Y); return house.Street(p.x, p.y); }).ToList();
+
+    static Vector3 OldStreet(GraceHouse house, Vector2 old, float z)
+    {
+        Vector3 p = GraceAtHome.FromTheOldPlan(old.x, old.y, z);
+        return house.Street(p.x, p.y, p.z);
+    }
+
+    // The ground under a world point (the night's solid pavement, her steps), looked for from just above it.
+    static Vector3 Ground(Vector3 at)
+    {
+        if (Physics.Raycast(at + Vector3.up * 2f, Vector3.down, out RaycastHit hit, 4f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            at.y = hit.point.y;
+        return at;
+    }
+
+    // The way a player steers: a direction on screen, turned by the camera's yaw.
+    void Steer(Vector3 target)
+    {
+        Vector3 to = Flat(target - movement.transform.position);
+        if (to.sqrMagnitude < 1e-6f) { movement.ScriptedInput = Vector2.zero; return; }
+        Vector3 local = Quaternion.Euler(0f, -view.MovementYaw, 0f) * to.normalized;
+        movement.ScriptedInput = new Vector2(local.x, local.z);
+    }
 
     IEnumerator Walk(List<Vector3> points, List<float> radii, string what)
     {

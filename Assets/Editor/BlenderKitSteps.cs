@@ -78,7 +78,10 @@ internal static class BlenderKitSteps
     }
 
     [MenuItem("Fixit Fidget/Night/Grace's cover 1 - Import and check the pieces (the models only)")]
-    static void ImportCover()
+    static void ImportCover() => Debug.Log("[Grace's cover 1] Retired on 16 Nov 2026: her house is her new one now (Fixit Fidget > Night > Grace's new house 3 builds its prefab, 5 puts it in the scene; 4 walks it). Her new house's cover pieces come with its kit when Grace's new house 3 builds it. This step changes nothing.");
+
+    // Before her new house (kept, not on the menu: 16 Nov 2026).
+    static void ImportCoverBeforeHerNewHouse()
     {
         Run("Grace's cover 1 - Import and check the pieces (the models only)", "[Grace's cover] ",
             GraceModels + "/grace_cover.json", GraceModels, null, null, Path.Combine("Logs", "Night"), "grace-cover",

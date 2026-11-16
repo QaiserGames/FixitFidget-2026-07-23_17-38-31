@@ -47,6 +47,7 @@ internal static class NightPointerSteps
         Debug.Log(Tag + "Night pointer play check: from Day 2's recap it drives Night 2 itself with a virtual pad (about two minutes): the " +
                   "notebook key's three seconds of the way, from above and in first person, and the page's task. Keep the Game view in front " +
                   $"and leave the mouse and keyboard alone. Test save {path}; your playtest save is not used.");
+        GraceHomeLab.UseTheNewHouseNextPlay();   // her new house as it ships (16 Nov 2026): the scene's, or a copy of its prefab
         EditorApplication.EnterPlaymode();
     }
 

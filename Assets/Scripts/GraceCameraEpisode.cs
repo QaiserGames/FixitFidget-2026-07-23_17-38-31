@@ -113,10 +113,10 @@ public static class GraceCameraEpisode
     /// <summary>
     /// Her thanks when Ace takes the camera on Day 2. Round 4 (7 Nov 2026; his n9 pick a: the night's clues come from Grace, her
     /// neighbour and the man, never a stranger): its second line is her evening, the clue a guest used to give (NotebookHooks
-    /// keeps it: NotebookEntries.GraceEvening). PLACEHOLDER COPY (77 and 51 characters).
+    /// keeps it: NotebookEntries.GraceEvening). PLACEHOLDER COPY (77 and 46 characters).
     /// </summary>
     public static string ShutterAcceptedLine => "Bless you. My nephew takes the pictures tonight. I'm standing in the middle.\n"
-        + "Then home for my late film. Bed by twenty past one.";
+        + "Then home for my late film. Bed by ten to one.";   // her new house's hours (16 Nov 2026): up to bed at 12:50
 
     /// <summary>The intake for <paramref name="visit"/> (<paramref name="before"/>: her memory before this visit).</summary>
     public static string IntakeFor(GraceCameraVisit visit, RegularMemoryData before) =>

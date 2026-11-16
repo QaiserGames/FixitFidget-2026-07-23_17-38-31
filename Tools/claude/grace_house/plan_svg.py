@@ -48,7 +48,7 @@ def floor_svg(storey):
     o.append(rect(0, 0, HALL, D if storey == 0 else 10.9, 'hallfloor'))
     for (st, name, x, y, facing, half, reach) in her:
         if st != storey: continue
-        clip = {'11:00 her armchair': 'c0front', '11:35 the kettle': 'c0kitchen', '12:03 her window': 'c0street', 'the scare': 'c0hall', '1:00 bed, her lamp on': 'c1bed'}[name]
+        clip = {'11:00 her armchair': 'c0front', '11:49 the kettle': 'c0kitchen', '12:04 her window': 'c0street', 'the scare': 'c0hall', '1:18 bed, her lamp on': 'c1bed'}[name]
         o.append(cone(x, y, facing, half, reach, clip, 'sight' + (' window' if 'window' in name else '')))
     if storey == 0:
         o.append(rect(0, 5.25, STAIR, 10.5, 'stair'))
@@ -74,8 +74,8 @@ def floor_svg(storey):
     for (st, name, x, y, facing, half, reach) in her:
         if st != storey: continue
         o.append(f'<circle class="her" cx="{X(x):.1f}" cy="{Y(y):.1f}" r="7"/>')
-        pos = {'11:00 her armchair': (6.45, 12.35, 'middle'), '11:35 the kettle': (3.95, 1.02, 'end'), '12:03 her window': (5.95, 13.68, 'start'),
-               'the scare': (0.95, 7.45, 'start'), '1:00 bed, her lamp on': (4.8, 12.2, 'middle')}[name]
+        pos = {'11:00 her armchair': (6.45, 12.35, 'middle'), '11:49 the kettle': (5.4, 1.02, 'start'), '12:04 her window': (5.95, 13.68, 'start'),
+               'the scare': (1.3, 5.6, 'start'), '1:18 bed, her lamp on': (4.8, 12.2, 'middle')}[name]
         o.append(text(pos[0], pos[1], name, 'herlbl', pos[2]))
     for (st, name, pts) in routes:
         if st == storey: o.append(path(pts, 'route'))

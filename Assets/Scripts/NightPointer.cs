@@ -212,8 +212,11 @@ public sealed class NightPointer : MonoBehaviour
         GraceHouse home = GraceHouse.Instance;
         if (home != null && home.cell && home.InCell(AceFeet) && !home.InCell(target))
         {
-            target = home.World(GraceHouse.FrontDoorX, GraceHomePlan.D - .3f);
-            what = "her front door";
+            // Upstairs, the way to her front door is her stairs first (the dart would otherwise point through the floor).
+            bool up = home.Plan(AceFeet).z > GraceHomePlan.Up - .6f;
+            target = up ? home.World(GraceHomePlan.Stair * .5f, GraceHomePlan.Void.y0 - .35f, GraceHomePlan.Up)
+                        : home.World(GraceHouse.FrontDoorX, GraceHomePlan.D - .3f);
+            what = up ? "her stairs" : "her front door";
         }
         return Flat(target - AceFeet).magnitude >= Near;
     }

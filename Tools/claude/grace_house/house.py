@@ -60,19 +60,29 @@ furniture = [
     (0, 'stool', 4.55, 3.4, 4.9, 3.75, 0.65, 'furn'), (0, 'stool', 5.15, 3.4, 5.5, 3.75, 0.65, 'furn'), (0, 'stool', 5.75, 3.4, 6.1, 3.75, 0.65, 'furn'),
     # hall: her coat stand by the front door
     (0, 'coat stand', 2.0, 13.45, 2.35, 13.8, 1.8, 'furn'),
+    # the pocket doors between her front room and her dining room: their leaves stand 0.3 m out of the wall at each end of the
+    # opening (the art: "0.3 m of each showing"), so the clear way through is x 3.9 to 5.7, not the wall's 3.6 to 6.0. Solid, and
+    # nobody's way: listed here so the build, her ways and Ace's all take them the same (the QA read of 16 Nov, m5: Ace walked
+    # through them). The build makes no art for them: they are the doors' own leaves.
+    (0, 'pocket door leaf', 3.6, 9.0 - WALL_T / 2, 3.9, 9.0 + WALL_T / 2, 2.4, 'furn'),
+    (0, 'pocket door leaf', 5.7, 9.0 - WALL_T / 2, 6.0, 9.0 + WALL_T / 2, 2.4, 'furn'),
     # upstairs: her bedroom. The bed's head against the back wall between her two doors (her pillow 2.4 m from each: a door
     # opened at a walk wakes her, sneaking doesn't); a chest at its foot; her bedside tables; two of her wardrobes in the
-    # alcove over the hall; her dressing table (GH_DressingTable, its top at 0.76: not cover); an armchair by the bay (cover)
+    # alcove over the hall; her dressing table (GH_DressingTable, its top at 0.76: not cover); an armchair by the bay (cover).
+    # She sleeps on the side she gets in at (the 'bed' station, the landing door's side), her lamp on that side's table (16 Nov:
+    # the art drew her on one pillow, and a lamp is switched off from the side its owner sleeps on); the other side is kept made.
     (1, 'bed', 4.0, 9.18, 5.6, 11.18, 0.55, 'furn'),
     (1, 'headboard', 4.0, 9.06, 5.6, 9.18, 1.1, 'furn'),
-    (1, 'bedside table', 3.45, 9.08, 3.9, 9.53, 0.6, 'furn'),
-    (1, 'her bedside table', 5.7, 9.08, 6.15, 9.53, 0.6, 'furn'),
+    (1, 'her bedside table', 3.45, 9.08, 3.9, 9.53, 0.6, 'furn'),
+    (1, 'bedside table', 5.7, 9.08, 6.15, 9.53, 0.6, 'furn'),
     (1, 'blanket chest', 4.2, 11.25, 5.4, 11.7, 0.5, 'furn'),
     (1, 'wardrobe', 0.15, 11.5, 0.79, 13.48, 1.98, 'tall'),
     (1, 'dressing table', 7.4, 11.2, 7.95, 12.3, 0.76, 'furn'),
     (1, 'bedroom armchair', 6.9, 12.7, 7.75, 13.6, 1.02, 'cover'),
-    # photo room: her bureau under her photos (cover), her reading chair
-    (1, 'bureau', 7.45, 5.5, 7.95, 6.7, 1.0, 'cover'),
+    # photo room: her bureau under her photos (cover), her reading chair. The bureau stands open (her letters on its fall): its
+    # body is 0.5 m deep against the wall, and the fall and its two lopers reach 0.26 m further into the room, so its footprint
+    # is 0.76 m deep (the art, GHM_Bureau, is placed by its body: the build keeps its back to the wall).
+    (1, 'bureau', 7.19, 5.5, 7.95, 6.7, 1.0, 'cover'),
     (1, 'reading chair', 2.7, 7.9, 3.6, 8.8, 1.02, 'furn'),
     # bath: the bath, the basin, the WC
     (1, 'bath', 2.6, 0.2, 4.2, 0.95, 0.6, 'furn'),
@@ -94,12 +104,15 @@ stairs_second = [(7.5 - 0.25 * (j + 1), 7.5 - 0.25 * j, 1.6 + (j + 1) * 1.6 / 9)
 void = (0.0, 5.25, STAIR, 10.5)      # the stairwell, open upstairs
 
 # Her spots: (storey, name, x, y, facing degrees (0 east, 90 toward the street), cone half-angle, reach)
+# The times are when she is there on a usual night as she walks it (GraceNight.Walk): up at 11:35 and at the kettle by 11:49,
+# at her window 12:04 to 12:14, up to bed at 12:50 and in it by 1:18. The scare: two treads down her upper flight from the top
+# (z 2.84), looking down her stairs at her front door.
 her = [
     (0, '11:00 her armchair', 6.45, 13.05, -47, 50, 7.0),
-    (0, '11:35 the kettle', 4.7, 1.15, -90, 55, 7.0),
-    (0, '12:03 her window', 5.5, 13.55, 90, 55, 3.2),
-    (0, 'the scare', 0.55, 8.0, 90, 14, 7.0),
-    (1, '1:00 bed, her lamp on', 4.8, 9.6, 90, 80, 7.0),
+    (0, '11:49 the kettle', 4.7, 1.15, -90, 55, 7.0),
+    (0, '12:04 her window', 5.5, 13.55, 90, 55, 3.2),
+    (0, 'the scare', 0.55, 5.75, 90, 14, 7.0),
+    (1, '1:18 bed, her lamp on', 4.8, 9.6, 90, 80, 7.0),
 ]
 # Ace's ways round (each kept 0.6 m clear on both sides: the block-out checks it)
 routes = [
@@ -117,22 +130,24 @@ rooms = [  # (storey, name, x0, y0, x1, y1)
 # More of a room than its label's rectangle: her bedroom's alcove over the front of the hall (the wardrobe's).
 room_parts = [(1, 'HER BEDROOM', 0.0, 10.9, HALL, D)]
 # Where her walks start and end (standing, clear of the furniture: the block-out sweeps her body along them).
-stations = {'armchair': (0, 6.45, 12.2), 'kettle': (0, 4.7, 1.15), 'window': (0, 5.5, 13.55), 'bed': (1, 3.6, 10.4),
-            'front door': (0, 1.1, 14.35), 'stair foot': (0, 0.55, 10.9), 'stair top': (1, 0.55, 5.0)}
+# 'sink': under the kitchen window, where her glass of water is drawn. 'inside the front door': where she stands once home on
+# a Thursday (her street door leads here by the night's blink, as it does for Ace); 'front door' is her stoop, in the street.
+stations = {'armchair': (0, 6.45, 12.2), 'kettle': (0, 4.7, 1.15), 'sink': (0, 3.7, 1.15), 'window': (0, 5.5, 13.55), 'bed': (1, 3.6, 10.4),
+            'front door': (0, 1.1, 14.35), 'inside the front door': (0, 1.1, 13.6), 'stair foot': (0, 0.55, 10.9), 'stair top': (1, 0.55, 5.0)}
 
 # Her lamps and the house's lights: (storey, name, x, y, height above that floor, kind, room). kind: standard (her lamp by the
 # armchair), tv (the screen's glow), pendant, ceiling, strip (under the kitchen's cupboards), landing (the scare's light),
 # bedside (her lamp in bed), desk. Which are on at night is her routine's business (GraceAtHome); these are where they hang.
 lamps = [
     (0, 'her standard lamp', 7.45, 13.55, 1.55, 'standard', 'FRONT ROOM'),
-    (0, 'the TV', 7.84, 11.5, 1.0, 'tv', 'FRONT ROOM'),
+    (0, 'the TV', 7.25, 11.5, 1.0, 'tv', 'FRONT ROOM'),   # its glow: a hand's width in front of the screen (the set faces west), not inside the set
     (0, 'the hall light', 1.75, 12.4, 2.65, 'pendant', 'HALL'),
     (0, 'the back hall light', 1.75, 2.6, 2.65, 'pendant', 'HALL'),
     (0, 'the dining room light', 5.3, 6.4, 2.25, 'pendant', 'DINING ROOM'),
     (0, 'the kitchen light', 5.0, 2.4, 2.95, 'ceiling', 'KITCHEN'),
     (0, 'under the cupboards', 6.15, 0.4, 1.47, 'strip', 'KITCHEN'),
     (1, 'the landing light', 1.2, 4.6, 2.55, 'landing', 'LANDING'),
-    (1, 'her bedside lamp', 5.92, 9.3, 0.95, 'bedside', 'HER BEDROOM'),
+    (1, 'her bedside lamp', 3.67, 9.3, 0.95, 'bedside', 'HER BEDROOM'),   # on her side's table (the landing door's side)
     (1, 'the bedroom light', 5.2, 11.6, 2.55, 'pendant', 'HER BEDROOM'),
     (1, 'her desk lamp', 7.7, 6.45, 1.35, 'desk', 'PHOTO ROOM'),
     (1, 'the bath light', 3.7, 2.2, 2.75, 'ceiling', 'BATH'),

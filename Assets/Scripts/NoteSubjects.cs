@@ -172,11 +172,11 @@ public static class NoteSubjects
         e == null ? "" : e.whereKnown.Length > 0 && e.clue.Length > 0 && notebook != null && notebook.Knows(e.clue) ? e.whereKnown : e.where;
 
     // His favours in order (LodgerStory.Favours). The where-line names the place the way the Now line does (LodgerStory's
-    // "now": "Barnaby: Grace's step, 12 West Street"; "The reunion cups: Grace's kitchen. Safest after her bedtime (1:20)."); the
+    // "now": "Barnaby: Grace's step, 12 West Street"; "The reunion cups: Grace's kitchen. Safest after her bedtime (12:50)."); the
     // place's title is the address. A favour not listed here gets its subject's caption and no place.
     // Playtest 1 Nov (observe-B #7): "Go in once she's asleep" read as a rule, though her door opens all night by design (going
     // in while she's up is the risky way): said as advice, as the Now line says it. The hour is the Now line's (her bedtime that
-    // night); this line has no night to read it from, and the page's Grace entry has "in bed about 1:20" already.
+    // night); this line has no night to read it from, and the page's Grace entry has "bed about 12:50" already.
     static readonly Errand[] errands =
     {
         new Errand { favour = NightThings.GraceGnome, take = "Grace's gnome. Bring it to him.",
@@ -272,8 +272,9 @@ public static class NoteSubjects
         ["Missed the reunion photo. Hasn't given up on the camera."] = "Missed the reunion photo.",
         ["Came out of the yellow house at 12 {street:west}."] = "Grace lives here. Seen at her door.",
         ["Went into the yellow house at 12 {street:west}."] = "Grace lives here. Seen at her door.",
-        // His pages (LodgerStory).
-        ["Grace: 12 {street:west}, the yellow house, porch light. Asleep by 1:45."] = "Grace's house. Asleep by 1:45.",
+        // His pages (LodgerStory). 16 Nov 2026: her new house's hours (his word, LodgerStory.AsleepBy; the old words are in
+        // Older, below).
+        ["Grace: 12 {street:west}, the yellow house, porch light. Asleep by " + LodgerStory.AsleepBy + "."] = "Grace's house. Asleep by " + LodgerStory.AsleepBy + ".",
         ["A gnome on her step. It faces the alley."] = "On her step. It faces the alley.",
         ["The street's windows go dark one by one. All by three."] = "Their windows go dark. All by three.",
         // The officer (OfficerStory).
@@ -290,19 +291,40 @@ public static class NoteSubjects
         ["Asked if you were smiling about Barnaby. Watching her front step now."] = "Grace is watching her step now.",
         // Round 4 (7 Nov 2026): his word is when she sleeps now (NightThings), her neighbour's where, her own her evening. (His
         // old word, "Reunion cups in her kitchen: a box on the worktop. His word.", is no longer written: a save that has it shows
-        // the cups' caption, as a rewritten fact does.)
-        ["Reunion cups in her kitchen. Out cold by 1:45, he says."] = "Her kitchen. Out cold by 1:45.",
-        ["Her late film after the reunion. Bed about 1:20."] = "Late film, then bed about 1:20.",
+        // the cups' caption, as a rewritten fact does.) 16 Nov 2026: both on her new house's hours (the old words: Older, below).
+        ["Reunion cups in her kitchen. Out cold by " + LodgerStory.AsleepBy + ", he says."] = "Her kitchen. Out cold by " + LodgerStory.AsleepBy + ".",
+        [NotebookEntries.GraceEveningText] = "Late film, then bed about 12:50.",
         ["Took a sleeve of her reunion cups. It's on the shelf."] = "Took a sleeve. On my shelf now.",
         ["Took a sleeve of her cups for the man at the bins."] = "Took a sleeve for the man.",
         ["Smiled when she told me about her cups. She's counting them now."] = "She's counting her cups now.",
     };
 
-    /// <summary>The short form of a fact's words, or null when it has none (checks: every short form keeps to LineWords).</summary>
-    public static string Gist(string text) => text != null && gists.TryGetValue(text, out string gist) ? gist : null;
+    // The words saved notebooks still hold (16 Nov 2026: her new house's hours rewrote the times in three facts). A notebook keeps
+    // what it wrote (Notebook.Learn never rewrites a fact it has), so a save from before still has these words, and each keeps the
+    // short form it had: an old summary of the old words, so the page reads as it did for that save (the whole fact behind the
+    // press says the same). Apart from Gists on purpose: the notebook rules warn on a short form whose fact the game no longer
+    // writes, and these are no slip. Gist reads both; the Night rules check these too (OlderGists).
+    static readonly Dictionary<string, string> older = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["Grace: 12 {street:west}, the yellow house, porch light. Asleep by 1:45."] = "Grace's house. Asleep by 1:45.",
+        ["Reunion cups in her kitchen. Out cold by 1:45, he says."] = "Her kitchen. Out cold by 1:45.",
+        ["Her late film after the reunion. Bed about 1:20."] = "Late film, then bed about 1:20.",
+    };
 
-    /// <summary>Every short form, for the checks.</summary>
+    /// <summary>The short form of a fact's words (the game's own, or words a saved notebook still holds: Older), or null when it
+    /// has none (checks: every short form keeps to LineWords).</summary>
+    public static string Gist(string text)
+    {
+        if (text == null) return null;
+        if (gists.TryGetValue(text, out string gist)) return gist;
+        return older.TryGetValue(text, out string old) ? old : null;
+    }
+
+    /// <summary>Every short form of the words the game writes today, for the checks.</summary>
     public static IEnumerable<KeyValuePair<string, string>> Gists => gists;
+
+    /// <summary>The short forms kept for words saved notebooks still hold (16 Nov 2026's hours), for the checks.</summary>
+    public static IEnumerable<KeyValuePair<string, string>> OlderGists => older;
 
     // ---------- the entries ----------
 

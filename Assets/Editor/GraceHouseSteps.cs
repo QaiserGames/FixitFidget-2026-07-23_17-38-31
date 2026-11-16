@@ -69,7 +69,10 @@ internal static class GraceHouseSteps
     // ================================================================== menus
 
     [MenuItem(Menu + "Break-ins 1 - Build Grace's house inside (door, window, rooms)")]
-    static void BuildMenu()
+    static void BuildMenu() => Debug.Log("[Break-ins 1] Retired on 16 Nov 2026: her house is her new one now (Fixit Fidget > Night > Grace's new house 3 builds its prefab, 5 puts it in the scene; 4 walks it). Her old rooms stay as they are, switched off; this step changes nothing.");
+
+    // Before her new house (kept, not on the menu: 16 Nov 2026).
+    static void BuildMenuBeforeHerNewHouse()
     {
         var report = new StringBuilder();
         try
@@ -93,7 +96,10 @@ internal static class GraceHouseSteps
     }
 
     [MenuItem(Menu + "Break-ins 1 - Take Grace's house back out")]
-    static void TakeOutMenu()
+    static void TakeOutMenu() => Debug.Log("[Break-ins 1] Retired on 16 Nov 2026: her house is her new one now (Fixit Fidget > Night > Grace's new house 3 builds its prefab, 5 puts it in the scene; 4 walks it). Her old rooms stay as they are, switched off; this step changes nothing.");
+
+    // Before her new house (kept, not on the menu: 16 Nov 2026).
+    static void TakeOutMenuBeforeHerNewHouse()
     {
         try
         {
@@ -1154,7 +1160,8 @@ internal static class GraceHouseSteps
     static void PlayLab() => StartLab(1);
 
     [MenuItem(Menu + "Break-ins 3 - Walk Grace's house by itself (lab, a check)")]
-    static void WalkLab() => StartLab(2);
+    static void WalkLab() => Debug.Log("[Break-ins 3] Retired on 16 Nov 2026: her new house is walked by Fixit Fidget > Night > Grace's new house 4 - Walk through it at night " +
+                                       "(lab, nothing kept). This step changes nothing.");
 
     static void StartLab(int mode)
     {
@@ -1162,9 +1169,15 @@ internal static class GraceHouseSteps
         try
         {
             CityPackChecks.RequireScene();
-            Transform house = StreetDoorSteps.FindOptional(HouseName);
-            if (house == null || house.Find(RootName) == null)
-                throw new InvalidOperationException("Grace's house isn't built inside yet (Break-ins 1 - Build Grace's house inside).");
+            // 16 Nov 2026: her house is her new one; her old rooms (switched off) still hold her street door, so they must be in the scene,
+            // and her new house is the scene's own or its prefab (GraceHomeLab.UseTheNewHouseNextPlay, below).
+            if (GraceHomeBuild.Find().old == null)
+                throw new InvalidOperationException("no GraceHouse (her old rooms, which hold her street door) in this scene: open the café's scene.");
+            bool inTheScene = false;
+            foreach (GraceHouse h in Object.FindObjectsByType<GraceHouse>(FindObjectsInactive.Include))
+                if (h != null && h.cell && h.gameObject.scene.IsValid()) inTheScene = true;
+            if (!inTheScene && AssetDatabase.LoadAssetAtPath<GameObject>(GraceHomeScene.PrefabPath) == null)
+                throw new InvalidOperationException("her new house isn't built: Fixit Fidget > Night > Grace's new house 3 - Build its prefab.");
         }
         catch (Exception e)
         {
@@ -1191,6 +1204,7 @@ internal static class GraceHouseSteps
               "Keep the Game view in front and leave the mouse and keyboard alone. Report and photos: Logs/Night/grace-walk-<time>/."
             : "Break-ins lab: the night at Grace's door, 12 West Street. Walk in (her door opens for Ace), look round both floors, V for first person. " +
               "The test save is " + path + "; your playtest save is not used."));
+        GraceHomeLab.UseTheNewHouseNextPlay();   // her new house as it ships (16 Nov 2026)
         EditorApplication.EnterPlaymode();
     }
 

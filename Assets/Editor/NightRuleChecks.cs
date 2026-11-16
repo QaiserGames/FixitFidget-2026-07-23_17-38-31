@@ -24,6 +24,12 @@ using UnityEngine;
 // its day, her words); the scare's rules (NightScare); who knows about Grace (the neighbour's clue, strangers' lines retired to
 // small talk, her own evening); the lesson card's lines; and (editor only) the cups' where-line following the clue, the Caught
 // card saying why, and the shelf's Now line's verb ("The reunion cups are on your shelf", Builder N's request).
+// 16 Nov 2026 (her new house, 8 x 14 m on two floors; the kit pass's tech design, §1 call 3): the copy that names her hours reads
+// them from the story's own fields, never as numbers of its own (her evening holds her bedtime, LodgerStory.Bedtime; his word and
+// his page hold LodgerStory.AsleepBy, which must be no earlier than her lamp goes off as she walks her night, GraceNight.Walk, and
+// no more than a quarter of an hour after); the words saved notebooks still hold keep their short forms; one pause at her window a
+// night; and (editor only) her front window in the street frame (GraceAtHome.FromTheOldPlan), the creak's reach as NightNoise has
+// it. The console checks (Tools/claude/grace_house/night: dotnet, no Unity) compile this file and run its pure part.
 public static class NightRuleChecks
 {
 #if UNITY_EDITOR
@@ -124,74 +130,109 @@ public static class NightRuleChecks
     }
 
     // Her front window (12 Oct 2026, playtest 4's ★1): the geometry her eyes work with, as GraceAtHome has it from the scene
-    // (ThroughTheFrontWall), written as checks: what the glass can and can't show her from her armchair and from the window spot,
-    // and the hours her routine brings her to the glass. Editor only: Tests/NightRules compiles this file without Unity, and
-    // GraceAtHome is a MonoBehaviour. The lab (Break-ins 7 - her front window) proves the rays agree.
+    // (ThroughTheFrontWall), written as checks: what the glass can and can't show her from the window spot, and the hours her
+    // routine brings her to the glass. 16 Nov 2026, her new house: the street front is her old house's, so its numbers are the
+    // street frame's (GraceHouse.Street: her new house's plan laid out from her street door; the old plan's points moved by
+    // GraceAtHome.FromTheOldPlan), and at her window watch her eye looks out from the street front's window spot
+    // (GraceAtHome.WindowSpotOnTheStreet). From her armchair she never sees the street (only at her window: GraceAtHome), so the
+    // old checks from her armchair's seat went with her old house. Editor only: the console checks compile this file without
+    // Unity, and GraceAtHome is a MonoBehaviour. The lab (Break-ins 7 - her front window) proves the rays agree.
     static int HerFrontWindow()
     {
         int n = 0;
         void Check(bool ok, string why) { n++; if (!ok) throw new InvalidOperationException(why); }
-        Vector3 seat = new Vector3(4.35f, 2.83f, 1.30f), glass = new Vector3(4.62f, 3.60f, 1.60f);
+        Vector3 Old(float x, float y, float z = 0f) => GraceAtHome.FromTheOldPlan(x, y, z);
         float pavement = GraceAtHome.Pavement, standing = 1.8f;
-        // Her TV is 66°-145° from her window: the slice she watches it in (±30°) never reaches the street.
-        Vector2 toTv = new Vector2(5.10f - seat.x, 2.83f - seat.y);
-        float south = Vector2.Angle(toTv, new Vector2(GraceAtHome.WindowSouth - seat.x, GraceAtHome.StreetWallInside - seat.y));
-        float north = Vector2.Angle(toTv, new Vector2(GraceAtHome.WindowNorth - seat.x, GraceAtHome.StreetWallInside - seat.y));
-        Check(Mathf.Min(south, north) > GraceNight.TvCone * .5f + 20f && Mathf.Min(south, north) > GraceNight.Cone * .5f,
-            $"From her armchair the window is {north:0}°-{south:0}° off her TV: outside her TV slice and her whole view.");
-        // From her armchair: her step is behind the pier; the pavement in front of her door behind the south drape.
-        Check(GraceAtHome.ThroughTheFrontWall(seat, new Vector3(1.11f, 4.78f, standing), out _, out _, out string by) == GraceAtHome.Through.Wall && by == "the pier",
-            $"From her armchair her step is behind the pier ({by}).");
-        Check(GraceAtHome.ThroughTheFrontWall(seat, new Vector3(1.73f, 5.55f, pavement + standing), out _, out _, out by) == GraceAtHome.Through.Wall,
-            $"From her armchair the pavement where Barnaby is taken from is out of sight ({by}).");
+        // The street frame: her street door's doorway is her front door's middle on her street wall's middle plane (the plan's 'f'
+        // gap), and the old plan's doorway (1.11, 4.31) lands on it, so the street front's numbers move with her door.
+        Check(Mathf.Abs(GraceAtHome.StreetDoorX - GraceHouse.FrontDoorX) < 1e-4f && Mathf.Abs(GraceAtHome.StreetDoorX - GraceNight.Points.FrontDoorMiddle.x) < 1e-4f
+              && Mathf.Abs(GraceAtHome.StreetDoorY - GraceNight.Points.FrontDoorMiddle.y) < 1e-4f,
+            $"Her street door's doorway in the street frame is her front door's middle ({GraceAtHome.StreetDoorX:0.00}, {GraceAtHome.StreetDoorY:0.00}).");
+        Check(Vector3.Distance(Old(1.11f, 4.31f), new Vector3(GraceAtHome.StreetDoorX, GraceAtHome.StreetDoorY, 0f)) < 1e-4f,
+            "The old plan's doorway (1.11, 4.31) is the street frame's: the street front's numbers move with her door.");
+        // Her eye at her window watch: the street front's window spot, inside, within the window's width; her window station in
+        // her new house is within a metre or so of it along her street wall (StreetEye's shift).
+        Vector3 spot3 = GraceAtHome.WindowSpotOnTheStreet;
+        Check(spot3.x > GraceAtHome.WindowSouth && spot3.x < GraceAtHome.WindowNorth && spot3.y < GraceAtHome.StreetWallInside - .5f,
+            "The window spot her eyes look out from stands inside, within the window's width.");
+        float shift = new Vector2(spot3.x - GraceNight.Points.Window.x, spot3.y - GraceNight.Points.Window.y).magnitude;
+        Check(shift < 1.2f, $"Her window station in her new house is {shift:0.00} m from the street front's window spot her eyes look out from.");
         // From the glass: her step is behind the window's jamb (a grazing look along the wall), the pavement under her window
         // behind the north drape, the pavement a pace back from her door in one of the two middle lights.
-        Check(GraceAtHome.ThroughTheFrontWall(glass, new Vector3(1.11f, 4.78f, standing), out _, out _, out by) == GraceAtHome.Through.Wall,
+        Vector3 glass = Old(4.62f, 3.60f, 1.60f);
+        Check(GraceAtHome.ThroughTheFrontWall(glass, Old(1.11f, 4.78f, standing), out _, out _, out string by) == GraceAtHome.Through.Wall,
             $"From the glass her step at her door is out of sight ({by}).");
-        Check(GraceAtHome.ThroughTheFrontWall(glass, new Vector3(3.76f, 5.70f, pavement + standing), out _, out _, out by) == GraceAtHome.Through.Wall && by == "the north drape",
+        // 16 Nov 2026 (the window lab: she turned to a step in her hall and caught an Ace pressed to her door): her step is out
+        // of sight from the glass wherever her eye really is, not from one point only. Every eye within 25 cm of the window spot,
+        // 1.55 to 1.75 m up; her door's whole width; from her door out to 0.65 m from her wall; his head, his chest, his knees.
+        int onHerStepSeen = 0, onHerStepTried = 0;
+        string onHerStepFirst = "";
+        for (int ex = -5; ex <= 5; ex++)
+            for (int ey = -5; ey <= 5; ey++)
+            {
+                if (ex * ex + ey * ey > 25) continue;
+                for (int ez = 0; ez <= 4; ez++)
+                {
+                    var eye = new Vector3(spot3.x + ex * .05f, spot3.y + ey * .05f, 1.55f + ez * .05f);
+                    for (int sx = 0; sx <= 24; sx++)
+                        for (int so = 0; so <= 7; so++)
+                            foreach (float up in new[] { standing, 1.1f, .5f })
+                            {
+                                Vector3 at = Old(.5f + sx * .05f, 4.11f + .3f + so * .05f, up);
+                                onHerStepTried++;
+                                if (GraceAtHome.ThroughTheFrontWall(eye, at, out _, out _) != GraceAtHome.Through.Window) continue;
+                                if (onHerStepSeen++ == 0)
+                                    onHerStepFirst = $"first: from ({eye.x:0.00}, {eye.y:0.00}, {eye.z:0.00}) to ({at.x:0.00}, {at.y:0.00}, {at.z:0.00})";
+                            }
+                }
+            }
+        Check(onHerStepSeen == 0, $"Pressed to her door, on her step, Ace is out of sight from her window wherever her eye is within 25 cm of her spot: " +
+                                  $"{onHerStepSeen} of {onHerStepTried} lines got through the glass ({onHerStepFirst}).");
+        Check(GraceAtHome.ThroughTheFrontWall(glass, Old(3.76f, 5.70f, pavement + standing), out _, out _, out by) == GraceAtHome.Through.Wall && by == "the north drape",
             $"From the glass the pavement under her own window is behind the north drape ({by}).");
-        Check(GraceAtHome.ThroughTheFrontWall(glass, new Vector3(1.20f, 5.50f, pavement + standing), out float x, out float z) == GraceAtHome.Through.Window
+        Check(GraceAtHome.ThroughTheFrontWall(glass, Old(1.20f, 5.50f, pavement + standing), out float x, out float z) == GraceAtHome.Through.Window
               && x > GraceAtHome.WindowSouth && x < GraceAtHome.WindowNorth && z > GraceAtHome.WindowSill && z < GraceAtHome.WindowHead,
             "From the glass a pace back from her door shows through the window (the line crosses the opening).");
-        Check(GraceAtHome.ThroughTheFrontWall(glass, new Vector3(1.11f, 6.20f, pavement + standing), out _, out _, out by) == GraceAtHome.Through.Wall && by == "the window's mullion",
+        Check(GraceAtHome.ThroughTheFrontWall(glass, Old(1.11f, 6.20f, pavement + standing), out _, out _, out by) == GraceAtHome.Through.Wall && by == "the window's mullion",
             $"From the glass 2 m out in front of her door's middle is behind the window's mullion ({by}).");
-        Check(GraceAtHome.ThroughTheFrontWall(glass, new Vector3(1.11f, 12f, pavement + standing), out _, out _) != GraceAtHome.Through.Door
-              && 12f > GraceAtHome.StreetWallInside + GraceAtHome.OutsideReach, "Across the street is beyond her reach whatever the glass shows.");
+        Check(GraceAtHome.ThroughTheFrontWall(glass, Old(1.11f, 12f, pavement + standing), out _, out _) != GraceAtHome.Through.Door
+              && Old(1.11f, 12f).y > GraceAtHome.StreetWallInside + GraceAtHome.OutsideReach, "Across the street is beyond her reach whatever the glass shows.");
         // A shut door is a wall; the doorway counts only as a doorway (seen through when it stands open).
-        Check(GraceAtHome.ThroughTheFrontWall(new Vector3(1.11f, 3.35f, 1.6f), new Vector3(1.11f, 5.30f, pavement + standing), out _, out _) == GraceAtHome.Through.Door,
+        Check(GraceAtHome.ThroughTheFrontWall(Old(1.11f, 3.35f, 1.6f), Old(1.11f, 5.30f, pavement + standing), out _, out _) == GraceAtHome.Through.Door,
             "From her entry the foot of her steps is through her doorway (her open door, or not at all).");
         // Where she looks from the window spot, and her cone from there (±55°, standing): the spot is at the window's north end,
         // behind the north drape, so straight out of it there is only the drape; she looks down toward the road in front of her
         // door (StreetAhead), and the pavement a pace from her door (1.0-1.6 m out), 2 m out in front of it, and under her
         // window all lie inside her cone with room to spare, wherever within 20 cm of the spot her eye really is. What hides Ace
         // out there is the frame and the drapes, never the cone's edge; her step at her door lies in the cone but behind the jamb.
-        Vector2 spot = new Vector2(GraceHouseMap.Spots[GraceHouseMap.FrontWindow].X, GraceHouseMap.Spots[GraceHouseMap.FrontWindow].Y);
-        Check(GraceAtHome.ThroughTheFrontWall(new Vector3(spot.x, spot.y, 1.6f), new Vector3(spot.x, 9f, pavement + standing), out _, out _, out by) == GraceAtHome.Through.Wall
+        Vector2 spot = new Vector2(spot3.x, spot3.y);
+        Check(GraceAtHome.ThroughTheFrontWall(new Vector3(spot.x, spot.y, 1.6f), new Vector3(spot.x, Old(0f, 9f).y, pavement + standing), out _, out _, out by) == GraceAtHome.Through.Wall
               && by == "the north drape", $"Straight out from the window spot there is only the north drape ({by}): she looks slantwise, through the middle lights.");
         Vector2 looks = new Vector2(GraceAtHome.StreetAhead.x, GraceAtHome.StreetAhead.y) - spot;
         float offStraightOut = Vector2.Angle(looks, Vector2.up);
         Check(GraceAtHome.StreetAhead.x < GraceAtHome.DoorNorth && GraceAtHome.StreetAhead.x > 0f && offStraightOut > 25f && offStraightOut < 40f,
             $"From the window spot she looks at the road in front of her door, {offStraightOut:0}° off straight out toward her door's side (25°-40°).");
+        Vector2 At(float ox, float oy) { Vector3 p = Old(ox, oy); return new Vector2(p.x, p.y); }
         float half = GraceNight.Cone * .5f, worst = 0f, worstUnder = 0f, step = 0f;
         foreach (Vector2 eye in new[] { spot, spot + new Vector2(0f, .2f), spot + new Vector2(-.1f, .15f), spot + new Vector2(.1f, .15f), spot + new Vector2(0f, -.05f) })
         {
-            foreach (Vector2 p in new[] { new Vector2(1.20f, 5.50f), new Vector2(1.11f, 5.60f), new Vector2(1.35f, 5.45f), new Vector2(1.00f, 5.70f), new Vector2(1.50f, 5.40f), new Vector2(1.25f, 5.80f), new Vector2(1.11f, 6.20f), new Vector2(1.73f, 5.55f) })
+            foreach (Vector2 p in new[] { At(1.20f, 5.50f), At(1.11f, 5.60f), At(1.35f, 5.45f), At(1.00f, 5.70f), At(1.50f, 5.40f), At(1.25f, 5.80f), At(1.11f, 6.20f), At(1.73f, 5.55f) })
                 worst = Mathf.Max(worst, Vector2.Angle(looks, p - eye));
-            worstUnder = Mathf.Max(worstUnder, Vector2.Angle(looks, new Vector2(3.76f, 5.70f) - eye));
-            step = Mathf.Max(step, Vector2.Angle(looks, new Vector2(1.11f, 4.78f) - eye));
+            worstUnder = Mathf.Max(worstUnder, Vector2.Angle(looks, At(3.76f, 5.70f) - eye));
+            step = Mathf.Max(step, Vector2.Angle(looks, At(1.11f, 4.78f) - eye));
         }
         Check(worst < half - 15f, $"From the window spot the pavement in front of her door, a pace to 2 m out, is inside her cone with 15° to spare (at most {worst:0}° off; ±{half:0}°).");
         Check(worstUnder < half - 15f, $"...and so is the pavement under her window (at most {worstUnder:0}° off), which the north drape hides instead.");
         Check(step < half, $"...and her step at her door too ({step:0}° off): the jamb hides it, not the cone's edge.");
-        // Her routine's pauses at the glass: after each cup of tea, never on a Thursday; the map has the spot, a step from her chair.
+        // Her routine's pause at the glass: once a night with her tea (her new house: one cup, 11:50 PM), never on a Thursday.
         float[] pauses = GraceNight.WindowPauses(GraceNight.Usual);
-        Check(pauses.Length == 2 && GraceNight.Clock(pauses[0]) == "11:45 PM" && GraceNight.Clock(pauses[1]) == "12:40 AM",
-            "Her usual night brings her to her front window twice, after each cup of tea (11:45 PM and 12:40 AM).");
+        Check(pauses.Length == 1 && GraceNight.Clock(pauses[0]) == "11:50 PM",
+            "Her usual night brings her to her front window once, with her tea (11:50 PM).");
         Check(GraceNight.WindowPauses(GraceNight.Thursday).Length == 0 && GraceNight.WindowPauses(null).Length == 0, "Thursdays she doesn't pass her window with tea.");
-        Check(GraceHouseMap.Find("at her front window") == GraceHouseMap.FrontWindow && GraceHouseMap.Joined(GraceHouseMap.Armchair, GraceHouseMap.FrontWindow)
-              && GraceHouseMap.Length(GraceHouseMap.Armchair, GraceHouseMap.FrontWindow) < .7f, "Her front window has a spot of its own, a step from her armchair.");
-        Check(GraceHouseMap.Spots[GraceHouseMap.FrontWindow].Y < GraceAtHome.StreetWallInside - .5f && GraceHouseMap.Spots[GraceHouseMap.FrontWindow].X > GraceAtHome.WindowSouth
-              && GraceHouseMap.Spots[GraceHouseMap.FrontWindow].X < GraceAtHome.WindowNorth, "The window spot stands inside, within the window's width.");
+        // Her creaky board, her creaky tread and her doors opened at a walk carry as far as the night's creaks (the Grace rules
+        // measure them against her pillow with GraceNight's numbers).
+        Check(GraceNight.CreakCarries == NightNoise.CreakyStairRadius && GraceNight.SoftCreakCarries < NightNoise.CreakyStairRadius,
+            $"A creak carries {NightNoise.CreakyStairRadius:0} m (NightNoise), a sneaking one less ({GraceNight.SoftCreakCarries:0.0} m).");
         return n;
     }
 
@@ -652,21 +693,59 @@ public static class NightRuleChecks
         }
         Check(NotebookEntries.SmallTalkOn(2, 0) != null && NotebookEntries.SmallTalkOn(3, 0) != NotebookEntries.SmallTalkOn(3, 1),
             "Each retired slot gets small talk, two different on one day.");
+        // 16 Nov 2026: her bedtime in her own words is her plan's (she tells it on Day 2: the night after it is a usual one).
         NotebookFactData evening = NotebookEntries.GraceEvening("Grace");
+        string bedtime = LodgerStory.Bedtime(2);
         Check(evening.id == NotebookEntries.GraceEveningId && evening.who == NotebookEntries.GraceId && evening.source == Notebook.Sources.Told
-              && evening.sure == Notebook.Sureness.Sure && evening.text.Contains("1:20") && WordBudget.Words(evening.text) <= WordBudget.Page,
-            $"Her evening is hers to tell: told, sure (\"{evening.text}\").");
+              && evening.sure == Notebook.Sureness.Sure && evening.text.Contains("about " + bedtime + ".") && WordBudget.Words(evening.text) <= WordBudget.Page,
+            $"Her evening is hers to tell: told, sure, her bedtime as her plan has it, {bedtime} (\"{evening.text}\").");
         Check(NotebookEntries.Twin(NotebookEntries.GossipGraceFilm) == NotebookEntries.GraceEveningId,
             "A notebook that heard her bedtime from a stranger before shows it once beside her own word.");
         string his = NightThings.CupsOfGrace.notebookMention;
-        Check(his.Contains("1:45") && his.IndexOf("worktop", StringComparison.OrdinalIgnoreCase) < 0 && WordBudget.Words(his) <= WordBudget.Note,
+        Check(his.Contains("by " + LodgerStory.AsleepBy + ",") && his.IndexOf("worktop", StringComparison.OrdinalIgnoreCase) < 0 && WordBudget.Words(his) <= WordBudget.Note,
             $"His word on the cups is when she sleeps, not where (\"{his}\").");
+        // His word on when she's asleep (LodgerStory.AsleepBy, as he'd say it) against her night as she walks it in her new house:
+        // never before her lamp goes off (GraceNight.Walk), never more than a quarter of an hour after it.
+        float lampOff = -1f;
+        GraceNight.Walked[] walked = GraceNight.Walk(GraceNight.Usual);
+        foreach (GraceNight.Walked w in walked) if (w.act == GraceNight.Act.Sleep) { lampOff = w.done; break; }
+        float asleepBy = HourOf(LodgerStory.AsleepBy);
+        Check(lampOff > 0f && asleepBy >= lampOff - 1e-4f && asleepBy - lampOff <= .25f + 1e-4f,
+            $"His \"asleep by {LodgerStory.AsleepBy}\" is her lamp off ({GraceNight.Clock(lampOff)}) or within the quarter hour after it.");
+        string page = "";
+        foreach (NotebookFactData p in LodgerStory.Pages(null)) if (p.id == "lodger.page.grace") page = p.text;
+        Check(page.EndsWith("Asleep by " + LodgerStory.AsleepBy + ".", StringComparison.Ordinal) && WordBudget.Words(StreetNames.Resolve(page)) <= WordBudget.Page,
+            $"His page on her house says when she's asleep in his word (\"{page}\").");
+        // The words saved notebooks still hold (her old house's hours: a notebook keeps the words it wrote) keep their short forms,
+        // and every short form keeps to the page's line (NoteSubjects.LineWords).
+        int older = 0;
+        foreach (KeyValuePair<string, string> gist in NoteSubjects.OlderGists)
+        {
+            older++;
+            Check(NoteSubjects.Gist(gist.Key) == gist.Value && WordBudget.Words(StreetNames.Resolve(gist.Value)) <= NoteSubjects.LineWords,
+                $"A saved notebook's \"{gist.Key}\" still reads as \"{gist.Value}\" ({NoteSubjects.LineWords} words at most).");
+        }
+        Check(older == 3, $"Her old house's three timed facts keep their short forms ({older}).");
+        foreach (string fact in new[] { his, evening.text, page })
+        {
+            string gist = NoteSubjects.Gist(fact);
+            Check(gist != null && WordBudget.Words(StreetNames.Resolve(gist)) <= NoteSubjects.LineWords && gist.Contains(fact.Contains(bedtime) ? bedtime : LodgerStory.AsleepBy),
+                $"\"{fact}\" has a short form of {NoteSubjects.LineWords} words at most, with its hour (\"{gist}\").");
+        }
         Check(NotebookEntries.GraceNeighbourHome.StartsWith("14 ", StringComparison.Ordinal), "Walter lives next door to her (14 West Street).");
         // 7 Nov 2026 (Builder N): the cups' name is plural, a sleeve of them isn't, Barnaby isn't.
         NightThing sleeve = NightThings.CupsOfGrace, barnaby = NightThings.GnomeOfGrace;
         Check(sleeve.Is(sleeve.name) == "are" && sleeve.Is(sleeve.unknownName) == "is" && barnaby.Is(barnaby.name) == "is" && barnaby.Is(barnaby.unknownName) == "is",
             "\"The reunion cups are\", \"a sleeve of cups is\", \"Barnaby is\".");
         return count;
+    }
+
+    // A night's "h:mm" as the night's clock reads it (11 PM to 4 AM): "11:50" 23.833, "12:50" 24.833, "1:30" 25.5.
+    static float HourOf(string clock)
+    {
+        int colon = clock.IndexOf(':');
+        if (colon <= 0 || !int.TryParse(clock.Substring(0, colon), out int h) || !int.TryParse(clock.Substring(colon + 1), out int m)) return -1f;
+        return (h == 11 ? 23f : h == 12 ? 24f : 24f + h) + m / 60f;
     }
 
     // ---------- caught (break-ins chunk C, 6 Oct 2026: the placeholder until getting caught has its own chunk) ----------

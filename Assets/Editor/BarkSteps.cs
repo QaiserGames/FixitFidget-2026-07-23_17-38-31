@@ -146,7 +146,7 @@ internal static class BarkSteps
         ("ace.night2.02a", "ace", "night2.ask", "One sleeve. Fine."),
         ("lodger.night2.03a", "lodger", "night2.ask", "Good. Don't wake her."),
         // Round 4 (7 Nov 2026; his n9 pick a): his clue is when she sleeps; where in her kitchen is her neighbour's (Retexts).
-        ("lodger.night2.04", "lodger", "night2.ask", "Her kitchen. She's out cold by quarter to two."),
+        ("lodger.night2.04", "lodger", "night2.ask", "Her kitchen. She's out cold by half past one."),
         ("lodger.night2.w02", "lodger", "night2.ask", "Before you ask: old times. You'll see."),
         ("ace.night2.02w", "ace", "night2.ask", "Old times?"),
         ("lodger.night2.03w", "lodger", "night2.ask", "You'll see. Bring them back."),
@@ -265,6 +265,8 @@ internal static class BarkSteps
         // the cups aren't on her worktop at night any more (GraceHouse: her kitchen cupboard, top shelf, which her neighbour
         // knows), so his clue is when she's asleep (GraceNight: her lamp off at 1:40).
         ("lodger.night2.04", "Her kitchen. A box on the worktop.", "Her kitchen. She's out cold by quarter to two."),
+        // 16 Nov 2026, her new house's hours: her lamp goes off at 1:23 on a usual night (GraceNight.Walk; LodgerStory.AsleepBy 1:30).
+        ("lodger.night2.04", "Her kitchen. She's out cold by quarter to two.", "Her kitchen. She's out cold by half past one."),
     };
 
     // A scene's lines changed once, only if they are still exactly as they were made (the choices stay).

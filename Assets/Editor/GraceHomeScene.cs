@@ -51,7 +51,8 @@ static class GraceHomeScene
             GameObject saved = PrefabUtility.SaveAsPrefabAsset(b.root.gameObject, PrefabPath, out bool ok);
             if (!ok || saved == null) throw new InvalidOperationException("the prefab couldn't be saved at " + PrefabPath);
             report.AppendLine($"Saved {PrefabPath} ({meshes} meshes of its own, {b.walls.Count} wall faces, {b.pieces.Count} pieces, {b.lamps.Count} lamps, {b.doors.Count} doors{(resident != null ? ", Grace at home" : "")}).");
-            Debug.Log(GraceHomeBuild.Tag + "Prefab: PASS. " + PrefabPath + "\n" + report);
+            if (report.ToString().Contains("PROBLEM")) Debug.LogError(GraceHomeBuild.Tag + "Prefab: FAILED, saved with a problem (see below). " + PrefabPath + "\n" + report);
+            else Debug.Log(GraceHomeBuild.Tag + "Prefab: PASS. " + PrefabPath + "\n" + report);
         }
         catch (Exception e)
         {
@@ -70,10 +71,15 @@ static class GraceHomeScene
     public const string MeshesPath = PrefabFolder + "/GraceHome_Meshes.asset";
 
     // The build's own meshes (walls, floors, mouldings, stand-ins) aren't assets yet: a prefab can only keep what is. All of them go into
-    // one file beside the prefab, its old contents replaced (the file itself is kept, never deleted).
+    // one file beside the prefab, its old contents replaced (the file itself is kept, never deleted). Only meshes this build made
+    // (GraceHomeMesh.Made): a mesh the café's scene owns is never taken into the file (it would leave his scene with the next
+    // rebuild: the QA read of 16 Nov); the build copies none (GraceHomeBuild.Backdrop), and one found here is said, not kept.
     static int KeepMeshes(Transform root, StringBuilder report)
     {
-        var made = root.GetComponentsInChildren<MeshFilter>(true).Select(f => f.sharedMesh).Where(m => m != null && !AssetDatabase.Contains(m)).Distinct().ToList();
+        var under = root.GetComponentsInChildren<MeshFilter>(true).Select(f => f.sharedMesh).Where(m => m != null && !AssetDatabase.Contains(m)).Distinct().ToList();
+        var made = under.Where(m => GraceHomeMesh.Made.Contains(m)).ToList();
+        int strays = under.Count - made.Count;
+        if (strays > 0) report.AppendLine($"  PROBLEM: {strays} mesh(es) under the house are neither assets nor this build's own: they are left out of the prefab (missing there)");
         Object holder = AssetDatabase.LoadMainAssetAtPath(MeshesPath);
         if (holder == null)
         {
@@ -116,10 +122,13 @@ static class GraceHomeScene
         now.armchair = chair != null && chair.parts.Length > 0 ? Top(chair.parts[0].transform, b) : null;
         GraceHouse.Piece tv = b.pieces.FirstOrDefault(p => p.name == "TV");
         now.tv = tv != null ? tv.parts.OrderByDescending(r => r.bounds.size.x * r.bounds.size.y).FirstOrDefault() : null;
+        // Her bed: the made quilt is the bed model's own child "Quilt"; her shape asleep stands beside it under the bed's holder,
+        // switched off (GraceHomeBuild.Asleep: turned to her lamp's side).
         GraceHouse.Piece bed = b.pieces.FirstOrDefault(p => p.name == "bed");
-        Transform made = bed != null ? bed.parts.Select(r => r.transform).FirstOrDefault(t => t.name.StartsWith("Quilt", StringComparison.Ordinal)) : null;
+        Transform asleep = b.root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == GraceHomeBuild.AsleepName);
+        Transform made = bed != null ? bed.parts.Select(r => r.transform).FirstOrDefault(t => t.name == "Quilt" && (asleep == null || !t.IsChildOf(asleep))) : null;
         now.quiltMade = made != null ? made.gameObject : null;
-        now.quiltAsleep = Asleep(b, bed);
+        now.quiltAsleep = asleep != null ? asleep.gameObject : null;
         report.AppendLine($"  Grace at home: her settings copied; armchair {(now.armchair != null ? "set" : "MISSING")}, TV {(now.tv != null ? "set" : "MISSING")}, " +
                           $"quilts {(now.quiltMade != null ? "made" : "no made quilt")}/{(now.quiltAsleep != null ? "asleep" : "no asleep quilt")}, " +
                           $"lamps {new[] { now.standardLamp, now.bedsideLamp, now.landingLight, now.kitchenLight, now.tvLight }.Count(l => l != null)} of 5");
@@ -133,22 +142,6 @@ static class GraceHomeScene
         return t;
     }
 
-    // Her sleeping shape under the quilt (GHM_Quilt_Asleep for the new bed; GH_Quilt_Asleep for the old), hidden till she sleeps.
-    static GameObject Asleep(GraceHomeBuild.Built b, GraceHouse.Piece bed)
-    {
-        if (bed == null || bed.parts.Length == 0) return null;
-        GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(GraceHomeKit.NewModels + "/GHM_Quilt_Asleep.fbx")
-                           ?? AssetDatabase.LoadAssetAtPath<GameObject>(GraceHomeKit.OldModels + "/GH_Quilt_Asleep.fbx");
-        if (model == null) return null;
-        Transform bedTop = Top(bed.parts[0].transform, b);
-        GameObject q = (GameObject)PrefabUtility.InstantiatePrefab(model);
-        q.name = model.name;
-        q.transform.SetParent(bedTop, false);
-        q.transform.localPosition = Vector3.zero;
-        q.transform.localRotation = model.transform.localRotation;
-        q.SetActive(false);
-        return q;
-    }
 
     [MenuItem(Menu + "Grace's new house 5 - Put it in the scene (her old rooms off)")]
     static void PutItIn()

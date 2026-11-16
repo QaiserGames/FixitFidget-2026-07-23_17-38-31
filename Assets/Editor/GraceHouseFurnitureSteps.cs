@@ -109,7 +109,10 @@ internal static class GraceHouseFurnitureSteps
     };
 
     [MenuItem("Fixit Fidget/Night/Break-ins - Grace's furniture: import and check (the models only)")]
-    static void ImportAndCheck()
+    static void ImportAndCheck() => Debug.Log("[Break-ins] Retired on 16 Nov 2026: her house is her new one now (Fixit Fidget > Night > Grace's new house 3 builds its prefab, 5 puts it in the scene; 4 walks it). Her new house's furniture comes with its kit (GraceHomeKit) when Grace's new house 3 builds it. This step changes nothing.");
+
+    // Before her new house (kept, not on the menu: 16 Nov 2026).
+    static void ImportAndCheckBeforeHerNewHouse()
     {
         var report = new StringBuilder("Break-ins - Grace's furniture: import and check (the models only)\n"
             + DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + "\n\n");

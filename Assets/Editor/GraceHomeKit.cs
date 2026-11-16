@@ -34,6 +34,15 @@ static class GraceHomeKit
         public readonly Dictionary<string, Dictionary<string, object>> pieces = new();
         public readonly Dictionary<string, Dictionary<string, object>> materials = new();
         public readonly Dictionary<string, string> finishes = new();
+        /// <summary>A room's own finishes where they differ from the plan's words (the hall's boards drawn to its width, the bath's
+        /// floor as one picture, its tiles to 1.2 m): "floor", "walls_to" (metres), "walls_above" (a material's name). By room name,
+        /// whatever its capitals.</summary>
+        public readonly Dictionary<string, Dictionary<string, object>> rooms = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>The ceilings' material, if the art names one.</summary>
+        public string ceiling;
+        /// <summary>A model's material that stands for one of the plan's finishes (a bay's floor is its room's floor; "ceiling"
+        /// is the ceilings' paint): the material's name to the finish word.</summary>
+        public readonly Dictionary<string, string> finishKeys = new(StringComparer.Ordinal);
         public readonly List<string> files = new();
     }
 
@@ -51,18 +60,33 @@ static class GraceHomeKit
                     foreach (object o in list)
                         if (o is Dictionary<string, object> piece && piece.TryGetValue("name", out object n) && n is string name)
                             m.pieces[name] = piece;
+                // A material both manifests name (the stair runner: one draws it, the other wears it) is one material: the later
+                // file's words win, the earlier one's others are kept (which faces to draw, say).
                 foreach (string key in new[] { "materials", "grace_materials" })
                     if (top.TryGetValue(key, out object ms) && ms is Dictionary<string, object> mats)
                         foreach (var pair in mats)
-                            if (pair.Value is Dictionary<string, object> mat) m.materials[pair.Key] = mat;
+                        {
+                            if (!(pair.Value is Dictionary<string, object> mat)) continue;
+                            if (m.materials.TryGetValue(pair.Key, out var had)) foreach (var kv in mat) had[kv.Key] = kv.Value;
+                            else m.materials[pair.Key] = new Dictionary<string, object>(mat, StringComparer.Ordinal);
+                            if (mat.TryGetValue("finish_key", out object fk) && fk is string word) m.finishKeys[pair.Key] = word;
+                        }
                 if (top.TryGetValue("finishes", out object fs) && fs is Dictionary<string, object> fin)
                     foreach (var pair in fin)
                         if (pair.Value is string s) m.finishes[pair.Key] = s;
                         else if (pair.Value is Dictionary<string, object> d && d.TryGetValue("material", out object mm) && mm is string ms2) m.finishes[pair.Key] = ms2;
+                if (top.TryGetValue("finishes_by_room", out object fr) && fr is Dictionary<string, object> byRoom)
+                    foreach (var pair in byRoom)
+                        if (pair.Value is Dictionary<string, object> d) m.rooms[pair.Key] = d;
+                if (top.TryGetValue("ceiling", out object ce) && ce is string ceiling) m.ceiling = ceiling;
+                if (top.TryGetValue("finish_keys", out object fks) && fks is Dictionary<string, object> keys)
+                    foreach (var pair in keys)
+                        if (pair.Value is string word) m.finishKeys[pair.Key] = word;
             }
             catch (Exception e) { report.AppendLine($"  PROBLEM reading {Path.GetFileName(path)}: {e.Message}"); }
         }
-        report.AppendLine($"  manifests: {(m.files.Count == 0 ? "none yet" : string.Join(", ", m.files))}; {m.pieces.Count} pieces, {m.materials.Count} materials, {m.finishes.Count} finish words");
+        report.AppendLine($"  manifests: {(m.files.Count == 0 ? "none yet" : string.Join(", ", m.files))}; {m.pieces.Count} pieces, {m.materials.Count} materials, " +
+                          $"{m.finishes.Count} finish words, {m.rooms.Count} rooms with finishes of their own");
         return m;
     }
 
@@ -93,58 +117,112 @@ static class GraceHomeKit
         {
             string name = pair.Key;
             if (result.ContainsKey(name) && !name.StartsWith("GHM_", StringComparison.Ordinal)) continue;   // hers and the café's stay theirs
-            string hex = Str(pair.Value, "hex", "B0A89C");
-            float smooth = Num(pair.Value, "smoothness", .3f);
-            string texture = Str(pair.Value, "texture", null);
-            Vector2 repeat = Vec2(pair.Value, "repeat_m", Vector2.one);
-            Material mat = Make(name, hex, smooth, texture, repeat, ref made, ref textured);
-            result[name] = mat;
+            if (m.finishKeys.ContainsKey(name)) continue;   // it stands for one of the plan's finishes: the build points it there
+            result[name] = Make(name, pair.Value, ref made, ref textured);
         }
-        AssetDatabase.SaveAssets();
+        if (!Application.isPlaying) AssetDatabase.SaveAssets();
         report.AppendLine($"  materials: {result.Count} in all ({made} new GHM_, {textured} with a texture)");
         return result;
     }
 
-    /// <summary>A material of the house's own (GHM_ or the build's finishes): made once, brought up to date every build.</summary>
+    /// <summary>A plain material of the house's own (the build's trims, stand-ins and unpainted finishes).</summary>
     public static Material Make(string name, string hex, float smoothness, string texture, Vector2 repeat, ref int made, ref int textured)
+    {
+        var spec = new Dictionary<string, object>(StringComparer.Ordinal) { ["hex"] = hex, ["smoothness"] = (double)smoothness };
+        if (!string.IsNullOrEmpty(texture))
+        {
+            spec["texture"] = texture;
+            spec["repeat_m"] = new List<object> { (double)repeat.x, (double)repeat.y };
+        }
+        return Make(name, spec, ref made, ref textured);
+    }
+
+    /// <summary>
+    /// A material of the house's own (GHM_), as a manifest says it: made once, brought up to date every build (never while playing:
+    /// an asset written during Play re-imports, and a re-import during Play has cost him his bold fonts before, 15 Nov). Its words:
+    /// "hex" and "smoothness"; "texture" (the colour picture) and "normal"; "repeat_m" (the metres one tile covers: the house's
+    /// faces carry their texture coordinates in metres) and "offset_m" (where the picture's corner must fall); "tint" (the hex
+    /// colours a grey picture: the paints; otherwise a picture is shown as painted); "clamp" (one picture over one set of faces);
+    /// "transparent", with "alpha" (a number; or the picture's own) and "render_faces": "both"; "emission" (a lamp's glow: lit by
+    /// GraceHomeLamp through a property block, black until then).
+    /// </summary>
+    public static Material Make(string name, Dictionary<string, object> spec, ref int made, ref int textured)
     {
         string path = NewMaterials + "/" + name + ".mat";
         var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        bool playing = Application.isPlaying;
+        if (mat != null && playing) return mat;                   // as the last build in edit mode left it
         if (mat == null)
         {
             mat = new Material(Lit) { name = name, enableInstancing = true };
-            AssetDatabase.CreateAsset(mat, path);
+            if (!playing) AssetDatabase.CreateAsset(mat, path);   // while playing: for this session only
             made++;
         }
         if (mat.shader != Lit) mat.shader = Lit;
-        ColorUtility.TryParseHtmlString("#" + hex.TrimStart('#'), out Color colour);
+        ColorUtility.TryParseHtmlString("#" + Str(spec, "hex", "B0A89C").TrimStart('#'), out Color colour);
         mat.SetFloat("_Metallic", 0f);
-        mat.SetFloat("_Smoothness", Mathf.Clamp01(smoothness));
-        Texture2D tex = null;
-        if (!string.IsNullOrEmpty(texture))
-        {
-            string tpath = texture.Replace('\\', '/');
-            if (!tpath.StartsWith("Assets/", StringComparison.Ordinal)) tpath = Textures + "/" + Path.GetFileName(tpath);
-            PrepareTexture(tpath);
-            tex = AssetDatabase.LoadAssetAtPath<Texture2D>(tpath);
-        }
+        mat.SetFloat("_Smoothness", Mathf.Clamp01(Num(spec, "smoothness", .3f)));
+        bool clamp = Flag(spec, "clamp"), tint = Flag(spec, "tint");
+        Texture2D tex = Picture(Str(spec, "texture", null), clamp, false);
+        Texture2D bump = Picture(Str(spec, "normal", null), clamp, true);
+        float alpha = Num(spec, "alpha", float.NaN);
+        bool seeThrough = Flag(spec, "transparent") || name.Contains("Glass") || name.Contains("Net") || colour.a < .99f;
+        Color baseColour = tex != null && !tint ? Color.white : new Color(colour.r, colour.g, colour.b, 1f);
+        baseColour.a = seeThrough && !float.IsNaN(alpha) ? Mathf.Clamp01(alpha) : tex != null ? 1f : colour.a;
         mat.SetTexture("_BaseMap", tex);
-        mat.SetColor("_BaseColor", tex != null ? Color.white * new Color(1f, 1f, 1f, colour.a) : colour);
+        mat.SetColor("_BaseColor", baseColour);
+        Vector2 scale = Vector2.one, offset = Vector2.zero;
         if (tex != null)
         {
             textured++;
-            mat.SetTextureScale("_BaseMap", new Vector2(1f / Mathf.Max(.01f, repeat.x), 1f / Mathf.Max(.01f, repeat.y)));
+            if (spec.ContainsKey("repeat_m"))
+            {
+                Vector2 repeat = Vec2(spec, "repeat_m", Vector2.one), at = Vec2(spec, "offset_m", Vector2.zero);
+                scale = new Vector2(1f / Mathf.Max(.01f, repeat.x), 1f / Mathf.Max(.01f, repeat.y));
+                offset = new Vector2(-at.x * scale.x, -at.y * scale.y);
+            }
         }
-        bool seeThrough = name.Contains("Glass") || name.Contains("Net") || colour.a < .99f;
+        mat.SetTextureScale("_BaseMap", scale);
+        mat.SetTextureOffset("_BaseMap", offset);
+        mat.SetTexture("_BumpMap", bump);
+        if (bump != null) { mat.EnableKeyword("_NORMALMAP"); mat.SetFloat("_BumpScale", 1f); } else mat.DisableKeyword("_NORMALMAP");
         SetSurface(mat, seeThrough);
-        if (name.Contains("Glow"))
+        // A pane takes no glint from a lamp: on glass this smooth a lamp's highlight is one white-hot dot, and the night's bloom
+        // makes a ball of light of it, hanging in the street outside her bay (her television's, in the photo of 16 Nov). What the
+        // pane mirrors of the sky stays. Glass that isn't seen through (her TV's screen, a green shade) keeps its glint.
+        bool glint = !(seeThrough && name.Contains("Glass"));
+        mat.SetFloat("_SpecularHighlights", glint ? 1f : 0f);
+        if (glint) mat.DisableKeyword("_SPECULARHIGHLIGHTS_OFF"); else mat.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+        bool both = Str(spec, "render_faces", null) == "both";
+        mat.SetFloat("_Cull", both ? (float)CullMode.Off : (float)CullMode.Back);
+        mat.doubleSidedGI = both;
+        if (name.Contains("Glow") || spec.ContainsKey("emission"))
         {
             mat.EnableKeyword("_EMISSION");
             mat.SetColor("_EmissionColor", Color.black);   // GraceHomeLamp lights it through a property block
             mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
         }
-        EditorUtility.SetDirty(mat);
+        if (!playing) EditorUtility.SetDirty(mat);
         return mat;
+    }
+
+    static bool Flag(Dictionary<string, object> d, string key) => d != null && d.TryGetValue(key, out object v) && v is bool b && b;
+
+    /// <summary>A lamp's glow as the art says it (a material's "emission" hex), or the fallback.</summary>
+    public static Color Emission(Manifest m, string material, Color fallback)
+    {
+        if (m != null && m.materials.TryGetValue(material, out var spec) && Str(spec, "emission", null) is string hex
+            && ColorUtility.TryParseHtmlString("#" + hex.TrimStart('#'), out Color c)) return c;
+        return fallback;
+    }
+
+    static Texture2D Picture(string texture, bool clamp, bool normal)
+    {
+        if (string.IsNullOrEmpty(texture)) return null;
+        string path = texture.Replace('\\', '/');
+        if (!path.StartsWith("Assets/", StringComparison.Ordinal)) path = Textures + "/" + Path.GetFileName(path);
+        if (!Application.isPlaying) PrepareTexture(path, clamp, normal);
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
     static void SetSurface(Material mat, bool transparent)
@@ -159,64 +237,95 @@ static class GraceHomeKit
         mat.SetOverrideTag("RenderType", transparent ? "Transparent" : "Opaque");
     }
 
-    // A texture of the house: tiles, sRGB, mipmapped, seen at a glancing angle (floors, walls): anisotropic.
-    static void PrepareTexture(string path)
+    // A texture of the house: it tiles (or covers one set of faces: clamped), mipmapped, seen at a glancing angle (floors, walls):
+    // anisotropic; a colour picture is sRGB, a normal map is imported as one. Re-imported only when a setting changes.
+    static void PrepareTexture(string path, bool clamp, bool normal)
     {
         if (!(AssetImporter.GetAtPath(path) is TextureImporter ti)) return;
-        bool changed = ti.wrapMode != TextureWrapMode.Repeat || ti.anisoLevel < 8 || !ti.mipmapEnabled || !ti.sRGBTexture;
-        ti.wrapMode = TextureWrapMode.Repeat;
+        TextureWrapMode wrap = clamp ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+        TextureImporterType type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+        bool changed = ti.wrapMode != wrap || ti.anisoLevel < 8 || !ti.mipmapEnabled || ti.textureType != type || !normal && !ti.sRGBTexture;
+        ti.textureType = type;
+        ti.wrapMode = wrap;
         ti.anisoLevel = 8;
         ti.mipmapEnabled = true;
-        ti.sRGBTexture = true;
-        if (ti.DoesSourceTextureHaveAlpha() && !ti.alphaIsTransparency) { ti.alphaIsTransparency = true; changed = true; }
+        if (!normal)
+        {
+            ti.sRGBTexture = true;
+            if (ti.DoesSourceTextureHaveAlpha() && !ti.alphaIsTransparency) { ti.alphaIsTransparency = true; changed = true; }
+        }
         if (changed) ti.SaveAndReimport();
     }
 
     // ------------------------------------------------------------------ models
 
     /// <summary>The model by name (the new folder first, then the old house's), its import settings and materials put right once a build.</summary>
-    public static GameObject Model(string name, Dictionary<string, Material> materials, HashSet<string> configured, SortedSet<string> unmapped)
+    public static GameObject Model(string name, Dictionary<string, Material> materials, HashSet<string> configured, SortedSet<string> unmapped,
+                                   Manifest manifest = null)
     {
         if (string.IsNullOrEmpty(name)) return null;
         foreach (string folder in new[] { NewModels, OldModels })
         {
             string path = folder + "/" + name + ".fbx";
             if (!File.Exists(path)) continue;
-            if (folder == NewModels && configured.Add(path)) Configure(path, materials, unmapped);
+            if (folder == NewModels && configured.Add(path) && !Application.isPlaying) Configure(path, name, materials, unmapped, manifest);
             return AssetDatabase.LoadAssetAtPath<GameObject>(path);
         }
         return null;
     }
 
-    static void Configure(string path, Dictionary<string, Material> materials, SortedSet<string> unmapped)
+    /// <summary>How many models the last builds re-imported (a setting or a material's target changed), for the report.</summary>
+    public static int Reimported { get; set; }
+
+    // A new model's import settings, and each of its materials pointed at the house's own by name (the manifest's list for the
+    // piece, and whatever the model itself shows). Saved and re-imported only when something changes: a second build of the same
+    // art imports nothing. Never while playing (Model).
+    static void Configure(string path, string name, Dictionary<string, Material> materials, SortedSet<string> unmapped, Manifest manifest)
     {
         if (!(AssetImporter.GetAtPath(path) is ModelImporter importer)) return;
-        importer.globalScale = 1f;
-        importer.useFileScale = true;
-        importer.bakeAxisConversion = false;
-        importer.importAnimation = false;
-        importer.animationType = ModelImporterAnimationType.None;
-        importer.importCameras = false;
-        importer.importLights = false;
-        importer.importVisibility = false;
-        importer.importBlendShapes = false;
-        importer.meshCompression = ModelImporterMeshCompression.Off;
-        importer.isReadable = false;
-        importer.addCollider = false;
-        importer.importNormals = ModelImporterNormals.Import;
-        importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
-        importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
+        bool changed = false;
+        void Set<T>(T has, T want, Action<T> set) { if (!EqualityComparer<T>.Default.Equals(has, want)) { set(want); changed = true; } }
+        Set(importer.globalScale, 1f, v => importer.globalScale = v);
+        Set(importer.useFileScale, true, v => importer.useFileScale = v);
+        Set(importer.bakeAxisConversion, false, v => importer.bakeAxisConversion = v);
+        Set(importer.importAnimation, false, v => importer.importAnimation = v);
+        Set(importer.animationType, ModelImporterAnimationType.None, v => importer.animationType = v);
+        Set(importer.importCameras, false, v => importer.importCameras = v);
+        Set(importer.importLights, false, v => importer.importLights = v);
+        Set(importer.importVisibility, false, v => importer.importVisibility = v);
+        Set(importer.importBlendShapes, false, v => importer.importBlendShapes = v);
+        Set(importer.meshCompression, ModelImporterMeshCompression.Off, v => importer.meshCompression = v);
+        Set(importer.isReadable, false, v => importer.isReadable = v);
+        Set(importer.addCollider, false, v => importer.addCollider = v);
+        Set(importer.importNormals, ModelImporterNormals.Import, v => importer.importNormals = v);
+        Set(importer.materialImportMode, ModelImporterMaterialImportMode.ImportStandard, v => importer.materialImportMode = v);
+        Set(importer.materialLocation, ModelImporterMaterialLocation.InPrefab, v => importer.materialLocation = v);
+        var names = new SortedSet<string>(StringComparer.Ordinal);
+        if (manifest != null && manifest.pieces.TryGetValue(name, out var piece) && piece.TryGetValue("materials", out object listed) && listed is List<object> list)
+            foreach (object o in list) if (o is string s) names.Add(s);
         var model = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        var now = importer.GetExternalObjectMap();
         if (model != null)
             foreach (Renderer r in model.GetComponentsInChildren<Renderer>(true))
                 foreach (Material m in r.sharedMaterials)
                 {
                     if (m == null) continue;
-                    string n = m.name.Replace(" (Instance)", "");
-                    if (materials.TryGetValue(n, out Material target)) importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), m.name), target);
-                    else unmapped.Add(n);
+                    // A material already pointed at one of ours shows under ours' name: the source's name is the remap's key.
+                    bool isTarget = false;
+                    foreach (var pair in now) if (pair.Value == m) { names.Add(pair.Key.name); isTarget = true; }
+                    if (!isTarget) names.Add(m.name.Replace(" (Instance)", ""));
                 }
+        foreach (string n in names)
+        {
+            if (!materials.TryGetValue(n, out Material target) || target == null) { unmapped.Add(n); continue; }
+            var id = new AssetImporter.SourceAssetIdentifier(typeof(Material), n);
+            if (now.TryGetValue(id, out UnityEngine.Object had) && had == target) continue;
+            importer.AddRemap(id, target);
+            changed = true;
+        }
+        if (!changed) return;
         importer.SaveAndReimport();
+        Reimported++;
     }
 
     /// <summary>A copy of the model under parent (a prefab instance in the scene; a plain copy while playing), or null.</summary>

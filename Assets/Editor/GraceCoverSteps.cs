@@ -82,7 +82,10 @@ internal static class GraceCoverSteps
     static readonly Vector3 BehindTheBar = new Vector3(2.30f, 3.50f, 0f), BehindTheBoxes = new Vector3(2.55f, 2.98f, Up);
 
     [MenuItem(Menu + "Break-ins 8 - Grace's cover: her breakfast bar, the boxes, real colliders (scene)")]
-    static void Put()
+    static void Put() => Debug.Log("[Break-ins 8] Retired on 16 Nov 2026: her house is her new one now (Fixit Fidget > Night > Grace's new house 3 builds its prefab, 5 puts it in the scene; 4 walks it). Her new house's cover is its plan's (GraceHomePlan: the sofa, the island, the boxes...), built with it; Break-ins 8 - Grace's cover (lab, a check) tries it. This step changes nothing.");
+
+    // Before her new house (kept, not on the menu: 16 Nov 2026).
+    static void PutBeforeHerNewHouse()
     {
         var report = new StringBuilder();
         try
@@ -256,7 +259,10 @@ internal static class GraceCoverSteps
     }
 
     [MenuItem(Menu + "Break-ins 8 - Take Grace's cover back out (scene)")]
-    static void TakeOut()
+    static void TakeOut() => Debug.Log("[Break-ins 8] Retired on 16 Nov 2026: her house is her new one now (Fixit Fidget > Night > Grace's new house 3 builds its prefab, 5 puts it in the scene; 4 walks it). Her old rooms stay as they are, switched off; this step changes nothing.");
+
+    // Before her new house (kept, not on the menu: 16 Nov 2026).
+    static void TakeOutBeforeHerNewHouse()
     {
         try
         {

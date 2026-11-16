@@ -607,6 +607,11 @@ public sealed class NightCycle : MonoBehaviour
         NightThings.Cold.Stairs => "on her stairs",
         NightThings.Cold.Landing => "on her landing",
         NightThings.Cold.Bedroom => "in her bedroom",
+        // Her new house's rooms (16 Nov 2026).
+        NightThings.Cold.DiningRoom => "in her dining room",
+        NightThings.Cold.PhotoRoom => "in her photo room",
+        NightThings.Cold.Bathroom => "in her bathroom",
+        NightThings.Cold.BoxRoom => "in her box room",
         NightThings.Cold.Window => "from her front window",
         NightThings.Cold.Door => "from her front door",
         _ => "in her house",

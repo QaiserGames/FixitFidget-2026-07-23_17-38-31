@@ -6,14 +6,37 @@ using UnityEngine;
 //
 // Every sound Ace makes that someone could hear goes through here, as a place, a radius and a kind:
 // anyone listening (Grace at home, chunk C: GraceAtHome) hears it if she is within the radius, whatever the walls
-// (the spec's starting rule; to tune in play). The radii are the spec's starting numbers:
+// (the spec's starting rule; to tune in play). The radii are the spec's starting numbers, but for walking:
 //
 //   | Sound                    | Heard within |
-//   | walking                  | 4 m          |
+//   | walking                  | 6 m (4 m until 16 Nov 2026: below) |
 //   | sneaking                 | 1 m          |
 //   | the lock pick            | 4 m          |
 //   | taking the cups (rustle) | 3 m          |
 //   | the creaky stair         | 5 m          |
+//
+// WALKING CARRIES 6 M (16 Nov 2026; the QA read of her night in her new house, M4 and M3, and the lead's probe after it).
+// 4 m was set for a house 5.4 m across, where nearly every step was within 4 m of her: on 1 Nov he walked in with her lights
+// on and was heard in 2 s. Her new house is 8 x 14 m a floor. At 4 m a walk from her door to the cups and back (14.7 m each
+// way, six seconds) was heard by nobody while she sat in her armchair, stood at her window, or lay in bed; the scare, two
+// treads down her stairs with her ear 4.5 m over the hall floor, heard none of the way out; and Soft feet, the cups' reward,
+// changed nothing he could feel downstairs. His words of 6 Nov: "it just felt very easy ... It should feel very scared".
+// Metres of that way a walking step is heard on, by the reach (the probe: straight-line, as her ears take it):
+//
+//   | Where she is              | 4 m | 5 m | 6 m |
+//   | her armchair, the TV on   | 0.0 | 0.0 | 3.2 |
+//   | at her window             | 0.0 | 2.1 | 3.6 |
+//   | at the kettle             | 5.4 | 6.9 | 8.2 |
+//   | in bed, awake or asleep   | 0.0 | 0.7 | 6.3 |
+//   | at the sink (her water)   | 6.3 | 7.5 | 8.6 |
+//   | the scare (the way out, 16.2 m) | 0.0 | 4.0 | 7.6 |
+//
+// 6 m is the smallest round reach at which walking is heard from every place she spends her night: walking in her house is
+// never free again, as it never was in her old one; sneaking (1 m) still is, everywhere, and the rings show both. With Soft
+// feet a walk carries 3 m: under her bedroom (her pillow is 3.95 m up) and under the scare's tread it is then not heard, so
+// the lesson is one he can feel. A creak and a door at a walk stay at 5 m: under a walking foot the step itself now carries
+// further than the creak, and under a sneaking one the creak (2.5 m) is still the louder, which is the trap. His to tune:
+// one number.
 //
 // Only at night (NightWalk active): by day nobody listens, and the café's noise isn't Ace's. Nothing
 // here allocates: a noise is a struct, the listeners are one multicast delegate, and the last few are
@@ -47,7 +70,7 @@ public readonly struct NightNoiseEvent
 
 public static class NightNoise
 {
-    public const float WalkRadius = 4f, SneakRadius = 1f, LockPickRadius = 4f, RustleRadius = 3f, CreakyStairRadius = 5f;
+    public const float WalkRadius = 6f, SneakRadius = 1f, LockPickRadius = 4f, RustleRadius = 3f, CreakyStairRadius = 5f;
 
     /// <summary>Called for every noise made at night. Listeners check the distance themselves (NightNoiseEvent.HeardAt).</summary>
     public static event Action<NightNoiseEvent> Made;
