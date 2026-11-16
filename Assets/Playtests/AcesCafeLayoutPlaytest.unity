@@ -170728,6 +170728,8 @@ MonoBehaviour:
   sidekickHeight: 2.0376494
   sidekickFootIK: 1
   sidekickFace: 1
+  sidekickLeftOff:
+  - hipAttachBack
   sidekickCrouchIdle: {fileID: -359718019515549578, guid: c56d069c84e7e3644b5cf4e6ebd467a4, type: 3}
   sidekickCrouchWalk: {fileID: -4143002631956505332, guid: c56d069c84e7e3644b5cf4e6ebd467a4, type: 3}
   sidekickCrouchSpeed: 0.65326136
@@ -273548,6 +273550,63 @@ SkinnedMeshRenderer:
     m_Center: {x: -0.0010214561, y: 0.0011909916, z: 0.00064537325}
     m_Extent: {x: 0.002474498, y: 0.0016553239, z: 0.0034058986}
   m_DirtyAABB: 0
+--- !u!1001 &1681145410
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 4279698865042775903, guid: 25ee516aa31b94f998a1288167bd7c6a, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 640
+      objectReference: {fileID: 0}
+    - target: {fileID: 4279698865042775903, guid: 25ee516aa31b94f998a1288167bd7c6a, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4279698865042775903, guid: 25ee516aa31b94f998a1288167bd7c6a, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -640
+      objectReference: {fileID: 0}
+    - target: {fileID: 4279698865042775903, guid: 25ee516aa31b94f998a1288167bd7c6a, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 4279698865042775903, guid: 25ee516aa31b94f998a1288167bd7c6a, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4279698865042775903, guid: 25ee516aa31b94f998a1288167bd7c6a, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 4279698865042775903, guid: 25ee516aa31b94f998a1288167bd7c6a, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4279698865042775903, guid: 25ee516aa31b94f998a1288167bd7c6a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4279698865042775903, guid: 25ee516aa31b94f998a1288167bd7c6a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4279698865042775903, guid: 25ee516aa31b94f998a1288167bd7c6a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6917437539526826306, guid: 25ee516aa31b94f998a1288167bd7c6a, type: 3}
+      propertyPath: m_Name
+      value: GraceHome
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 25ee516aa31b94f998a1288167bd7c6a, type: 3}
 --- !u!1 &1681425919
 GameObject:
   m_ObjectHideFlags: 0
@@ -287720,7 +287779,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1779931243
 Transform:
   m_ObjectHideFlags: 0
@@ -288079,6 +288138,11 @@ MonoBehaviour:
   doorOutside: 1.6
   doorwayDepth: 0.35
   letInFor: 8
+  cell: 0
+  doors: []
+  lamps: []
+  streetCopies: {fileID: 0}
+  tallCopies: {fileID: 0}
   changedParts:
   - {fileID: 1070459773}
   - {fileID: 2147246894}
@@ -288114,6 +288178,11 @@ MonoBehaviour:
   doorBefore: {x: 1.11, y: 0, z: 0.17}
   leafColliderCentreBefore: {x: 0.49000072, y: 1.24, z: 0.10375037}
   leafColliderSizeBefore: {x: 0.98000026, y: 2.2000003, z: 0.20750068}
+  streetHallFloor: {fileID: 0}
+  streetHallWalls: {fileID: 0}
+  streetNets: {fileID: 0}
+  cupsDoor: {fileID: 0}
+  cupsDoorOpens: 100
 --- !u!114 &1779931245
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -354864,3 +354933,4 @@ SceneRoots:
   - {fileID: 217951314}
   - {fileID: 991522308}
   - {fileID: 2077500608}
+  - {fileID: 1681145410}
