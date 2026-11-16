@@ -32,6 +32,10 @@ public sealed class CustomerVisitRoster
 
     public int RemainingNames => names.Count;
 
+    /// <summary>16 Nov 2026 (the people lane): the <paramref name="index"/>th name still to deal today, taken by nobody: the
+    /// spawner's draw looks before it takes (a cast member's name waits while a stranger wears their body).</summary>
+    public string NameAt(int index) => index >= 0 && index < names.Count ? names[index] : "";
+
     public string TakeName(int index)
     {
         if (names.Count > 0)

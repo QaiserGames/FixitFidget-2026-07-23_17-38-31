@@ -77,6 +77,14 @@ using UnityEngine;
 /// Modular Men, Assets/Art/PlaceholderNeighbors/README.md). Optional palette
 /// swaps (<see cref="paletteAlternates"/>, empty until the line-up allows them)
 /// recolour a look's atlas, dealt the same way among people in the same look.
+///
+/// A NAME KEEPS ITS FACE, AND THE STREET IS DEALT TOO (16 Nov 2026; Round 1, the people lane: the ledger's hole 8 and MA7). A
+/// walk-in whose name is on the cast list (<see cref="CastList"/>: Nina, Malcolm, Valerie, Deshawn, Priya, Omar, Tomas) wears
+/// that person's body and palette every time, kept for them while they are here (nobody else is dealt it; whoever wears it
+/// when they come makes way), and no stranger ever wears their body and palette together (<see cref="WearCast"/>). A street
+/// walker no longer wears the look set for it in the scene, stepped to "the next look along" when that look was kept (six in
+/// one red coat): as it appears it is dealt the street's least-seen free look, in a palette (<see cref="DealStreet"/>). No
+/// uniform is dealt to anyone (<see cref="IsUniform"/>): a uniform means the Officer.
 /// </summary>
 [DisallowMultipleComponent, DefaultExecutionOrder(150)]
 public sealed class PolygonNpcVisual : MonoBehaviour
@@ -324,10 +332,48 @@ public sealed class PolygonNpcVisual : MonoBehaviour
     {
         everyone.Clear();
         nameSexes.Clear();
+        // 16 Nov 2026 (the people lane): the cast's choice, the café's palettes, the cart's morning, the counts.
+        castChoice = null;
+        castChoiceFrom = null;
+        castChoiceMade = false;
+        castOrder.Clear();
+        paletteSource = null;
+        paletteSourceLooked = false;
+        paletteSourceScene = default;
+        drawnWith.Clear();
+        morning.Clear();
+        morningOf = null;
+        frustumFrame = -1;
+        StreetDeals = 0;
+        MadeWay = 0;
+        streetCheck = 0;
+        StreetRebalanced = 0;
     }
 
-    private void OnEnable() { if (!everyone.Contains(this)) everyone.Add(this); }
-    private void OnDisable() => everyone.Remove(this);
+    private void OnEnable()
+    {
+        if (!everyone.Contains(this)) everyone.Add(this);
+        // 16 Nov 2026: a cast member back in the scene after a pause is theirs again, and anyone dealt their body meanwhile makes way.
+        if (cast != null && instance != null)
+        {
+            Keep();
+            MakeWayFor(cast.body);
+        }
+        // 16 Nov 2026, second pass (the NPC looks lab's H: "Character_Female_Jacket x4" after the cast came and went): a street walker
+        // that comes back on (StreetLife's respawn: off at its route's end, on again at its start) is a walker appearing, so it is
+        // dealt as one is (DealStreet). Before, it came back in the look it had, which nobody had counted while it was off, so it
+        // could make a fourth in a body that three others had been dealt meanwhile.
+        else if (streetDealt && instance != null && Application.isPlaying && IsStreetWalker)
+        {
+            if (DealStreet()) QuietOutfits();
+        }
+    }
+
+    private void OnDisable()
+    {
+        everyone.Remove(this);
+        Unkeep();   // 16 Nov 2026: gone (or put away): their body is free for a stranger again, in another palette
+    }
 
     /// <summary>
     /// The walk-in names' sexes (14 Oct 2026, NPC wave 2): the CustomerSpawner registers its list beside its first names each
@@ -433,30 +479,51 @@ public sealed class PolygonNpcVisual : MonoBehaviour
             // A regular wears only the stand-in look their profile names, if it names one.
             int own = OwnLook(identity);
             if (own >= 0 && ApplyAppearance(own)) QuietOutfits();   // 26 Oct 2026 (Art fixes) a01
+            NoteTheMorning();   // 16 Nov 2026: on the cart, the Officer is one of the morning's people too
+            return;
+        }
+        // 16 Nov 2026 (the people lane): a street walker is dealt the way the café is dealt (DealStreet), never the scene's look
+        // stepped to the next one along.
+        if (IsStreetWalker)
+        {
+            if (DealStreet()) QuietOutfits();
+            streetDealt = true;   // from now on, each time it comes back on it is dealt again (OnEnable)
             return;
         }
         if (fixedAppearance >= 0)
         {
-            if (ApplyAppearance(SkipStandIns(fixedAppearance))) QuietOutfits();   // street neighbours: their own look, as before (a01: quietened)
+            // One look of its own (Grace at home, the man at the bins' morning visit, the lodger, Ace's stand-in body): as before.
+            if (ApplyAppearance(SkipStandIns(fixedAppearance))) QuietOutfits();   // (a01: quietened)
             return;
         }
         if (appearancePrefabs.Length == 0) return;
         // Dealt (14 Oct 2026, NPC wave 2): see the class notes. Their name's sex, when it has one (patrons: Any).
         string name = identity != null ? identity.DisplayName : null;
         DealtFor = !string.IsNullOrEmpty(name) && name != "Customer" ? SexOfName(name) : NameSex.Any;
+        // 16 Nov 2026 (the people lane): a name on the cast list wears that person's own body and palette, every time.
+        if (WearCast(name))
+        {
+            QuietOutfits();
+            NoteTheMorning();
+            return;
+        }
         // The CC0 share keeps the actor's own body: a plain roll now (it was the hash's thousandths), never for a woman's
         // name (the CC0 bodies are men's), its outfit dealt as the looks are.
-        if (DealtFor != NameSex.Woman && UnityEngine.Random.value < keepOriginalShare)
+        // 16 Nov 2026, second pass: never in the cart's rush, whose four are dealt apart in body and colour family (PickByColour):
+        // the CC0 outfits are grey and red only, and the roll would come before that dealing could keep them apart.
+        if (DealtFor != NameSex.Woman && !InTheRush && UnityEngine.Random.value < keepOriginalShare)
         {
             DealOwnOutfit();
             QuietOutfits();   // 26 Oct 2026 (Art fixes) a01: its own Start would re-pick by name hash over the dealt outfit
+            NoteTheMorning();
             return;
         }
         int index = DealLook(DealtFor);
-        if (index < 0) { DealOwnOutfit(); QuietOutfits(); return; }   // no city look to wear (the purchased art missing): an outfit, dealt
+        if (index < 0) { DealOwnOutfit(); QuietOutfits(); NoteTheMorning(); return; }   // no city look to wear (the purchased art missing): an outfit, dealt
         if (!ApplyAppearance(index)) return;
         QuietOutfits();   // 26 Oct 2026 (Art fixes) a01
         DealPalette();
+        NoteTheMorning();
     }
 
     // The look worn by the fewest people in the café right now (customers and patrons, by look name), among the looks
@@ -495,32 +562,50 @@ public sealed class PolygonNpcVisual : MonoBehaviour
         int pick = -1, ties = 0;
         string pickPalette = null;
         long best = long.MaxValue;
+        // 16 Nov 2026 (the ledger's MA7: "a man in a red cap and vest at the barrow, his double on the far pavement"): never the twin
+        // of a passer-by the camera sees, if anything else will do (before colour); and among equals, nobody's on the street.
+        StreetPairs(out HashSet<string> seenOutside, out HashSet<string> outside);
+        // 16 Nov 2026, second pass (the cart's lab: "Deshawn ... red; Alishba: SM_Gen_Chr_Street_Female_03, red"): in the cart's rush a
+        // stranger is dealt a body none of the rush wears, in a colour family (by the colour table) none of them wears, before any
+        // other measure; a cast member who comes later waits while one of the rush wears their body or family (CastNameWaits), and
+        // a stranger's name waits while nothing their name may wear would keep the rush apart (StrangerNameWaits). So the four
+        // differ whatever order they come in.
+        HashSet<string> rushBodies = null, rushFamilies = null;
+        if (InTheRush && InTheCafe) RushWears(out rushBodies, out rushFamilies);
         for (int i = 0; i < appearancePrefabs.Length; i++)
         {
             GameObject look = appearancePrefabs[i];
             if (look == null) continue;
             string lookName = look.name;
-            if (CustomerProfile.IsStandInLook(lookName)) continue;
+            if (!MayDealToAStranger(lookName)) continue;
             if (sex != NameSex.Any && IsWomansLook(lookName) != (sex == NameSex.Woman)) continue;
+            long rushBody = rushBodies != null && rushBodies.Contains(lookName) ? 100000000000L : 0L;
             worn.TryGetValue(lookName, out int lookWorn);
             // 7 Nov 2026 (run 3 on his Mac, Life 4: "20 patrons in 15 looks, no look on more than 2 (most: CC0 Worker x4)"): the colour
             // ruled outright, so a family with one look dealt that look to everyone of that colour. A look two already wear costs
             // more than any colour imbalance: it comes round a third time only when every look this person may wear does.
-            long repeat = lookWorn >= 2 ? 1000000000L : 0L;
+            // 16 Nov 2026: on the cart's morning a look worn once already does (the rush's four differ in body: NoteTheMorning).
+            long repeat = lookWorn >= (OnTheCartsMorning ? 1 : 2) ? 1000000000L : 0L;
+            // 16 Nov 2026: a cast member's body is a stranger's last choice among equals, so that person seldom has to wait for it.
+            long castLast = CastList.IsCastBody(lookName) ? 100L : 0L;
             bool measured = false;
             foreach (NpcLookColours.Entry e in colours.PalettesOf(lookName))
             {
                 string palette = e.palette ?? "";
                 if (palette.Length > 0 && AlternateIndex(palette) < 0) continue;   // a palette these prefabs don't carry
                 measured = true;
+                if (IsCastPair(lookName, palette)) continue;   // 16 Nov 2026: a cast member's body and palette are never a stranger's
                 hues.TryGetValue(e.family ?? "", out int hueWorn);
-                Consider(repeat + (long)hueWorn * 1000000L + lookWorn * 1000L + PaletteWorn(lookName, palette), i, palette);
+                long rushFamily = rushFamilies != null && rushFamilies.Contains(e.family ?? "") ? 10000000000L : 0L;
+                Consider(rushBody + rushFamily + repeat + Twin(seenOutside, outside, lookName, palette) + (long)hueWorn * 1000000L + lookWorn * 1000L + castLast
+                         + PaletteWorn(lookName, palette) * 10L, i, palette);
             }
             // Not measured (a look added since Looks 1 ran): its own colouring, counted with the other unknowns.
-            if (!measured)
+            if (!measured && !IsCastPair(lookName, ""))
             {
                 hues.TryGetValue("", out int unknown);
-                Consider(repeat + (long)unknown * 1000000L + lookWorn * 1000L + PaletteWorn(lookName, ""), i, "");
+                Consider(rushBody + repeat + Twin(seenOutside, outside, lookName, "") + (long)unknown * 1000000L + lookWorn * 1000L + castLast
+                         + PaletteWorn(lookName, "") * 10L, i, "");
             }
         }
         chosenPalette = pick >= 0 ? pickPalette : null;
@@ -537,6 +622,11 @@ public sealed class PolygonNpcVisual : MonoBehaviour
     private Dictionary<string, int> WornColours(NpcLookColours colours)
     {
         var hues = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (OnTheCartsMorning)
+        {
+            foreach (var dressed in Morning) Tally(hues, dressed.family ?? "");   // 16 Nov 2026: everyone the morning has dressed
+            return hues;
+        }
         foreach (PolygonNpcVisual other in everyone)
         {
             if (other == null || other == this || !other.InTheCafe) continue;
@@ -558,6 +648,12 @@ public sealed class PolygonNpcVisual : MonoBehaviour
     private int PaletteWorn(string lookName, string palette)
     {
         int n = 0;
+        if (OnTheCartsMorning)
+        {
+            foreach (var dressed in Morning)   // 16 Nov 2026: everyone the morning has dressed
+                if (dressed.look == lookName && dressed.palette == (palette ?? "")) n++;
+            return n;
+        }
         foreach (PolygonNpcVisual other in everyone)
             if (other != null && other != this && other.instance != null && other.InTheCafe && other.activeLookName == lookName
                 && other.ActivePaletteName == (palette ?? "")) n++;
@@ -581,13 +677,25 @@ public sealed class PolygonNpcVisual : MonoBehaviour
             GameObject look = appearancePrefabs[i];
             if (look == null) continue;
             string lookName = look.name;
-            if (CustomerProfile.IsStandInLook(lookName)) continue;
+            if (!MayDealToAStranger(lookName)) continue;
             if (sex != NameSex.Any && IsWomansLook(lookName) != (sex == NameSex.Woman)) continue;
+            // 16 Nov 2026: a cast member's body only in a palette that isn't theirs (DealPalette), so not at all when it has no other.
+            if (CastList.IsCastBody(lookName) && !AnyStrangersPalette(look)) continue;
             worn.TryGetValue(lookName, out int n);
-            if (n < fewest) { fewest = n; pick = i; ties = 1; }
-            else if (n == fewest && UnityEngine.Random.Range(0, ++ties) == 0) pick = i;   // an even chance among the ties
+            // 16 Nov 2026: among equals a cast member's body comes last (as PickByColour's castLast).
+            int rank = n * 2 + (CastList.IsCastBody(lookName) ? 1 : 0);
+            if (rank < fewest) { fewest = rank; pick = i; ties = 1; }
+            else if (rank == fewest && UnityEngine.Random.Range(0, ++ties) == 0) pick = i;   // an even chance among the ties
         }
         return pick;
+    }
+
+    // Whether a stranger can wear this look in some colouring that isn't a cast member's (its own, or a palette over its atlas).
+    private bool AnyStrangersPalette(GameObject look)
+    {
+        foreach (string palette in PaletteOptions(look))
+            if (!IsCastPair(look.name, palette)) return true;
+        return false;
     }
 
     // The looks worn right now by people in the café (anyone with a customer's or a patron's brain), by name; also the
@@ -595,6 +703,11 @@ public sealed class PolygonNpcVisual : MonoBehaviour
     private Dictionary<string, int> WornLooks()
     {
         var worn = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (OnTheCartsMorning)
+        {
+            foreach (var dressed in Morning) Tally(worn, dressed.look);   // 16 Nov 2026: everyone the morning has dressed
+            return worn;
+        }
         foreach (PolygonNpcVisual other in everyone)
         {
             if (other == null || other == this || !other.InTheCafe) continue;
@@ -668,12 +781,17 @@ public sealed class PolygonNpcVisual : MonoBehaviour
         foreach (PolygonNpcVisual other in everyone)
             if (other != null && other != this && other.instance != null && other.InTheCafe && other.activeLookName == activeLookName)
                 worn[Mathf.Clamp(other.activePalette + 1, 0, worn.Length - 1)]++;
-        int pick = -1, fewest = int.MaxValue, ties = 0;
+        StreetPairs(out HashSet<string> seenOutside, out HashSet<string> outside);   // 16 Nov 2026: no twin of a passer-by (PickByColour)
+        int pick = -1, ties = 0;
+        long fewest = long.MaxValue;
         for (int i = 0; i < worn.Length; i++)
         {
             if (i > 0 && (paletteAlternates[i - 1] == null || !Wears(BaseOf(paletteAlternates[i - 1])))) continue;
-            if (worn[i] < fewest) { fewest = worn[i]; pick = i; ties = 1; }
-            else if (worn[i] == fewest && UnityEngine.Random.Range(0, ++ties) == 0) pick = i;
+            string palette = i > 0 ? paletteAlternates[i - 1].name : "";
+            if (IsCastPair(activeLookName, palette)) continue;   // 16 Nov 2026: never a cast member's
+            long score = Twin(seenOutside, outside, activeLookName, palette) + worn[i] * 10L;
+            if (score < fewest) { fewest = score; pick = i; ties = 1; }
+            else if (score == fewest && UnityEngine.Random.Range(0, ++ties) == 0) pick = i;
         }
         if (pick <= 0) return;
         Recolour(pick - 1);
@@ -718,6 +836,504 @@ public sealed class PolygonNpcVisual : MonoBehaviour
     public IReadOnlyList<Material> PaletteAlternates => paletteAlternates;
     /// <summary>Round 5: the atlas the pack's own alternates replace (the colour step).</summary>
     public string PaletteBase => paletteBase;
+
+    // =====================================================================================================================
+    // THE CAST, THE STREET, AND MAKING WAY (16 Nov 2026; Round 1, the people lane: the ledger's hole 8, MA7, Part 2 item 4)
+    // =====================================================================================================================
+
+    // The person on the cast list this body is (null for anyone else), and whether their body is kept for them right now.
+    private CastList.Member cast;
+    private bool keeping;
+
+    /// <summary>16 Nov 2026: a uniform (a "Police" look). A uniform means the Officer, whose look is his profile's, so none is ever
+    /// dealt, in the café or on his beat (PolygonNpcSetup.StreetOnlyLooks builds only his).</summary>
+    public static bool IsUniform(string lookName) => !string.IsNullOrEmpty(lookName) && lookName.IndexOf("Police", StringComparison.Ordinal) >= 0;
+
+    // Whether a stranger (a walk-in, a patron, a street walker) may be dealt this look at all: never one kept for someone (a
+    // regular's, the scout's, the man's and its look-alikes, Ace's, a cast member's while they are here or for good), never a uniform.
+    private static bool MayDealToAStranger(string lookName) => !CustomerProfile.IsStandInLook(lookName) && !IsUniform(lookName);
+
+    /// <summary>16 Nov 2026: one of the street's walkers: a look set in the scene among several (StreetLife's people), and no
+    /// customer's or patron's brain. A body with one look of its own (Grace at home, the man, the lodger, Ace) isn't one.</summary>
+    public bool IsStreetWalker => fixedAppearance >= 0 && appearancePrefabs.Length > 1 && !InTheCafe;
+
+    // A walk-in whose name is on the cast list wears that person's body, in that person's palette (CastList; the palette chosen
+    // once a Play session, CastPaletteOf). Theirs from this moment until they are gone: kept the way the profiles keep a regular's
+    // look (CustomerProfile.ReserveStandInLook: one mechanism, not two), so nobody else is dealt it while they are here; and
+    // whoever wears it as they come makes way at once (MakeWayFor). The spawner seldom lets that happen where it would be seen
+    // (CastNameWaits). False, and nothing done, for a name not on the list, or a body that isn't among these looks (the purchased
+    // art missing): they are dealt as anyone is.
+    private bool WearCast(string name)
+    {
+        CastList.Member member = CastList.ByName(name);
+        if (member == null) return false;
+        int index = LookIndex(member.body);
+        if (index < 0) return false;
+        cast = member;
+        Keep();
+        if (!ApplyAppearance(index))
+        {
+            Unkeep();
+            cast = null;
+            return false;
+        }
+        int at = AlternateIndex(CastPaletteOf(member));
+        if (at >= 0 && Wears(BaseOf(paletteAlternates[at]))) Recolour(at);
+        MakeWayFor(member.body);
+        return true;
+    }
+
+    private void Keep()
+    {
+        if (cast == null) return;
+        CustomerProfile.ReserveStandInLook(this, cast.body);
+        keeping = true;
+    }
+
+    private void Unkeep()
+    {
+        if (!keeping) return;
+        CustomerProfile.ReleaseStandInLook(this);
+        keeping = false;
+        streetCheck++;   // 16 Nov 2026, second pass: their body is free again, so the street looks at its bar (StreetCheck)
+    }
+
+    // Everyone else wearing this body is dealt another look now: a street walker the street's way, anyone of the café's (on the
+    // way in, inside, on the way out) the café's way. Regulars and bodies with one look of their own never wear a cast body.
+    private void MakeWayFor(string look)
+    {
+        foreach (PolygonNpcVisual other in everyone.ToArray())
+        {
+            if (other == null || other == this || other.cast != null || other.instance == null || other.activeLookName != look) continue;
+            if (other.IsStreetWalker) { if (other.DealStreet()) MadeWay++; }
+            else if (other.fixedAppearance < 0 && !other.IsRegularBody && other.Redeal()) MadeWay++;
+        }
+    }
+
+    private bool IsRegularBody
+    {
+        get
+        {
+            CustomerIdentity identity = GetComponent<CustomerIdentity>();
+            return identity != null && identity.IsRegular;
+        }
+    }
+
+    // A stranger of the café's, dealt again as at Start (their name's sex, colour first, never a kept look).
+    private bool Redeal()
+    {
+        int index = DealLook(DealtFor);
+        if (index < 0 || !ApplyAppearance(index)) return false;
+        DealPalette();
+        return true;
+    }
+
+    // THE STREET, DEALT AS THE CAFÉ IS (the ledger's MA7: "a man in a red cap and vest at the barrow, his double on the far
+    // pavement"; "three women in one red dress"). Each walker wore the look set for it in the scene, and a look kept for someone
+    // stepped to the next look along (SkipStandIns): Grace's and the Officer's both stepped onto Character_Female_Coat, six of 26
+    // in one red coat, and a fixed look never got a palette. Now, as a walker appears (and when it makes way), it wears the free
+    // look fewest of the street's walkers wear, in the colouring fewest of them wear it in, the rarer colour family on the street
+    // breaking ties; never a look kept for someone, never a uniform, never a cast member's body and palette together. The bar
+    // (the NPC looks lab): no body and palette on more than two of the street's walkers at once, no body on more than three. When
+    // the free looks can't hold it (cast members in, few palettes) a fourth in one body comes before a third in one body and
+    // palette. The street's palettes are the café's, borrowed (BorrowPalettes). The scene's own look for each walker is no longer
+    // read, and the scene is not changed.
+    private const int MostOnTheStreetInOneBody = 3, MostOnTheStreetInOnePair = 2;
+
+    // This walker was dealt by the street's rule at its Start, so it is dealt again each time it comes back on (OnEnable).
+    private bool streetDealt;
+
+    // THE STREET AFTER A CAST MEMBER GOES (16 Nov 2026, second pass; the NPC looks lab's H: "Character_Female_Jacket x4" after the
+    // cast came and went, where D before had three at most). While Nina, Malcolm, Valerie or Deshawn is in, their body (five
+    // colourings, three walkers' worth) is kept, and the free looks hold 19 walkers at the bar for the street's 20: whoever makes
+    // way is dealt by the street's rule (DealStreet), and the rule, with no room left, puts one walker fourth in a body (rather than
+    // third in a body and palette). That was right while the person was in; but when they went, nothing dealt that walker again, so
+    // the fourth stayed all day. Now each time a kept body is let go (Unkeep), every street walker over the bar (fourth in a body,
+    // or third in a body and palette) is dealt again by the same rule, the first frame the game camera doesn't see it (so nobody
+    // changes clothes in sight); the first one dealt takes the freed body, and the others are then under the bar and stay as they are.
+    private static int streetCheck;
+    private int streetCheckSeen;
+
+    /// <summary>Street walkers dealt again because they stood over the street's bar when a kept body was let go (labs).</summary>
+    public static int StreetRebalanced { get; private set; }
+
+    private void StreetCheck()
+    {
+        if (!IsStreetWalker || instance == null || !OverTheStreetsBar()) { streetCheckSeen = streetCheck; return; }
+        if (InView()) return;   // in sight: again next frame
+        streetCheckSeen = streetCheck;
+        if (DealStreet())
+        {
+            QuietOutfits();
+            StreetRebalanced++;
+        }
+    }
+
+    // Whether this walker is the fourth (or more) of the street's walkers in its body, or the third in its body and palette.
+    private bool OverTheStreetsBar()
+    {
+        int inBody = 0, inPair = 0;
+        string palette = ActivePaletteName;
+        foreach (PolygonNpcVisual other in everyone)
+        {
+            if (other == null || other == this || other.instance == null || other.activeLookName != activeLookName || !other.IsStreetWalker) continue;
+            inBody++;
+            if (other.ActivePaletteName == palette) inPair++;
+        }
+        return inBody >= MostOnTheStreetInOneBody || inPair >= MostOnTheStreetInOnePair;
+    }
+
+    private bool DealStreet()
+    {
+        BorrowPalettes();
+        NpcLookColours colours = NpcLookColours.Current;
+        var bodies = new Dictionary<string, int>(StringComparer.Ordinal);
+        var pairs = new Dictionary<string, int>(StringComparer.Ordinal);
+        var hues = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (PolygonNpcVisual other in everyone)
+        {
+            if (other == null || other == this || other.instance == null || !other.IsStreetWalker) continue;
+            Tally(bodies, other.activeLookName);
+            Tally(pairs, PairKey(other.activeLookName, other.ActivePaletteName));
+            if (colours != null) Tally(hues, colours.FamilyOf(other.activeLookName, other.ActivePaletteName));
+        }
+        int pick = -1, ties = 0;
+        string pickPalette = "";
+        long best = long.MaxValue;
+        for (int i = 0; i < appearancePrefabs.Length; i++)
+        {
+            GameObject look = appearancePrefabs[i];
+            if (look == null || !MayDealToAStranger(look.name)) continue;
+            bodies.TryGetValue(look.name, out int inBody);
+            foreach (string palette in PaletteOptions(look))
+            {
+                if (IsCastPair(look.name, palette)) continue;
+                pairs.TryGetValue(PairKey(look.name, palette), out int inPair);
+                int inColour = 0;
+                if (colours != null) hues.TryGetValue(colours.FamilyOf(look.name, palette), out inColour);
+                long score = (inPair >= MostOnTheStreetInOnePair ? 1000000000000L : 0L) + (inBody >= MostOnTheStreetInOneBody ? 1000000000L : 0L)
+                             + inBody * 1000000L + inPair * 1000L + inColour;
+                if (score < best) { best = score; pick = i; pickPalette = palette; ties = 1; }
+                else if (score == best && UnityEngine.Random.Range(0, ++ties) == 0) { pick = i; pickPalette = palette; }
+            }
+        }
+        if (pick < 0 || !ApplyAppearance(pick)) return false;
+        int at = AlternateIndex(pickPalette);
+        if (at >= 0 && Wears(BaseOf(paletteAlternates[at]))) Recolour(at);
+        StreetDeals++;
+        return true;
+    }
+
+    private static string PairKey(string look, string palette) => look + "\n" + (palette ?? "");
+
+    // The body and palette pairs the street's walkers wear: those the game camera sees now, and all of them.
+    private static void StreetPairs(out HashSet<string> inView, out HashSet<string> all)
+    {
+        inView = new HashSet<string>(StringComparer.Ordinal);
+        all = new HashSet<string>(StringComparer.Ordinal);
+        foreach (PolygonNpcVisual other in everyone)
+        {
+            if (other == null || other.instance == null || !other.IsStreetWalker) continue;
+            string pair = PairKey(other.activeLookName, other.ActivePaletteName);
+            all.Add(pair);
+            if (other.InView()) inView.Add(pair);
+        }
+    }
+
+    // What being a passer-by's twin costs a newcomer to the café: more than any colour imbalance when the camera sees the passer-by
+    // (less than a look's third wearer), and when it doesn't, the last tie-break (the café's own counts are worth ten each).
+    private static long Twin(HashSet<string> inView, HashSet<string> all, string look, string palette)
+    {
+        string pair = PairKey(look, palette);
+        return inView.Contains(pair) ? 100000000L : all.Contains(pair) ? 1L : 0L;
+    }
+
+    private static void Tally(Dictionary<string, int> counts, string key)
+    {
+        if (key == null) return;
+        counts.TryGetValue(key, out int n);
+        counts[key] = n + 1;
+    }
+
+    // The scene's street walkers carry no palette of their own (Palette Alternates is set on the Customer and Patron prefabs only:
+    // Art fixes a46, NPC › Colours 2): they borrow the café's, in memory only (nothing is written into the scene).
+    private void BorrowPalettes()
+    {
+        if (paletteAlternates != null && paletteAlternates.Length > 0) return;
+        PolygonNpcVisual source = PaletteSource();
+        if (source == null || source == this || source.paletteAlternates == null || source.paletteAlternates.Length == 0) return;
+        paletteBase = source.paletteBase;
+        paletteAlternates = source.paletteAlternates;
+    }
+
+    // The café's dealing data: the Customer prefab's PolygonNpcVisual (the Patron prefab's when there is no customer spawner),
+    // looked up once a scene.
+    private static PolygonNpcVisual paletteSource;
+    // The scene it was looked up in, as the scene itself (Unity 6000.5 no longer turns a scene's handle into a number: CS0619).
+    private static UnityEngine.SceneManagement.Scene paletteSourceScene;
+    private static bool paletteSourceLooked;
+
+    private static PolygonNpcVisual PaletteSource()
+    {
+        UnityEngine.SceneManagement.Scene scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+        if (paletteSource != null || paletteSourceLooked && paletteSourceScene == scene) return paletteSource;
+        paletteSourceLooked = true;
+        paletteSourceScene = scene;
+        CustomerSpawner customers = FindAnyObjectByType<CustomerSpawner>();
+        GameObject prefab = customers != null ? customers.CustomerPrefab : null;
+        if (prefab == null)
+        {
+            PatronSpawner patrons = FindAnyObjectByType<PatronSpawner>();
+            prefab = patrons != null ? patrons.PatronPrefab : null;
+        }
+        paletteSource = prefab != null ? prefab.GetComponent<PolygonNpcVisual>() : null;
+        return paletteSource;
+    }
+
+    // The colourings a look's body can be dealt in: its own (""), and each alternate drawn over an atlas the body is drawn with
+    // (as Wears would find once it's on; read from the look's prefab, so no body has to be made to ask).
+    private List<string> PaletteOptions(GameObject look)
+    {
+        var options = new List<string> { "" };
+        if (look == null || paletteAlternates == null) return options;
+        HashSet<string> drawn = DrawnWith(look);
+        foreach (Material alternate in paletteAlternates)
+            if (alternate != null && drawn.Contains(BaseOf(alternate)) && !options.Contains(alternate.name)) options.Add(alternate.name);
+        return options;
+    }
+
+    // The materials a look's prefab is drawn with, by name: read once a Play session (fresh in the editor's line-ups).
+    private static readonly Dictionary<GameObject, HashSet<string>> drawnWith = new Dictionary<GameObject, HashSet<string>>();
+
+    private static HashSet<string> DrawnWith(GameObject look)
+    {
+        if (Application.isPlaying && drawnWith.TryGetValue(look, out HashSet<string> known)) return known;
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (SkinnedMeshRenderer part in look.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            foreach (Material m in part.sharedMaterials)
+                if (m != null) names.Add(m.name);
+        if (Application.isPlaying) drawnWith[look] = names;
+        return names;
+    }
+
+    private GameObject LookPrefab(string lookName)
+    {
+        int i = LookIndex(lookName);
+        return i >= 0 ? appearancePrefabs[i] : null;
+    }
+
+    // THE CAST'S PALETTES, CHOSEN ONCE A PLAY SESSION (CastList.Choose): from the café's palettes (the Customer prefab's) and the
+    // colour table (NpcLookColours), again only if the table is rewritten. The same table always gives the same choice.
+    private static Dictionary<string, (string palette, string family)> castChoice;
+    private static NpcLookColours castChoiceFrom;
+    private static bool castChoiceMade;
+    private static readonly List<string> castOrder = new List<string>();
+
+    /// <summary>16 Nov 2026, second pass: the cast's names in the order they chose their palettes this Play session (CastList.Choose:
+    /// least choice first), for the NPC looks lab's F.</summary>
+    public static IReadOnlyList<string> CastChoiceOrder
+    {
+        get
+        {
+            CastChoice();
+            return castOrder;
+        }
+    }
+
+    private static Dictionary<string, (string palette, string family)> CastChoice()
+    {
+        NpcLookColours table = NpcLookColours.Current;
+        if (castChoiceMade && ReferenceEquals(table, castChoiceFrom)) return castChoice;
+        PolygonNpcVisual carrier = PaletteSource();
+        castChoice = CastList.Choose(member => CastOptions(member, carrier, table), castOrder);
+        castChoiceFrom = table;
+        castChoiceMade = carrier != null;   // (no café prefab in this scene: asked again in the next)
+        return castChoice;
+    }
+
+    private static IList<(string palette, string family)> CastOptions(CastList.Member member, PolygonNpcVisual carrier, NpcLookColours table)
+    {
+        var options = new List<(string palette, string family)>();
+        GameObject look = carrier != null ? carrier.LookPrefab(member.body) : null;
+        List<string> palettes = carrier != null && look != null ? carrier.PaletteOptions(look) : new List<string> { "" };
+        foreach (string palette in palettes) options.Add((palette, table != null ? table.FamilyOf(member.body, palette) : ""));
+        return options;
+    }
+
+    /// <summary>16 Nov 2026: the palette <paramref name="member"/> wears ("" their body's own colouring), as chosen this Play session.</summary>
+    public static string CastPaletteOf(CastList.Member member) =>
+        member != null && CastChoice().TryGetValue(member.name, out var chosen) ? chosen.palette : "";
+
+    /// <summary>16 Nov 2026: the colour family of <paramref name="member"/>'s palette, as the colour table measured it ("" unmeasured).</summary>
+    public static string CastFamilyOf(CastList.Member member) =>
+        member != null && CastChoice().TryGetValue(member.name, out var chosen) ? chosen.family : "";
+
+    // A cast member's body and palette together, which no stranger ever wears ("When they are not there, a stranger may wear that
+    // body in another palette").
+    private static bool IsCastPair(string look, string palette)
+    {
+        CastList.Member member = CastList.ByBody(look);
+        return member != null && CastPaletteOf(member) == (palette ?? "");
+    }
+
+    /// <summary>
+    /// 16 Nov 2026: whether the spawner should deal another name than <paramref name="name"/> for now (CustomerSpawner's draw). A
+    /// name on the cast list waits while a stranger wears that person's body where the change would be seen: anyone of the
+    /// café's (on the way in, inside, on the way out), or a street walker in the camera's view (one out of view makes way unseen
+    /// when they come). On the cart's morning it also waits while one of the rush wears their body or their colour family (the
+    /// rush's four differ in both). Never for a name not on the list, nor with the list's bodies kept for good.
+    /// </summary>
+    public static bool CastNameWaits(string name)
+    {
+        CastList.Member member = CastList.ByName(name);
+        if (member == null || CastList.KeptForGood) return false;
+        foreach (PolygonNpcVisual other in everyone)
+        {
+            if (other == null || other.cast != null || other.instance == null || other.activeLookName != member.body) continue;
+            if (!other.IsStreetWalker || other.InView()) return true;
+        }
+        if (OnTheCartsMorning)
+        {
+            string family = CastFamilyOf(member);
+            foreach (var dressed in Morning)
+                if (dressed.rush && (dressed.look == member.body || family.Length > 0 && dressed.family == family)) return true;
+        }
+        return false;
+    }
+
+    // Whether any part of this body is inside the game camera's view (not whether something hides it: as if seen).
+    private static readonly Plane[] frustum = new Plane[6];
+    private static int frustumFrame = -1;
+
+    private bool InView()
+    {
+        Camera eye = Camera.main;
+        if (eye == null) return true;
+        if (frustumFrame != Time.frameCount)
+        {
+            GeometryUtility.CalculateFrustumPlanes(eye, frustum);
+            frustumFrame = Time.frameCount;
+        }
+        foreach (SkinnedMeshRenderer part in visibleParts)
+            if (part != null && part.enabled && GeometryUtility.TestPlanesAABB(frustum, part.bounds)) return true;
+        return false;
+    }
+
+    // THE CART'S MORNING (the brief: "its four differ from each other in body and in colour family"). The café deals against
+    // whoever is inside now; at the cart the rush's four are never all at the barrow at once (three at most, and the first may
+    // be gone before the last sets off), so there everyone the morning has dressed counts, gone or not (WornLooks, WornColours,
+    // PaletteWorn), no body comes round twice in a morning while another is free (PickByColour), and a cast name waits while one
+    // of the rush wears its body or colour (CastNameWaits). Kept for the cart chapter it was noted on.
+    private static readonly List<(string look, string palette, string family, bool rush)> morning = new List<(string look, string palette, string family, bool rush)>();
+    private static UnityEngine.Object morningOf;
+
+    private static bool OnTheCartsMorning => Spine.OnCart && CartChapter.Instance != null;
+
+    // 16 Nov 2026, second pass: the rush is open on the cart's morning (whoever is dealt now is one of the rush's four).
+    private static bool InTheRush => OnTheCartsMorning && CartChapter.Instance.RushOpen;
+
+    // The bodies and colour families (by the colour table, as noted) the rush's people this morning wear.
+    private static void RushWears(out HashSet<string> bodies, out HashSet<string> families)
+    {
+        bodies = new HashSet<string>(StringComparer.Ordinal);
+        families = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var dressed in Morning)
+        {
+            if (!dressed.rush) continue;
+            if (!string.IsNullOrEmpty(dressed.look)) bodies.Add(dressed.look);
+            if (!string.IsNullOrEmpty(dressed.family)) families.Add(dressed.family);
+        }
+    }
+
+    /// <summary>
+    /// 16 Nov 2026, second pass: whether a stranger's name (not on the cast list) should wait in the cart's rush: nothing their name's
+    /// sex may wear (a look a stranger may be dealt, in a colouring that isn't a cast member's) is in a body none of the rush wears and
+    /// a colour family (by the colour table) none of them wears. (Two women's names after Deshawn and Priya: the women's bodies left
+    /// are red but for the coat, so the second would be a clone in colour.) Someone else comes first; they come later in the day.
+    /// False off the rush, for a cast name (CastNameWaits), and without the café's prefab or the colour table.
+    /// </summary>
+    public static bool StrangerNameWaits(string name)
+    {
+        if (!InTheRush || CastList.ByName(name) != null) return false;
+        NpcLookColours table = NpcLookColours.Current;
+        PolygonNpcVisual carrier = PaletteSource();
+        if (table == null || carrier == null) return false;
+        RushWears(out HashSet<string> bodies, out HashSet<string> families);
+        if (bodies.Count == 0) return false;
+        NameSex sex = SexOfName(name);
+        foreach (GameObject look in carrier.appearancePrefabs)
+        {
+            if (look == null || !MayDealToAStranger(look.name) || bodies.Contains(look.name)) continue;
+            if (sex != NameSex.Any && IsWomansLook(look.name) != (sex == NameSex.Woman)) continue;
+            foreach (string palette in carrier.PaletteOptions(look))
+            {
+                if (IsCastPair(look.name, palette)) continue;
+                if (palette.Length > 0 && carrier.AlternateIndex(palette) < 0) continue;
+                if (!families.Contains(table.FamilyOf(look.name, palette))) return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>16 Nov 2026, second pass: whether the spawner's draw should deal another name than <paramref name="name"/> for now
+    /// (CastNameWaits, or StrangerNameWaits in the cart's rush).</summary>
+    public static bool NameWaits(string name) => CastNameWaits(name) || StrangerNameWaits(name);
+
+    private static List<(string look, string palette, string family, bool rush)> Morning
+    {
+        get
+        {
+            if (!ReferenceEquals(morningOf, CartChapter.Instance))
+            {
+                morning.Clear();
+                morningOf = CartChapter.Instance;
+            }
+            return morning;
+        }
+    }
+
+    private void NoteTheMorning()
+    {
+        if (!OnTheCartsMorning || !InTheCafe) return;
+        string key = instance != null ? activeLookName : OwnOutfitKey(this);
+        if (string.IsNullOrEmpty(key)) return;
+        NpcLookColours colours = NpcLookColours.Current;
+        Morning.Add((key, instance != null ? ActivePaletteName : "", colours != null ? FamilyNow(this, colours) : "", CartChapter.Instance.RushOpen));
+    }
+
+    // ---------- for the labs (the NPC looks lab, the cart's lab) ----------
+
+    /// <summary>The name on the cast list this body is (CastList), or "" for anyone else.</summary>
+    public string CastName => cast != null ? cast.name : "";
+    /// <summary>Times a street walker was dealt a look this Play session (each appearance, each making way).</summary>
+    public static int StreetDeals { get; private set; }
+    /// <summary>Strangers who changed their look this Play session because a cast member came.</summary>
+    public static int MadeWay { get; private set; }
+    /// <summary>The café's dealing data (the Customer prefab's), whose palettes the street borrows and the cast's are chosen from.</summary>
+    public static PolygonNpcVisual PaletteCarrier => PaletteSource();
+    /// <summary>The colourings this list's look can be dealt in: its own ("") and each palette over an atlas it is drawn with.</summary>
+    public IReadOnlyList<string> PaletteOptionsOf(string lookName)
+    {
+        GameObject look = LookPrefab(lookName);
+        return look != null ? PaletteOptions(look) : new List<string>();
+    }
+    /// <summary>Whether a stranger may ever be dealt this look in this palette: not kept for someone, not a uniform, not a cast
+    /// member's body and palette together.</summary>
+    public static bool StrangerMayWear(string lookName, string palette) => MayDealToAStranger(lookName) && !IsCastPair(lookName, palette);
+
+    /// <summary>
+    /// For a lab only: this body in a look and palette by name, as if it had been dealt them (to set a stranger in a cast member's
+    /// body before that person comes, so making way is seen and not hoped for). True when both are on.
+    /// </summary>
+    public bool Wear(string lookName, string palette)
+    {
+        BorrowPalettes();
+        int index = LookIndex(lookName);
+        if (index < 0 || !ApplyAppearance(index)) return false;
+        int at = AlternateIndex(palette);
+        if (at >= 0 && Wears(BaseOf(paletteAlternates[at]))) Recolour(at);
+        return ActivePaletteName == (palette ?? "");
+    }
 
     // A regular's own stand-in look in this list (CustomerProfile.StandInLook), or -1.
     private int OwnLook(CustomerIdentity identity) =>
@@ -831,6 +1447,7 @@ public sealed class PolygonNpcVisual : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (streetCheckSeen != streetCheck && Application.isPlaying) StreetCheck();   // 16 Nov 2026, second pass: the street's bar
         // 26 Oct 2026 (Art fixes) a01: while a look is on, the actor's own body stays hidden, whatever switched a part back on.
         if (instance != null && hiddenRenderers != null)
             for (int i = 0; i < hiddenRenderers.Length; i++)

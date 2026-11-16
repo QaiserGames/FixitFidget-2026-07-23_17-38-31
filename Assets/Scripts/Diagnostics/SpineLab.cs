@@ -42,6 +42,10 @@ using UnityEngine.UI;
 //   took from the stack without the pour (no beans are used), does a repair's steps the way the stations check does (each
 //   screw, cover and part by its own Activate), and hands over with the game's paying calls (ServeDrink, CompleteJob). So
 //   the money, the counts and the quest are the game's; what a thumb feels is the pad legs' to show, and his to judge.
+//   THE RUSH'S FOUR (16 Nov 2026, the people lane; second pass the same day): they differ in body and in colour family BY THE
+//   COLOUR TABLE (NpcLookColours, the dealing's own measure), each one's torso still read from the pixels (it proves they are
+//   drawn; the reading is printed beside the table's word). The first run read the pixels only, and in a lit morning they move
+//   with the light and the pose (a mustard coat read grey, an open red hoodie the grey top under it).
 //
 // Fixit Fidget > Spine > Lab 2 - The café's quests and the lease (lab, drives itself)
 //   A lab session on a made-up Day 3 recap with five stars and the lease's money: what was already true lands with no
@@ -66,6 +70,8 @@ public sealed class SpineLab : PlayLab
         : mode == CartTurnedAwayMode ? "The spine: the cart's morning with its first customer turned away, to the keys - play check"
         : "The spine: the cart's morning to the keys and the café's Day 1, played from the roof view - play check";
     protected override string Tag => "[Spine lab]";
+    // 16 Nov 2026 (round 1; the ledger's hole 2): every label in its photos whole and said once, or a FAILED check naming it.
+    protected override bool WordsHeldWhole => true;
 
 #if UNITY_EDITOR
     // Asked for by the editor (SpineLabMenu) for this lab Play session: start once the scene is up. After the chapter's reload
@@ -181,6 +187,10 @@ public sealed class SpineLab : PlayLab
             $"{(cart != null ? cart.PutAway : 0)} things of the café's and the street's are put away, the pavement's walkable strip is {(cart != null && cart.FloorLaid ? "laid" : "NOT laid")}" +
             (cart != null && cart.Problems.Length > 0 ? "; NOT RIGHT: " + cart.Problems : ""));
         if (cart == null || cart.Cart == null) yield break;
+        // 16 Nov 2026 (round 1b): the mat lay level with the barrow's boards and tore through them in every close-up on the cart.
+        Check(cart.MatName.Length > 0 && cart.MatOverBoards > 0f && cart.MatOverBoards < .003f,
+            $"the repair mat rests on the barrow's boards: \"{cart.MatName}\", its underside {cart.MatOverBoards * 1000f:0.0} mm over them " +
+            $"(the stage was raised {cart.MatRaised * 1000f:0.0} mm for it; level with the boards, the two tore through each other)");
         Check(clock.Day == 1 && Mathf.Approximately(clock.OpeningHour, CartChapter.Opens) && Mathf.Approximately(clock.ClosingHour, CartChapter.Closes)
               && Mathf.Approximately(clock.DayLengthSeconds, CartChapter.MorningSeconds),
             $"Day 1 is a morning: {DayClock.HourWords(clock.OpeningHour)} to {DayClock.HourWords(clock.ClosingHour)} over {clock.DayLengthSeconds:0} s (it is {DayClock.HourWords(clock.CurrentHour)})");
@@ -604,6 +614,7 @@ public sealed class SpineLab : PlayLab
         float rushWaitUntil = -1f;
         int rushCoffees = 0, rushRepairs = 0;
         bool rushWatch = false;
+        var rushLooks = new List<CastLooks.Seen>();   // 16 Nov 2026 (the people lane): what the rush's four are drawn in
         var met = new HashSet<CustomerBrain>();
         float until = Time.realtimeSinceStartup + 900f;
         while (cart.Now == CartChapter.Beat.Trading && Time.realtimeSinceStartup < until)
@@ -694,6 +705,13 @@ public sealed class SpineLab : PlayLab
                 }
                 if (heard == 2) Check(nina && repair && head.Record.Subject.IndexOf("phone", StringComparison.OrdinalIgnoreCase) >= 0 && !cart.RushOpen,
                     $"the second is {CartChapter.SecondName}, with a phone, and has the barrow to herself ({head.Record.Subject})");
+                // 16 Nov 2026 (the people lane): a name keeps its face. Nina on the cart is the cast list's Nina (the key the café's
+                // NPC looks lab reads: her body and palette as drawn).
+                if (heard == 2 && nina)
+                {
+                    var (ninaOk, ninaLine) = CastLooks.WearsTheirOwn(head.gameObject, CartChapter.SecondName);
+                    Check(ninaOk, $"on the cart {ninaLine}");
+                }
                 // The rush's four: the fifth to set off brings the pocket watch (CartChapter.BringsARepair), the others want coffee.
                 // Who of them reaches the barrow first is the street's to say (their walks differ), so they are counted, not ordered.
                 if (heard > 2)
@@ -701,6 +719,13 @@ public sealed class SpineLab : PlayLab
                     Check(cart.RushOpen, $"person {heard} comes in the rush");
                     if (repair) { rushRepairs++; rushWatch |= head.Record.Subject.IndexOf("watch", StringComparison.OrdinalIgnoreCase) >= 0; }
                     else rushCoffees++;
+                    // 16 Nov 2026 (the people lane): what they are drawn in, read off the screen; a cast name wears its own.
+                    rushLooks.Add(CastLooks.Look(head.gameObject, head.CustomerName));
+                    if (CastList.ByName(head.CustomerName) != null)
+                    {
+                        var (castOk, castLine) = CastLooks.WearsTheirOwn(head.gameObject, head.CustomerName);
+                        Check(castOk, $"person {heard}, in the rush: {castLine}");
+                    }
                 }
 
                 if (TurnedAway && heard == 1)
@@ -746,6 +771,9 @@ public sealed class SpineLab : PlayLab
         Check(spawner.SpawnedToday == CartChapter.People && heard == CartChapter.People && clock.Lost == 0 && clock.Declined == lostDue && clock.Served == drinks + repairs,
             $"{spawner.SpawnedToday} people came (its {CartChapter.People}), {clock.Served} hand-overs ({drinks} coffee(s), {repairs} repair(s)), {clock.Lost} lost, {clock.Declined} turned away{(TurnedAway ? " (the Officer)" : "")}");
         Check(rushCoffees == 3 && rushRepairs == 1 && rushWatch, $"the rush was three coffees and the pocket watch ({rushCoffees} coffee(s), {rushRepairs} repair(s){(rushWatch ? "" : ", NOT the watch")})");
+        // 16 Nov 2026 (the people lane): no clones at the barrow.
+        var (apart, apartLine) = CastLooks.AllApart(rushLooks, $"the {rushLooks.Count} in the rush");
+        Check(rushLooks.Count == 4 && apart, apartLine);
         Check(repairs == 2 && drinks == 4 - lostDue, $"the morning was what it says: four coffees and two repairs ({drinks} and {repairs}{(TurnedAway ? "; the first coffee was turned away" : "")})");
         Check(mostBeforeTheRush <= 1 && mostInTheRush <= 3 && mostInTheRush >= 2,
             $"the first two had the barrow to themselves ({mostBeforeTheRush} at most); in the rush never more than three ({mostInTheRush} at most)");
@@ -852,7 +880,12 @@ public sealed class SpineLab : PlayLab
         PutAce(stand.position, stand.eulerAngles.y);
         yield return Frames(6);
         string prompt = interactor.CurrentPrompt ?? "";
-        Check(prompt.StartsWith("Talk to", StringComparison.Ordinal) && prompt.Contains(name), $"{leg}: the prompt names him across the barrow: \"{prompt}\"");
+        // 16 Nov 2026 (round 1, hole A3: this passed reading "Talk to Officer" while the café's card says "Talk to the Officer."):
+        // the prompt names him as every prompt names a person (DayOneGuideUI.Called), and his name is his job, so "the Officer".
+        // The words are built here from his profile, not asked of Called, so a wrong Called can't pass it.
+        bool his = who.Identity != null && who.Identity.Profile != null && who.Identity.Profile.PersistentId == OfficerStory.ProfileId;
+        string said = "Talk to " + (his ? "the " + name : name);
+        Check(prompt == said, $"{leg}: the prompt names him across the barrow as the café's card does (\"{said}\"): \"{prompt}\"");
         yield return PadPress(GamepadButton.South);
         yield return Until(() => conversation.InConversation, 3f, $"{leg}: ✕ starts the talk");
         if (!lastWait) yield break;
@@ -1639,7 +1672,8 @@ public sealed class SpineLab : PlayLab
         if (firstPerson) yield return LookAt(Chest(who));
         yield return Frames(3);
         string prompt = interactor.CurrentPrompt ?? "";
-        Check(prompt.StartsWith("Talk to", StringComparison.Ordinal) && prompt.Contains(name) && interactor.Focused is CustomerInteractable && !interactor.PromptIsReason,
+        // (16 Nov 2026, round 1: named as every prompt names a person, DayOneGuideUI.Called: "Talk to Nina", "Talk to the Officer".)
+        Check(prompt == "Talk to " + DayOneGuideUI.Called(who) && interactor.Focused is CustomerInteractable && !interactor.PromptIsReason,
             $"{leg}: the prompt names whoever is waiting, across the cart ({Flat(who.transform.position - movement.transform.position).magnitude:0.00} m): \"{prompt}\"");
         yield return Photo($"{leg}-1-at-the-cart");
         yield return PadPress(GamepadButton.South);

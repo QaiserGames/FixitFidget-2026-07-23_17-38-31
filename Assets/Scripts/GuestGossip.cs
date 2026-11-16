@@ -646,6 +646,7 @@ public sealed class GuestGossip : MonoBehaviour
         {
             string name = names[(start + k) % names.Length];
             if (string.IsNullOrWhiteSpace(name) || Regulars.ByName(name) != null) continue;
+            if (CastList.ByName(name) != null) continue;   // 16 Nov 2026: a cast name means a face of its own (CastList), never a seated stranger's
             if (string.Equals(name, NotebookEntries.GraceNeighbourName, System.StringComparison.OrdinalIgnoreCase)) continue;
             bool taken = false;
             foreach (string used in inUse) if (string.Equals(used, name, System.StringComparison.OrdinalIgnoreCase)) { taken = true; break; }

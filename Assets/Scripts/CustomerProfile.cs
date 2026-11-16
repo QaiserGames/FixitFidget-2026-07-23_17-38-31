@@ -111,6 +111,9 @@ public class CustomerProfile : ScriptableObject
             if (look == lookName) return true;
         foreach (string look in keptForStory)
             if (look == lookName) return true;
+        // 16 Nov 2026 (the people lane): the cast list's switch (off). A cast member's body is kept only while they are here, by
+        // ReserveStandInLook (PolygonNpcVisual); with the switch on it is theirs for good, kept from everyone at every hour.
+        if (CastList.KeptForGood && CastList.IsCastBody(lookName)) return true;
         return IsKeptLookAlike(lookName);   // Round 5: a city look that looks like one kept (the man's dark suit)
     }
 

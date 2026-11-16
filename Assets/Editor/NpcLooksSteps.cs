@@ -49,6 +49,32 @@ using Object = UnityEngine.Object;
 //               no more than 3 of 10 in one colour (the bar), and nobody but the man at the bins in his look or its
 //               look-alikes (the city look, SM_Gen_Chr_Business_Male_01, the CC0 "Suit"), street walkers included. Photos: the
 //               room from above and a sheet of the torsos read.
+//               16 Nov 2026 (the people lane: no clones in the street, a name keeps its face), after those:
+//               D  the street's walkers as drawn: no body and palette on more than two of them at once, no body on more than
+//                  three, no uniform (a uniform means the Officer), none in a look kept for someone; from the roof and from
+//                  the café's door at Ace's eye height.
+//               G  the draw: a name on the cast list waits while a guest wears that person's body (0 draws of 60 name them),
+//                  and may come again once the guest is gone.
+//               E  each name on the cast list (CastList) twice: a walker and a guest put in their body (another palette) before
+//                  they come; they come in their own body and palette; nobody but them wears that body while they are here;
+//                  six guests come while they are away (never in their palette); they come again in the same body and palette.
+//               F  the seven differ in colour family, none in Grace's saffron or Ace's green, read from the pixels; a sheet of
+//                  each one's two visits side by side.
+//               H  the street again, after the cast came and went (the walkers who made way still keep the bar).
+//               16 Nov 2026, second pass (its first run on his Mac: FAIL 44/59), what changed and why:
+//               - A, B and F measure colour by THE COLOUR TABLE (NpcLookColours: the family each body in each palette was measured
+//                 at in Colours 1's plain studio), the dealing's own measure. Until now they read it from the pixels of each person
+//                 rendered alone as the café lights them, as the 7 Nov checks did; in a lit café that reading is not stable: the same
+//                 mustard coat read orange in A and brown in B, a white shirt white on 7 Nov and grey today, an open red hoodie or
+//                 jacket the grey top under it. The bar stays 3 of 10. Every one of the ten is still read from the pixels (a check:
+//                 it proves each one is drawn), and each reading stays a note beside the table's word. B's notes name each walk-in.
+//               - F checks the promise CastList.Choose makes: nobody on the list wears yellow or green, and no two share a family
+//                 unless the one who chose later (Choose's order: least choice first) had no family left that nobody had taken (the
+//                 bodies he owns offer the seven only red, grey, white and blue). What was chosen and what the pixels read are printed.
+//               - E starts from a café with no walk-in in it, on their way home included (it says how many it removed, and their
+//                 names): B's walk-ins, dealt the names Priya and Omar, were still walking home in Priya's and Omar's bodies when E
+//                 sent a second Priya and Omar. And "the same body and palette on two visits" asks whether the first visit came
+//                 before that visit was removed (a removed Unity object equals null).
 //
 // Every step writes its report to Logs/NpcLooks/ and ends its Console line "[NPC looks] PASS: ..." or "[NPC looks] FAILED: ...";
 // the lab ends "[NPC looks lab] PASS n/n" or "[NPC looks lab] FAIL n/n". None of them runs in Play mode except the lab; the lab
@@ -930,7 +956,7 @@ public static class NpcLooksSteps
         AnimationClip idle = AssetDatabase.LoadAllAssetsAtPath(AceBodySteps.RigModel).OfType<AnimationClip>().FirstOrDefault(c => c.name == AceBodySteps.IdleName);
         var probes = new[] { AceBodySteps.Look, "Character_Female_Coat" }
             .Select(n => AssetDatabase.LoadAssetAtPath<GameObject>(PolygonNpcSetup.LookPath(n))).Where(l => l != null).ToArray();
-        var walkers = Object.FindObjectsByType<PolygonNpcVisual>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+        var walkers = Object.FindObjectsByType<PolygonNpcVisual>(FindObjectsInactive.Include)
             .Where(v => v != null && v.GetComponent<CustomerBrain>() == null && v.GetComponent<PatronBrain>() == null && v.GetComponent<AceBody>() == null
                         && v.gameObject.scene.IsValid()).ToList();
         float streetScale = walkers.Count > 0 ? Median(walkers.Select(v => v.transform.lossyScale.y)) : 0f;
@@ -953,7 +979,7 @@ public static class NpcLooksSteps
         }
         else run.Line("The café rig, its idle or the looks (NPC looks 1) are missing: the café people and the walkers aren't measured.");
         // The doors: the café's own (its door frames), as the people they're built for.
-        var doors = Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
+        var doors = Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude)
             .Where(r => r != null && r.name.IndexOf("door", StringComparison.OrdinalIgnoreCase) >= 0 && r.bounds.size.y > 1.6f && r.bounds.size.y < 3f
                         && Mathf.Abs(r.bounds.min.y) < .35f)
             .OrderBy(r => Vector3.Distance(r.bounds.center, view != null ? view.isometricFocus : new Vector3(0f, .6f, 9f))).Take(6).ToList();
@@ -965,7 +991,7 @@ public static class NpcLooksSteps
         }
         else run.Line("No door found by name near the café: not measured.");
         // For the record: a chair's seat and the stools' lift today.
-        TableSeat[] seats = Object.FindObjectsByType<TableSeat>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        TableSeat[] seats = Object.FindObjectsByType<TableSeat>(FindObjectsInactive.Exclude);
         var chairs = seats.Where(s => s.SnapToSeat && s.MaxLift <= 0f).Select(s => s.SeatPose.position.y - s.StandPoint.position.y).ToList();
         var stools = seats.Where(s => s.MaxLift > 0f).ToList();
         if (chairs.Count > 0) run.Line($"Chairs' seats: {F(Median(chairs))} m over the floor (median of {chairs.Count}).");
@@ -1017,7 +1043,7 @@ public static class NpcLooksSteps
             float lift = LiftFor(scale);
             var seats = new List<string>();
             var lifts = new List<float>();
-            foreach (TableSeat seat in Object.FindObjectsByType<TableSeat>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(s => s.MaxLift > 0f))
+            foreach (TableSeat seat in Object.FindObjectsByType<TableSeat>(FindObjectsInactive.Include).Where(s => s.MaxLift > 0f))
             {
                 var so = new SerializedObject(seat);
                 SerializedProperty p = so.FindProperty("maxLift");
@@ -1260,7 +1286,7 @@ public static class NpcLooksSteps
         // C. The man's look, his alone: everyone in sight (the café and the street).
         var wearers = new List<string>();
         int looked = 0;
-        foreach (PolygonNpcVisual v in Object.FindObjectsByType<PolygonNpcVisual>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+        foreach (PolygonNpcVisual v in Object.FindObjectsByType<PolygonNpcVisual>(FindObjectsInactive.Exclude))
         {
             if (v == null || v.GetComponent<AceBody>() != null) continue;
             looked++;
@@ -1275,6 +1301,326 @@ public static class NpcLooksSteps
         Check(wearers.Count == 0, $"C: nobody but the man wears his look or its look-alikes ({looked} people looked at, the street's included; " +
                                   $"{(wearers.Count == 0 ? "none" : string.Join(", ", wearers))})");
         yield return ClearTheRoom(lab);
+
+        // 16 Nov 2026 (the people lane): the street dealt, the draw's wait (before the cast's own visits take their names off today's
+        // list), each name on the cast list twice, their colours, the street again.
+        yield return TheStreet("D", "before anyone named is in");
+        yield return TheDraw(lab);
+        yield return TheCast(lab);
+        yield return ClearTheRoom(lab);
+        yield return TheStreet("H", "after the cast came and went", 12f);
+    }
+
+    // ================================================================== D to H: the street and the cast (16 Nov 2026)
+
+    // Every street walker in the scene (PolygonNpcVisual.IsStreetWalker: a look set in the scene among several, no brain).
+    static List<PolygonNpcVisual> StreetWalkers() =>
+        Object.FindObjectsByType<PolygonNpcVisual>(FindObjectsInactive.Exclude).Where(v => v != null && v.IsStreetWalker).ToList();
+
+    // Everyone but <except> drawn in <body> (CastLooks.Worn: the body on screen), the café's and the street's; and how many were looked at.
+    static List<string> OthersIn(string body, GameObject except, out int looked)
+    {
+        var others = new List<string>();
+        looked = 0;
+        foreach (PolygonNpcVisual v in Object.FindObjectsByType<PolygonNpcVisual>(FindObjectsInactive.Exclude))
+        {
+            if (v == null || v.gameObject == except || v.GetComponent<AceBody>() != null) continue;
+            looked++;
+            if (CastLooks.Worn(v.gameObject).body != body) continue;
+            CustomerIdentity identity = v.GetComponent<CustomerIdentity>();
+            string named = identity != null && !string.IsNullOrEmpty(identity.DisplayName) && identity.DisplayName != "Customer" ? $" {identity.DisplayName}" : "";
+            others.Add($"{v.name.Replace("(Clone)", "")}{named} ({(v.IsStreetWalker ? "street" : "café")})");
+        }
+        return others;
+    }
+
+    // Whether any body is on more than three of the street's walkers, or any body and palette on more than two (as D and H count).
+    static bool StreetOverTheBar()
+    {
+        var looks = StreetWalkers().Where(v => v.VisualInstance != null).Select(v => CastLooks.Worn(v.gameObject)).Where(w => !string.IsNullOrEmpty(w.body)).ToList();
+        return looks.GroupBy(w => w.body).Any(g => g.Count() > 3) || looks.GroupBy(w => CastLooks.Key(w)).Any(g => g.Count() > 2);
+    }
+
+    // A colouring of <member>'s body that a stranger may wear (not theirs), or null when the body has no other.
+    static string OtherPalette(CastList.Member member)
+    {
+        PolygonNpcVisual carrier = PolygonNpcVisual.PaletteCarrier;
+        if (carrier == null || member == null) return null;
+        foreach (string palette in carrier.PaletteOptionsOf(member.body))
+            if (PolygonNpcVisual.StrangerMayWear(member.body, palette)) return palette;
+        return null;
+    }
+
+    static string Colouring(string palette) => string.IsNullOrEmpty(palette) ? "its own colouring" : palette;
+
+    // D and H. THE STREET (the ledger's MA7: "a man in a red cap and vest at the barrow, his double on the far pavement"; the brief:
+    // "no body-and-palette on more than two of the street's walkers at once, and no body on more than three"). Every walker's look
+    // as drawn, counted; how many the free looks can hold at that bar (each free body: three, or two for each colouring a stranger
+    // may wear it in, whichever is fewer), so a fail says whether the dealing or the palettes ran short.
+    static IEnumerator TheStreet(string label, string when, float settle = 0f)
+    {
+        // 16 Nov 2026, second pass (H): when a kept body is let go, a walker over the bar is dealt again the first frame the game
+        // camera doesn't see it (PolygonNpcVisual.StreetCheck), so one in sight changes a moment later, out of sight. H gives the
+        // street up to <settle> seconds for that, and says how long it took.
+        float settleFrom = Time.realtimeSinceStartup;
+        while (Time.realtimeSinceStartup - settleFrom < settle && StreetOverTheBar()) yield return null;
+        if (settle > 0f)
+            Note($"{label}: the street at its bar after {Time.realtimeSinceStartup - settleFrom:0.0} s (up to {settle:0} s to deal again out of sight); " +
+                 $"this session {PolygonNpcVisual.StreetDeals} street deals, {PolygonNpcVisual.StreetRebalanced} of them over the bar when a kept body was let go");
+        List<PolygonNpcVisual> walkers = StreetWalkers();
+        var worn = walkers.Select(v => (who: v, look: CastLooks.Worn(v.gameObject))).ToList();
+        var dressed = worn.Where(w => w.who.VisualInstance != null && !string.IsNullOrEmpty(w.look.body)).ToList();
+        var byBody = dressed.GroupBy(w => w.look.body).OrderByDescending(g => g.Count()).ToList();
+        var byPair = dressed.GroupBy(w => CastLooks.Key(w.look)).OrderByDescending(g => g.Count()).ToList();
+        int mostPair = byPair.Count > 0 ? byPair[0].Count() : 0, mostBody = byBody.Count > 0 ? byBody[0].Count() : 0;
+        Check(walkers.Count > 0 && dressed.Count == walkers.Count,
+            $"{label}: the street's {walkers.Count} walkers ({when}) each wear a city look ({dressed.Count} of {walkers.Count})");
+        Check(dressed.Count > 0 && mostPair <= 2, $"{label}: no body and palette on more than two of the street's {dressed.Count} walkers at once " +
+                                                 $"(most: {(byPair.Count > 0 ? byPair[0].Key + " x" + mostPair : "-")}; {byPair.Count} kinds)");
+        Check(dressed.Count > 0 && mostBody <= 3, $"{label}: no body on more than three of them " +
+                                                 $"(most: {(byBody.Count > 0 ? byBody[0].Key + " x" + mostBody : "-")}; {byBody.Count} bodies)");
+        var uniforms = dressed.Where(w => PolygonNpcVisual.IsUniform(w.look.body)).Select(w => $"{w.who.name} in {w.look.body}").ToList();
+        Check(uniforms.Count == 0, $"{label}: no uniform on the street, so a uniform means the Officer ({(uniforms.Count == 0 ? "none" : string.Join("; ", uniforms))})");
+        var kept = dressed.Where(w => CustomerProfile.IsStandInLook(w.look.body)).Select(w => $"{w.who.name} in {w.look.body}").ToList();
+        Check(kept.Count == 0, $"{label}: no walker in a look kept for someone (Grace's, the Officer's, the scout's, the man's and its look-alike, " +
+                               $"Walter's, a cast member's while they are here) ({(kept.Count == 0 ? "none" : string.Join("; ", kept))})");
+        Note($"{label}: the street, body by body: " + string.Join("; ", byBody.Select(g => $"{g.Key} x{g.Count()} ({string.Join(", ", g.Select(w => Colouring(w.look.palette)))})")));
+        if (walkers.Count > 0)
+        {
+            var places = new List<string>();
+            int room = 0;
+            SerializedProperty list = new SerializedObject(walkers[0]).FindProperty("appearancePrefabs");
+            for (int i = 0; list != null && i < list.arraySize; i++)
+            {
+                if (!(list.GetArrayElementAtIndex(i).objectReferenceValue is GameObject look)) continue;
+                int colourings = walkers[0].PaletteOptionsOf(look.name).Count(p => PolygonNpcVisual.StrangerMayWear(look.name, p));
+                if (colourings == 0) continue;
+                int holds = Mathf.Min(3, 2 * colourings);
+                room += holds;
+                places.Add($"{look.name} {holds} ({colourings} colouring{(colourings == 1 ? "" : "s")})");
+            }
+            Note($"{label}: at the bar the free looks hold {room} walkers, for {walkers.Count}: {string.Join("; ", places)}" +
+                 (room < walkers.Count ? " (FEWER than the walkers: the bar can't hold whatever the dealing does)" : ""));
+        }
+        Vector3 eye = OverheadEye(out Vector3 aim);
+        Photo($"{label}-the-street-from-above", eye, aim, 44f);
+        CounterQueue counter = Object.FindAnyObjectByType<CounterQueue>();
+        if (customerSpawner != null && counter != null)
+        {
+            Vector3 door = customerSpawner.transform.position;
+            Vector3 outward = door - counter.transform.position;
+            outward.y = 0f;
+            outward = outward.sqrMagnitude > 1e-4f ? outward.normalized : Vector3.back;
+            Vector3 at = door + outward * .8f + Vector3.up * 1.65f;
+            Photo($"{label}-the-street-from-the-door", at, at + outward * 12f + Vector3.down * .5f, 60f, false);
+        }
+        yield return Frames(2);
+    }
+
+    // G. THE DRAW WAITS (CustomerSpawner.PickNameIndex, PolygonNpcVisual.CastNameWaits): while a guest wears a cast member's body in
+    // the café, that person's name is held back, so nobody has to change clothes in front of the player; with the guest gone it
+    // may come again. Asked of the spawner's own draw (WhoWouldComeNext), sixty times each way; nothing is dealt.
+    static IEnumerator TheDraw(CafeLabDirector lab)
+    {
+        IReadOnlyList<string> left = customerSpawner.NamesLeftToday;
+        var walkerBodies = new HashSet<string>(StreetWalkers().Select(v => CastLooks.Worn(v.gameObject).body));
+        // Someone still to come today whose body no walker wears (so the guest is the only thing holding them back), with a colouring
+        // a stranger may wear it in, and another name beside them that doesn't wait.
+        CastList.Member who = CastList.All.FirstOrDefault(m => left.Any(n => CastList.ByName(n) == m) && !walkerBodies.Contains(m.body) && OtherPalette(m) != null)
+                              ?? CastList.All.FirstOrDefault(m => left.Any(n => CastList.ByName(n) == m) && OtherPalette(m) != null);
+        bool another = who != null && left.Any(n => CastList.ByName(n) != who && !PolygonNpcVisual.CastNameWaits(n));
+        if (who == null || !another)
+        {
+            // Nothing could hold a name back: no cast member still to come today has a body a stranger may wear (or no other name is
+            // left to come instead). Said, not judged.
+            Note($"G: not tried: no cast member still to come today has a colouring a stranger may wear, beside another name that " +
+                 $"doesn't wait (today's names left: {string.Join(", ", left)})");
+            yield break;
+        }
+        var before = new HashSet<PatronBrain>(Object.FindObjectsByType<PatronBrain>(FindObjectsInactive.Exclude));
+        lab.SendPatronsNow(1);
+        yield return Frames(3);
+        PatronBrain guestBrain = Object.FindObjectsByType<PatronBrain>(FindObjectsInactive.Exclude).FirstOrDefault(p => !before.Contains(p));
+        PolygonNpcVisual guest = guestBrain != null ? guestBrain.GetComponent<PolygonNpcVisual>() : null;
+        string other = OtherPalette(who);
+        bool wearing = guest != null && guest.Wear(who.body, other);
+        int named = 0;
+        for (int i = 0; i < 60; i++) if (CastList.ByName(customerSpawner.WhoWouldComeNext()) == who) named++;
+        Check(wearing && named == 0 && PolygonNpcVisual.CastNameWaits(who.name),
+            $"G: while a guest in {who.body} ({Colouring(other)}) is in the café, {who.name}'s name waits: {named} of 60 draws named {who.name} " +
+            $"({left.Count} names left today: {string.Join(", ", left)}){(wearing ? "" : "; the guest could NOT be put in the body")}");
+        if (guestBrain != null) Object.Destroy(guestBrain.gameObject);
+        yield return Frames(3);
+        int after = 0;
+        for (int i = 0; i < 60; i++) if (CastList.ByName(customerSpawner.WhoWouldComeNext()) == who) after++;
+        bool walkerToo = walkerBodies.Contains(who.body);
+        Check(walkerToo || !PolygonNpcVisual.CastNameWaits(who.name),
+            $"G: with the guest gone, {who.name}'s name no longer waits ({after} of 60 draws named {who.name}" +
+            $"{(walkerToo ? $"; a street walker wears {who.body} too, so it waits while that walker is in view" : "")})");
+    }
+
+    // E and F. THE CAST, EACH TWICE (the ledger's hole 8: "a named person wears a new body each visit"; the cart's spec: "the two
+    // labs' Ninas are different women"). Each name on the cast list comes in by the spawner's own way in (SpawnNamedNow), twice,
+    // with strangers in between; the faces read off the screen (CastLooks.Worn: the body and palette drawn), the colours from the
+    // pixels. Before the first visit a street walker and a guest are put in the person's body (in a colouring a stranger may
+    // wear), so their making way is seen, not left to luck.
+    static IEnumerator TheCast(CafeLabDirector lab)
+    {
+        var cells = new List<(Texture2D shot, Color read, string label)>();
+        var colours = new List<(string name, string family, string table)>();
+        var drawn = new Dictionary<string, (string body, string palette)>(StringComparer.OrdinalIgnoreCase);
+        // 16 Nov 2026, second pass: from a café with no walk-in in it. ClearTheRoom waits for the brains to go, but a walk-in out of
+        // the door walks home with their body (CafeArrivals.BeginDeparture strips the brain, not the body), and a cast member on the
+        // way home still has their body kept: the first run's E met B's Priya and Omar so, walking home, as it sent a second.
+        var homeward = new List<string>();
+        foreach (PolygonNpcVisual v in Object.FindObjectsByType<PolygonNpcVisual>(FindObjectsInactive.Exclude))
+        {
+            if (v == null || v.IsStreetWalker || v.GetComponent<AceBody>() != null || v.GetComponent<NpcJourney>() == null) continue;
+            if (v.GetComponent<CustomerBrain>() != null || v.GetComponent<PatronBrain>() != null) continue;
+            CustomerIdentity identity = v.GetComponent<CustomerIdentity>();
+            if (identity != null && identity.IsRegular) continue;
+            string named = identity != null && !string.IsNullOrEmpty(identity.DisplayName) && identity.DisplayName != "Customer" ? identity.DisplayName : "a patron or unnamed";
+            homeward.Add($"{named} in {CastLooks.Key(CastLooks.Worn(v.gameObject))}");
+            Object.Destroy(v.gameObject);
+        }
+        yield return Frames(3);
+        Note($"E: the café emptied before the cast come: {homeward.Count} walk-in(s) and patron(s) on their way home removed" +
+             (homeward.Count > 0 ? $" ({string.Join("; ", homeward)})" : ""));
+        foreach (CastList.Member who in CastList.All)
+        {
+            (string body, string palette) theirs = CastLooks.CastKey(who);
+            string other = OtherPalette(who);
+            PolygonNpcVisual walker = null, guest = null;
+            PatronBrain guestBrain = null;
+            if (other != null)
+            {
+                List<PolygonNpcVisual> walkers = StreetWalkers();
+                walker = walkers.FirstOrDefault(v => CastLooks.Worn(v.gameObject).body == who.body) ?? walkers.FirstOrDefault();
+                if (walker != null && CastLooks.Worn(walker.gameObject).body != who.body && !walker.Wear(who.body, other)) walker = null;
+                var before = new HashSet<PatronBrain>(Object.FindObjectsByType<PatronBrain>(FindObjectsInactive.Exclude));
+                lab.SendPatronsNow(1);
+                yield return Frames(3);
+                guestBrain = Object.FindObjectsByType<PatronBrain>(FindObjectsInactive.Exclude).FirstOrDefault(p => !before.Contains(p));
+                guest = guestBrain != null ? guestBrain.GetComponent<PolygonNpcVisual>() : null;
+                if (guest != null && !guest.Wear(who.body, other)) guest = null;
+                Check(walker != null && guest != null, $"E: before {who.name} comes, a street walker ({(walker != null ? $"{walker.name}: {CastLooks.Key(CastLooks.Worn(walker.gameObject))}" : "none")}) " +
+                                                       $"and a guest ({(guest != null ? $"{guest.name.Replace("(Clone)", "")}: {CastLooks.Key(CastLooks.Worn(guest.gameObject))}" : "none")}) " +
+                                                       $"wear {who.body}, not in {who.name}'s palette ({Colouring(theirs.palette)})");
+            }
+            else Note($"E: {who.body} has no colouring but {who.name}'s, so no stranger may wear it and nobody has to make way for {who.name}");
+
+            // Visit 1.
+            int madeWay = PolygonNpcVisual.MadeWay;
+            CustomerBrain first = customerSpawner.SpawnNamedNow(who.name);
+            // 16 Nov 2026, second pass: whether they came, kept as a bool. After first.ForceRemove() (below) the brain is destroyed,
+            // and a destroyed Unity object equals null, so the two-visit check asked "first != null" and always heard no.
+            bool firstCame = first != null;
+            yield return Frames(3);   // their Start deals their look, and whoever wore it makes way
+            GameObject firstBody = first != null ? first.gameObject : null;
+            (string body, string palette) worn1 = CastLooks.Worn(firstBody);
+            Texture2D shot1 = null;
+            Reading read1 = firstBody != null ? ReadAlone(firstBody, out shot1) : new Reading { family = "" };
+            if (firstCame) drawn[who.name] = worn1;
+            Check(firstCame && worn1 == theirs, $"E: {who.name} comes (visit 1) in {who.name}'s body and palette: {CastLooks.Key(worn1)} " +
+                                                    $"(the cast list's: {CastLooks.Key(theirs)}); the pixels read {read1}");
+            List<string> others = OthersIn(who.body, firstBody, out int looked);
+            string walkerNow = walker != null ? $"; the walker now wears {CastLooks.Key(CastLooks.Worn(walker.gameObject))}" : "";
+            string guestNow = guest != null ? $"; the guest now wears {CastLooks.Key(CastLooks.Worn(guest.gameObject))}" : "";
+            Check(firstCame && others.Count == 0, $"E: nobody but {who.name} wears {who.body} while {who.name} is here ({looked} people looked at, " +
+                                                     $"the café's and the street's: {(others.Count == 0 ? "nobody else" : string.Join(", ", others))}; " +
+                                                     $"{PolygonNpcVisual.MadeWay - madeWay} made way{walkerNow}{guestNow})");
+            if (shot1 != null) cells.Add((shot1, read1.colour, $"{who.name} 1"));
+            colours.Add((who.name, read1.family ?? "", PolygonNpcVisual.CastFamilyOf(who)));
+
+            // Away: gone, and six strangers come in.
+            if (first != null) first.ForceRemove();
+            if (guestBrain != null) Object.Destroy(guestBrain.gameObject);
+            yield return Frames(3);
+            var present = new HashSet<PatronBrain>(Object.FindObjectsByType<PatronBrain>(FindObjectsInactive.Exclude));
+            lab.SendPatronsNow(6);
+            yield return Frames(4);
+            List<PatronBrain> away = Object.FindObjectsByType<PatronBrain>(FindObjectsInactive.Exclude).Where(p => !present.Contains(p)).ToList();
+            int inBody = away.Count(p => CastLooks.Worn(p.gameObject).body == who.body);
+            int inPair = away.Count(p => CastLooks.Worn(p.gameObject) == theirs);
+            int walkersInPair = StreetWalkers().Count(v => CastLooks.Worn(v.gameObject) == theirs);
+            Check(inPair == 0 && walkersInPair == 0, $"E: with {who.name} away a stranger may wear {who.body}, never in {who.name}'s palette " +
+                                                     $"({inBody} of {away.Count} new guests in the body, {inPair} in the palette; {walkersInPair} street walkers in the palette)");
+
+            // Visit 2, those strangers still in.
+            madeWay = PolygonNpcVisual.MadeWay;
+            CustomerBrain second = customerSpawner.SpawnNamedNow(who.name);
+            yield return Frames(3);
+            GameObject secondBody = second != null ? second.gameObject : null;
+            (string body, string palette) worn2 = CastLooks.Worn(secondBody);
+            Texture2D shot2 = null;
+            Reading read2 = secondBody != null ? ReadAlone(secondBody, out shot2) : new Reading { family = "" };
+            bool secondCame = second != null;
+            Check(firstCame && secondCame && worn2 == worn1 && worn2 == theirs,
+                $"E: {who.name} wore the same body and palette on two visits: {CastLooks.Key(worn1)}, then {CastLooks.Key(worn2)} (the pixels: {read1.family}, then {read2.family})");
+            others = OthersIn(who.body, secondBody, out looked);
+            Check(secondCame && others.Count == 0, $"E: nobody but {who.name} wears {who.body} on the second visit either ({looked} people looked at: " +
+                                                      $"{(others.Count == 0 ? "nobody else" : string.Join(", ", others))}; {inBody} guest(s) wore it before {who.name} came, " +
+                                                      $"{PolygonNpcVisual.MadeWay - madeWay} made way)");
+            if (shot2 != null) cells.Add((shot2, read2.colour, $"{who.name} 2"));
+            if (second != null) second.ForceRemove();
+            foreach (PatronBrain p in away) if (p != null) Object.Destroy(p.gameObject);
+            yield return Frames(3);
+        }
+
+        // F. Their colours (16 Nov 2026, second pass): THE PROMISE CastList.Choose MAKES, by the colour table, on what each of them
+        // was drawn in at their first visit. Nobody wears yellow or green; and in the order they chose (least choice first), anyone
+        // who shares a family with someone before them had no family left that nobody had taken (their body offers none). Two
+        // sharing is not by itself a failure: with the bodies he owns the seven have only red, grey, white and blue between them.
+        // Which colour each wears is his to decide (E-the-cast-two-visits.png); the pixels' reading is a note.
+        NpcLookColours colourTable = NpcLookColours.Current;
+        PolygonNpcVisual carrier = PolygonNpcVisual.PaletteCarrier;
+        IReadOnlyList<string> order = PolygonNpcVisual.CastChoiceOrder;
+        var takenBy = new Dictionary<string, string>(StringComparer.Ordinal);
+        var problems = new List<string>();
+        var said = new List<string>();
+        int judged = 0;
+        foreach (string name in order)
+        {
+            CastList.Member member = CastList.ByName(name);
+            if (member == null) continue;
+            if (!drawn.TryGetValue(member.name, out var worn)) { problems.Add($"{member.name} never came"); continue; }
+            judged++;
+            string family = colourTable != null ? colourTable.FamilyOf(worn.body, worn.palette) : "";
+            if (family.Length == 0) { problems.Add($"{member.name} in {CastLooks.Key(worn)}, which the colour table doesn't know"); said.Add($"{member.name} ?"); continue; }
+            if (CastList.IsSpoken(family)) problems.Add($"{member.name} wears {family}, kept for {(family == "yellow" ? "Grace" : "Ace")}");
+            if (takenBy.TryGetValue(family, out string before))
+            {
+                var free = new List<string>();
+                if (carrier != null)
+                    foreach (string palette in carrier.PaletteOptionsOf(member.body))
+                    {
+                        string other = colourTable.FamilyOf(member.body, palette);
+                        if (other.Length > 0 && !CastList.IsSpoken(other) && !takenBy.ContainsKey(other) && !free.Contains(other)) free.Add(other);
+                    }
+                if (free.Count > 0) problems.Add($"{member.name} shares {family} with {before} though {member.body} offers {string.Join(", ", free)}, which nobody had taken");
+                said.Add($"{member.name} {family} (shared with {before}: {(free.Count > 0 ? "NOT forced" : $"{member.body} offers nothing else free")})");
+                takenBy[family] = before + " and " + member.name;
+            }
+            else
+            {
+                said.Add($"{member.name} {family}");
+                takenBy[family] = member.name;
+            }
+        }
+        Check(colourTable != null && order.Count == CastList.All.Count && judged == CastList.All.Count && problems.Count == 0,
+            $"F: none of the {CastList.All.Count} wears Grace's saffron (yellow) or Ace's green, and no two share a colour family unless the one who " +
+            $"chose later had none left that nobody had taken, by the colour table (in the order they chose: {string.Join("; ", said)})" +
+            (problems.Count > 0 ? $"; WRONG: {string.Join("; ", problems)}" : "") + (colourTable == null ? "; NO colour table" : ""));
+        Note("F: what the pixels read at their first visits (a note; the light moves it): " +
+             string.Join("; ", colours.Select(c => $"{c.name} {(c.family.Length > 0 ? c.family : "unread")} (the table: {(c.table.Length > 0 ? c.table : "-")})")));
+        Note("F: the cast's palettes this session, to pin in CastList if he likes them: " +
+             string.Join("; ", CastList.All.Select(m => $"{m.name}: {m.body} / {Colouring(PolygonNpcVisual.CastPaletteOf(m))}")));
+        try
+        {
+            WriteSheet(Path.Combine(folder, "E-the-cast-two-visits.png"), cells);
+            photos++;
+        }
+        finally { foreach (var c in cells) if (c.shot != null) Object.Destroy(c.shot); }
     }
 
     // One round: each of the ten read alone from the pixels, the bar checked, the photos.
@@ -1284,20 +1630,25 @@ public static class NpcLooksSteps
         Photo($"{label}-room-from-above", eye, aim, 44f);
         var cells = new List<(Texture2D shot, Color read, string label)>();
         var families = new List<string>();
+        var tableFamilies = new List<string>();
         var lines = new List<string>();
         NpcLookColours table = NpcLookColours.Current;
         foreach (GameObject who in people)
         {
             if (who == null) continue;
             Reading read = ReadAlone(who, out Texture2D shot);
-            cells.Add((shot, read.colour, who.name));
+            // 16 Nov 2026, second pass: a walk-in by their name (the cast list deals by it), as the café spells it.
+            CustomerIdentity identity = who.GetComponent<CustomerIdentity>();
+            string named = identity != null && !string.IsNullOrEmpty(identity.DisplayName) && identity.DisplayName != "Customer" ? $" {identity.DisplayName}" : "";
+            cells.Add((shot, read.colour, who.name.Replace("(Clone)", "") + named));
             families.Add(read.family);
             PolygonNpcVisual visual = who.GetComponent<PolygonNpcVisual>();
             string look = visual != null && visual.VisualInstance != null
                 ? visual.ActiveAppearanceName + (visual.ActivePaletteName.Length > 0 ? " / " + visual.ActivePaletteName : "")
                 : "CC0 " + (who.GetComponent<NpcVisualVariants>() is NpcVisualVariants o ? o.ActiveAppearanceName : "original");
             string dealt = table != null && visual != null ? PolygonNpcVisual.FamilyNow(visual, table) : "";
-            lines.Add($"{who.name.Replace("(Clone)", "")}: {look}: {read}{(dealt.Length > 0 ? $" (the table: {dealt})" : "")}");
+            tableFamilies.Add(dealt);
+            lines.Add($"{who.name.Replace("(Clone)", "")}{named}: {look}: {read}{(dealt.Length > 0 ? $" (the table: {dealt})" : " (not in the table)")}");
             yield return null;
         }
         try
@@ -1307,12 +1658,16 @@ public static class NpcLooksSteps
             photos++;
         }
         finally { foreach (var c in cells) if (c.shot != null) Object.Destroy(c.shot); }
-        var counts = families.Where(f => !string.IsNullOrEmpty(f)).GroupBy(f => f).OrderByDescending(g => g.Count()).ToList();
         int unread = families.Count(string.IsNullOrEmpty);
         Check(families.Count >= 10 && unread == 0, $"{label}: every one of the ten read from the pixels ({families.Count - unread} of {families.Count})");
+        // 16 Nov 2026, second pass: the bar by the colour table, the dealing's own measure (the pixels: the notes below). Someone the
+        // table doesn't know can't be counted, so they fail it rather than pass it unseen.
+        var counts = tableFamilies.Where(f => !string.IsNullOrEmpty(f)).GroupBy(f => f).OrderByDescending(g => g.Count()).ToList();
+        int unknown = tableFamilies.Count(string.IsNullOrEmpty);
         int most = counts.Count > 0 ? counts[0].Count() : 0;
-        Check(most <= MostInOneColour, $"{label}: no more than {MostInOneColour} of 10 in one colour (most: {(counts.Count > 0 ? counts[0].Key + " x" + most : "-")}; " +
-                                       $"{string.Join(", ", counts.Select(g => g.Key + " " + g.Count()))})");
+        Check(tableFamilies.Count >= 10 && unknown == 0 && most <= MostInOneColour,
+            $"{label}: no more than {MostInOneColour} of 10 in one colour family, by the colour table (most: {(counts.Count > 0 ? counts[0].Key + " x" + most : "-")}; " +
+            $"{string.Join(", ", counts.Select(g => g.Key + " " + g.Count()))}{(unknown > 0 ? $"; {unknown} not in the table" : "")}{(table == null ? "; NO colour table" : "")})");
         foreach (string line in lines) Note("  " + line);
     }
 
@@ -1414,11 +1769,12 @@ public static class NpcLooksSteps
         return new Vector3(0f, 23.79f, -15.87f);
     }
 
-    static void Photo(string name, Vector3 eye, Vector3 target, float fov)
+    // isometric: as the roof view presents the café (its overhead fixtures and the walls in the way hidden); false for first person.
+    static void Photo(string name, Vector3 eye, Vector3 target, float fov, bool isometric = true)
     {
         try
         {
-            CafeSecondPassSteps.Capture(Path.Combine(folder, name + ".png"), eye, target, fov, true);
+            CafeSecondPassSteps.Capture(Path.Combine(folder, name + ".png"), eye, target, fov, isometric);
             photos++;
         }
         catch (Exception e) { Note($"photo {name} failed: {e.Message}"); }

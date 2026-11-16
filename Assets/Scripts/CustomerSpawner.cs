@@ -218,6 +218,8 @@ public class CustomerSpawner : MonoBehaviour
     private const float WordVisitorArrivesAt = .3f;
     // Round 6 (8 Nov 2026): a regular a lab asked for by name, taken by the next Spawn (SpawnRegularNow).
     private CustomerProfile forcedVisitor;
+    // 16 Nov 2026 (the NPC looks lab): a walk-in's name a lab asked for, taken by the next Spawn (SpawnNamedNow).
+    private string forcedName;
     private const float FirstThingWaitsAtMost = 60f;
     private readonly CustomerVisitRoster roster = new();
     // Days 1-3 (14 Oct 2026, specs/days-1-3.md §6): how many of today's authored walk-in repairs (DayDefinition.walkInRepairs)
@@ -478,6 +480,9 @@ public class CustomerSpawner : MonoBehaviour
 
     /// <summary>The walk-ins' devices (24 Oct 2026: the thrift shelf finds its devices here by name).</summary>
     public IReadOnlyList<GameObject> DevicePool => devicePrefabs;
+
+    /// <summary>The walk-ins' prefab (16 Nov 2026: the street's walkers borrow its palettes, PolygonNpcVisual.PaletteCarrier).</summary>
+    public GameObject CustomerPrefab => customerPrefab;
 
     /// <summary>The day asset authored for exactly this day number, or null (a repeated last day has no find of its own:
     /// 24 Oct 2026, the thrift shelf's tomorrow).</summary>
@@ -812,7 +817,16 @@ public class CustomerSpawner : MonoBehaviour
 
         // Round 6 (8 Nov 2026): a lab brings a regular in now (SpawnRegularNow: the talk lab's Walter), ahead of anyone due.
         bool forced = false;
-        if (forcedVisitor != null)
+        // 16 Nov 2026 (the NPC looks lab): a lab brings a walk-in in by name now (SpawnNamedNow), ahead of anyone due.
+        string labName = forcedName;
+        forcedName = null;
+        if (labName != null)
+        {
+            forced = true;
+            featuredDue = morningDue = wordDue = false;
+            storyDue = -1;
+        }
+        else if (forcedVisitor != null)
         {
             profile = forcedVisitor;
             forcedVisitor = null;
@@ -861,9 +875,9 @@ public class CustomerSpawner : MonoBehaviour
         else
         {
             CustomerArchetype a = PickArchetype();
-            int nameIndex = roster.RemainingNames > 0 ? Random.Range(0, roster.RemainingNames) : 0;
-            // 14 Nov 2026 (the cart): the morning names its second person (storyboard 1, frame 3).
-            string said = Spine.OnCart ? CartChapter.NameOf(spawnedToday) : null;
+            int nameIndex = PickNameIndex();   // 16 Nov 2026: a cast member's name may wait (PickNameIndex)
+            // 14 Nov 2026 (the cart): the morning names its second person (storyboard 1, frame 3); 16 Nov: a lab may name anyone.
+            string said = labName ?? (Spine.OnCart ? CartChapter.NameOf(spawnedToday) : null);
             id.SetupWalkIn(a, said != null ? roster.TakeNamed(said) : roster.TakeName(nameIndex));
         }
 
@@ -1065,6 +1079,65 @@ public class CustomerSpawner : MonoBehaviour
         foreach (CustomerBrain brain in FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude))
             if (brain != null && brain.Identity != null && brain.Identity.Profile == who) made = brain;
         return FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude).Length > before ? made : null;
+    }
+
+    // A NAME KEEPS ITS FACE (16 Nov 2026; Round 1, the people lane). Today's next walk-in name, at random as before, except that a
+    // name on the cast list waits while a stranger wears that person's body where the change would be seen (anyone of the café's,
+    // or a street walker in view; on the cart, one of the rush in their body or colour): PolygonNpcVisual.CastNameWaits. They come
+    // a little later instead, when their body is free, and nobody changes clothes in front of the player. Who comes today is
+    // unchanged, only when; with every name left waiting, any of them, as before (whoever wears it then makes way at once).
+    // 16 Nov 2026, second pass: in the cart's rush a stranger's name waits too while nothing it may wear would keep the rush's four
+    // apart in body and colour family (PolygonNpcVisual.NameWaits: CastNameWaits or StrangerNameWaits).
+    private int PickNameIndex()
+    {
+        int left = roster.RemainingNames;
+        if (left <= 0) return 0;
+        int free = 0;
+        for (int i = 0; i < left; i++)
+            if (!PolygonNpcVisual.NameWaits(roster.NameAt(i))) free++;
+        if (free == 0 || free == left) return Random.Range(0, left);
+        int nth = Random.Range(0, free);
+        for (int i = 0; i < left; i++)
+            if (!PolygonNpcVisual.NameWaits(roster.NameAt(i)) && nth-- == 0) return i;
+        return Random.Range(0, left);
+    }
+
+    /// <summary>16 Nov 2026 (the NPC looks lab): the names still to come today, in the roster's order.</summary>
+    public IReadOnlyList<string> NamesLeftToday
+    {
+        get
+        {
+            var names = new List<string>(roster.RemainingNames);
+            for (int i = 0; i < roster.RemainingNames; i++) names.Add(roster.NameAt(i));
+            return names;
+        }
+    }
+
+    /// <summary>16 Nov 2026 (the NPC looks lab): the name the draw would deal the next walk-in now, without dealing it ("" with no
+    /// name left). The spawner's own draw (PickNameIndex), so a lab can ask it many times.</summary>
+    public string WhoWouldComeNext() => roster.RemainingNames > 0 ? roster.NameAt(PickNameIndex()) : "";
+
+    /// <summary>
+    /// 16 Nov 2026 (the NPC looks lab): a walk-in named <paramref name="name"/> now, straight in at the door, ahead of anyone due
+    /// (as SpawnRegularNow brings a regular). Their look is dealt by their name, as anyone's is. The brain made, or null.
+    /// </summary>
+    public CustomerBrain SpawnNamedNow(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || customerPrefab == null || spawnPoint == null) return null;
+        CafeArrivals arrivals = FindAnyObjectByType<CafeArrivals>();
+        bool arrivalsOn = arrivals != null && arrivals.enabled;
+        if (arrivals != null) arrivals.enabled = false;   // in at the door, not from the car park
+        var before = new HashSet<CustomerBrain>(FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude));
+        forcedName = name.Trim();
+        try { Spawn(); }
+        finally
+        {
+            forcedName = null;
+            if (arrivals != null) arrivals.enabled = arrivalsOn;
+        }
+        foreach (CustomerBrain brain in FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude))
+            if (brain != null && !before.Contains(brain)) return brain;
+        return null;
     }
 
     // The Night 1 slice: the first regular with something to tell Ace this morning (NightLedger),

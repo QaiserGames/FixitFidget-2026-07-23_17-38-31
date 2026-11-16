@@ -45,7 +45,10 @@ public static class PolygonNpcSetup
         "SM_Gen_Chr_Street_Male_03", "SM_Gen_Chr_Street_Male_04",
     };
     // Officers only walk the beat outside; they never queue for a repair.
-    public static readonly string[] StreetOnlyLooks = { "Character_Female_Police", "Character_Male_Police" };
+    // 16 Nov 2026 (the people lane): one uniform on his beat, so a uniform means the Officer: Character_Female_Police leaves the
+    // street's pool (built no more, nobody dealt it). The scene's walkers already list it, so the game deals no uniform to anyone
+    // either (PolygonNpcVisual.IsUniform); the Officer's own look is his profile's.
+    public static readonly string[] StreetOnlyLooks = { "Character_Male_Police" };
     public static IEnumerable<string> AllLooks => WalkInLooks.Concat(StreetOnlyLooks);
     public static string LookPath(string name) => PrefabFolder + "/" + name + ".prefab";
 

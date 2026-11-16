@@ -257,6 +257,12 @@ public sealed partial class CartChapter
         view = ace != null ? ace.GetComponent<CafeViewMode>() : null;
         body = ace != null ? ace.GetComponent<AceBody>() : null;
         people = FindAnyObjectByType<CustomerSpawner>();
+        // 16 Nov 2026 (the people lane): Nina's body (the cast list's) is kept for the whole morning: she is its second person, so no
+        // walker on the street is dealt it, and nobody changes clothes in sight when she comes. (The scene's walkers are dealt after
+        // this, in their Start; her own visit keeps it too. The chapter itself holds the scout's look, so this one is held by its
+        // transform: one look to each holder.)
+        CastList.Member nina = CastList.ByName(SecondName);
+        if (nina != null) CustomerProfile.ReserveStandInLook(transform, nina.body);
         if (Cart == null) { Now = Beat.Trading; return; }   // no set: the stations are where they were left; nothing to push
         if (cafe != null)
             foreach (string name in new[] { IntakeGroup, BenchGroup, DrinksGroup })
@@ -944,6 +950,7 @@ public sealed partial class CartChapter
     {
         ItemInspector.CloseUpClosed -= PhoneLightsUp;
         CustomerProfile.ReleaseStandInLook(this);
+        CustomerProfile.ReleaseStandInLook(transform);   // 16 Nov 2026: Nina's body, kept for the morning
     }
 }
 
