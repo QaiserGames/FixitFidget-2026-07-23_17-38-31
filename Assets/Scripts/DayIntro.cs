@@ -1136,7 +1136,9 @@ public sealed class DayIntro : MonoBehaviour
         {
             // 24 Oct 2026 (Furniture): the cart lives in the intro and nowhere else (his choice of 23 Oct; furniture-spec.md §1.1).
             // Was "Fix what they bring. Pour what they order. Make the rent." (the hook: the recap could carry it, P's call).
-            case 1: return "Years at a coffee cart bought this place. Now make it a café.";   // Learn the Shop
+            // 16 Nov 2026 (storyboard 1, frame 10; the story page: the keys came from HQ, not from years of saving): HQ's keys, his
+            // name over the door. Was "Years at a coffee cart bought this place. Now make it a café."
+            case 1: return "HQ's keys. Your name on the door.";   // Learn the Shop
             // 7 Nov 2026 (his N074: "That intro does not need to be focused on Grace"): the line names nobody. Was "Grace comes in
             // early. The coffee won't wait for the bench."
             case 2: return "Early regulars. The coffee won't wait for the bench.";         // Juggle

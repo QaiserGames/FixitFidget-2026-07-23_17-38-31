@@ -37,6 +37,10 @@ MonoBehaviour:
     name: HQ's scout (placeholder)
     colour: {r: 0.6039216, g: 0.6392157, b: 0.6784314, a: 1}
     sound: 
+  - id: phone
+    name: Her phone
+    colour: {r: 0.5529412, g: 0.7176471, b: 0.84705883, a: 1}
+    sound: 
   lines:
   - id: lodger.night0.01
     speaker: lodger
@@ -61,7 +65,7 @@ MonoBehaviour:
   - id: lodger.night0.06
     speaker: lodger
     situation: night0.deal
-    text: But I like you. So here's the thing.
+    text: They gave me keys once. So here's the thing.
   - id: lodger.night0.07
     speaker: lodger
     situation: night0.deal
@@ -438,6 +442,26 @@ MonoBehaviour:
     speaker: scout
     situation: cart.agreement.reply
     text: Take all night. The keys won't wait.
+  - id: phone.cart.01
+    speaker: phone
+    situation: cart.message
+    text: 1 new message.
+  - id: ace.cart.readit
+    speaker: ace
+    situation: cart.message.reply
+    text: Just a peek.
+  - id: phone.cart.02
+    speaker: phone
+    situation: cart.message.reply
+    text: 'Mum: Eaten yet? Call your sister. x'
+  - id: ace.cart.handback
+    speaker: ace
+    situation: cart.message.reply
+    text: Not my business.
+  - id: scout.cart.01r
+    speaker: scout
+    situation: cart.scout
+    text: I saw you read her messages.
   scenes:
   - id: night0.deal
     holdAce: 1
@@ -605,4 +629,18 @@ MonoBehaviour:
       second:
         line: ace.cart.read
         answer: scout.cart.06b
+        warmth: 0
+  - id: cart.message
+    holdAce: 1
+    lines:
+    - phone.cart.01
+    choices:
+    - after: phone.cart.01
+      first:
+        line: ace.cart.readit
+        answer: phone.cart.02
+        warmth: 0
+      second:
+        line: ace.cart.handback
+        answer: 
         warmth: 0

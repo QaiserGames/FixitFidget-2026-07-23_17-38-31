@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using System.Linq;
 using System.Reflection;
 using UnityEditor;
 using UnityEngine;
@@ -244,9 +245,12 @@ public static class DayOneOnboardingChecks
                 : there == goal && there.IndexOf('<') < 0,
             chip.Length > 0 ? $"...with the second café's chip first ({TheGoal.Chip})"
                             : $"...the words alone until the sheet carries {TheGoal.Chip} (no tag in them: \"{there}\")");
-        Require(Plain(TheGoal.StarsToGo(4)) == "4 more for " + TheGoal.Prize && !TheGoal.StarsToGo(0).ToLowerInvariant().Contains("franchise")
-                && !WordBudget.Over(TheGoal.StarsToGo(4), WordBudget.DayNowLine) && !WordBudget.Over(TheGoal.StarsToGo(0), WordBudget.DayNowLine),
-            $"The star toasts say the same goal, six words at most (\"{TheGoal.StarsToGo(4)}\" / \"{TheGoal.StarsToGo(0)}\").");
+        // 16 Nov 2026 (the quest round): a star's toast is HQ's word under its title now (the quest's chip says what's left), each
+        // within six words and short enough for the toast's second line, none the same, never "franchise".
+        var hq = Enumerable.Range(1, ReputationRules.MaxStars).Select(TheGoal.HqSays).ToList();
+        Require(hq.All(s => s.StartsWith(TheGoal.HqName + ": ", StringComparison.Ordinal) && !WordBudget.Over(s, WordBudget.DayNowLine) && s.Length <= 30
+                            && !s.ToLowerInvariant().Contains("franchise")) && hq.Distinct().Count() == hq.Count,
+            $"The star toasts are HQ's words, one for each star, six words at most (\"{string.Join("\" / \"", hq)}\").");
         string alsoThere = DayOneGuideUI.FirstAlso("Grace", true), alsoAway = DayOneGuideUI.FirstAlso("Grace", false);
         Require(alsoThere.Contains("Grace") && !alsoThere.Contains("behind the counter") && alsoAway.Contains("behind the counter") && alsoAway.Contains("Grace")
                 && !WordBudget.Over(alsoThere, WordBudget.DayNowLine) && !WordBudget.Over(alsoAway, WordBudget.DayNowLine) && away == there,

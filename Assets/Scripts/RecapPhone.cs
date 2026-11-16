@@ -2081,10 +2081,20 @@ public sealed class RecapPhone : MonoBehaviour
 
     // ------------------------------------------------------------------ the star bar (2 Nov 2026; his D6 and D11)
 
-    /// <summary>The goal's line under the Franchise picture (his D11, the words he took).</summary>
-    public const string FranchiseLine = "Five stars, and HQ backs a second Ace's across town.";
-    /// <summary>At five stars. PLACEHOLDER COPY (his sister's to write): nothing more happens yet (no new mechanic this round).</summary>
-    public const string FranchiseDoneLine = "Five stars! HQ is backing a second Ace's across town.";
+    /// <summary>The goal's line under HQ's road (his D11, the words he took on 2 Nov; 16 Nov 2026: "across town" went, as the
+    /// second Ace's is the road's next stop, Seattle).</summary>
+    public const string FranchiseLine = "Five stars, and HQ backs a second Ace's.";
+    /// <summary>At five stars, when the next stop lights up. PLACEHOLDER COPY (his sister's to write).</summary>
+    public const string FranchiseDoneLine = "Five stars! " + Spine.NextCityName + " is next.";
+
+    /// <summary>16 Nov 2026: HQ's road, left to right (storyboard 1's map piece): the city Ace's is in, the next, two still to come,
+    /// and HQ at the end. The labs find each stop by its name (RoadStopName).</summary>
+    public static readonly string[] RoadStops = { HudCity.SanFrancisco, Spine.NextCityName, "?", "?", "HQ" };
+
+    /// <summary>A stop's name on HQ's road, as the labs look for it: "Stop 1: San Francisco (here)", "Stop 2: Seattle (to come)" (or
+    /// "(open)" at five stars), "Stop 3: ?", "Stop 5: HQ".</summary>
+    public static string RoadStopName(int index, bool fiveStars) =>
+        $"Stop {index + 1}: {RoadStops[index]}" + (index == 0 ? " (here)" : index == 1 ? (fiveStars ? " (open)" : " (to come)") : "");
 
     /// <summary>
     /// How much of the star bar is filled for <paramref name="stars"/> stars and <paramref name="reputation"/>: five even
@@ -2754,13 +2764,13 @@ public sealed class RecapPhone : MonoBehaviour
     {
         y = AppHeader(y, house, AccentSoft, Accent, QuestsTitle, "");
         ReputationLedger rep = Ledger;
-        // 10 Nov 2026 (the spine): the page is the Quests. In the café its first card is still the goal's picture (the two cafés
-        // and the five stars between them, his D11), which is the main quest's own picture; the quests in play follow it. On the
-        // cart there are no stars to draw, so the quests alone.
+        // 10 Nov 2026 (the spine): the page is the Quests. In the café its first card is the goal's picture, the quests in play
+        // under it; on the cart there are no stars to draw, so the quests alone. 16 Nov 2026: the picture is HQ's road (HqRoad):
+        // San Francisco with its stars, Seattle next, two to come, HQ; the two cafés and the star bar under them went.
         if (Spine.InCafe)
         {
             if (rep == null) return MessageCard(y, "No word from HQ yet.");
-            y = FranchisePicture(y, rep);
+            y = HqRoad(y, rep);
         }
         return BuildQuests(y);
     }
@@ -2833,7 +2843,9 @@ public sealed class RecapPhone : MonoBehaviour
         prize.StartsWith("The ", StringComparison.Ordinal) ? "the " + prize.Substring(4) : prize;
 
     // One step: its tick (gold once it is in), its picture, its words (bold while it is the next one), its count at the right,
-    // and under a counted step still to do, its bar.
+    // and under a counted step still to do, its bar. 16 Nov 2026 (HQ's ladder): only the next step counts with a bar; a counted step
+    // after it shows its target alone, softly ("200"), as the ladder's later rungs all count the same reputation, and three bars
+    // saying "31" were the same number three times on one card.
     float QuestRow(RectTransform card, QuestStep step, bool next, float cy)
     {
         bool done = Quests.Done(step);
@@ -2848,11 +2860,12 @@ public sealed class RecapPhone : MonoBehaviour
             Picture(card, drawn, done ? new Color(1f, 1f, 1f, .55f) : Color.white, x, cy + 1f, pic, pic).preserveAspect = true;
             x += pic + 8f;
         }
-        string counted = Quests.CountWords(step);
+        bool later = !done && !next;
+        string counted = later ? Quests.TargetWords(step) : Quests.CountWords(step);
         float countWidth = 0f;
         if (counted.Length > 0)
         {
-            TMP_Text n = Words(card, counted, 0f, 0f, 0f, TypeLabel, done ? Soft : GoldText, wrap: false, style: FontStyles.Bold, rich: false);
+            TMP_Text n = Words(card, counted, 0f, 0f, 0f, TypeLabel, done || later ? Soft : GoldText, wrap: false, style: later ? FontStyles.Normal : FontStyles.Bold, rich: false);
             n.name = "Step count";
             countWidth = n.rectTransform.sizeDelta.x;
             Place(n.rectTransform, ContentWidth - CardPadX - countWidth, cy + 3f, countWidth, n.rectTransform.sizeDelta.y);
@@ -2861,7 +2874,7 @@ public sealed class RecapPhone : MonoBehaviour
             style: next ? FontStyles.Bold : FontStyles.Normal, rich: false);
         words.name = "Step";
         float bottom = Mathf.Max(Bottom(words.rectTransform), cy + disc + 3f);
-        if (!done && step.target > 1)
+        if (!done && next && step.target > 1)
         {
             float barWidth = ContentWidth - x - CardPadX;
             Paint(Box("Step bar", card, x, bottom + 4f, barWidth, 8f), Track, 4f);
@@ -2902,48 +2915,81 @@ public sealed class RecapPhone : MonoBehaviour
         return cy + height + 8f;
     }
 
-    float FranchisePicture(float y, ReputationLedger rep)
+    // HQ'S ROAD (16 Nov 2026, the quest round; storyboard 1's map piece: "HQ's own map of its cafés ... Five stars light the next
+    // stop. A picture you travel, not a car you drive"). Two Point Hospital's map, small: every place a picture on one road, the
+    // one you are in with its stars under it, the next greyed until its stars are in, the ones after it a "?" and HQ at the end.
+    // It takes the place of the two cafés with the five stars between them and the star bar under them (2 Nov, his D11): the
+    // quest's card under it counts each star now (HQ's ladder), so the bar's numbers said the same thing twice on one page.
+    // Words: the two cities' names and one line; the stars, the "?" and HQ are pictures.
+    const float RoadHere = 112f, RoadNext = 72f, RoadFar = 50f, RoadHereColumn = 160f, RoadStar = 22f;
+
+    float HqRoad(float y, ReputationLedger rep)
     {
-        RectTransform card = CardBox("Franchise picture", y);
+        RectTransform card = CardBox("HQ's road", y);
         int stars = Mathf.Clamp(rep.StarsEarned, 0, ReputationRules.MaxStars);
-        int reputation = Mathf.Max(0, rep.Reputation);
         bool five = stars >= ReputationRules.MaxStars;
-        const float cafe = 150f, starSize = 32f, top = 14f;
-        CafePicture(card, false, false, CardPadX, top, cafe);
-        CafePicture(card, true, five, ContentWidth - CardPadX - cafe, top, cafe);   // greyed until all five stars
-        // The five stars between them, in a low arc from one café to the other (a road between the two).
-        float left = CardPadX + cafe, step = (ContentWidth - 2f * CardPadX - 2f * cafe) / ReputationRules.MaxStars;
-        for (int i = 0; i < ReputationRules.MaxStars; i++)
+        const float top = 14f;
+        float column = (ContentWidth - 2f * CardPadX - RoadHereColumn) / (RoadStops.Length - 1);   // the four stops after the first
+        float hereX = CardPadX + RoadHereColumn / 2f, middle = top + RoadHere / 2f;
+        float StopX(int i) => i == 0 ? hereX : CardPadX + RoadHereColumn + column * (i - .5f);
+
+        // The road first, under the stops: a dash every 18 units from the first café's edge to HQ, gold as far as the next stop
+        // once the five stars are in (they light it).
+        float from = hereX + RoadHere / 2f + 4f, to = StopX(RoadStops.Length - 1);
+        RectTransform road = Box("Road", card, from, middle - 2f, to - from, 4f);
+        for (float x = 0f; x < road.sizeDelta.x; x += 18f)
+            Paint(Box("Dash", road, x, 0f, Mathf.Min(10f, road.sizeDelta.x - x), 4f), five && from + x < StopX(1) ? Gold : StarToCome, 2f);
+
+        // 1. The city the café is in: Ace's, in colour, the size of the road's "you are here".
+        RectTransform here = CafePicture(card, false, false, hereX - RoadHere / 2f, top, RoadHere);
+        here.name = RoadStopName(0, five);
+        // 2. The next city: the second Ace's, greyed with its "2" until the stars are in, then in colour with a gold "2".
+        RectTransform next = CafePicture(card, true, five, StopX(1) - RoadNext / 2f, middle - RoadNext / 2f, RoadNext);
+        next.name = RoadStopName(1, five);
+        // 3 and 4: still to come. 5: HQ, at the road's end.
+        for (int i = 2; i < RoadStops.Length; i++)
         {
-            float arc = Mathf.Sin(Mathf.PI * (i + .5f) / ReputationRules.MaxStars);
-            StarMark(card, left + step * (i + .5f), top + cafe * .58f - arc * 16f, starSize, i < stars, "Picture star " + (i + 1));
+            bool hq = i == RoadStops.Length - 1;
+            Image disc = Picture(card, circle, hq ? Ink : Track, StopX(i) - RoadFar / 2f, middle - RoadFar / 2f, RoadFar, RoadFar);
+            disc.name = RoadStopName(i, five);
+            TMP_Text mark = Words((RectTransform)disc.transform, RoadStops[i], 0f, 0f, 0f, hq ? TypeLabel : TypeBody, hq ? CardWhite : Soft,
+                TextAlignmentOptions.Center, wrap: false, style: FontStyles.Bold, rich: false);
+            Place(mark.rectTransform, 0f, 0f, RoadFar, RoadFar);
         }
-        float cy = top + cafe + 10f;
-        TMP_Text line = Words(card, five ? FranchiseDoneLine : FranchiseLine, CardPadX, cy, ContentWidth - 2f * CardPadX, TypeBody, Ink,
-            TextAlignmentOptions.Top, style: FontStyles.Bold, rich: false);
-        line.name = "The goal";
-        cy = Rule(card, Bottom(line.rectTransform) + 12f);
-        // The bar and its numbers, as on Tonight (without the chip: the picture above is the second café).
-        const float barStar = 26f;
-        StarBar(card, CardPadX + 4f, ContentWidth - CardPadX - barStar / 2f - 2f, cy + barStar / 2f + 2f, barStar, stars, reputation,
-            false, stars, reputation, false);
-        cy += barStar + 10f;
-        StarBarLine = StarLine(stars, reputation);
-        TMP_Text numbers = Words(card, StarBarLine, CardPadX, cy, 0f, TypeBody, Soft, wrap: false, rich: false);
-        float bottom = Bottom(numbers.rectTransform);
+
+        // The two cities' names, each under its picture.
+        float named = top + RoadHere + 6f;
+        TMP_Text city = Words(card, RoadStops[0], CardPadX, named, RoadHereColumn, TypeLabel, Ink, TextAlignmentOptions.Top,
+            style: FontStyles.Bold, rich: false);
+        city.name = "Road name 1";
+        TMP_Text nextCity = Words(card, RoadStops[1], StopX(1) - column / 2f, middle + RoadNext / 2f + 6f, column, TypeLabel, five ? Ink : Soft,
+            TextAlignmentOptions.Top, style: five ? FontStyles.Bold : FontStyles.Normal, rich: false);
+        nextCity.name = "Road name 2";
+
+        // The city's five stars under its name, the earned ones gold; "New star!" under them the day one lands.
+        float starsY = Bottom(city.rectTransform) + 6f + (RoadStar + 6f) / 2f, pitch = RoadStar + 6f;
+        for (int i = 0; i < ReputationRules.MaxStars; i++)
+            StarMark(card, hereX + (i - (ReputationRules.MaxStars - 1) / 2f) * pitch, starsY, RoadStar, i < stars, "Road star " + (i + 1));
+        float bottom = starsY + pitch / 2f;
         if (rep.EarnedStarToday)
         {
             RectTransform pill = Tag(card, "New star!", 0f, 0f, GoldSoft, GoldInk, TypeLabel);
-            Place(pill, ContentWidth - CardPadX - pill.sizeDelta.x, cy + numbers.rectTransform.sizeDelta.y / 2f - pill.sizeDelta.y / 2f,
-                pill.sizeDelta.x, pill.sizeDelta.y);
-            bottom = Mathf.Max(bottom, Bottom(pill));
+            Place(pill, hereX - pill.sizeDelta.x / 2f, bottom + 6f, pill.sizeDelta.x, pill.sizeDelta.y);
+            bottom = Bottom(pill);
         }
-        return FinishCard(card, bottom + 14f, y);
+        bottom = Mathf.Max(bottom, Bottom(nextCity.rectTransform));
+
+        // The one line: what the stars are for, then what they did.
+        float cy = Rule(card, bottom + 12f);
+        TMP_Text line = Words(card, five ? FranchiseDoneLine : FranchiseLine, CardPadX, cy, ContentWidth - 2f * CardPadX, TypeBody, Ink,
+            TextAlignmentOptions.Top, style: FontStyles.Bold, rich: false);
+        line.name = "The goal";
+        return FinishCard(card, Bottom(line.rectTransform) + 14f, y);
     }
 
     // A café of the picture: Ace's (the sheet's cafe_ace) or the second one, greyed with its "2" (cafe_second) until it opens at
     // five stars, when it is Ace's café in colour with a gold "2" on it. Without the sheet, the phone's own house in a box.
-    void CafePicture(RectTransform parent, bool second, bool open, float x, float y, float size)
+    RectTransform CafePicture(RectTransform parent, bool second, bool open, float x, float y, float size)
     {
         string key = second && !open ? NoteIcons.CafeSecond : NoteIcons.CafeAce;
         Sprite drawn = NoteIcons.SpriteOf(key);
@@ -2961,12 +3007,13 @@ public sealed class RecapPhone : MonoBehaviour
             Picture(frame, house, second && !open ? StarToCome : Accent, size * .2f, size * .18f, size * .6f, size * .6f);
         }
         frame.name = second ? "Second café" + (open ? " (open)" : " (to come)") : "Ace's café";
-        if (!second || (drawn != null && !open)) return;   // the sheet's second café wears its own "2"
+        if (!second || (drawn != null && !open)) return frame;   // the sheet's second café wears its own "2"
         // The phone's own "2": a gold disc on the top right.
         Image disc = Picture(frame, circle, Gold, size - 40f, 2f, 36f, 36f);
         TMP_Text two = Words((RectTransform)disc.transform, "2", 0f, 0f, 36f, TypeTitle * .8f, Ink, TextAlignmentOptions.Center, wrap: false,
             style: FontStyles.Bold, rich: false);
         Place(two.rectTransform, 0f, 0f, 36f, 36f);
+        return frame;
     }
 
     // ------------------------------------------------------------------ Shop

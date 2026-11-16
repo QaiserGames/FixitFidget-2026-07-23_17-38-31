@@ -117,6 +117,10 @@ def misread_product(src, n):
         if q is not None and q.type == 'assignment_expression':
             left = q.child_by_field_name('left')
             return not (left is not None and left.id == child.id)
+        # 16 Nov 2026: a foreach's deconstruction, `foreach ((string id, string back) in list)` (CS0136 slipped by once).
+        if q is not None and q.type == 'foreach_statement':
+            left = q.child_by_field_name('left')
+            return not (left is not None and left.id == child.id)
         return True
     return False
 
@@ -180,6 +184,11 @@ def check(path):
             scope = expr_scope(n)
             if n.parent is not None and n.parent.type == 'foreach_statement':
                 scope = n.parent
+            q = n.parent
+            while q is not None and q.type in ('argument', 'tuple_expression'):
+                q = q.parent
+            if q is not None and q.type == 'foreach_statement':
+                scope = q
             for i in idents:
                 add(scope, i, 'out/deconstruction variable')
         elif t in ('declaration_pattern', 'recursive_pattern', 'var_pattern'):

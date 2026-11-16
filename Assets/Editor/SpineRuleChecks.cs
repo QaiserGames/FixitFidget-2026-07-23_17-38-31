@@ -84,6 +84,32 @@ static class SpineRuleChecks
             Check(second != null && second.steps[second.steps.Length - 1].id == Quests.StepLease && second.steps[second.steps.Length - 1].byHand
                   && second.steps[second.steps.Length - 1].target == Spine.Lease,
                 $"The café's quest ends on the lease, ${Spine.Lease}, signed by hand.");
+            // 16 Nov 2026 (HQ's ladder): before the lease, a rung for each star, named as the ledger names it, at its threshold, its
+            // count the reputation as it stands, landing with its star (at closing), not at its count; the dust sheets are a side
+            // quest of their own from the café's first morning; no quest has the café's old steps.
+            Check(second.steps.Length == ReputationRules.MaxStars + 1 && ReputationRules.StarThresholds.Length == ReputationRules.MaxStars,
+                $"The café's quest is a rung for each of the {ReputationRules.MaxStars} stars, then the lease ({second.steps.Length} steps).");
+            for (int star = 1; star <= ReputationRules.MaxStars; star++)
+            {
+                QuestStep rung = second.steps[star - 1];
+                Check(rung.id == Quests.StepStar(star) && rung.words == ReputationRules.NameOf(star) && rung.target == ReputationRules.StarThresholds[star - 1]
+                      && !rung.money && !rung.byHand && rung.count != null && rung.done != null,
+                    $"...rung {star}: \"{rung.words}\" ({rung.id}), at {rung.target} reputation, landing with its star.");
+            }
+            Check(Quests.FindStep(Quests.StepOpen, out _) == null && Quests.FindStep(Quests.StepStars, out _) == null,
+                "No quest has the café's old steps (\"cafe.open\", \"cafe.stars\"): an old save keeps them in its record, drawn nowhere.");
+            Quest sheets = Quests.Find(Quests.SideSheets);
+            Check(sheets != null && sheets.kind == QuestKind.Side && sheets.chapter == Spine.Cafe && sheets.offered == null
+                  && sheets.steps.Length == 1 && sheets.steps[0].id == Quests.StepSheets && sheets.steps[0].count != null && !sheets.steps[0].byHand,
+                "The dust sheets are a side quest of their own from the café's first morning (its step keeps its id, \"cafe.sheets\").");
+            var ledger = new ReputationLedger();
+            ledger.Restore(28, 1, 4, false, null);
+            ledger.Record(new ReviewEntry { review = Review.LovedIt, name = "a walk-in" });
+            Check(ledger.Reputation == 28 && ledger.ReputationNow == 30 && ledger.StarsEarned == 1,
+                $"A review counts on the ladder as it comes in (28 and a loved it: {ledger.ReputationNow} now), the star still to come at closing ({ledger.StarsEarned} earned).");
+            ledger.Settle(4, null);
+            Check(ledger.Reputation == 30 && ledger.ReputationNow == 30 && ledger.StarsEarned == 2,
+                $"At closing it is added for good, once ({ledger.Reputation}; {ledger.StarsEarned} stars).");
 
             // ---------- the save ----------
             var fresh = new SaveData();
@@ -233,6 +259,25 @@ static class SpineRuleChecks
                 Check(text.Length <= NightLines.ReplyRule && !WordBudget.Over(text, WordBudget.Bark), $"Reply '{id}' fits its chip ({text.Length} characters; a chip holds {NightLines.ReplyRule}): \"{text}\".");
                 Check(!WordBudget.Over(answer, WordBudget.Bark) && answer.Length <= BarkRules.LengthRule, $"What is said back to it is within {WordBudget.Bark} words: \"{answer}\" ({WordBudget.Words(answer)}).");
             }
+            // 16 Nov 2026 (frame 5): her phone's line, the two replies (the second with nothing said back), and the scout's first line
+            // for the morning he read it, under the same rules, every id its own.
+            Check(CartChapter.MessageLines.Length >= 1 && CartChapter.MessageLines.Length <= WordBudget.Scene && CartChapter.MessageReplies.Length == 2
+                  && Array.Exists(CartChapter.MessageLines, l => l.id == CartChapter.MessageChoiceAfter),
+                "Her phone's scene asks for one of two replies, after its own line.");
+            foreach ((string id, string speaker, string text) in CartChapter.MessageLines.Concat(new[] { CartChapter.ScoutReadLine }))
+            {
+                Check(lineIds.Add(id) && (speaker == CartChapter.PhoneSpeaker || speaker == CartChapter.ScoutSpeaker), $"Line '{id}' is there once, said by her phone or the scout.");
+                Check(!WordBudget.Over(text, WordBudget.SceneLine) && text.Length <= BarkRules.LengthRule, $"Line '{id}' is within {WordBudget.SceneLine} words and {BarkRules.LengthRule} characters: \"{text}\".");
+            }
+            foreach ((string id, string text, string answerId, string answer) in CartChapter.MessageReplies)
+            {
+                Check(lineIds.Add(id) && (answerId.Length == 0) == (answer.Length == 0) && (answerId.Length == 0 || lineIds.Add(answerId)),
+                    $"Reply '{id}' and what comes back ('{answerId}') are there once (nothing back, or both an id and words).");
+                Check(text.Length <= NightLines.ReplyRule && !WordBudget.Over(text, WordBudget.Bark), $"Reply '{id}' fits its chip ({text.Length} characters): \"{text}\".");
+                Check(!WordBudget.Over(answer, WordBudget.Bark) && answer.Length <= BarkRules.LengthRule, $"What comes back to it is within {WordBudget.Bark} words: \"{answer}\" ({WordBudget.Words(answer)}).");
+            }
+            Check(CartChapter.ScoutReadLine.id != CartChapter.ScoutLines[0].id && CartChapter.ScoutLines[0].speaker == CartChapter.ScoutSpeaker,
+                "The scout's line for the morning he read it takes the place of her first line, which is hers.");
             foreach (string said in new[] { CartChapter.OfficerIntake, CartChapter.OfficerTaken, CartChapter.NinaIntake, CartChapter.NinaTaken })
                 Check(!string.IsNullOrWhiteSpace(said) && said.Length <= 60 && said.IndexOf('\n') < 0, $"A line of the morning's first two is one short line: \"{said}\".");
 

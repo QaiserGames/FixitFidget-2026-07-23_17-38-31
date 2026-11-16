@@ -221,38 +221,32 @@ public sealed class HudLabCheck : PlayLab
             // 2 Nov 2026 (Round 2, his D11 "the goal as a picture"; N054): the toast says the goal as the thing itself, a second
             // Ace's, with its chip first once the sheet carries it, and the stars still to go (ReputationRules.MaxStars less the
             // ledger's); never "franchise".
+            // 16 Nov 2026 (the quest round): under the title, HQ's word for the star (TheGoal.HqSays): HQ heard by day. What's still to
+            // go is the quest chip's to say (HQ's ladder), so the toast no longer counts it.
             int left = ReputationRules.MaxStars - corners.StarsShown;
-            string want = TheGoal.StarTitle(left) + " · " + TheGoal.StarsToGo(left);
-            bool chipped = NoteIcons.Tag(TheGoal.Chip).Length == 0 || corners.GoalChipShowing;
-            Check(corners.FranchiseLine == want && !corners.FranchiseLine.ToLowerInvariant().Contains("franchise") && chipped,
-                $"a star lands: the toast says \"{corners.FranchiseLine}\" (wanted \"{want}\"; " +
-                (NoteIcons.Tag(TheGoal.Chip).Length > 0 ? $"the second café's chip {(corners.GoalChipShowing ? "first" : "MISSING")})" : $"no {TheGoal.Chip} on the sheet yet: words alone)"));
+            string want = TheGoal.StarTitle(left) + " · " + TheGoal.HqSays(corners.StarsShown);
+            Check(corners.FranchiseLine == want && !corners.FranchiseLine.ToLowerInvariant().Contains("franchise"),
+                $"a star lands: the toast says \"{corners.FranchiseLine}\" (wanted \"{want}\": HQ's word for star {corners.StarsShown})");
             // Fix round 3 (2 Nov 2026; his Mac's first screen broke the hint's "Ace's" onto a line of its own): two lines, as
-            // TextMesh Pro lays them out, the title and the goal, the goal's line never broken.
+            // TextMesh Pro lays them out, the title and HQ's word, its line never broken.
             Check(corners.ToastLines == 2,
-                $"...on two lines, its title and the goal whole on one ({corners.ToastLines} line(s) in a {corners.ToastBoxWidth:0} px box)");
+                $"...on two lines, its title and HQ's word whole on one ({corners.ToastLines} line(s) in a {corners.ToastBoxWidth:0} px box)");
             Kept("a star's toast");
             yield return Shot("10-star-lands");
             yield return Seconds(1.2f);
         }
         else Note("the lab save has no star: the landing isn't photographed");
 
-        // 2 Nov 2026 (Round 2): Day 1's goal hint (this save is a Day 2, so the lab shows it as Day 1 does): the same words and chip
-        // as Day 1's first card, under the column, inside the screen and apart from the HUD's other pieces.
-        corners.LabGoalHint();
-        yield return Seconds(.45f);
-        Check(corners.FranchiseLine == TheGoal.Words && !corners.FranchiseLine.ToLowerInvariant().Contains("franchise")
-              && (NoteIcons.Tag(TheGoal.Chip).Length == 0 || corners.GoalChipShowing)
-              && Plain(DayOneGuideUI.FirstCard("Grace", true)) == TheGoal.Words + ".",
-            $"Day 1's hint says the goal in the first card's words: \"{corners.FranchiseLine}\"" +
-            (NoteIcons.Tag(TheGoal.Chip).Length > 0 ? ", the second café's chip first" : $" (no {TheGoal.Chip} on the sheet yet: words alone)"));
-        // Fix round 3 (2 Nov 2026; his Mac's first screen, day1-guide-01: "[chip] Five stars for a second" / "Ace's"): one line, as
-        // TextMesh Pro lays it out, as the first card says it.
-        Check(corners.ToastLines == 1,
-            $"...on one line, as the first card says it ({corners.ToastLines} line(s) in a {corners.ToastBoxWidth:0} px box)");
-        Kept("Day 1's goal hint");
-        yield return Shot("10b-day-1-goal-hint");
-        yield return Seconds(6.2f);
+        // 16 Nov 2026 (the quest round; the spine's call 10): Day 1's goal hint is gone. It said the goal a second time under the
+        // quest's chip (and the stars' road a third); the chip keeps it now, moving with every review (HQ's ladder), and Day 1's
+        // first card says it once.
+        QuestHud quest = QuestHud.Instance;
+        QuestStep rung = Quests.Next(Quests.Main);
+        Check(quest != null && quest.ChipShowing && rung != null && rung.id.StartsWith("cafe.star", StringComparison.Ordinal) && quest.ChipWords == rung.words,
+            $"the quest's chip says the goal: the next of HQ's rungs, \"{(quest != null ? quest.ChipWords : "no chip")}\" over " +
+            $"\"{(quest != null ? quest.ChipUnder.Trim() : "")}\" ({(rung != null ? Quests.CountWords(rung) : "no rung")} reputation)");
+        Check(Plain(DayOneGuideUI.FirstCard("Grace", true)) == TheGoal.Words + ".", "...and Day 1's first card says it once, in its own words");
+        yield return Shot("10b-the-goal-on-the-chip");
 
         // ---------- 5. first person, and the bench strip ----------
         if (view != null && view.SetFirstPerson(true))

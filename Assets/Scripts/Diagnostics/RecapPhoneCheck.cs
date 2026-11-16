@@ -471,17 +471,21 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         // 7 Nov 2026: by a key too, the bar's plate goes with the app (it slid from Reviews' tile to Franchise's).
         Check(BarRight(out string barByKey), "...the bar under it, Franchise's tile lit now: " + barByKey);
         string franchise = phone.ContentText();
-        // 2 Nov 2026 (his D11, after N053: "I'm clueless what that part means"): the goal as a picture. Ace's café, the second Ace's
-        // greyed beside it, the five stars between them (the earned ones gold), his line, and the bar's numbers; nothing of the old
-        // tab (the stars' names, HQ's requests, "22 to go" that he read as days, the fee).
-        Check(FranchisePictureRight(rep, out string picture), "Franchise is the picture: " + picture);
-        Check(RecapPhone.FranchiseLine == "Five stars, and HQ backs a second Ace's across town." && franchise.Contains(RecapPhone.FranchiseLine),
-            $"...and its one line, his words (\"{RecapPhone.FranchiseLine}\")");
-        Check(StarBarRight(rep, "Franchise picture", false, out string franchiseBar), "...and the bar's numbers: " + franchiseBar);
+        // 2 Nov 2026 (his D11, after N053: "I'm clueless what that part means"): the goal as a picture, his line under it; nothing of
+        // the old tab (HQ's requests, "22 to go" that he read as days, the fee). 16 Nov 2026 (the quest round): the picture is HQ's
+        // road (San Francisco with its stars, Seattle next, two to come, HQ), and the star bar under it went: the quest's card counts
+        // the next star (HQ's ladder, its rungs the stars' own names), so the reputation is said once on the page, there.
+        Check(HqRoadRight(rep, out string picture), "Quests opens on HQ's road: " + picture);
+        Check(RecapPhone.FranchiseLine == "Five stars, and HQ backs a second Ace's." && franchise.Contains(RecapPhone.FranchiseLine),
+            $"...and its one line, his words, with Seattle on the road (\"{RecapPhone.FranchiseLine}\")");
         Check(franchise.Contains("New star!"), "…\"New star!\" on the day one is earned");
-        Check(!franchise.Contains("REQUESTS FROM HQ") && !franchise.Contains("to go") && !franchise.Contains("fee to save")
-              && ReputationRules.StarNames.All(n => !franchise.Contains(n)) && !franchise.Contains("WHAT CHANGED TODAY"),
-            "...and nothing of the old tab: no requests, no \"to go\", no stars' names, no fee");
+        QuestStep rung = Quests.Next(Quests.Find(Quests.SecondAces));
+        int barMarks = phone.Viewport.GetComponentsInChildren<Transform>(false).Count(x => x.name.StartsWith("Bar star ", StringComparison.Ordinal));
+        Check(rung != null && rung.id == Quests.StepStar(rep.StarsEarned + 1) && franchise.Contains(rung.words) && franchise.Contains(Quests.CountWords(rung))
+              && Quests.CountWords(rung) == $"{rep.Reputation} / {ReputationRules.StarThresholds[rep.StarsEarned]}" && barMarks == 0,
+            $"...the reputation said once, on the quest's next rung: \"{(rung != null ? rung.words + " " + Quests.CountWords(rung) : "none")}\" (no star bar on the page: {barMarks} bar stars)");
+        Check(!franchise.Contains("REQUESTS FROM HQ") && !franchise.Contains("to go") && !franchise.Contains("fee to save") && !franchise.Contains("WHAT CHANGED TODAY"),
+            "...and nothing of the old tab: no requests, no \"to go\", no fee");
         Check(Fits(), "every line fits the phone's width");
         yield return Photo("04-franchise");
 
@@ -1724,34 +1728,40 @@ public sealed class RecapPhoneCheck : MonoBehaviour
     // A fact learned today, as Notes marks it after its line (7 Nov 2026: "New" in title case; it was "NEW").
     static readonly string NewMark = ">" + RecapPhone.NewWord + "<";
 
-    // The Franchise picture (his D11): Ace's café on the left, the second one on the right (greyed until five stars: "Second café (to
-    // come)"), the five stars between them, the earned ones gold.
-    bool FranchisePictureRight(ReputationLedger rep, out string what)
+    // HQ's road (16 Nov 2026; storyboard 1's map piece): five stops left to right on one road, San Francisco first (Ace's in colour,
+    // the biggest), Seattle next (greyed "to come" until the five stars, then "open"), two "?" and HQ last; the city's five stars
+    // under its picture, the earned ones gold; the dashes behind the stops.
+    bool HqRoadRight(ReputationLedger rep, out string what)
     {
-        Looking("the Franchise picture");
+        Looking("HQ's road");
         int stars = Mathf.Clamp(rep.StarsEarned, 0, ReputationRules.MaxStars);
         bool five = stars >= ReputationRules.MaxStars;
-        Transform card = phone.Viewport.GetComponentsInChildren<Transform>(false).FirstOrDefault(x => x.name == "Franchise picture");
+        Transform card = phone.Viewport.GetComponentsInChildren<Transform>(false).FirstOrDefault(x => x.name == "HQ's road");
         if (card == null)
         {
-            what = "no picture";
+            what = "no road";
             return false;
         }
         Transform[] inside = card.GetComponentsInChildren<Transform>(false);
-        Transform ace = inside.FirstOrDefault(x => x.name == "Ace's café");
-        Transform second = inside.FirstOrDefault(x => x.name.StartsWith("Second café", StringComparison.Ordinal));
-        List<Transform> marks = inside.Where(x => x.name.StartsWith("Picture star ", StringComparison.Ordinal)).OrderBy(x => x.name, StringComparer.Ordinal).ToList();
+        var stops = new List<Transform>();
+        for (int i = 0; i < RecapPhone.RoadStops.Length; i++)
+            stops.Add(inside.FirstOrDefault(x => x.name == RecapPhone.RoadStopName(i, five)));
+        bool all = stops.All(s => s != null);
+        bool inOrder = all && Enumerable.Range(1, stops.Count - 1).All(i => ScreenRect((RectTransform)stops[i]).center.x > ScreenRect((RectTransform)stops[i - 1]).xMax);
+        bool hereBiggest = all && stops.Skip(1).All(s => ScreenRect((RectTransform)s).width < ScreenRect((RectTransform)stops[0]).width);
+        List<Transform> marks = inside.Where(x => x.name.StartsWith("Road star ", StringComparison.Ordinal)).OrderBy(x => x.name, StringComparer.Ordinal).ToList();
         int gold = marks.Count(m => m.Find("Earned") != null);
-        bool sides = ace != null && second != null && ScreenRect((RectTransform)ace).xMax <= ScreenRect((RectTransform)second).xMin;
-        bool between = sides && marks.All(m =>
+        Rect hereRect = all ? ScreenRect((RectTransform)stops[0]) : default;
+        bool under = all && marks.Count > 0 && marks.All(m =>
         {
-            float x = ScreenRect((RectTransform)m).center.x;
-            return x > ScreenRect((RectTransform)ace).xMax - 1f && x < ScreenRect((RectTransform)second).xMin + 1f;
+            Rect r = ScreenRect((RectTransform)m);
+            return r.center.x > hereRect.xMin - 30f && r.center.x < hereRect.xMax + 30f && r.yMax <= hereRect.yMin;   // under it (y up)
         });
-        string greyWant = five ? "Second café (open)" : "Second café (to come)";
-        what = $"{(ace != null ? "Ace's café" : "NO Ace's café")} | {marks.Count} stars, {gold} gold ({stars}){(between ? " between them" : " NOT between them")} | " +
-               $"{(second != null ? second.name : "NO second café")}{(second != null && second.name != greyWant ? " (wants " + greyWant + ")" : "")}";
-        return sides && between && marks.Count == ReputationRules.MaxStars && gold == stars && second.name == greyWant;
+        bool road = inside.Any(x => x.name == "Road") && inside.Count(x => x.name == "Dash") >= 10;
+        what = string.Join(" | ", stops.Select((s, i) => s != null ? s.name : "NO " + RecapPhone.RoadStopName(i, five))) +
+               $" | {(inOrder ? "left to right" : "NOT in order")}, {(hereBiggest ? "San Francisco the biggest" : "San Francisco NOT the biggest")}" +
+               $" | {marks.Count} stars, {gold} gold ({stars}){(under ? " under San Francisco" : " NOT under San Francisco")} | {(road ? "on a dashed road" : "NO road")}";
+        return all && inOrder && hereBiggest && marks.Count == ReputationRules.MaxStars && gold == stars && under && road;
     }
 
     // The Café tile opens Arrange the café in one press (N048: "...that I could be able to upgrade or increase whatever I want with

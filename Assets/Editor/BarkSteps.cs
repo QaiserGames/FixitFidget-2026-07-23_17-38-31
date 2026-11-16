@@ -80,7 +80,9 @@ internal static class BarkSteps
         ("ace.night0.02", "ace", "night0.deal", "...I didn't see you."),
         ("lodger.night0.03", "lodger", "night0.deal", "You open at nine. You burn the second batch."),
         ("lodger.night0.05", "lodger", "night0.deal", "Grace likes you. Café owners who talk don't last."),
-        ("lodger.night0.06", "lodger", "night0.deal", "But I like you. So here's the thing."),
+        // 16 Nov 2026 (storyboard 1, frame 15; the story page: "They gave me keys once."): the night after HQ's keys, the man says he
+        // had them too. Was "But I like you. So here's the thing." (Retexts: Barks 1 rewrites it where it is still that).
+        ("lodger.night0.06", "lodger", "night0.deal", "They gave me keys once. So here's the thing."),
         ("lodger.night0.07", "lodger", "night0.deal", "Everything I know about this street. Learn the rest."),
         ("lodger.night0.09", "lodger", "night0.deal", "Grace's gnome. It watches my alley. Bring it here."),
         ("ace.night0.10", "ace", "night0.deal", "Why?"),
@@ -240,6 +242,8 @@ internal static class BarkSteps
         ("lodger.night0.05", "A café whose owner talks doesn't stay open long.", "Grace likes you. Café owners who talk don't last."),
         ("lodger.night0.09", "There's a gnome on the corner step. Bring it to me.", "A gnome on the corner step. Bring it here."),
         ("lodger.night0.13", "Keep him happy.", "Keep him happy. And don't get caught."),
+        // 16 Nov 2026 (storyboard 1, frame 15): the night after HQ's keys, he had them once too.
+        ("lodger.night0.06", "But I like you. So here's the thing.", "They gave me keys once. So here's the thing."),
         ("lodger.night1.r05", "You kept your nerve. Keep it tomorrow, when she asks.", "You kept your nerve. Keep it when she asks."),
         ("lodger.night1.r06", "And a page for your notebook.", "A page for you. Grace's Thursdays."),
         ("lodger.night1.r07", "Tomorrow, her kitchen.", "We've both got something on each other now. Mine's bigger."),
@@ -423,7 +427,38 @@ internal static class BarkSteps
                 });
                 cart++;
             }
-            if (cart > 0) dealNote += $" The cart's two scenes (the scout, the agreement): {cart} thing(s) added.";
+            // 16 Nov 2026 (storyboard 1, frame 5): her phone lights up after the first fix (CartChapter.MessageScene), and the scout's
+            // first line for the morning Ace read it. Added if missing, never changed.
+            if (!speakerList.Any(x => x != null && x.id == CartChapter.PhoneSpeaker))
+            {
+                speakerList.Add(new NightLines.Speaker { id = CartChapter.PhoneSpeaker, name = "Her phone", colour = ColourFor(CartChapter.PhoneSpeaker, "8DB7D8"), sound = "" });
+                cart++;
+            }
+            foreach (var each in CartChapter.MessageLines) CartLine(each.id, each.speaker, CartChapter.MessageScene, each.text);
+            foreach (var each in CartChapter.MessageReplies)
+            {
+                CartLine(each.id, "ace", CartChapter.MessageScene + ".reply", each.text);
+                if (each.backId.Length > 0) CartLine(each.backId, CartChapter.PhoneSpeaker, CartChapter.MessageScene + ".reply", each.back);
+            }
+            CartLine(CartChapter.ScoutReadLine.id, CartChapter.ScoutReadLine.speaker, CartChapter.ScoutScene, CartChapter.ScoutReadLine.text);
+            if (!sceneList.Any(x => x != null && x.id == CartChapter.MessageScene))
+            {
+                sceneList.Add(new NightLines.Scene
+                {
+                    id = CartChapter.MessageScene, holdAce = true, lines = CartChapter.MessageLines.Select(x => x.id).ToArray(),
+                    choices = new[]
+                    {
+                        new NightLines.Choice
+                        {
+                            after = CartChapter.MessageChoiceAfter,
+                            first = new NightLines.Reply { line = CartChapter.MessageReplies[0].id, answer = CartChapter.MessageReplies[0].backId, warmth = 0 },
+                            second = new NightLines.Reply { line = CartChapter.MessageReplies[1].id, answer = CartChapter.MessageReplies[1].backId, warmth = 0 },
+                        },
+                    },
+                });
+                cart++;
+            }
+            if (cart > 0) dealNote += $" The cart's scenes (the scout, the agreement, her phone): {cart} thing(s) added.";
             asset.speakers = speakerList.ToArray();
             asset.lines = lineList.ToArray();
             asset.scenes = sceneList.ToArray();

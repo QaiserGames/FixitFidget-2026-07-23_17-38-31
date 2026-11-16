@@ -648,6 +648,15 @@ public sealed class SpineLab : PlayLab
                 yield return Photo($"frame-6-the-deposit-bar--{ViewName(view.FirstPersonSelected)}");
             }
 
+            // Frame 5 where the lab's own hand mended the phone (Lab 1c): the message is answered by the game's own call.
+            if (cart.MessageAsked && cart.MessageReply < 0 && Barks.Choosing && Barks.ChipsUp)
+            {
+                string was = leg;
+                yield return TheMessage(cart, false, null);
+                leg = was;
+                continue;
+            }
+
             // Somebody new at the barrow: whoever has waited longest (the game's own order).
             CustomerInteractable headTalk = interactor.QueueHead();
             CustomerBrain head = headTalk != null ? headTalk.Brain : null;
@@ -742,6 +751,11 @@ public sealed class SpineLab : PlayLab
         Check(rushSeen, "the rush was photographed with at least two at the barrow");
         Check(depositSeen, "the deposit's bar was read on the chip");
         Check(scoutSeen, "the scout was seen watching from the end of the queue before the queue was gone");
+        // Frame 5: Lab 1 took a peek and Lab 1b didn't, by the pad; Lab 1c's phone was mended by the lab's own hand, and handed back
+        // at once, so it may never have lit up (a quick hand-back skips the moment): said, not judged.
+        if (TurnedAway) Note($"frame 5 in this lab: {(cart.MessageAsked ? (cart.MessageReply >= 0 ? "answered " + cart.MessageReply : "skipped (handed back first)") : "never asked")}");
+        else Check(cart.MessageAsked && cart.MessageReply == (PlayedInFirstPerson ? 1 : 0),
+            $"frame 5 was played: her phone lit up and Ace {(cart.MessageReply == 0 ? "took a peek" : cart.MessageReply == 1 ? "let it be" : "never answered")}");
         Check(clock.CurrentHour < CartChapter.Closes - .05f, $"the clock never closed the morning (it stands at {DayClock.HourWords(clock.CurrentHour)})");
     }
 
@@ -907,6 +921,9 @@ public sealed class SpineLab : PlayLab
         yield return Until(() => cart.Now == CartChapter.Beat.Signing && Barks.ScenePlaying && cart.ScenesBegun == 1, 2f, "✕ begins the scout's scene; Ace is held");
         if (!lastWait) yield break;
         Check(PlayerMovement.Held && interactor.Focused == null, "the scene holds him (nothing else takes ✕)");
+        // Frame 5's echo: she opens with what she saw.
+        string opens = cart.ReadTheMessage ? CartChapter.ScoutReadLine.text : CartChapter.ScoutLines[0].text;
+        Check(cart.ScoutOpened == opens, $"she opens with \"{cart.ScoutOpened}\" ({(cart.ReadTheMessage ? "he read Nina's message" : "he didn't read it")}; wanted \"{opens}\")");
         bool cardSeen = false, barSeen = false;
         int line = -1, lines = 0;
         float sceneUntil = Time.realtimeSinceStartup + 70f;
@@ -1285,8 +1302,12 @@ public sealed class SpineLab : PlayLab
             // 15 Nov 2026 (the UI pass): at the HUD's floor the weekday goes short on the sill ("Mon · Day 1").
             Check(hud.CafeFrontShowing && (hud.ClockLine.StartsWith("Monday · Day 1", StringComparison.Ordinal) || hud.ClockLine.StartsWith("Mon · Day 1", StringComparison.Ordinal)),
                 $"the stars' road is back under the jar, the window says \"{hud.ClockLine}\"");
-            Check(next != null && next.id == Quests.StepOpen && quest.ChipWords == next.words && quest.ChipUnder.Contains(Quests.Main.title) && quest.ChipUnder.Contains("0 / " + Quests.Main.steps.Length),
-                $"the chip is the café's first step: \"{quest.ChipWords}\" over \"{quest.ChipUnder.Trim()}\"");
+            // 16 Nov 2026 (HQ's ladder): the café's first step is its first star's rung, named as the ledger names it, counting the
+            // reputation towards it on the chip's bar.
+            string counted = next != null ? Quests.CountWords(next) : "";
+            Check(next != null && next.id == Quests.StepStar(1) && quest.ChipWords == ReputationRules.NameOf(1) && quest.ChipUnder.Trim() == counted
+                  && counted.EndsWith(" / " + ReputationRules.StarThresholds[0], StringComparison.Ordinal),
+                $"the chip is HQ's first rung: \"{quest.ChipWords}\" {quest.ChipUnder.Trim()}");
             Check(quest.Waiting == 0, $"nothing of the cart's is waiting to be said (its checkpoints went with its scene; waiting {quest.Waiting})");
             yield return Seconds(1.5f);
             HudApart("the café's Day 1");
@@ -1330,8 +1351,10 @@ public sealed class SpineLab : PlayLab
             $"a save plays in the café it was saved in (chapter {Spine.Chapter}); no cart is laid out");
         Check(rep != null && rep.StarsEarned == ReputationRules.MaxStars && Money >= Spine.Lease, $"the made-up café has its five stars and ${Money} in the till (the lease is ${Spine.Lease})");
         yield return Until(() => Quests.Settled, 3f, "the quests have looked at the save");
-        Check(Quests.Done(Quests.StepOpen) && Quests.Done(Quests.StepSheets) && Quests.Done(Quests.StepStars) && !Quests.Done(Quests.StepLease) && !Quests.Done(Quests.SecondAces),
-            "what the save already holds is done (the café open, the sheets lifted, the five stars); the lease is still to sign");
+        // 16 Nov 2026 (HQ's ladder): the five rungs land with the stars the save holds; the dust sheets are their own side quest.
+        bool rungs = Enumerable.Range(1, ReputationRules.MaxStars).All(star => Quests.Done(Quests.StepStar(star)));
+        Check(rungs && Quests.Done(Quests.StepSheets) && Quests.Done(Quests.SideSheets) && !Quests.Done(Quests.StepLease) && !Quests.Done(Quests.SecondAces),
+            "what the save already holds is done (the five stars' rungs; the sheets lifted, their side quest with them); the lease is still to sign");
         Check(quest.CheckpointsPlayed == 0 && quest.Waiting == 0, $"...and it landed without a checkpoint (played {quest.CheckpointsPlayed}, waiting {quest.Waiting}: an old save doesn't celebrate again)");
         Quest main = Quests.Main;
         Check(main != null && main.id == Quests.SecondAces && Quests.Next(main) != null && Quests.Next(main).id == Quests.StepLease, $"the quest is \"{(main != null ? main.title : "none")}\", its next step the lease");
@@ -1345,7 +1368,10 @@ public sealed class SpineLab : PlayLab
         List<Quest> inPlay = Quests.InPlay();
         Check(page.Contains(RecapPhone.QuestsTitle) && phone.QuestCardsShown == inPlay.Count && inPlay.All(q => page.Contains(q.title)),
             $"the Quests page has a card for every quest in play ({phone.QuestCardsShown}: {string.Join(", ", inPlay.Select(q => q.title))})");
-        Check(main != null && main.steps.All(s => page.Contains(s.words)), "...the main quest's four steps on its card");
+        Check(main != null && main.steps.All(s => page.Contains(s.words)), $"...the main quest's {(main != null ? main.steps.Length : 0)} steps on its card (the five rungs and the lease)");
+        // 16 Nov 2026: HQ's road at five stars: the next stop is lit and the line says so.
+        Check(page.Contains(RecapPhone.FranchiseDoneLine) && phone.Viewport.GetComponentsInChildren<Transform>(false).Any(t => t.name == RecapPhone.RoadStopName(1, true)),
+            $"HQ's road has {RecapPhone.RoadStops[1]} lit (\"{RecapPhone.FranchiseDoneLine}\")");
         var tooLong = new List<string>();
         foreach (Quest q in Quests.All)
         {
@@ -1710,6 +1736,56 @@ public sealed class SpineLab : PlayLab
         lastWait = Money > till;
     }
 
+    // Frame 5 (16 Nov 2026; storyboard 1, step 4): the morning's first fix mended, her phone lights up in his hands: "1 new
+    // message.", by the phone, and two replies. Lab 1 takes a peek (the first reply: ✕), Lab 1b doesn't (the D-pad down, then ✕);
+    // where the lab's own hand mended it (Lab 1c), the game's own call picks the first. The scout opens with it (TheScout).
+    IEnumerator TheMessage(CartChapter cart, bool byPad, JobBase phoneJob)
+    {
+        leg = "frame 5";
+        yield return Until(() => cart.MessageAsked && Barks.Choosing && Barks.ChipsUp, 6f, "her phone lights up in his hands: \"1 new message.\" and two replies");
+        if (!lastWait) yield break;
+        bool atThePhone = phoneJob == null || Barks.TryGetShown(phoneJob.transform, out Barks.Shown said) && said.text == CartChapter.MessageLines[0].text;
+        Check(Barks.ReplyText(0) == CartChapter.MessageReplies[0].text && Barks.ReplyText(1) == CartChapter.MessageReplies[1].text && Barks.Highlighted == 0
+              && PlayerMovement.Held && atThePhone,
+            $"\"{CartChapter.MessageLines[0].text}\" by the phone{(atThePhone ? "" : " (NOT by it)")}, and the two replies: \"{Barks.ReplyText(0)}\" (highlighted) and \"{Barks.ReplyText(1)}\"; Ace is held while he decides");
+        yield return Seconds(.4f);
+        yield return Photo($"frame-5-it-lights-up--{ViewName(view.FirstPersonSelected)}");
+        int reply = PlayedInFirstPerson ? 1 : 0;
+        if (!byPad) Check(Barks.Choose(reply), "the lab's hand picks the first reply");
+        else
+        {
+            if (reply == 1)
+            {
+                yield return PadPress(GamepadButton.DpadDown);
+                yield return Frames(3);
+                Check(Barks.Highlighted == 1, "the D-pad moves the highlight to the second reply");
+            }
+            yield return Seconds(Barks.PickGuard + .1f);
+            yield return PadPress(GamepadButton.South);
+        }
+        yield return Until(() => !Barks.Choosing && cart.MessageReply == reply, 3f, $"Ace answers: \"{CartChapter.MessageReplies[reply].text}\"");
+        if (!lastWait) yield break;
+        // A peek, and her mum's message is by the phone: its photo. Then ✕ (or the game's own call) moves the scene on to its end.
+        bool shown = false;
+        float until = Time.realtimeSinceStartup + 25f;
+        while (Barks.ScenePlaying && Time.realtimeSinceStartup < until)
+        {
+            if (reply == 0 && !shown && phoneJob != null && Barks.TryGetShown(phoneJob.transform, out Barks.Shown back) && back.text == CartChapter.MessageReplies[0].back)
+            {
+                shown = true;
+                yield return Seconds(.5f);
+                yield return Photo($"frame-5-her-mums-message--{ViewName(view.FirstPersonSelected)}");
+            }
+            yield return Seconds(.9f);
+            if (byPad) yield return PadPress(GamepadButton.South);
+            else Barks.Advance();
+            yield return Seconds(.35f);
+        }
+        Check(!Barks.ScenePlaying && !PlayerMovement.Held && cart.ReadTheMessage == (reply == 0) && (reply != 0 || phoneJob == null || shown),
+            reply == 0 ? $"he read it{(shown ? ": \"" + CartChapter.MessageReplies[0].back + "\" by the phone" : "")}, and his hands are his own again"
+                       : "he let it be (nothing more is said), and his hands are his own again");
+    }
+
     IEnumerator PadRepair(CustomerBrain owner)
     {
         yield return Until(() => owner == null || owner.ActiveJob != null, 4f, $"{leg}: their device is on the cart's tray");
@@ -1768,6 +1844,14 @@ public sealed class SpineLab : PlayLab
         yield return Until(() => carry.Contains(job) && !inspector.IsHoldingItem, 3f, $"{leg}: □ picks it up and steps back in one press");
         if (!lastWait) yield break;
         yield return AfterBlend();
+        // Frame 5 (16 Nov 2026): the morning's first fix lights up in his hands before it goes back.
+        if (cartsFirst && CartChapter.Instance != null)
+        {
+            string was = leg;
+            yield return TheMessage(CartChapter.Instance, true, job);
+            leg = was;
+            if (!lastWait) yield break;
+        }
 
         // Back to its owner, across the cart.
         yield return Until(() => owner == null || owner.JobReady, 10f, $"{leg}: {owner.CustomerName} is ready for it");

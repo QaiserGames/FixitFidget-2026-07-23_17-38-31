@@ -29,6 +29,17 @@ using UnityEngine;
 //
 // PLACEHOLDER COPY AND PICTURES: every title and step is within four words for his sister to rewrite; every picture is one the
 // icon sheet already has (the art list's rows), standing in until the quests have their own.
+//
+// 16 NOV 2026: HQ'S LADDER (his note of 15 Nov: "the quests and the overall game design of it all still seems half finished";
+// claude/six-answers-2026-11-16.md, the quest round). The café's main quest said "Earn five stars 1 / 5" for days on end: on
+// his Day 2 the HUD said the goal three times (the stars' road, the chip, the toast) and the chip moved five times in about 27
+// days. Now its steps are the five stars themselves, each named as the ledger names it (ReputationRules.StarNames: "Open for
+// business", "Known on the street", "Neighbourhood favourite", "Talk of the district", "Best in the city") and counting the
+// café's reputation towards it, so the chip moves with every review (Overcooked's stars on a level's bar, Stardew's bundle
+// counts: progress you see between the milestones). Then the lease. "Open Ace's" went (it ticked itself at the first closing:
+// no goal), and the dust sheets are a side quest of their own, "Under the sheets" (for more seats), so the chip
+// never asks for them in the middle of a day. Their save ids stay: "cafe.sheets" is the side quest's step now, and an old
+// save's "cafe.open" and "cafe.stars" are kept in its record and drawn nowhere.
 // ---------------------------------------------------------------------------
 public enum QuestKind { Main, Side }
 
@@ -49,6 +60,9 @@ public sealed class QuestStep
     public bool byHand;
     /// <summary>The count now, from the game's own state. Null: 0 until latched.</summary>
     public Func<int> count;
+    /// <summary>16 Nov 2026 (HQ's ladder): when set, the step lands when this is true, whatever its count says: a rung lands with its
+    /// star at closing, while its count follows the day's reviews as they come in. Null: it lands when its count reaches its target.</summary>
+    public Func<bool> done;
 }
 
 /// <summary>A quest: a picture, a title, its steps, who gave it, and what finishing it gets.</summary>
@@ -81,9 +95,15 @@ public static class Quests
     public const string StepCoffees = "cart.coffees", StepRepair = "cart.repair", StepDeposit = "cart.deposit";
     /// <summary>14 Nov 2026 (storyboard 1): the cart's first step (the barrow pushed to its pitch) and its last (his own door).</summary>
     public const string StepPitch = "cart.pitch", StepHome = "cart.home";
-    public const string StepOpen = "cafe.open", StepSheets = "cafe.sheets", StepStars = "cafe.stars", StepLease = "cafe.lease";
+    public const string StepSheets = "cafe.sheets", StepLease = "cafe.lease";
+    /// <summary>The café's first steps before HQ's ladder (16 Nov 2026): no quest has them now; an old save keeps them in its record.</summary>
+    public const string StepOpen = "cafe.open", StepStars = "cafe.stars";
+    /// <summary>16 Nov 2026: the café's rung for a star, 1 to 5: "cafe.star1" ... "cafe.star5" (SAVE IDENTITY, never rename).</summary>
+    public static string StepStar(int star) => "cafe.star" + star;
     public const string StepArrive = "city.arrive";
     public const string SideCamera = "side.grace.camera", SideBins = "side.bins", SideThrift = "side.thrift";
+    /// <summary>16 Nov 2026: the dust sheets, a side quest of their own (its step keeps the old id, StepSheets).</summary>
+    public const string SideSheets = "side.sheets";
     /// <summary>The quests' own counters: drinks and repairs handed over on the cart.</summary>
     public const string CountCartDrinks = "cart.drinks", CountCartRepairs = "cart.repairs";
 
@@ -144,18 +164,15 @@ public static class Quests
                     new QuestStep { id = StepHome, words = "Open your shop", icon = NoteIcons.CafeAce, target = 1, byHand = true },
                 },
             },
-            // CHAPTER 1, ACE'S: the premise. Five stars for a second Ace's (TheGoal's own words since 2 Nov), with the room and the
-            // lease either side of them.
+            // CHAPTER 1, ACE'S: HQ's ladder (16 Nov 2026; the note at the top). Five stars for a second Ace's (TheGoal's own words since
+            // 2 Nov), a rung each, counting the reputation towards it; then the lease.
             new Quest
             {
                 id = SecondAces, kind = QuestKind.Main, chapter = Spine.Cafe, title = "A second Ace's", icon = NoteIcons.SecondCafe,
                 prize = "Ace's " + Spine.NextCityName,
                 steps = new[]
                 {
-                    new QuestStep { id = StepOpen, words = "Open Ace's", icon = NoteIcons.CafeAce, target = 1, count = OpenedAces },
-                    new QuestStep { id = StepSheets, words = "Lift the dust sheets", icon = NoteIcons.FurnBistro, target = 1, count = SheetsLifted },
-                    new QuestStep { id = StepStars, words = "Earn five stars", icon = NoteIcons.StatReputation, target = ReputationRules.MaxStars,
-                                    count = Stars },
+                    Rung(1), Rung(2), Rung(3), Rung(4), Rung(5),
                     new QuestStep { id = StepLease, words = "Sign the lease", icon = NoteIcons.AppFranchise, target = Spine.Lease, money = true,
                                     byHand = true, count = () => Stars() >= ReputationRules.MaxStars ? Till : 0 },
                 },
@@ -167,7 +184,16 @@ public static class Quests
                 prize = "", note = "To be continued.", offered = () => Done(SecondAces),
                 steps = new[] { new QuestStep { id = StepArrive, words = "Open in " + Spine.NextCityName, icon = NoteIcons.CafeSecond, target = 1, byHand = true } },
             },
-            // THE SIDE QUESTS: the café's people. Each reads the story's own record.
+            // THE SIDE QUESTS: the café's people. Each reads the story's own record. 16 Nov 2026: the dust sheets first, from Day 1.
+            // They lie where the café can still grow, and each folds away when a piece is placed on it (DustSheet; at closing, with
+            // the Café tile), so what finishing gets is the true thing, more seats (the story page has the last owner's furniture
+            // under them; in play nothing is, so the card promises nothing it doesn't give).
+            new Quest
+            {
+                id = SideSheets, kind = QuestKind.Side, chapter = Spine.Cafe, title = "Under the sheets", icon = NoteIcons.FurnBistro, from = "",
+                prize = "More seats",
+                steps = new[] { new QuestStep { id = StepSheets, words = "Lift the dust sheets", icon = NoteIcons.FurnBistro, target = 1, count = SheetsLifted } },
+            },
             new Quest
             {
                 id = SideCamera, kind = QuestKind.Side, chapter = Spine.Cafe, title = "Grace's camera", icon = NoteIcons.ItemCamera, from = "Grace",
@@ -208,6 +234,23 @@ public static class Quests
     }
 
     // ---- what the steps read (each null-safe: a scene without the thing reads 0) ----
+
+    // 16 Nov 2026: a rung of HQ's ladder: the star's own name (ReputationRules.NameOf), its threshold, and the café's reputation
+    // towards it as it stands this minute (today's reviews counted in as they come: Overcooked's bar fills order by order, its stars
+    // are given at the end). It lands when the star is earned, at closing (the ledger's rule), and stays done: a star stays earned,
+    // though the reputation can dip under its threshold after.
+    static QuestStep Rung(int star) => new QuestStep
+    {
+        id = StepStar(star), words = ReputationRules.NameOf(star), icon = NoteIcons.StatReputation,
+        target = ReputationRules.StarThresholds[star - 1], count = () => RungCount(star), done = () => Stars() >= star,
+    };
+
+    static int RungCount(int star)
+    {
+        ReputationLedger rep = SaveManager.Instance != null ? SaveManager.Instance.Reputation : null;
+        if (rep == null) return 0;
+        return rep.StarsEarned >= star ? ReputationRules.StarThresholds[star - 1] : rep.ReputationNow;
+    }
 
     static int Till => ShopEconomy.Instance != null ? ShopEconomy.Instance.Money : 0;
 
@@ -354,6 +397,14 @@ public static class Quests
                           : n + " / " + step.target;
     }
 
+    /// <summary>16 Nov 2026: a step's target alone, as a step after the next one shows it on the phone: "200", "$1,500"; "" for a tick.</summary>
+    public static string TargetWords(QuestStep step)
+    {
+        if (step == null || step.target <= 1) return "";
+        return step.money ? "$" + step.target.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
+                          : step.target.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     /// <summary>A step's count as a share of its target, 0 to 1.</summary>
     public static float Share(QuestStep step) => step == null || step.target <= 0 ? 0f : Mathf.Clamp01(Count(step) / (float)step.target);
 
@@ -400,8 +451,9 @@ public static class Quests
             if (!Showing(quest) || doneQuests.Contains(quest.id)) continue;
             foreach (QuestStep step in quest.steps)
             {
-                if (step.byHand || doneSteps.Contains(step.id) || step.count == null) continue;
-                if (Safe(step.count) >= step.target) Land(quest, step, loud);
+                if (step.byHand || doneSteps.Contains(step.id)) continue;
+                bool reached = step.done != null ? SafeTrue(step.done) : step.count != null && Safe(step.count) >= step.target;
+                if (reached) Land(quest, step, loud);
             }
             Finish(quest, loud);
         }
@@ -425,6 +477,12 @@ public static class Quests
         doneQuests.Add(quest.id);
         Debug.Log($"[Quests] {(loud ? "Quest done" : "Already done")}: \"{quest.title}\"" + (quest.prize.Length > 0 ? $" ({quest.prize})." : "."));
         if (loud) QuestDone?.Invoke(quest);
+    }
+
+    static bool SafeTrue(Func<bool> read)
+    {
+        try { return read(); }
+        catch (Exception e) { Debug.LogWarning("[Quests] A step couldn't be read: " + e.Message); return false; }
     }
 
     static int Safe(Func<int> read)

@@ -60,6 +60,10 @@ public sealed class ReputationLedger
     /// <summary>Today's reputation change: a running total until closing, then final.</summary>
     public int TodayChange { get; private set; }
 
+    /// <summary>16 Nov 2026 (HQ's ladder): the reputation as it stands this minute: today's reviews counted in before closing (they
+    /// are added for good at closing), the settled total after. The quest's chip counts the next star with it.</summary>
+    public int ReputationNow => Settled ? Reputation : Math.Max(0, Reputation + TodayChange);
+
     /// <summary>Stars held when today opened, so the recap can say "new star".</summary>
     public int StarsBefore { get; private set; }
 

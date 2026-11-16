@@ -113,7 +113,7 @@ public sealed class HudCorners : MonoBehaviour
     // second" / "Ace's"): 400 px less the words' margins (ToastPadX) left 360 px, and the hint is about 382 px at 24 px bold, its
     // chip and badge about 44 of them (Round 2 had guessed 350 in all). Now the box is as wide as its words on one line (Toast), up
     // to ToastWidth: they wrap only past 480 px of words.
-    const float ToastTitleSize = 26f, ToastLineSize = 24f, ToastWidth = 520f, ToastSeconds = 4f, HintSeconds = 6f;
+    const float ToastTitleSize = 26f, ToastLineSize = 24f, ToastWidth = 520f, ToastSeconds = 4f;
     const float ToastPadX = 40f;   // the words' margins in the box: 24 px left of them (the gold edge's side), 16 right
 
     // ---- the sign's faces (never red: his words, 19 Oct) ----
@@ -163,13 +163,12 @@ public sealed class HudCorners : MonoBehaviour
     RectTransform frontRect;
     int shownStars = -1;
     float starLandAt = -10f;
-    // The toast under the column: "New star! · 4 more for a second Ace's", or Day 1's hint "Five stars for a second Ace's" (2 Nov
-    // 2026: TheGoal, with the second café's chip first).
+    // The toast under the column: "New star!" over HQ's word ("HQ: The board has noticed."; 16 Nov 2026). Day 1's hint of the goal,
+    // its other use until then, went the same day (UpdateToast).
     RectTransform toast;
     CanvasGroup toastGroup;
     TextMeshProUGUI toastText;
     float toastShownAt = -10f, toastLife;
-    bool hintShown;
     // The money object's figures as it tracks them (2 Nov 2026: the till, and today's takings, which tell a payment), and the
     // day they belong to (a new day is a first look, whatever was or wasn't taken the day before).
     int targetMoney = int.MinValue, targetEarned, cashDay = int.MinValue, patronIncomeSeen, tipsSeen;
@@ -879,9 +878,11 @@ public sealed class HudCorners : MonoBehaviour
                 // 2 Nov 2026 (Round 2, his D11 "the goal as a picture"): the goal as the thing itself, a second Ace's, its chip first
                 // (TheGoal; the words alone until the sheet carries it). "New star!" over "4 more for a second Ace's"; the fifth,
                 // "Five stars!" over "Next: a second Ace's". The count is the ledger's against ReputationRules.MaxStars.
+                // 16 Nov 2026 (the quest round): under the title, HQ's word for this star (TheGoal.HqSays): the story's day boss heard
+                // by day; what's still to go is the quest's chip's to say now (HQ's ladder).
                 int left = ReputationRules.MaxStars - earned;
                 Toast(now, "<b><color=" + UiSkin.HexOf(UiSkin.Gold) + "><size=" + ToastTitleSize + ">" + TheGoal.StarTitle(left) + "</size></color></b>\n"
-                    + TheGoal.Lead + TheGoal.StarsToGo(left), ToastSeconds, .75f);
+                    + "<b>" + TheGoal.HqName + ":</b> " + TheGoal.HqLine(earned), ToastSeconds, .75f);
             }
         }
         float t = now - starLandAt;
@@ -951,11 +952,8 @@ public sealed class HudCorners : MonoBehaviour
         // hint, the star toasts, the phone). 2 Nov 2026 (his D11): the same words and chip as Day 1's first card (TheGoal),
         // under the stars' road and its tiny Ace's: "[second café] Five stars for a second Ace's".
         // 10 Nov 2026 (the spine): never on the cart (its Day 1 is a cart's morning: the quest's chip says its goal).
-        if (!hintShown && clock.Day == 1 && clock.IsOpen && !Spine.OnCart)
-        {
-            hintShown = true;
-            Toast(now, TheGoal.Lead + TheGoal.Words, HintSeconds, .6f);
-        }
+        // 16 Nov 2026 (the quest round; the spine's call 10): gone. Under the quest's chip it said the goal a second time on one
+        // screen, and the stars' road a third; Day 1's first card says it once, and the chip keeps it (HQ's ladder).
         if (toastShownAt < -5f) return;
         float t = now - toastShownAt;
         if (t < 0f) return;
@@ -1280,8 +1278,8 @@ public sealed class HudCorners : MonoBehaviour
         if (shownStars > 0) shownStars--;
     }
 
-    /// <summary>The HUD lab (its save is a Day 2): Day 1's goal hint as Day 1 shows it, now (2 Nov 2026: TheGoal's words and chip).</summary>
-    public void LabGoalHint() => Toast(UiClock.Now, TheGoal.Lead + TheGoal.Words, HintSeconds, 0f);
+    /// <summary>The HUD lab (16 Nov 2026): a toast is up now, whatever it says.</summary>
+    public bool ToastShowing => toastGroup != null && toastGroup.alpha > .5f;
 
     /// <summary>The HUD lab: the window's city swapped (San Francisco, Seattle: HudCity.CityName).</summary>
     public void LabCity(string city)

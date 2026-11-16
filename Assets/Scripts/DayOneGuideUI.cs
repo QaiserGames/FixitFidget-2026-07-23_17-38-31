@@ -117,8 +117,9 @@ using UnityEngine.UI;
 //   - THE TICK: the line's soft tick plays when its words change; a swapped picture alone (the same words) doesn't, and it stands
 //     aside in the frame the marker's arrival sounds (one sound for one change).
 //   - THE GOAL ONCE (8 Nov 2026, Fix A2; the director's review of run 1: "Five stars for a second Ace's" was in the Now card and
-//     in the HUD's plate at the right on one screen): while the HUD says it (HudSaysTheGoal), Day 1's first card leaves the goal
-//     to the HUD and its step is where to stand or who is on the way.
+//     in the HUD's plate at the right on one screen): while the HUD said it, Day 1's first card left the goal to the HUD.
+//     16 Nov 2026 (the quest round): the HUD's plate is gone (under the quest's chip it said the goal a second time), so the
+//     first card says it, always, from its first frame; the card's wait for the plate went with it.
 //
 // SAID ONCE (8 Nov 2026, after run 2; Round 6 fix C3; the director's §7 item 7, "the same words twice on one screen"; the studio's
 // rule "nothing said twice on one screen"; his words "More icons and less words are always better" and "look → name → talk"). Run 2
@@ -346,7 +347,6 @@ public class DayOneGuideUI : MonoBehaviour
         if (clock != null && hintDay != clock.Day)
         {
             hintDay = clock.Day;
-            hintDayAt = now;   // 8 Nov 2026 (Fix A2): the card's first moment of the day (HudSaysTheGoal waits for the HUD's plate)
             toast.Reset();
             nextRefresh = 0f;
             primary = null;
@@ -651,32 +651,9 @@ public class DayOneGuideUI : MonoBehaviour
         cardNow = FirstNow(name, behind);
         stepAlso = FirstAlso(name, behind);
         if (!behind) AtPlace(FloorMarker.Place.Counter, CounterFloor());
-        // 8 Nov 2026 (Fix A2; the director's review of run 1, §6: "The goal said twice on one screen. 'Five stars for a second
-        // Ace's' appears in the Now card and again in a plate at the right (01a, 01b) ... Rule 6 says nothing twice on one
-        // screen"): while the HUD says the goal (its Day 1 plate, HudCorners.FranchiseLine), the card leaves it to the HUD. Its
-        // step is the settled line's words (where to stand, or who is on the way), its second line who is coming (or nothing).
-        if (HudSaysTheGoal())
-        {
-            stepAlso = behind ? "" : $"{Cap(name)}'s coming.";
-            return cardNow;
-        }
+        // (8 Nov 2026, Fix A2: while the HUD's Day 1 plate said the goal, the card left it to the plate. 16 Nov 2026: the plate is
+        // gone, so the card says it: the one place on the first screen.)
         return FirstCard(name, behind);
-    }
-
-    // The HUD says the goal now (its Day 1 plate: HudCorners.FranchiseLine), has said it today (so the card never takes it back
-    // when the plate fades), or is about to: Day 1's plate comes 0.6 s after the day opens, so for the card's first moments of
-    // Day 1 it waits for it rather than say the goal and flip. No HUD (an edit-mode check, a lab without one): the card says it.
-    private int hudGoalDay = -1;
-    private float hintDayAt = -10f;
-    private const float HudGoalWait = 1.5f;
-
-    private bool HudSaysTheGoal()
-    {
-        HudCorners hud = HudCorners.Instance;
-        if (hud == null || hintDay < 1) return false;
-        if (hudGoalDay == hintDay) return true;
-        if (hud.FranchiseLine.Contains(TheGoal.Words)) { hudGoalDay = hintDay; return true; }
-        return hintDay == 1 && UiClock.Now - hintDayAt < HudGoalWait;
     }
 
     // A guided visit's next step, once they're in.

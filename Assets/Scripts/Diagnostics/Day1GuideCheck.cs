@@ -195,6 +195,8 @@ public sealed class Day1GuideCheck : PlayLab
         // 8 Nov 2026 (Fix A2; the director's review of run 1, §6: "The goal said twice on one screen", the card and the HUD's plate
         // in 01a and 01b): the goal is said once on the first screen. While the HUD's plate says it (HudCorners.FranchiseLine), the
         // card says where to stand or who is on the way instead (DayOneGuideUI.HudSaysTheGoal); with no plate up, the card says it.
+        // 16 Nov 2026 (the quest round): the HUD's plate is gone, so the card says it, from its first frame (the quest's chip names
+        // the next star: HQ's ladder). The check keeps both arms: the plate must never come back as well as the card.
         yield return Until(() => guide.CardShowing && (guide.CardText.Contains(TheGoal.Words) || HudSaysTheGoal()), 15f,
             "the first card is up, and the goal is said");
         yield return Seconds(1.6f);   // the plate comes 0.6 s after the day opens; the card waits for it (DayOneGuideUI.HudGoalWait)

@@ -165,12 +165,11 @@ public sealed class PauseCheck : PlayLab
         // goal as the thing itself, "Five stars for a second Ace's" (TheGoal, the first card's words), never "franchise".
         Check(corners.StarsShown == starsHeld && corners.CafeFrontShowing,
             $"the café's stars: {corners.StarsShown} of {ReputationRules.MaxStars} gold (the ledger holds {starsHeld}), and the little café front at the road's end");
-        // Fix round 3 (2 Nov 2026; his Mac's first screen broke its "Ace's" onto a line of its own): on one line, as TextMesh Pro
-        // lays it out, as the first card says it.
-        Check(clock.Day != 1 || corners.FranchiseLine == TheGoal.Words && !corners.FranchiseLine.ToLowerInvariant().Contains("franchise")
-                                && corners.ToastLines == 1,
-            $"...on Day 1 the goal is said once under the column, on one line: \"{corners.FranchiseLine}\"" +
-            (clock.Day == 1 ? $" ({corners.ToastLines} line(s) in a {corners.ToastBoxWidth:0} px box)" : ""));
+        // 16 Nov 2026 (the quest round): Day 1's plate under the column is gone (it said the goal a second time under the quest's
+        // chip; Day 1's first card says it, and the chip names the next star: HQ's ladder). So nothing under the column says it.
+        Check(!corners.FranchiseLine.Contains(TheGoal.Words),
+            "...and nothing under the column says the goal again (Day 1's first card says it; the quest's chip names the next star)" +
+            (corners.FranchiseLine.Length > 0 ? $": the toast says \"{corners.FranchiseLine}\"" : ""));
         ShopUI hud = FindAnyObjectByType<ShopUI>();
         Check(!HudText(hud, "moneyText") && !HudText(hud, "clockText") && !HudText(hud, "stockText"),
             "the old money, clock and stock lines are put away by day (the column carries them)");
@@ -719,7 +718,7 @@ public sealed class PauseCheck : PlayLab
         Check(phone.ContentButton("resolution:back") != null && phone.ContentButton("resolution:on") != null
               && phone.ContentText().Contains(GameSettings.SizeWords(GameSettings.Resolution)),
             $"Resolution steps with its two arrows, showing {GameSettings.SizeWords(GameSettings.Resolution)} " +
-            $"({GameSettings.ResolutionChoices().Length} choice(s) here: the editor knows the screen's own size only)");
+            $"({GameSettings.ResolutionChoices().Length} choice(s) in the editor, which offers its Game view's sizes; a built game offers the screen's)");
 
         // The frame rate: a stepper, kept; the game's own rate untouched in a lab.
         rateWas = GameSettings.FrameRate;

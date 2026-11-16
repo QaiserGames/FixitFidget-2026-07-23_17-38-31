@@ -15,7 +15,9 @@
 // One place for the goal's words, so the three places the day says it can never say two different goals: Day 1's first card
 // (DayOneGuideUI.FirstCard), Day 1's 6 s hint under the HUD's column and the star toasts (HudCorners). The number of stars is
 // ReputationRules.MaxStars, never a number of its own. The phone's Franchise picture and Tonight's star bar are P's
-// (RecapPhone), in the same words: "Five stars, and HQ backs a second Ace's across town."
+// (RecapPhone), in the same words: "Five stars, and HQ backs a second Ace's across town." (16 Nov 2026: the picture is HQ's road
+// now, and its line "Five stars, and HQ backs a second Ace's.": the second Ace's is in Seattle, the road's next stop. Day 1's hint
+// under the column went the same day: the quest's chip names the next star.)
 //
 // "Ace's" is the café's own name on its sign (the round ACE'S sign, the HUD's tiny café front at the end of the stars' road), so
 // "a second Ace's" is the same café again, in the player's words. "for" is the trade: five stars get a second Ace's. Every
@@ -45,6 +47,30 @@ public static class TheGoal
     public static string StarTitle(int left) => left > 0 ? NewStar : Capital(NumberWord(ReputationRules.MaxStars)) + " stars!";
 
     public const string NewStar = "New star!";
+
+    // 16 NOV 2026 (the quest round; claude/six-answers-2026-11-16.md): HQ SPEAKS WHEN A STAR LANDS. The story's day boss went quiet
+    // after the cart: the scout handed over the keys and HQ was never heard again, so the story's two bosses were one in play.
+    // Now each star's toast is HQ's word under its title, in its own voice: funny on the surface, a little cold (the story page,
+    // §10.4). It takes the place of "4 more for a second Ace's", which the quest's chip says now (HQ's ladder: Quests), so the
+    // goal is said once. PLACEHOLDER COPY for his sister; each under 30 characters, so the toast keeps its two lines.
+    static readonly string[] HqLines =
+    {
+        "",
+        "Welcome to the family.",
+        "The board has noticed.",
+        "Keep them talking.",
+        "Seattle is watching.",
+        "The lease is ready.",
+    };
+
+    /// <summary>Who speaks under a landed star's title.</summary>
+    public const string HqName = "HQ";
+
+    /// <summary>HQ's word as star <paramref name="stars"/> (1-5) lands, without its name: "The board has noticed."</summary>
+    public static string HqLine(int stars) => HqLines[stars < 1 ? 1 : stars > ReputationRules.MaxStars ? ReputationRules.MaxStars : stars];
+
+    /// <summary>HQ's word as a star lands, as the toast's plain words read: "HQ: The board has noticed."</summary>
+    public static string HqSays(int stars) => HqName + ": " + HqLine(stars);
 
     // "five", not "5", inside a sentence (the toasts' "4 more" counts down in digits, which a dyslexic reader takes in faster).
     static string NumberWord(int n)

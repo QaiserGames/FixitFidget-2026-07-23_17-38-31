@@ -644,6 +644,76 @@ public sealed partial class CartChapter
     };
     /// <summary>The reply Ace gave at the agreement (0 Sign, 1 Read it first; -1 none yet, or it played without its choice).</summary>
     public int Replied { get; private set; } = -1;
+
+    // ---- frame 5: it lights up (16 Nov 2026; storyboard 1, step 4) ----
+    // The morning's first repair mended on the mat (Nina's phone), Ace stands up from the close-up with it in his hands and its
+    // screen wakes: "1 new message". Two replies, a peek or not his business (the storyboard's "Read it" and "Hand it back", said
+    // as Ace mutters them: a reply is said aloud), and neither changes what happens: Ace's itch in the player's hand (the story
+    // page: "He opens what isn't his"). Nobody is at the barrow but Nina, yet the scout, who says "I watched you fix that phone"
+    // when she steps up, opens with "I saw you read her messages." if he did (ScoutReadLine): HQ watches from where he can't see,
+    // and backs him for the itch. PLACEHOLDER COPY; the lines live in the Night lines asset (BarkSteps adds them where they are
+    // missing). A scene is a phone's line and Ace's reply: the bark rules hold.
+
+    public const string MessageScene = "cart.message", PhoneSpeaker = "phone", MessageChoiceAfter = "phone.cart.01";
+    public static readonly (string id, string speaker, string text)[] MessageLines =
+    {
+        ("phone.cart.01", PhoneSpeaker, "1 new message."),
+    };
+    /// <summary>The two replies to the message (32 characters at most) and what the phone shows back ("" for nothing).</summary>
+    public static readonly (string id, string text, string backId, string back)[] MessageReplies =
+    {
+        ("ace.cart.readit", "Just a peek.", "phone.cart.02", "Mum: Eaten yet? Call your sister. x"),
+        ("ace.cart.handback", "Not my business.", "", ""),
+    };
+    /// <summary>The scout's first line when she saw him read it, in the place of "I watched you fix that phone."</summary>
+    public static readonly (string id, string speaker, string text) ScoutReadLine = ("scout.cart.01r", ScoutSpeaker, "I saw you read her messages.");
+
+    /// <summary>Her phone's moment has come this morning (labs).</summary>
+    public bool MessageAsked { get; private set; }
+    /// <summary>Ace's reply to the message: 0 a peek (he read it), 1 not his business; -1 not asked yet, or it played without its choice.</summary>
+    public int MessageReply { get; private set; } = -1;
+    /// <summary>Ace read Nina's message, and the scout saw.</summary>
+    public bool ReadTheMessage => MessageReply == 0;
+    /// <summary>The words the scout opened with this morning (labs).</summary>
+    public string ScoutOpened { get; private set; } = "";
+
+    JobBase messagePhone;
+
+    void OnEnable() => ItemInspector.CloseUpClosed += PhoneLightsUp;
+
+    // The close-up has closed on a mended device: the morning's first repair (none handed back yet), on the cart, while it trades.
+    void PhoneLightsUp(JobBase job)
+    {
+        if (MessageAsked || Now != Beat.Trading || job == null || !job.IsFinished || Quests.Counter(Quests.CountCartRepairs) > 0) return;
+        MessageAsked = true;
+        messagePhone = job;
+        StartCoroutine(LightsUp());
+    }
+
+    System.Collections.IEnumerator LightsUp()
+    {
+        // A beat after the close-up's camera hands back, and not over another scene (up to 3 s).
+        float from = Time.time;
+        while (Time.time < from + 3f && (Time.time < from + .6f || Barks.ScenePlaying)) yield return null;
+        // Handed back already (her phone is across the worktop from the mat: one quick press): the moment has gone, and the
+        // scout opens as she always did.
+        if (messagePhone == null || Quests.Counter(Quests.CountCartRepairs) > 0 || Now != Beat.Trading)
+        {
+            Debug.Log("[Cart] Her phone was handed back before it lit up: no message this morning.");
+            yield break;
+        }
+        Sfx.Play2D("ui.notify");
+        if (!Barks.Play(MessageScene, s => s == PhoneSpeaker && messagePhone != null ? messagePhone.transform : WhoSpeaks(s),
+                        onReply: (choice, reply) => MessageReply = reply))
+            Debug.Log("[Cart] Her phone's message wasn't shown: its scene isn't in the Night lines asset, or another scene was playing.");
+    }
+
+    // A line's words as the asset has them (his sister's, once she writes them), else as written here.
+    static string Written(string id, string words)
+    {
+        NightLines.Line line = NightLines.Current != null ? NightLines.Current.FindLine(id) : null;
+        return line != null && !string.IsNullOrWhiteSpace(line.text) ? line.text : words;
+    }
     /// <summary>Which of the two scenes has begun (0 none, 1 the scout, 2 the agreement): labs.</summary>
     public int ScenesBegun { get; private set; }
 
@@ -663,7 +733,11 @@ public sealed partial class CartChapter
         bool fixedOne = Quests.Counter(Quests.CountCartRepairs) > 0;
         var lines = new List<(string id, string speaker, string text)>(ScoutLines);
         if (!fixedOne && lines.Count > 1) lines.RemoveAt(0);
-        if (!Say(ScoutScene, lines.ToArray(), () => agreementDue = true, fixedOne)) agreementDue = true;
+        // 16 Nov 2026 (frame 5): she watched him read Nina's message, so that is what she opens with (the rest is the same scene).
+        bool read = fixedOne && ReadTheMessage;
+        if (read) lines[0] = ScoutReadLine;
+        ScoutOpened = lines.Count > 0 ? Written(lines[0].id, lines[0].text) : "";
+        if (!Say(ScoutScene, lines.ToArray(), () => agreementDue = true, fixedOne && !read)) agreementDue = true;
     }
 
     // The agreement's scene, once the scout's has cleared the screen (Update, while signing).
@@ -868,6 +942,7 @@ public sealed partial class CartChapter
 
     void OnDisable()
     {
+        ItemInspector.CloseUpClosed -= PhoneLightsUp;
         CustomerProfile.ReleaseStandInLook(this);
     }
 }
