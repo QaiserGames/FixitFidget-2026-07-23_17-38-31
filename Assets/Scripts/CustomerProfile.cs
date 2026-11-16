@@ -94,6 +94,12 @@ public class CustomerProfile : ScriptableObject
     // Looks kept for someone who isn't a customer (Ace's stand-in body, AceBody): nobody else wears them either.
     private static readonly System.Collections.Generic.Dictionary<Object, string> otherStandIns = new();
 
+    // Looks kept for good, for story people who are met once and are no loaded profile in between (16 Nov 2026): HQ's scout is
+    // met at the cart, may come back later (HQ's ladder), and must never walk into the café as a customer meanwhile (the people
+    // report: she wore Grace's body, so the woman who hands Ace the keys came in on Monday as Grace). Reserving her look only
+    // while the cart is out (CartChapter) left it free for the crowd from Day 1.
+    private static readonly string[] keptForStory = { CartChapter.ScoutLook };
+
     /// <summary>True when a loaded regular's profile names <paramref name="lookName"/> as their stand-in look, or
     /// it is kept for someone else (<see cref="ReserveStandInLook"/>).</summary>
     public static bool IsStandInLook(string lookName)
@@ -102,6 +108,8 @@ public class CustomerProfile : ScriptableObject
         foreach (string look in standIns.Values)
             if (look == lookName) return true;
         foreach (string look in otherStandIns.Values)
+            if (look == lookName) return true;
+        foreach (string look in keptForStory)
             if (look == lookName) return true;
         return IsKeptLookAlike(lookName);   // Round 5: a city look that looks like one kept (the man's dark suit)
     }

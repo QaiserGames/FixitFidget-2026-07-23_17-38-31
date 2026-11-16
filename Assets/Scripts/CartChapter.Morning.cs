@@ -269,7 +269,8 @@ public sealed partial class CartChapter
         Cart.SetParasol(false);
         Cart.SetLantern(true);
         Cart.SetLamp(false);
-        // A charcoal suit, kept for the scout alone while the cart is out (the café's own "kept look" rule: nobody is dealt it).
+        // The scout's look, kept for her alone (the café's own "kept look" rule: nobody is dealt it). Since 16 Nov it is kept for
+        // good as well (CustomerProfile.keptForStory), so this only matters to a lab that swaps the look.
         CustomerProfile.ReserveStandInLook(this, ScoutLook);
         DayClock clock = DayClock.Instance;
         bool fresh = clock == null || clock.Day <= 1 && SaveManager.Instance != null && !SaveManager.Instance.HasSave && !Quests.Done(Quests.StepPitch);
@@ -552,7 +553,11 @@ public sealed partial class CartChapter
         });
     }
 
-    public const string ScoutName = "The scout", ScoutLook = "Character_BusinessWoman";
+    // 15 Nov 2026: the business suit is Grace's stand-in look (Regular_Grace), so the scout wore Grace's body and the woman who
+    // hands Ace the keys walked into the café on Monday as Grace (the people report, 16 Nov). Until the cast list is done (Grace
+    // to an older body from a pack he will buy later; then the suit can come back to the scout), the scout wears the Generic
+    // pack's businesswoman, which no named person wears.
+    public const string ScoutName = "The scout", ScoutLook = "SM_Gen_Chr_Business_Female_01";
     /// <summary>The scout has come over and stands watching (labs).</summary>
     public bool ScoutWatching => scoutWatching;
     /// <summary>The scout stands at the till, waiting to be spoken to (labs).</summary>
