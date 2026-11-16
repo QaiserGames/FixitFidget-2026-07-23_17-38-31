@@ -389,12 +389,86 @@ public sealed class GraceHouse : MonoBehaviour
     {
         Instance = this;
         resident = GetComponent<GraceAtHome>();
+        if (cell && Application.isPlaying) AdoptTheStreetSide();
         if (house != null) NightHomes.RealGroundFloors.Add(house);
         leafCollider = door != null && door.hinge != null ? door.hinge.GetComponentInChildren<Collider>(true) : null;
         SetLights(false);
         SetSolid(false);
         if (Application.isPlaying && !cell) KeepAceOffTheStairwellEdge();
-        if (Application.isPlaying && cell) StopAtTheFrontDoor();
+        if (Application.isPlaying && cell) { StopAtTheFrontDoor(); MakeTheStreetHall(); }
+    }
+
+    // ------------------------------------------------------------------ her new house and her street front (16 Nov 2026)
+
+    [Header("Her new house: the hall behind her street door (made while playing)")]
+    public Material streetHallFloor, streetHallWalls;
+
+    /// <summary>
+    /// Her new house is a prefab of its own (Fixit Fidget > Night > Grace's new house 3), so what it needs of the street can't be
+    /// saved in it: her street front and its door, her body, the street's lights on her house, her curtains, her way home, her
+    /// cups. Her old rooms stay in the scene, switched off (never deleted), and hold all of it: taken from them as the house
+    /// wakes, whatever isn't set already. Her body and her cups, if they live under her old rooms, move into this house while
+    /// playing (the scene isn't changed).
+    /// </summary>
+    void AdoptTheStreetSide()
+    {
+        GraceHouse old = null;
+        foreach (GraceHouse h in FindObjectsByType<GraceHouse>(FindObjectsInactive.Include))
+            if (h != null && h != this && !h.cell) { old = h; break; }
+        if (old == null) return;
+        if (house == null) house = old.house;
+        if (door == null) door = old.door;
+        GraceAtHome was = old.GetComponent<GraceAtHome>(), now = GetComponent<GraceAtHome>();
+        if (was != null && now != null)
+        {
+            if (now.look == null) now.look = was.look;
+            if (now.porchLight == null) now.porchLight = was.porchLight;
+            if (now.frontSpill == null) now.frontSpill = was.frontSpill;
+            if (now.bedroomSpill == null) now.bedroomSpill = was.bedroomSpill;
+            if (now.frontCurtains == null) now.frontCurtains = was.frontCurtains;
+            if (now.wayHome == null || now.wayHome.Length == 0) now.wayHome = was.wayHome;
+        }
+        if (was != null && was.look != null && was.look.transform.IsChildOf(old.transform)) was.look.transform.SetParent(transform, true);
+        foreach (NightTrophy t in FindObjectsByType<NightTrophy>(FindObjectsInactive.Include))
+            if (t != null && t.thingId == NightThings.GraceCups && t.transform.IsChildOf(old.transform))
+                t.transform.SetParent(groundFloor != null ? groundFloor : transform, true);
+        Transform box = Find(old.transform, CupBoxName);
+        if (box != null)
+        {
+            box.SetParent(groundFloor != null ? groundFloor : transform, false);
+            box.SetPositionAndRotation(World(6.15f, .42f, .92f), Quaternion.LookRotation(World(0f, 1f) - World(0f, 0f), Vector3.up));
+        }
+    }
+
+    const string StreetHallName = "Her hall behind her street door (made while playing)";
+
+    // Behind her street door, a short dark hall in her street front: her door opens onto it, and the blink takes Ace on into the
+    // house before he's two steps in. Solid (her old rooms are switched off), dark, in her hall's own floor and walls.
+    void MakeTheStreetHall()
+    {
+        if (door == null || house == null || house.Find(StreetHallName) != null || !StreetFrame(out Vector3 origin)) return;
+        var hall = new GameObject(StreetHallName).transform;
+        hall.SetParent(house, true);
+        hall.SetPositionAndRotation(origin, transform.rotation);
+        var gap = FrontDoorGap;
+        float y0 = GraceHomePlan.D - 1.4f, y1 = GraceHomePlan.D + GraceHomePlan.ExtT * .5f, top = 2.6f;
+        void Slab(string name, float x0, float ya, float z0, float x1, float yb, float z1, Material m)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.SetParent(hall, false);
+            // The hall's own space is the plan's (-x, z, y), as this house's.
+            go.transform.localPosition = new Vector3(-(x0 + x1) * .5f, (z0 + z1) * .5f, (ya + yb) * .5f);
+            go.transform.localScale = new Vector3(x1 - x0, z1 - z0, yb - ya);
+            var r = go.GetComponent<Renderer>();
+            if (m != null) r.sharedMaterial = m;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+        }
+        Slab("Floor", gap.from - .2f, y0 - .2f, -.2f, gap.to + .2f, y1, 0f, streetHallFloor);
+        Slab("Wall", gap.from - .2f, y0, 0f, gap.from, y1, top, streetHallWalls);
+        Slab("Wall", gap.to, y0, 0f, gap.to + .2f, y1, top, streetHallWalls);
+        Slab("Back", gap.from, y0 - .2f, 0f, gap.to, y0, top, streetHallWalls);
+        Slab("Ceiling", gap.from - .2f, y0 - .2f, top, gap.to + .2f, y1, top + .1f, streetHallWalls);
     }
 
     // A SLIMMER ACE AT THE TOP OF HER STAIRS (playtest 3, 7 Oct 2026; claude/playtest-3-sessions-2-6-plan.md §2.4)

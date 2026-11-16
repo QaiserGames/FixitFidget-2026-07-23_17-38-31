@@ -79,7 +79,7 @@ static class GraceHomeLab
         GraceHomeBuild.Scene scene = GraceHomeBuild.Find();
         if (scene.old == null) throw new InvalidOperationException("no GraceHouse in the playing scene");
         var report = new StringBuilder();
-        GraceHomeBuild.Built b = GraceHomeBuild.Build(GraceHomeBuild.CellAt, scene.rotation, scene, true, report);
+        GraceHomeBuild.Built b = GraceHomeBuild.Build(GraceHomeBuild.CellAt, scene.rotation, scene, report);
         MoveHerThings(scene, b, report);
         scene.old.gameObject.SetActive(false);
         GraceHomeBuild.Wire(b, scene);

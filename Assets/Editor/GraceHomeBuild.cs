@@ -56,6 +56,7 @@ static class GraceHomeBuild
     public sealed class Built
     {
         public Transform root, ground, first, outside;
+        public Material hallFloor, hallWalls;
         public readonly List<GraceHouse.Wall> walls = new();
         public readonly List<GraceHouse.Piece> pieces = new();
         public readonly List<Renderer> ceilings = new();
@@ -107,8 +108,9 @@ static class GraceHomeBuild
         public readonly List<(int storey, bool fixedY, float t, float s0, float s1, int side, GraceHouse.Wall wall)> faces = new();
     }
 
-    /// <summary>Builds the house under a new root at <paramref name="at"/> turned <paramref name="rotation"/>, in the active scene.</summary>
-    public static Built Build(Vector3 at, Quaternion rotation, Scene scene, bool streetSide, StringBuilder report)
+    /// <summary>Builds the house under a new root at <paramref name="at"/> turned <paramref name="rotation"/>, in the active scene
+    /// (its street side, the hall behind her street door, is GraceHouse's to make while playing).</summary>
+    public static Built Build(Vector3 at, Quaternion rotation, Scene scene, StringBuilder report)
     {
         var c = new Ctx { b = new Built(), report = report, scene = scene };
         report.AppendLine("The art:");
@@ -140,7 +142,8 @@ static class GraceHomeBuild
         Lamps(c);
         if (scene.door != null) Backdrop(c, scene);
         else report.AppendLine("  no street door found: no street outside her windows");
-        if (streetSide && scene.door != null && scene.building != null) StreetHall(c, scene);
+        c.b.hallFloor = Finish(c, "boards");
+        c.b.hallWalls = Finish(c, "cream");
         if (c.unmapped.Count > 0) report.AppendLine("  materials the models name that aren't made yet: " + string.Join(", ", c.unmapped));
         report.AppendLine($"  {c.b.placed.Count} pieces from the art, {c.b.standIns.Count} stand-ins" +
                           (c.b.standIns.Count > 0 ? ": " + string.Join(", ", c.b.standIns.Distinct()) : ""));
@@ -1078,33 +1081,6 @@ static class GraceHomeBuild
 
     static Vector3 Inverse(Vector3 s) => new Vector3(1f / Mathf.Max(1e-4f, s.x), 1f / Mathf.Max(1e-4f, s.y), 1f / Mathf.Max(1e-4f, s.z));
 
-    // Behind her street door, a short dark hall (in the street frame, under her street front): her door opens onto it, and the
-    // blink takes Ace on into the house before he's two steps in. Its floor and walls are solid (her old rooms are switched off).
-    static void StreetHall(Ctx c, Scene scene)
-    {
-        Transform old = scene.building.Find(StreetHallName);
-        if (old != null) Object.DestroyImmediate(old.gameObject);
-        var go = new GameObject(StreetHallName);
-        go.transform.SetParent(scene.building, true);
-        Quaternion turn = c.b.root.rotation;
-        Vector3 origin = scene.door.DoorwayPoint - turn * new Vector3(-GraceHouse.FrontDoorX, 0f, D + ExtT * .5f);
-        go.transform.SetPositionAndRotation(origin, turn);
-        var gap = GraceHouse.FrontDoorGap;
-        float y0 = D - 1.4f, y1 = D + ExtT * .5f, x0 = gap.from, x1 = gap.to, top = 2.6f;
-        var m = new GraceHomeMesh();
-        m.Flat(x0, y0, x1, y1, 0f, true, Finish(c, "boards"));
-        m.WallFace(false, x0, y0, y1, 0f, top, 1, Finish(c, "cream"));
-        m.WallFace(false, x1, y0, y1, 0f, top, -1, Finish(c, "cream"));
-        m.WallFace(true, y0, x0, x1, 0f, top, 1, c.section);
-        m.Flat(x0, y0, x1, y1, top, false, c.ceiling);
-        m.Make("Hall (dark)", go.transform, castShadows: true);
-        Solid(go.transform, x0 - .2f, y0 - .2f, -.2f, x1 + .2f, y1, 0f, "Floor");
-        Solid(go.transform, x0 - .2f, y0, 0f, x0, y1, top, "Wall");
-        Solid(go.transform, x1, y0, 0f, x1 + .2f, y1, top, "Wall");
-        Solid(go.transform, x0, y0 - .2f, 0f, x1, y0, top, "Back");
-        c.report.AppendLine("  her street door opens onto a short dark hall (1.4 m, solid)");
-    }
-
     // ================================================================== GraceHouse on the root
 
     public static GraceHouse Wire(Built b, Scene scene)
@@ -1128,6 +1104,8 @@ static class GraceHomeBuild
         }
         house.houseDistance = 16f;
         house.cell = true;
+        house.streetHallFloor = b.hallFloor;
+        house.streetHallWalls = b.hallWalls;
         house.house = scene.building;
         house.door = scene.door;
         house.groundFloor = b.ground;
@@ -1169,7 +1147,7 @@ static class GraceHomeBuild
             if (scene.old == null) report.AppendLine("(no old GraceHouse in the open scene: turned as the world is, no street outside)");
             temp = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
             SceneManager.SetActiveScene(temp);
-            Built b = Build(CellAt, scene.old != null ? scene.rotation : Quaternion.identity, scene, false, report);
+            Built b = Build(CellAt, scene.old != null ? scene.rotation : Quaternion.identity, scene, report);
             b.root.gameObject.SetActive(true);
             foreach (GraceHomeLamp l in b.lamps) l.Set(true);
             foreach (GraceHomeDoor d in b.doors) d.SetNow(d.doorName == GraceHomeDoor.Front ? 0f : 1f);

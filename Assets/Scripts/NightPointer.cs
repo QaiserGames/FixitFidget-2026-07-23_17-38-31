@@ -208,12 +208,21 @@ public sealed class NightPointer : MonoBehaviour
             default:
                 return false;   // his scene playing, or no night
         }
+        // Her new house is a set of its own (16 Nov 2026): from inside it, anywhere in the street is through her front door.
+        GraceHouse home = GraceHouse.Instance;
+        if (home != null && home.cell && home.InCell(AceFeet) && !home.InCell(target))
+        {
+            target = home.World(GraceHouse.FrontDoorX, GraceHomePlan.D - .3f);
+            what = "her front door";
+        }
         return Flat(target - AceFeet).magnitude >= Near;
     }
 
-    // Grace's house's plan, inside its walls (GraceAtHome.Inside: the same box, from the cellar to the top of the first floor).
+    // Grace's house's plan, inside its walls (GraceAtHome.Inside: the same box, from the cellar to the top of the first floor); her new
+    // house (16 Nov 2026) is all of its set.
     static bool InHouse(GraceHouse house, Vector3 world)
     {
+        if (house.cell) return house.InCell(world);
         Vector3 p = house.Plan(world);
         return p.x > -.05f && p.x < 5.47f && p.y > -.05f && p.y < 4.07f && p.z > -.6f && p.z < 5f;
     }
