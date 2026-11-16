@@ -1,0 +1,1161 @@
+{
+ "version": 1,
+ "kit": "grace_home_furniture",
+ "built_by": "Tools/Blender/grace_home_furniture.py, grace_home_textures.py, export_grace_home_furniture.py",
+ "note": "Grace's new house (kit pass, 16 Nov 2026): Art B's furniture and finishes. Free-standing pieces: origin at the bottom centre of the plan footprint they are built to (H.furniture), front toward -Y (Unity +Z); place each by its footprint and turn it to face into the room. Sizes are [x, y, z] in the piece's own Blender frame (x across, y front to back, z up; Unity (x, y, z) = Blender (-x, z, -y)). 'at_unity' of a child is its pivot under the root in Unity's frame. Materials: 'new' ones are made from this table (URP Lit, metallic 0); a textured one has a white base colour unless 'tint' is true (then the hex tints the grey-scale picture: the paints); 'repeat_m' is the metres one tile covers (u, v): Unity tiling = 1 / repeat_m with world-metre UVs (floors: u = plan x, v = plan y; walls: u along the wall, increasing to the right of someone facing it, v up from the storey's floor); 'offset_m' is where u = 0 and v = 0 must fall for a picture that has to line up (Unity offset = -offset_m / repeat_m); 'clamp' pictures cover one face set (Clamp wrap); 'transparent' ones blend by their alpha. The coffee table is GH_CoffeeTable as built (0.95 x 0.55 x 0.42: the plan's 0.55 x 0.95 x 0.42 turned a quarter).",
+ "pieces": [
+  {
+   "name": "GHM_Bed",
+   "what": "her bed: a black iron bedstead with brass knobs, made up, two pillows; the made quilt is its child Quilt (hidden while GHM_Quilt_Asleep shows her asleep)",
+   "frame": "free",
+   "size": [
+    1.596,
+    2.126,
+    1.1
+   ],
+   "tris": 1756,
+   "materials": [
+    "GHM_Quilt",
+    "GH_Lace",
+    "HK_Iron_Black",
+    "T2_Brass"
+   ],
+   "children": [
+    {
+     "name": "Quilt",
+     "tris": 508,
+     "at_unity": [
+      -0.0,
+      0.0,
+      -0.0
+     ],
+     "at": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "rests": "on the floor, its head against her bedroom's back wall (plan y 9.06), its foot (-Y) toward the street",
+   "floating": 0,
+   "origin": "the bottom centre of the plan footprint it is built to; the front (the side a person uses) toward -Y (Unity +Z)",
+   "bounds_min": [
+    -0.798,
+    -1.07,
+    0.0
+   ],
+   "bounds_max": [
+    0.798,
+    1.056,
+    1.1
+   ],
+   "footprint": {
+    "plan_entry": "bed",
+    "storey": 1,
+    "x": [
+     4.0,
+     5.6
+    ],
+    "y": [
+     9.18,
+     11.18
+    ],
+    "height": 0.55,
+    "kind": "furn"
+   },
+   "quilt_asleep": "GHM_Quilt_Asleep sits at GHM_Bed's own origin: offset (0, 0, 0), no turn (make it a child of the bed, or a sibling at the bed's pose). While she sleeps: Quilt (the child) off, GHM_Quilt_Asleep on (GraceAtHome.Quilt(asleep)).",
+   "her_pillow": {
+    "local": [
+     -0.37,
+     0.745,
+     0.735
+    ],
+    "note": "her head on the bed's left pillow seen from its foot: plan east (her lamp's side), 0.37 m off the bed's middle line"
+   }
+  },
+  {
+   "name": "GHM_Quilt_Asleep",
+   "what": "the quilt over her sleeping shape, her head on her pillow (the bed's east half): shown in place of GHM_Bed's Quilt while she sleeps",
+   "frame": "free",
+   "size": [
+    1.594,
+    1.842,
+    0.515
+   ],
+   "tris": 940,
+   "materials": [
+    "GHM_Quilt",
+    "GH_Hair",
+    "GH_Lace"
+   ],
+   "children": [],
+   "rests": "on GHM_Bed: at the bed's own origin, no offset, no turn",
+   "floating": 0,
+   "origin": "the bottom centre of the plan footprint it is built to; the front (the side a person uses) toward -Y (Unity +Z)",
+   "bounds_min": [
+    -0.796,
+    -1.012,
+    0.3
+   ],
+   "bounds_max": [
+    0.798,
+    0.83,
+    0.815
+   ]
+  },
+  {
+   "name": "GHM_Sofa",
+   "what": "a camelback three-seater in her dusty rose; its back is cover for a crouched Ace",
+   "frame": "free",
+   "size": [
+    2.2,
+    0.889,
+    0.95
+   ],
+   "tris": 1044,
+   "materials": [
+    "CC_Wood_Espresso",
+    "GH_Fabric_Rose",
+    "GH_Pillow_Mustard",
+    "GH_Pillow_Sage"
+   ],
+   "children": [],
+   "rests": "on the floor, its back toward the hall wall (plan west), its seat (-Y) facing the coffee table and the TV",
+   "floating": 0,
+   "origin": "the bottom centre of the plan footprint it is built to; the front (the side a person uses) toward -Y (Unity +Z)",
+   "bounds_min": [
+    -1.1,
+    -0.449,
+    0.0
+   ],
+   "bounds_max": [
+    1.1,
+    0.44,
+    0.95
+   ],
+   "footprint": {
+    "plan_entry": "the sofa",
+    "storey": 0,
+    "x": [
+     3.75,
+     4.65
+    ],
+    "y": [
+     10.4,
+     12.6
+    ],
+    "height": 0.95,
+    "kind": "cover"
+   },
+   "cover_top": 0.95
+  },
+  {
+   "name": "GHM_DiningTable",
+   "what": "her dining table for six on turned legs",
+   "frame": "free",
+   "size": [
+    2.0,
+    1.0,
+    0.75
+   ],
+   "tris": 792,
+   "materials": [
+    "CC_Wood_Counter",
+    "CC_Wood_Espresso"
+   ],
+   "children": [],
+   "rests": "on the floor, on GHM_Rug_Dining",
+   "floating": 0,
+   "origin": "the bottom centre of the plan footprint it is built to; the front (the side a person uses) toward -Y (Unity +Z)",
+   "bounds_min": [
+    -1.0,
+    -0.5,
+    0.0
+   ],
+   "bounds_max": [
+    1.0,
+    0.5,
+    0.75
+   ],
+   "footprint": {
+    "plan_entry": "dining table",
+    "storey": 0,
+    "x": [
+     4.3,
+     6.3
+    ],
+    "y": [
+     5.9,
+     6.9
+    ],
+    "height": 0.75,
+    "kind": "furn"
+   }
+  },
+  {
+   "name": "GHM_DiningChair",
+   "what": "a balloon-back dining chair (six round the table)",
+   "frame": "free",
+   "size": [
+    0.44,
+    0.444,
+    0.944
+   ],
+   "tris": 424,
+   "materials": [
+    "CC_Wood_Espresso",
+    "GH_Pillow_Mustard"
+   ],
+   "children": [],
+   "rests": "on the floor, its seat (-Y) toward the table",
+   "floating": 0,
+   "origin": "the bottom centre of the plan footprint it is built to; the front (the side a person uses) toward -Y (Unity +Z)",
+   "bounds_min": [
+    -0.22,
+    -0.223,
+    0.0
+   ],
+   "bounds_max": [
+    0.22,
+    0.221,
+    0.944
+   ],
+   "footprint": {
+    "plan_entry": "chair",
+    "storey": 0,
+    "x": [
+     4.5,
+     4.95
+    ],
+    "y": [
+     5.35,
+     5.8
+    ],
+    "height": 0.95,
+    "kind": "furn"
+   }
+  },
+  {
+   "name": "GHM_Bookcase",
+   "what": "her bookcase, filled; tall: it blocks her view",
+   "frame": "free",
+   "size": [
+    1.55,
+    0.415,
+    2.0
+   ],
+   "tris": 1478,
+   "materials": [
+    "CC_Wood_Counter",
+    "CC_Wood_Espresso",
+    "CC_Wood_Inner",
+    "GHM_Books",
+    "GH_Delft_Blue",
+    "GH_Photo",
+    "HK_Clock_Face",
+    "T2_Brass"
+   ],
+   "children": [],
+   "rests": "on the floor against the pocket-door wall (plan y 9.0), its shelves (-Y) toward the street",
+   "floating": 0,
+   "origin": "the bottom centre of the plan footprint it is built to; the front (the side a person uses) toward -Y (Unity +Z)",
+   "bounds_min": [
+    -0.775,
+    -0.215,
+    0.0
+   ],
+   "bounds_max": [
+    0.775,
+    0.2,
+    2.0
+   ],
+   "footprint": {
+    "plan_entry": "bookcase",
+    "storey": 0,
+    "x": [
+     6.3,
+     7.85
+    ],
+    "y": [
+     9.1,
+     9.5
+    ],
+    "height": 2.0,
+    "kind": "tall"
+   }
+  },
+  {
+   "name": "GHM_Bureau",
+   "what": "her writing bureau, open; cover for a crouched Ace; her desk lamp stands on its top",
+   "frame": "free",
+   "size": [
+    1.2,
+    0.756,
+    1.0
+   ],
+   "tris": 992,
+   "materials": [
+    "CC_Wood_Counter",
+    "CC_Wood_Espresso",
+    "CC_Wood_Inner",
+    "GH_Lace",
+    "GH_Velvet_Teal",
+    "HK_Iron_Black",
+    "HK_Paper",
+    "T2_Brass"
+   ],
+   "children": [
+    {
+     "name": "Flap",
+     "tris": 112,
+     "at_unity": [
+      -0.0,
+      0.775,
+      0.25
+     ],
+     "at": [
+      0.0,
+      -0.25,
+      0.775
+     ]
+    }
+   ],
+   "rests": "on the floor against the photo room's east wall under her photos, its fall (-Y) toward the room (plan west)",
+   "floating": 0,
+   "origin": "the bottom centre of the plan footprint it is built to; the front (the side a person uses) toward -Y (Unity +Z)",
+   "bounds_min": [
+    -0.6,
+    -0.506,
+    0.0
+   ],
+   "bounds_max": [
+    0.6,
+    0.25,
+    1.0
+   ],
+   "footprint": {
+    "plan_entry": "bureau",
+    "storey": 1,
+    "x": [
+     7.45,
+     7.95
+    ],
+    "y": [
+     5.5,
+     6.7
+    ],
+    "height": 1.0,
+    "kind": "cover"
+   },
+   "cover_top": 1.0,
+   "flap": {
+    "hinge_local": [
+     0.0,
+     -0.25,
+     0.775
+    ],
+    "state": "open (as exported), on its two lopers",
+    "close": "turn Flap about its own X (the hinge, along the bureau) by -128.7 degrees in Blender (its free edge up and back onto the slope); the lopers stay out: say if she should keep it shut",
+    "open_depth": "the open fall and its lopers reach 0.256 m in front of the footprint"
+   },
+   "desk_lamp": {
+    "local": [
+     -0.35,
+     0.0,
+     1.0
+    ],
+    "note": "her desk lamp (H.lamps) stands here on the bureau's flat top"
+   }
+  },
+  {
+   "name": "GHM_BlanketChest",
+   "what": "the blanket chest at her bed's foot, a throw on it",
+   "frame": "free",
+   "size": [
+    1.2,
+    0.45,
+    0.575
+   ],
+   "tris": 468,
+   "materials": [
+    "CC_Wood_Counter",
+    "CC_Wood_Espresso",
+    "GH_Wool_Camel",
+    "HK_Iron_Black",
+    "T2_Brass"
+   ],
+   "children": [],
+   "rests": "on the floor at the bed's foot, its front (-Y) toward the street",
+   "floating": 0,
+   "origin": "the bottom centre of the plan footprint it is built to; the front (the side a person uses) toward -Y (Unity +Z)",
+   "bounds_min": [
+    -0.6,
+    -0.225,
+    0.0
+   ],
+   "bounds_max": [
+    0.6,
+    0.225,
+    0.575
+   ],
+   "footprint": {
+    "plan_entry": "blanket chest",
+    "storey": 1,
+    "x": [
+     4.2,
+     5.4
+    ],
+    "y": [
+     11.25,
+     11.7
+    ],
+    "height": 0.5,
+    "kind": "furn"
+   }
+  },
+  {
+   "name": "GHM_Boxes_A",
+   "what": "her late husband's things, kept: boxes, a suitcase, a hatbox, a rolled rug; cover",
+   "frame": "free",
+   "size": [
+    1.199,
+    1.159,
+    0.898
+   ],
+   "tris": 844,
+   "materials": [
+    "GHM_BoxLabels",
+    "GH_Cardboard",
+    "GH_Lace",
+    "GH_Pillow_Sage",
+    "GH_Rug_Border",
+    "GH_Rug_Field",
+    "GH_Tape",
+    "HK_Leather_Brown",
+    "HK_Sole",
+    "T2_Brass"
+   ],
+   "children": [],
+   "rests": "on the floor in the box room's back corner",
+   "floating": 0,
+   "origin": "the bottom centre of the plan footprint it is built to; the front (the side a person uses) toward -Y (Unity +Z)",
+   "bounds_min": [
+    -0.599,
+    -0.559,
+    0.0
+   ],
+   "bounds_max": [
+    0.599,
+    0.6,
+    0.898
+   ],
+   "footprint": {
+    "plan_entry": "boxes",
+    "storey": 1,
+    "x": [
+     5.3,
+     6.5
+    ],
+    "y": [
+     0.2,
+     1.4
+    ],
+    "height": 0.9,
+    "kind": "cover"
+   },
+   "cover_top": 0.9
+  },
+  {
+   "name": "GHM_Boxes_B",
+   "what": "his things: boxes, a suitcase, a hatbox; cover",
+   "frame": "free",
+   "size": [
+    1.155,
+    0.795,
+    1.146
+   ],
+   "tris": 544,
+   "materials": [
+    "GHM_BoxLabels",
+    "GH_Cardboard",
+    "GH_Lace",
+    "GH_Pillow_Sage",
+    "GH_Tape",
+    "HK_Leather_Brown",
+    "HK_Sole",
+    "T2_Brass"
+   ],
+   "children": [],
+   "rests": "on the floor against the box room's back wall",
+   "floating": 0,
+   "origin": "the bottom centre of the plan footprint it is built to; the front (the side a person uses) toward -Y (Unity +Z)",
+   "bounds_min": [
+    -0.572,
+    -0.395,
+    0.0
+   ],
+   "bounds_max": [
+    0.583,
+    0.399,
+    1.146
+   ],
+   "footprint": {
+    "plan_entry": "boxes",
+    "storey": 1,
+    "x": [
+     6.7,
+     7.85
+    ],
+    "y": [
+     0.2,
+     1.0
+    ],
+    "height": 1.15,
+    "kind": "cover"
+   },
+   "cover_top": 1.15
+  },
+  {
+   "name": "GHM_Boxes_C",
+   "what": "his things: boxes, a suitcase on its side; cover",
+   "frame": "free",
+   "size": [
+    0.82,
+    0.856,
+    0.898
+   ],
+   "tris": 324,
+   "materials": [
+    "GHM_BoxLabels",
+    "GH_Cardboard",
+    "GH_Tape",
+    "HK_Leather_Brown",
+    "HK_Sole",
+    "T2_Brass"
+   ],
+   "children": [],
+   "rests": "on the floor against the box room's east wall",
+   "floating": 0,
+   "origin": "the bottom centre of the plan footprint it is built to; the front (the side a person uses) toward -Y (Unity +Z)",
+   "bounds_min": [
+    -0.41,
+    -0.412,
+    0.0
+   ],
+   "bounds_max": [
+    0.41,
+    0.444,
+    0.898
+   ],
+   "footprint": {
+    "plan_entry": "boxes",
+    "storey": 1,
+    "x": [
+     7.0,
+     7.85
+    ],
+    "y": [
+     3.0,
+     3.9
+    ],
+    "height": 0.9,
+    "kind": "cover"
+   },
+   "cover_top": 0.9
+  },
+  {
+   "name": "GHM_Rug_FrontRoom",
+   "what": "the front room's rug, an Aubusson-style flatweave under her coffee table",
+   "frame": "free",
+   "size": [
+    2.4,
+    1.7,
+    0.01
+   ],
+   "tris": 44,
+   "materials": [
+    "GHM_Rug_FrontRoom"
+   ],
+   "children": [],
+   "rests": "on the floor, centred on the coffee table, its long side along plan y",
+   "floating": 0,
+   "origin": "the bottom centre of the plan footprint it is built to; the front (the side a person uses) toward -Y (Unity +Z)",
+   "bounds_min": [
+    -1.2,
+    -0.85,
+    0.0
+   ],
+   "bounds_max": [
+    1.2,
+    0.85,
+    0.01
+   ],
+   "top_uv": "the top face is mapped 0..1 onto its picture (u along local x, v along local y); the edges are the border's colour"
+  },
+  {
+   "name": "GHM_Rug_Dining",
+   "what": "the dining room's Persian-style rug under the table and chairs",
+   "frame": "free",
+   "size": [
+    2.9,
+    1.8,
+    0.01
+   ],
+   "tris": 68,
+   "materials": [
+    "GHM_Rug_Dining",
+    "GH_Lace"
+   ],
+   "children": [],
+   "rests": "on the floor, centred on the dining table, its long side along plan x",
+   "floating": 0,
+   "origin": "the bottom centre of the plan footprint it is built to; the front (the side a person uses) toward -Y (Unity +Z)",
+   "bounds_min": [
+    -1.45,
+    -0.9,
+    0.0
+   ],
+   "bounds_max": [
+    1.45,
+    0.9,
+    0.01
+   ],
+   "top_uv": "the top face is mapped 0..1 onto its picture (u along local x, v along local y); the edges are the border's colour"
+  },
+  {
+   "name": "GHM_Runner_Hall",
+   "what": "the hall's runner from her front door to the foot of the stairs",
+   "frame": "free",
+   "size": [
+    0.8,
+    3.5,
+    0.01
+   ],
+   "tris": 44,
+   "materials": [
+    "GHM_Runner_Hall"
+   ],
+   "children": [],
+   "rests": "on the floor down the hall, its length along plan y",
+   "floating": 0,
+   "origin": "the bottom centre of the plan footprint it is built to; the front (the side a person uses) toward -Y (Unity +Z)",
+   "bounds_min": [
+    -0.4,
+    -1.75,
+    0.0
+   ],
+   "bounds_max": [
+    0.4,
+    1.75,
+    0.01
+   ],
+   "top_uv": "the top face is mapped 0..1 onto its picture (u along local x, v along local y); the edges are the border's colour"
+  }
+ ],
+ "materials": {
+  "CC_Wood_Counter": {
+   "hex": "8F5B32",
+   "smoothness": 0.4,
+   "metallic": 0.0,
+   "new": false,
+   "from": "grace_house.CAFE_MATERIALS (the cafe's, in Unity already)"
+  },
+  "CC_Wood_Espresso": {
+   "hex": "4A3422",
+   "smoothness": 0.55,
+   "metallic": 0.0,
+   "new": false,
+   "from": "grace_house.CAFE_MATERIALS (the cafe's, in Unity already)"
+  },
+  "CC_Wood_Inner": {
+   "hex": "8A6746",
+   "smoothness": 0.55,
+   "metallic": 0.0,
+   "new": false,
+   "from": "grace_house.CAFE_MATERIALS (the cafe's, in Unity already)"
+  },
+  "GHM_Boards": {
+   "hex": "AF8453",
+   "smoothness": 0.45,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Boards_color.png",
+   "normal": "Assets/Art/Textures/GraceHome/GHM_Boards_normal.png",
+   "repeat_m": [
+    1.2,
+    2.4
+   ],
+   "new": true
+  },
+  "GHM_Boards_Bare": {
+   "hex": "BCA887",
+   "smoothness": 0.1,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Boards_Bare_color.png",
+   "normal": "Assets/Art/Textures/GraceHome/GHM_Boards_Bare_normal.png",
+   "repeat_m": [
+    1.2,
+    2.4
+   ],
+   "new": true
+  },
+  "GHM_Boards_Hall": {
+   "hex": "B78A5A",
+   "smoothness": 0.42,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Boards_Hall_color.png",
+   "normal": "Assets/Art/Textures/GraceHome/GHM_Boards_Hall_normal.png",
+   "repeat_m": [
+    2.45,
+    2.4
+   ],
+   "offset_m": [
+    0.0,
+    0.0
+   ],
+   "new": true
+  },
+  "GHM_Books": {
+   "hex": "706052",
+   "smoothness": 0.3,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Books.png",
+   "clamp": true,
+   "new": true
+  },
+  "GHM_BoxLabels": {
+   "hex": "B18858",
+   "smoothness": 0.05,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_BoxLabels.png",
+   "clamp": true,
+   "new": true
+  },
+  "GHM_Carpet": {
+   "hex": "A58785",
+   "smoothness": 0.03,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Carpet_color.png",
+   "normal": "Assets/Art/Textures/GraceHome/GHM_Carpet_normal.png",
+   "repeat_m": [
+    2.0,
+    2.0
+   ],
+   "new": true
+  },
+  "GHM_Glass_Etched": {
+   "hex": "E5EAE8",
+   "smoothness": 0.85,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Glass_Etched_color.png",
+   "repeat_m": [
+    0.2,
+    0.2
+   ],
+   "transparent": true,
+   "new": true
+  },
+  "GHM_Net": {
+   "hex": "F1EFE3",
+   "smoothness": 0.05,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Net_color.png",
+   "repeat_m": [
+    0.3,
+    0.3
+   ],
+   "transparent": true,
+   "new": true
+  },
+  "GHM_Paint_Butter": {
+   "hex": "EBD594",
+   "smoothness": 0.22,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Plaster_color.png",
+   "normal": "Assets/Art/Textures/GraceHome/GHM_Plaster_normal.png",
+   "repeat_m": [
+    1.0,
+    1.0
+   ],
+   "tint": true,
+   "new": true
+  },
+  "GHM_Paint_Ceiling": {
+   "hex": "EFEAE0",
+   "smoothness": 0.08,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Plaster_color.png",
+   "normal": "Assets/Art/Textures/GraceHome/GHM_Plaster_normal.png",
+   "repeat_m": [
+    1.0,
+    1.0
+   ],
+   "tint": true,
+   "new": true
+  },
+  "GHM_Paint_Cream": {
+   "hex": "E8DCC2",
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Plaster_color.png",
+   "normal": "Assets/Art/Textures/GraceHome/GHM_Plaster_normal.png",
+   "repeat_m": [
+    1.0,
+    1.0
+   ],
+   "tint": true,
+   "new": true
+  },
+  "GHM_Paint_Grey": {
+   "hex": "ADA396",
+   "smoothness": 0.12,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Plaster_color.png",
+   "normal": "Assets/Art/Textures/GraceHome/GHM_Plaster_normal.png",
+   "repeat_m": [
+    1.0,
+    1.0
+   ],
+   "tint": true,
+   "new": true
+  },
+  "GHM_Paper_Blue": {
+   "hex": "AFBFCF",
+   "smoothness": 0.15,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Paper_Blue_color.png",
+   "repeat_m": [
+    0.53,
+    0.53
+   ],
+   "new": true
+  },
+  "GHM_Paper_Ochre": {
+   "hex": "C09957",
+   "smoothness": 0.18,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Paper_Ochre_color.png",
+   "repeat_m": [
+    0.53,
+    0.53
+   ],
+   "new": true
+  },
+  "GHM_Paper_Oxblood": {
+   "hex": "6F2A25",
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Paper_Oxblood_color.png",
+   "repeat_m": [
+    0.53,
+    0.53
+   ],
+   "new": true
+  },
+  "GHM_Paper_Sage": {
+   "hex": "B0BC9E",
+   "smoothness": 0.18,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Paper_Sage_color.png",
+   "repeat_m": [
+    0.53,
+    0.53
+   ],
+   "new": true
+  },
+  "GHM_Quilt": {
+   "hex": "C2BEB4",
+   "smoothness": 0.06,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Quilt_color.png",
+   "normal": "Assets/Art/Textures/GraceHome/GHM_Quilt_normal.png",
+   "repeat_m": [
+    0.6,
+    0.6
+   ],
+   "new": true
+  },
+  "GHM_Rug_Dining": {
+   "hex": "6D5356",
+   "smoothness": 0.04,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Rug_Dining.png",
+   "clamp": true,
+   "new": true
+  },
+  "GHM_Rug_FrontRoom": {
+   "hex": "BEB6A6",
+   "smoothness": 0.04,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Rug_FrontRoom.png",
+   "clamp": true,
+   "new": true
+  },
+  "GHM_Runner_Hall": {
+   "hex": "6D302F",
+   "smoothness": 0.04,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Runner_Hall.png",
+   "clamp": true,
+   "new": true
+  },
+  "GHM_StairRunner": {
+   "hex": "6B2F2D",
+   "smoothness": 0.05,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_StairRunner_color.png",
+   "repeat_m": [
+    0.7,
+    0.7
+   ],
+   "offset_m": [
+    0.0,
+    0.0
+   ],
+   "new": true
+  },
+  "GHM_Tile_Check": {
+   "hex": "9C755B",
+   "smoothness": 0.35,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Tile_Check_color.png",
+   "normal": "Assets/Art/Textures/GraceHome/GHM_Tile_Check_normal.png",
+   "repeat_m": [
+    1.2,
+    1.2
+   ],
+   "new": true
+  },
+  "GHM_Tile_Hex": {
+   "hex": "E0DCD5",
+   "smoothness": 0.55,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Tile_Hex_color.png",
+   "normal": "Assets/Art/Textures/GraceHome/GHM_Tile_Hex_normal.png",
+   "repeat_m": [
+    1.016,
+    1.0119
+   ],
+   "new": true
+  },
+  "GHM_Tile_HexBath": {
+   "hex": "D9D5CA",
+   "smoothness": 0.55,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Tile_HexBath.png",
+   "repeat_m": [
+    2.43,
+    4.44
+   ],
+   "offset_m": [
+    2.51,
+    0.0
+   ],
+   "clamp": true,
+   "new": true
+  },
+  "GHM_Tile_Mint": {
+   "hex": "A1C8B5",
+   "smoothness": 0.7,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Tile_Mint_color.png",
+   "normal": "Assets/Art/Textures/GraceHome/GHM_Tile_Mint_normal.png",
+   "repeat_m": [
+    0.6,
+    1.2
+   ],
+   "offset_m": [
+    0.0,
+    0.0
+   ],
+   "new": true
+  },
+  "GHM_Tile_Splash": {
+   "hex": "E6E7E0",
+   "smoothness": 0.7,
+   "metallic": 0.0,
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Tile_Splash_color.png",
+   "normal": "Assets/Art/Textures/GraceHome/GHM_Tile_Splash_normal.png",
+   "repeat_m": [
+    0.58,
+    0.58
+   ],
+   "offset_m": [
+    0.0,
+    0.0
+   ],
+   "new": true
+  },
+  "GH_Cardboard": {
+   "hex": "B78C5A",
+   "smoothness": 0.05,
+   "metallic": 0.0,
+   "new": false,
+   "from": "grace_house.GH_MATERIALS"
+  },
+  "GH_Delft_Blue": {
+   "hex": "2F5B8F",
+   "smoothness": 0.6,
+   "metallic": 0.0,
+   "new": false,
+   "from": "grace_house.GH_MATERIALS"
+  },
+  "GH_Fabric_Rose": {
+   "hex": "B7857C",
+   "smoothness": 0.12,
+   "metallic": 0.0,
+   "new": false,
+   "from": "grace_house.GH_MATERIALS"
+  },
+  "GH_Hair": {
+   "hex": "C9A15A",
+   "smoothness": 0.25,
+   "metallic": 0.0,
+   "new": false,
+   "from": "grace_house.GH_MATERIALS"
+  },
+  "GH_Lace": {
+   "hex": "EFE7D6",
+   "smoothness": 0.1,
+   "metallic": 0.0,
+   "new": false,
+   "from": "grace_house.GH_MATERIALS"
+  },
+  "GH_Photo": {
+   "hex": "BFA88A",
+   "smoothness": 0.25,
+   "metallic": 0.0,
+   "new": false,
+   "from": "grace_house.GH_MATERIALS"
+  },
+  "GH_Pillow_Mustard": {
+   "hex": "C99A3E",
+   "smoothness": 0.12,
+   "metallic": 0.0,
+   "new": false,
+   "from": "grace_house.GH_MATERIALS"
+  },
+  "GH_Pillow_Sage": {
+   "hex": "8FA58B",
+   "smoothness": 0.12,
+   "metallic": 0.0,
+   "new": false,
+   "from": "grace_house.GH_MATERIALS"
+  },
+  "GH_Rug_Border": {
+   "hex": "D8C39C",
+   "smoothness": 0.05,
+   "metallic": 0.0,
+   "new": false,
+   "from": "grace_house.GH_MATERIALS"
+  },
+  "GH_Rug_Field": {
+   "hex": "7E3434",
+   "smoothness": 0.05,
+   "metallic": 0.0,
+   "new": false,
+   "from": "grace_house.GH_MATERIALS"
+  },
+  "GH_Tape": {
+   "hex": "CDB57E",
+   "smoothness": 0.3,
+   "metallic": 0.0,
+   "new": false,
+   "from": "grace_house.GH_MATERIALS"
+  },
+  "GH_Velvet_Teal": {
+   "hex": "2F5D5A",
+   "smoothness": 0.25,
+   "metallic": 0.0,
+   "new": false,
+   "from": "grace_house.GH_MATERIALS"
+  },
+  "GH_Wool_Camel": {
+   "hex": "A57B52",
+   "smoothness": 0.08,
+   "metallic": 0.0,
+   "new": false,
+   "from": "grace_house.GH_MATERIALS"
+  },
+  "HK_Clock_Face": {
+   "hex": "F4EFE2",
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "new": false,
+   "from": "house_kit.HK_MATERIALS"
+  },
+  "HK_Iron_Black": {
+   "hex": "1F1E1C",
+   "smoothness": 0.35,
+   "metallic": 0.0,
+   "new": false,
+   "from": "house_kit.HK_MATERIALS"
+  },
+  "HK_Leather_Brown": {
+   "hex": "5A3A24",
+   "smoothness": 0.3,
+   "metallic": 0.0,
+   "new": false,
+   "from": "house_kit.HK_MATERIALS"
+  },
+  "HK_Paper": {
+   "hex": "F2EEE6",
+   "smoothness": 0.05,
+   "metallic": 0.0,
+   "new": false,
+   "from": "house_kit.HK_MATERIALS"
+  },
+  "HK_Sole": {
+   "hex": "2B2622",
+   "smoothness": 0.2,
+   "metallic": 0.0,
+   "new": false,
+   "from": "house_kit.HK_MATERIALS"
+  },
+  "T2_Brass": {
+   "hex": "B8913F",
+   "smoothness": 0.3,
+   "metallic": 0.0,
+   "new": false,
+   "from": "grace_house.CAFE_MATERIALS (the cafe's, in Unity already)"
+  }
+ },
+ "finishes": {
+  "boards": "GHM_Boards",
+  "bare boards": "GHM_Boards_Bare",
+  "carpet": "GHM_Carpet",
+  "check tiles": "GHM_Tile_Check",
+  "white tiles": "GHM_Tile_Hex",
+  "cream": "GHM_Paint_Cream",
+  "butter": "GHM_Paint_Butter",
+  "grey": "GHM_Paint_Grey",
+  "sage paper": "GHM_Paper_Sage",
+  "oxblood paper": "GHM_Paper_Oxblood",
+  "blue paper": "GHM_Paper_Blue",
+  "ochre": "GHM_Paper_Ochre",
+  "mint tiles": "GHM_Tile_Mint"
+ },
+ "finishes_by_room": {
+  "HALL": {
+   "floor": "GHM_Boards_Hall"
+  },
+  "LANDING": {
+   "floor": "GHM_Boards_Hall"
+  },
+  "BATH": {
+   "floor": "GHM_Tile_HexBath",
+   "walls_to": 1.2,
+   "walls_above": "GHM_Paint_Ceiling"
+  }
+ },
+ "ceiling": "GHM_Paint_Ceiling",
+ "for_art_a": {
+  "GHM_StairRunner": "the runner, 0.7 m wide: one tile is the whole width (its borders at u 0 and 0.7) and 0.7 m along; with the runner's UVs in metres from its west edge (as grace_home_arch.py maps them) the borders land on its edges",
+  "GHM_Tile_Splash": "Delft tiles 0.145 m, 4 x 4 a tile: with v = 0 at the worktop (as grace_home_arch.py maps it) four whole rows fill 0.92 to 1.5 m",
+  "GHM_Tile_Mint": "the bath walls' dado: 15 rows of 7.5 cm metro and the capping row, v 0 to 1.2 m from the floor (one tile high)",
+  "GHM_Glass_Etched": "frosted with clear etched lines, RGBA (alpha 0.62 frost, 0.10 clear), 0.2 m a tile",
+  "GHM_Net": "net lace, RGBA, mostly see-through (mean alpha 0.13), 0.3 m a tile"
+ },
+ "reused": {
+  "GH_CoffeeTable": "grace_house.coffee_table: 0.95 x 0.55 x 0.42 = the plan's coffee table (0.55 x 0.95 x 0.42) turned 90 degrees"
+ }
+}

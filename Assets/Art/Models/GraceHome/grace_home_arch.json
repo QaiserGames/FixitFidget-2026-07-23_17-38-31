@@ -1,0 +1,2147 @@
+{
+ "version": 1,
+ "kit": "grace_home_arch",
+ "built": "2026-11-16",
+ "by": "Tools/Blender/grace_home_arch.py (export_grace_home_arch.py); Art A of the kit pass",
+ "note": "Unity (x, y, z) = Blender (-x, z, -y). 'size' is Unity's (x, y, z): width, height, depth, children included. PLAN-frame pieces are modelled in the plan's own frame (Blender (x, -y, z) for plan (x, y, z)): put them under the house root with no offset and no turn; 'bounds_plan' is where they land, in plan metres. FREE pieces: origin at the bottom centre (doors: the bottom centre of the opening on the wall's middle plane; windows: the floor under the opening's middle on the exterior wall's inner face; ceiling lamps: the rose, hanging -Z; the mirror cabinet: the bottom centre of its back), the front (-Y in Blender, Unity +Z) toward the room; 'place' gives the plan point and which plan direction the front faces. Children's 'at' is in the parent's local Unity frame; 'opens' is the turn about the child's local Y that opens it. Lamps: 'lamp' is the plan lamp's name exactly as in H.lamps / GraceHomePlan.Lamps, 'light_at' the light in the piece's local Unity metres (it is also the Glow child's origin).",
+ "pieces": [
+  {
+   "name": "GHM_Stairs",
+   "what": "her stairs against the hall's west wall: 8 risers to the half landing at 1.6, 9 to storey 1 at 3.2; oak treads, cream risers, the runner on brass rods, turned balusters, the big newel at the foot (the first thing seen from her front door), posts at the half landing, the hall side closed to the floor (panelled, a cupboard door under the upper flight)",
+   "frame": "plan",
+   "size": [
+    1.155,
+    4.052,
+    5.57
+   ],
+   "tris": 3406,
+   "materials": [
+    "CC_Wood_Counter",
+    "CC_Wood_Espresso",
+    "GHM_Brass",
+    "GHM_StairRunner",
+    "GH_Paint_White"
+   ],
+   "children": [],
+   "rests": "on the hall floor; plan frame: under the house root, no offset, no turn",
+   "floating": 0,
+   "islands": 200,
+   "bounds_plan": {
+    "x": [
+     0.0,
+     1.155
+    ],
+    "y": [
+     5.21,
+     10.78
+    ],
+    "z": [
+     0.0,
+     4.052
+    ]
+   },
+   "place": {
+    "plan_frame": true
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Stairs.fbx"
+  },
+  {
+   "name": "GHM_StairRail",
+   "what": "the balustrade round the stairwell upstairs: along the void's east edge from the stair top (her scare: two treads down from its newel) to the corner and across its end to the west wall; a nosing and a fascia over the slab's edge",
+   "frame": "plan",
+   "size": [
+    1.228,
+    1.414,
+    5.238
+   ],
+   "tris": 2580,
+   "materials": [
+    "CC_Wood_Counter",
+    "CC_Wood_Espresso",
+    "GH_Paint_White"
+   ],
+   "children": [],
+   "rests": "on storey 1's floor round the stairwell; plan frame",
+   "floating": 0,
+   "islands": 67,
+   "bounds_plan": {
+    "x": [
+     0.0,
+     1.228
+    ],
+    "y": [
+     5.39,
+     10.628
+    ],
+    "z": [
+     2.92,
+     4.334
+    ]
+   },
+   "place": {
+    "plan_frame": true
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_StairRail.fbx"
+  },
+  {
+   "name": "GHM_KitchenRun",
+   "what": "her kitchen along the back wall: sage units, a chestnut worktop, the butler sink and bridge tap under the window, the cream enamel cooker on her kettle's spot, Delft tiles to 1.5 m, three wall cupboards (the middle one hers for the cups: child Door, a pale shelf at 1.885 with the empties Cups_A, Cups_B)",
+   "frame": "plan",
+   "size": [
+    4.762,
+    2.35,
+    0.843
+   ],
+   "tris": 2972,
+   "materials": [
+    "CC_Dark_Kick",
+    "CC_Wood_Counter",
+    "DC_Ceramic",
+    "DC_Steel",
+    "DC_SteelDark",
+    "GHM_Brass",
+    "GHM_Enamel_Cream",
+    "GHM_Paint_Sage",
+    "GHM_Tile_Splash",
+    "GHM_Wood_Pale",
+    "GH_Glass_Dark",
+    "GH_Plastic_Dark"
+   ],
+   "children": [
+    {
+     "name": "Cups_A",
+     "at": [
+      -5.989,
+      1.885,
+      0.2175
+     ],
+     "empty": true
+    },
+    {
+     "name": "Cups_B",
+     "at": [
+      -6.311,
+      1.885,
+      0.2175
+     ],
+     "empty": true
+    },
+    {
+     "name": "Door",
+     "at": [
+      -5.804,
+      1.506,
+      0.45
+     ],
+     "tris": 48,
+     "materials": [
+      "GHM_Brass",
+      "GHM_Paint_Sage"
+     ],
+     "opens": {
+      "turn_y_deg": 100,
+      "note": "toward the room; hinged on its west edge (the room's left)"
+     }
+    }
+   ],
+   "rests": "on the kitchen floor along the back wall; plan frame",
+   "floating": 0,
+   "islands": 133,
+   "bounds_plan": {
+    "x": [
+     2.543,
+     7.305
+    ],
+    "y": [
+     -0.085,
+     0.758
+    ],
+    "z": [
+     0.0,
+     2.35
+    ]
+   },
+   "place": {
+    "plan_frame": true
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_KitchenRun.fbx"
+  },
+  {
+   "name": "GHM_Kettle",
+   "what": "her whistling enamel kettle (her tea): red, 0.2 m across, the spout to +X with its whistle",
+   "frame": "free",
+   "size": [
+    0.289,
+    0.226,
+    0.201
+   ],
+   "tris": 496,
+   "materials": [
+    "DC_Steel",
+    "GH_Enamel_Red",
+    "GH_Plastic_Dark"
+   ],
+   "children": [],
+   "rests": "on the cooker's front-left burner, its foot on the pan supports",
+   "floating": 0,
+   "islands": 9,
+   "bounds_local_unity": {
+    "min": [
+     -0.1862,
+     0.0,
+     -0.1004
+    ],
+    "max": [
+     0.103,
+     0.226,
+     0.1004
+    ]
+   },
+   "place": {
+    "plan": [
+     4.55,
+     0.47,
+     0.948
+    ],
+    "storey": 0,
+    "front_toward": "+y"
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Kettle.fbx"
+  },
+  {
+   "name": "GHM_Island",
+   "what": "the kitchen island, cover: a crouched Ace hides behind it (its top stays at 0.95); doors and drawers on the kitchen side (-Y), a 0.25 m overhang on corbels on the dining side (+Y) for the stools",
+   "frame": "free",
+   "size": [
+    2.2,
+    0.95,
+    1.019
+   ],
+   "tris": 460,
+   "materials": [
+    "CC_Dark_Kick",
+    "CC_Wood_Counter",
+    "GHM_Brass",
+    "GHM_Paint_Sage"
+   ],
+   "children": [],
+   "rests": "on the kitchen floor at 'the island', its front (-Y) toward the counter",
+   "floating": 0,
+   "islands": 29,
+   "bounds_local_unity": {
+    "min": [
+     -1.1,
+     0.0,
+     -0.5
+    ],
+    "max": [
+     1.1,
+     0.95,
+     0.5189
+    ]
+   },
+   "place": {
+    "plan": [
+     5.3,
+     2.7,
+     0.0
+    ],
+    "storey": 0,
+    "front_toward": "-y"
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Island.fbx"
+  },
+  {
+   "name": "GHM_Stool",
+   "what": "a counter stool (seat 0.65, 0.35 across): a chestnut seat with a teal pad, splayed legs, a footrest ring",
+   "frame": "free",
+   "size": [
+    0.35,
+    0.678,
+    0.35
+   ],
+   "tris": 328,
+   "materials": [
+    "CC_Wood_Counter",
+    "CC_Wood_Espresso",
+    "GH_Velvet_Teal"
+   ],
+   "children": [],
+   "rests": "on the floor at each of the three 'stool' footprints (any turn)",
+   "floating": 0,
+   "islands": 10,
+   "bounds_local_unity": {
+    "min": [
+     -0.175,
+     0.0,
+     -0.175
+    ],
+    "max": [
+     0.175,
+     0.678,
+     0.175
+    ]
+   },
+   "place": {
+    "plan_each": [
+     [
+      4.725,
+      3.575,
+      0.0
+     ],
+     [
+      5.325,
+      3.575,
+      0.0
+     ],
+     [
+      5.925,
+      3.575,
+      0.0
+     ]
+    ],
+    "storey": 0,
+    "front_toward": "-y"
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Stool.fbx"
+  },
+  {
+   "name": "GHM_FrontDoor",
+   "what": "her front door from inside: a pair of half-glazed chestnut leaves with etched glass under an etched fanlight, a letter plate, a knob, a barrel bolt, the hall's casing",
+   "frame": "free",
+   "size": [
+    1.604,
+    2.569,
+    0.25
+   ],
+   "tris": 1052,
+   "materials": [
+    "CC_Wood_Counter",
+    "DC_SteelDark",
+    "GHM_Brass",
+    "GHM_Glass_Etched",
+    "GH_Paint_White"
+   ],
+   "children": [
+    {
+     "name": "Leaf_L",
+     "at": [
+      0.583,
+      0.028,
+      0.07
+     ],
+     "tris": 264,
+     "materials": [
+      "CC_Wood_Counter",
+      "DC_SteelDark",
+      "GHM_Brass",
+      "GHM_Glass_Etched"
+     ],
+     "opens": {
+      "turn_y_deg": 90,
+      "note": "into the hall"
+     }
+    },
+    {
+     "name": "Leaf_R",
+     "at": [
+      -0.583,
+      0.028,
+      0.07
+     ],
+     "tris": 448,
+     "materials": [
+      "CC_Wood_Counter",
+      "DC_SteelDark",
+      "GHM_Brass",
+      "GHM_Glass_Etched"
+     ],
+     "opens": {
+      "turn_y_deg": -90,
+      "note": "into the hall"
+     }
+    }
+   ],
+   "rests": "in the street wall's 'front' gap (1.3 x 2.4); origin on the wall's middle plane",
+   "floating": 0,
+   "islands": 56,
+   "bounds_local_unity": {
+    "min": [
+     -0.802,
+     0.0,
+     -0.102
+    ],
+    "max": [
+     0.802,
+     2.569,
+     0.148
+    ]
+   },
+   "place": {
+    "plan": [
+     1.1,
+     14.1,
+     0.0
+    ],
+    "storey": 0,
+    "front_toward": "-y"
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_FrontDoor.fbx"
+  },
+  {
+   "name": "GHM_BedroomDoors",
+   "what": "her bedroom's doors: a pair of 0.59 m two-panel leaves in a 1.2 x 2.3 doorway, brass knobs, casings both sides; she shuts them at bedtime and they creak at a walk",
+   "frame": "free",
+   "size": [
+    1.496,
+    2.459,
+    0.228
+   ],
+   "tris": 1184,
+   "materials": [
+    "DC_SteelDark",
+    "GHM_Brass",
+    "GH_Paint_White"
+   ],
+   "children": [
+    {
+     "name": "Leaf_L",
+     "at": [
+      0.592,
+      0.008,
+      0.056
+     ],
+     "tris": 412,
+     "materials": [
+      "DC_SteelDark",
+      "GHM_Brass",
+      "GH_Paint_White"
+     ],
+     "opens": {
+      "turn_y_deg": 90,
+      "note": "into her bedroom (the front)"
+     }
+    },
+    {
+     "name": "Leaf_R",
+     "at": [
+      -0.592,
+      0.008,
+      0.056
+     ],
+     "tris": 412,
+     "materials": [
+      "DC_SteelDark",
+      "GHM_Brass",
+      "GH_Paint_White"
+     ],
+     "opens": {
+      "turn_y_deg": -90,
+      "note": "into her bedroom (the front)"
+     }
+    }
+   ],
+   "rests": "in both of her bedroom's doorways (storey 1), the front (-Y) toward her bedroom",
+   "floating": 0,
+   "islands": 36,
+   "bounds_local_unity": {
+    "min": [
+     -0.748,
+     0.0,
+     -0.108
+    ],
+    "max": [
+     0.748,
+     2.459,
+     0.12
+    ]
+   },
+   "place": {
+    "plan_each": [
+     [
+      2.45,
+      10.0,
+      0.0
+     ],
+     [
+      7.1,
+      9.0,
+      0.0
+     ]
+    ],
+    "storey": 1,
+    "front_toward_each": [
+     "+x",
+     "+y"
+    ]
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_BedroomDoors.fbx"
+  },
+  {
+   "name": "GHM_Doorway_1.2",
+   "what": "an open doorway, 1.2 x 2.3 (upstairs): linings and the Victorian casing both sides, no leaf (the house is open)",
+   "frame": "free",
+   "size": [
+    1.496,
+    2.459,
+    0.216
+   ],
+   "tris": 324,
+   "materials": [
+    "GH_Paint_White"
+   ],
+   "children": [],
+   "rests": "in every storey-1 'door' gap of a 0.12 m wall",
+   "floating": 0,
+   "islands": 15,
+   "bounds_local_unity": {
+    "min": [
+     -0.748,
+     0.0,
+     -0.108
+    ],
+    "max": [
+     0.748,
+     2.459,
+     0.108
+    ]
+   },
+   "place": {
+    "plan_each": [
+     [
+      2.45,
+      1.9,
+      0.0
+     ],
+     [
+      2.45,
+      6.8,
+      0.0
+     ],
+     [
+      4.1,
+      4.5,
+      0.0
+     ],
+     [
+      6.3,
+      4.5,
+      0.0
+     ],
+     [
+      5.0,
+      2.3,
+      0.0
+     ]
+    ],
+    "storey": 1,
+    "front_toward_each": [
+     "+x",
+     "+x",
+     "+y",
+     "+y",
+     "+x"
+    ]
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Doorway_1.2.fbx"
+  },
+  {
+   "name": "GHM_Doorway_1.4",
+   "what": "an open doorway, 1.4 x 2.4 (the ground floor): linings and the Victorian casing both sides, no leaf",
+   "frame": "free",
+   "size": [
+    1.696,
+    2.559,
+    0.216
+   ],
+   "tris": 324,
+   "materials": [
+    "GH_Paint_White"
+   ],
+   "children": [],
+   "rests": "in every storey-0 'door' gap of a 0.12 m wall",
+   "floating": 0,
+   "islands": 15,
+   "bounds_local_unity": {
+    "min": [
+     -0.848,
+     0.0,
+     -0.108
+    ],
+    "max": [
+     0.848,
+     2.559,
+     0.108
+    ]
+   },
+   "place": {
+    "plan_each": [
+     [
+      2.45,
+      1.7,
+      0.0
+     ],
+     [
+      2.45,
+      6.7,
+      0.0
+     ],
+     [
+      2.45,
+      12.0,
+      0.0
+     ],
+     [
+      3.6,
+      4.5,
+      0.0
+     ]
+    ],
+    "storey": 0,
+    "front_toward_each": [
+     "+x",
+     "+x",
+     "+x",
+     "+y"
+    ]
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Doorway_1.4.fbx"
+  },
+  {
+   "name": "GHM_PocketDoors",
+   "what": "the pocket doors between her front room and dining room: two tall panelled oak leaves slid into the wall, 0.3 m of each showing, brass flush pulls, split linings, casings both sides",
+   "frame": "free",
+   "size": [
+    4.308,
+    2.559,
+    0.216
+   ],
+   "tris": 1188,
+   "materials": [
+    "CC_Wood_Counter",
+    "GHM_Brass",
+    "GH_Paint_White"
+   ],
+   "children": [
+    {
+     "name": "Leaf_L",
+     "at": [
+      0.894,
+      0.006,
+      -0.0
+     ],
+     "tris": 420,
+     "materials": [
+      "CC_Wood_Counter",
+      "GHM_Brass"
+     ],
+     "slides": {
+      "axis": "x",
+      "to_shut_m": -0.894,
+      "note": "slid open 0.3 m showing (as built); shut = move along local x by to_shut_m (never in play: the house is open)"
+     }
+    },
+    {
+     "name": "Leaf_R",
+     "at": [
+      -0.894,
+      0.006,
+      -0.0
+     ],
+     "tris": 420,
+     "materials": [
+      "CC_Wood_Counter",
+      "GHM_Brass"
+     ],
+     "slides": {
+      "axis": "x",
+      "to_shut_m": 0.894,
+      "note": "slid open 0.3 m showing (as built); shut = move along local x by to_shut_m (never in play: the house is open)"
+     }
+    }
+   ],
+   "rests": "in the 2.4 m 'pocket' gap (storey 0)",
+   "floating": 0,
+   "islands": 23,
+   "bounds_local_unity": {
+    "min": [
+     -2.154,
+     0.0,
+     -0.108
+    ],
+    "max": [
+     2.154,
+     2.559,
+     0.108
+    ]
+   },
+   "place": {
+    "plan": [
+     4.8,
+     9.0,
+     0.0
+    ],
+    "storey": 0,
+    "front_toward": "+y"
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_PocketDoors.fbx"
+  },
+  {
+   "name": "GHM_BayWindow_G",
+   "what": "the front room's bay: a three-sided slanted bay, 0.6 m out, its floor and ceiling (3.0), panelled walls below the sills, three one-over-one sashes, teal drapes tied back on a brass pole (child Drapes) and nets drawn across (child Nets): she looks out through them at 12:04",
+   "frame": "free",
+   "size": [
+    3.202,
+    3.0,
+    0.983
+   ],
+   "tris": 1290,
+   "materials": [
+    "GHM_BayFloor_G",
+    "GHM_Brass",
+    "GHM_Ceiling",
+    "GHM_Glass",
+    "GHM_Net",
+    "GH_Paint_White",
+    "GH_Velvet_Teal"
+   ],
+   "children": [
+    {
+     "name": "Drapes",
+     "at": [
+      -0.0,
+      0.0,
+      -0.0
+     ],
+     "tris": 372,
+     "materials": [
+      "GHM_Brass",
+      "GH_Velvet_Teal"
+     ]
+    },
+    {
+     "name": "Nets",
+     "at": [
+      -0.0,
+      2.359,
+      -0.768
+     ],
+     "tris": 124,
+     "materials": [
+      "GHM_Brass",
+      "GHM_Net"
+     ]
+    }
+   ],
+   "rests": "in the street wall's 3.0 m window gap, storey 0; origin at the floor on the wall's inner face",
+   "floating": 0,
+   "islands": 71,
+   "bounds_local_unity": {
+    "min": [
+     -1.6009,
+     0.0,
+     -0.954
+    ],
+    "max": [
+     1.6009,
+     3.0,
+     0.0291
+    ]
+   },
+   "place": {
+    "plan": [
+     5.5,
+     14.0,
+     0.0
+    ],
+    "storey": 0,
+    "front_toward": "-y"
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_BayWindow_G.fbx"
+  },
+  {
+   "name": "GHM_BayWindow_U",
+   "what": "her bedroom's bay: the same bay under a 2.8 m ceiling, rose drapes (Drapes), nets (Nets)",
+   "frame": "free",
+   "size": [
+    3.202,
+    2.8,
+    0.983
+   ],
+   "tris": 1290,
+   "materials": [
+    "GHM_BayFloor_U",
+    "GHM_Brass",
+    "GHM_Ceiling",
+    "GHM_Glass",
+    "GHM_Net",
+    "GH_Fabric_Rose",
+    "GH_Paint_White"
+   ],
+   "children": [
+    {
+     "name": "Drapes",
+     "at": [
+      -0.0,
+      0.0,
+      -0.0
+     ],
+     "tris": 372,
+     "materials": [
+      "GHM_Brass",
+      "GH_Fabric_Rose"
+     ]
+    },
+    {
+     "name": "Nets",
+     "at": [
+      -0.0,
+      2.359,
+      -0.768
+     ],
+     "tris": 124,
+     "materials": [
+      "GHM_Brass",
+      "GHM_Net"
+     ]
+    }
+   ],
+   "rests": "in the street wall's 3.0 m window gap, storey 1",
+   "floating": 0,
+   "islands": 71,
+   "bounds_local_unity": {
+    "min": [
+     -1.6009,
+     0.0,
+     -0.954
+    ],
+    "max": [
+     1.6009,
+     2.8,
+     0.0291
+    ]
+   },
+   "place": {
+    "plan": [
+     5.5,
+     14.0,
+     0.0
+    ],
+    "storey": 1,
+    "front_toward": "-y"
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_BayWindow_U.fbx"
+  },
+  {
+   "name": "GHM_Sash_1.0",
+   "what": "a back sash window, 1.0 m: a two-over-two box sash in the 0.2 m wall, its linings, a window board and apron, the casing (the landing's)",
+   "frame": "free",
+   "size": [
+    1.25,
+    1.722,
+    0.279
+   ],
+   "tris": 476,
+   "materials": [
+    "GHM_Brass",
+    "GHM_Glass",
+    "GH_Paint_White"
+   ],
+   "children": [],
+   "rests": "on the wall at 0.9 (sill) to 2.4 (head); origin at the floor on the wall's inner face",
+   "floating": 0,
+   "islands": 25,
+   "bounds_local_unity": {
+    "min": [
+     -0.625,
+     0.81,
+     -0.234
+    ],
+    "max": [
+     0.625,
+     2.532,
+     0.045
+    ]
+   },
+   "place": {
+    "plan_each": [
+     [
+      1.2,
+      0.0,
+      0.0
+     ]
+    ],
+    "storey": 1,
+    "front_toward": "+y"
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Sash_1.0.fbx"
+  },
+  {
+   "name": "GHM_Sash_1.0_Bath",
+   "what": "the bath's sash, 1.0 m: as GHM_Sash_1.0 with frosted glass",
+   "frame": "free",
+   "size": [
+    1.25,
+    1.722,
+    0.279
+   ],
+   "tris": 476,
+   "materials": [
+    "GHM_Brass",
+    "GHM_Glass_Frosted",
+    "GH_Paint_White"
+   ],
+   "children": [],
+   "rests": "on the wall at 0.9 to 2.4, the bath's window",
+   "floating": 0,
+   "islands": 25,
+   "bounds_local_unity": {
+    "min": [
+     -0.625,
+     0.81,
+     -0.234
+    ],
+    "max": [
+     0.625,
+     2.532,
+     0.045
+    ]
+   },
+   "place": {
+    "plan_each": [
+     [
+      3.5,
+      0.0,
+      0.0
+     ]
+    ],
+    "storey": 1,
+    "front_toward": "+y"
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Sash_1.0_Bath.fbx"
+  },
+  {
+   "name": "GHM_Sash_1.2",
+   "what": "a back sash window, 1.2 m (the box room's)",
+   "frame": "free",
+   "size": [
+    1.45,
+    1.722,
+    0.279
+   ],
+   "tris": 476,
+   "materials": [
+    "GHM_Brass",
+    "GHM_Glass",
+    "GH_Paint_White"
+   ],
+   "children": [],
+   "rests": "on the wall at 0.9 to 2.4",
+   "floating": 0,
+   "islands": 25,
+   "bounds_local_unity": {
+    "min": [
+     -0.725,
+     0.81,
+     -0.234
+    ],
+    "max": [
+     0.725,
+     2.532,
+     0.045
+    ]
+   },
+   "place": {
+    "plan_each": [
+     [
+      6.8,
+      0.0,
+      0.0
+     ]
+    ],
+    "storey": 1,
+    "front_toward": "+y"
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Sash_1.2.fbx"
+  },
+  {
+   "name": "GHM_Sash_1.2_Kitchen",
+   "what": "the kitchen's sash over the sink, 1.2 m: no window board (her worktop runs into the reveal as its sill), a lace cafe curtain on a brass rod (child Curtain)",
+   "frame": "free",
+   "size": [
+    1.45,
+    1.652,
+    0.276
+   ],
+   "tris": 468,
+   "materials": [
+    "GHM_Brass",
+    "GHM_Glass",
+    "GHM_Net",
+    "GH_Lace",
+    "GH_Paint_White"
+   ],
+   "children": [
+    {
+     "name": "Curtain",
+     "at": [
+      -0.0,
+      1.61,
+      -0.035
+     ],
+     "tris": 80,
+     "materials": [
+      "GHM_Brass",
+      "GHM_Net",
+      "GH_Lace"
+     ]
+    }
+   ],
+   "rests": "on the wall at 0.9 to 2.4 over the sink",
+   "floating": 0,
+   "islands": 26,
+   "bounds_local_unity": {
+    "min": [
+     -0.725,
+     0.88,
+     -0.234
+    ],
+    "max": [
+     0.725,
+     2.532,
+     0.042
+    ]
+   },
+   "place": {
+    "plan_each": [
+     [
+      3.7,
+      0.0,
+      0.0
+     ]
+    ],
+    "storey": 0,
+    "front_toward": "+y"
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Sash_1.2_Kitchen.fbx"
+  },
+  {
+   "name": "GHM_BackDoor",
+   "what": "her back door, shut for good: a half-glazed four-pane leaf (child Leaf), a transom light, a knob, a key left in the lock, a barrel bolt shot at its head",
+   "frame": "free",
+   "size": [
+    1.404,
+    2.569,
+    0.25
+   ],
+   "tris": 832,
+   "materials": [
+    "CC_Wood_Counter",
+    "DC_SteelDark",
+    "GHM_Brass",
+    "GHM_Glass",
+    "GH_Paint_White"
+   ],
+   "children": [
+    {
+     "name": "Leaf",
+     "at": [
+      0.487,
+      0.028,
+      0.07
+     ],
+     "tris": 516,
+     "materials": [
+      "DC_SteelDark",
+      "GHM_Brass",
+      "GHM_Glass",
+      "GH_Paint_White"
+     ],
+     "opens": {
+      "turn_y_deg": 90,
+      "note": "into the hall; fixed shut in play"
+     }
+    }
+   ],
+   "rests": "in the back wall's 'back' gap (1.1 x 2.4); origin on the wall's middle plane",
+   "floating": 0,
+   "islands": 43,
+   "bounds_local_unity": {
+    "min": [
+     -0.702,
+     0.0,
+     -0.102
+    ],
+    "max": [
+     0.702,
+     2.569,
+     0.148
+    ]
+   },
+   "place": {
+    "plan": [
+     1.0,
+     -0.1,
+     0.0
+    ],
+    "storey": 0,
+    "front_toward": "+y"
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_BackDoor.fbx"
+  },
+  {
+   "name": "GHM_Bath",
+   "what": "her roll-top bath on brass claw feet, its taps, plug and overflow at its -X end",
+   "frame": "free",
+   "size": [
+    1.6,
+    0.735,
+    0.75
+   ],
+   "tris": 944,
+   "materials": [
+    "DC_Ceramic",
+    "DC_SteelDark",
+    "GHM_Brass"
+   ],
+   "children": [],
+   "rests": "on the bath room floor at 'bath', its front (-Y) into the room: its taps (-X) then come to the west wall",
+   "floating": 0,
+   "islands": 19,
+   "bounds_local_unity": {
+    "min": [
+     -0.8,
+     0.0,
+     -0.375
+    ],
+    "max": [
+     0.8,
+     0.7352,
+     0.375
+    ]
+   },
+   "place": {
+    "plan": [
+     3.4,
+     0.575,
+     0.0
+    ],
+    "storey": 1,
+    "front_toward": "+y"
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Bath.fbx"
+  },
+  {
+   "name": "GHM_Basin",
+   "what": "a pedestal basin with two brass pillar taps on its back ledge",
+   "frame": "free",
+   "size": [
+    0.55,
+    0.927,
+    0.45
+   ],
+   "tris": 432,
+   "materials": [
+    "DC_Ceramic",
+    "DC_SteelDark",
+    "GHM_Brass"
+   ],
+   "children": [],
+   "rests": "on the bath room floor at 'basin', against the back wall",
+   "floating": 0,
+   "islands": 11,
+   "bounds_local_unity": {
+    "min": [
+     -0.275,
+     0.0,
+     -0.225
+    ],
+    "max": [
+     0.275,
+     0.927,
+     0.225
+    ]
+   },
+   "place": {
+    "plan": [
+     4.575,
+     0.375,
+     0.0
+    ],
+    "storey": 1,
+    "front_toward": "+y"
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Basin.fbx"
+  },
+  {
+   "name": "GHM_BathMirror",
+   "what": "a dark mirror cabinet over the basin, a little shelf under it",
+   "frame": "free",
+   "size": [
+    0.55,
+    0.61,
+    0.171
+   ],
+   "tris": 216,
+   "materials": [
+    "CC_Wood_Espresso",
+    "GHM_Brass",
+    "GH_Mirror"
+   ],
+   "children": [],
+   "rests": "on the wall over the basin: its foot (the brackets) at 1.39, the shelf at 1.45, the cornice at 2.0 (its back on the wall)",
+   "floating": 0,
+   "islands": 8,
+   "bounds_local_unity": {
+    "min": [
+     -0.275,
+     0.0,
+     -0.0
+    ],
+    "max": [
+     0.275,
+     0.61,
+     0.1714
+    ]
+   },
+   "place": {
+    "plan": [
+     4.575,
+     0.0,
+     1.39
+    ],
+    "storey": 1,
+    "front_toward": "+y"
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_BathMirror.fbx"
+  },
+  {
+   "name": "GHM_WC",
+   "what": "her WC: a pedestal pan, a mahogany seat and lid, a brass flush pipe to a high cast-iron cistern at 2.0 m with a pull chain",
+   "frame": "free",
+   "size": [
+    0.615,
+    2.3,
+    0.625
+   ],
+   "tris": 480,
+   "materials": [
+    "CC_Wood_Espresso",
+    "DC_Ceramic",
+    "GHM_Brass",
+    "GHM_Iron"
+   ],
+   "children": [],
+   "rests": "on the bath room floor at 'WC', its back (+Y) and its cistern on the photo room's wall",
+   "floating": 0,
+   "islands": 14,
+   "bounds_local_unity": {
+    "min": [
+     -0.245,
+     0.0,
+     -0.32
+    ],
+    "max": [
+     0.37,
+     2.3,
+     0.305
+    ]
+   },
+   "place": {
+    "plan": [
+     2.85,
+     4.12,
+     0.0
+    ],
+    "storey": 1,
+    "front_toward": "-y"
+   },
+   "fbx": "Assets/Art/Models/GraceHome/GHM_WC.fbx"
+  },
+  {
+   "name": "GHM_Lamp_HallLight",
+   "what": "a hall pendant: an opal glass bell on a brass rod under a plaster rose",
+   "frame": "free",
+   "size": [
+    0.34,
+    0.447,
+    0.34
+   ],
+   "tris": 452,
+   "materials": [
+    "GHM_Brass",
+    "GHM_Glow_Warm",
+    "GH_Paint_White"
+   ],
+   "children": [
+    {
+     "name": "Glow",
+     "at": [
+      -0.0,
+      -0.35,
+      -0.0
+     ],
+     "tris": 240,
+     "materials": [
+      "GHM_Glow_Warm"
+     ]
+    }
+   ],
+   "rests": "hung from the ceiling at 3.00 m (its rose at the top)",
+   "floating": 0,
+   "islands": 6,
+   "bounds_local_unity": {
+    "min": [
+     -0.17,
+     -0.447,
+     -0.17
+    ],
+    "max": [
+     0.17,
+     0.0,
+     0.17
+    ]
+   },
+   "place": {
+    "plan": [
+     1.75,
+     12.4,
+     3.0
+    ],
+    "storey": 0,
+    "lamp": "the hall light"
+   },
+   "lamp": "the hall light",
+   "light_at": [
+    -0.0,
+    -0.35,
+    -0.0
+   ],
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Lamp_HallLight.fbx"
+  },
+  {
+   "name": "GHM_Lamp_BackHallLight",
+   "what": "a hall pendant: an opal glass bell on a brass rod under a plaster rose",
+   "frame": "free",
+   "size": [
+    0.34,
+    0.447,
+    0.34
+   ],
+   "tris": 452,
+   "materials": [
+    "GHM_Brass",
+    "GHM_Glow_Warm",
+    "GH_Paint_White"
+   ],
+   "children": [
+    {
+     "name": "Glow",
+     "at": [
+      -0.0,
+      -0.35,
+      -0.0
+     ],
+     "tris": 240,
+     "materials": [
+      "GHM_Glow_Warm"
+     ]
+    }
+   ],
+   "rests": "hung from the ceiling at 3.00 m (its rose at the top)",
+   "floating": 0,
+   "islands": 6,
+   "bounds_local_unity": {
+    "min": [
+     -0.17,
+     -0.447,
+     -0.17
+    ],
+    "max": [
+     0.17,
+     0.0,
+     0.17
+    ]
+   },
+   "place": {
+    "plan": [
+     1.75,
+     2.6,
+     3.0
+    ],
+    "storey": 0,
+    "lamp": "the back hall light"
+   },
+   "lamp": "the back hall light",
+   "light_at": [
+    -0.0,
+    -0.35,
+    -0.0
+   ],
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Lamp_BackHallLight.fbx"
+  },
+  {
+   "name": "GHM_Lamp_DiningLight",
+   "what": "the dining room's pendant: a cream silk shade with a gold fringe on a long brass rod under a plaster rose",
+   "frame": "free",
+   "size": [
+    0.504,
+    0.95,
+    0.504
+   ],
+   "tris": 912,
+   "materials": [
+    "GHM_Brass",
+    "GHM_Glow_Warm",
+    "GH_Lampshade",
+    "GH_Paint_White",
+    "GH_Pillow_Mustard"
+   ],
+   "children": [
+    {
+     "name": "Glow",
+     "at": [
+      -0.0,
+      -0.75,
+      -0.0
+     ],
+     "tris": 272,
+     "materials": [
+      "GHM_Glow_Warm"
+     ]
+    }
+   ],
+   "rests": "hung from the ceiling at 3.00 m (its rose at the top)",
+   "floating": 0,
+   "islands": 8,
+   "bounds_local_unity": {
+    "min": [
+     -0.252,
+     -0.95,
+     -0.252
+    ],
+    "max": [
+     0.252,
+     0.0,
+     0.252
+    ]
+   },
+   "place": {
+    "plan": [
+     5.3,
+     6.4,
+     3.0
+    ],
+    "storey": 0,
+    "lamp": "the dining room light"
+   },
+   "lamp": "the dining room light",
+   "light_at": [
+    -0.0,
+    -0.75,
+    -0.0
+   ],
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Lamp_DiningLight.fbx"
+  },
+  {
+   "name": "GHM_Lamp_KitchenLight",
+   "what": "a flush ceiling light: an opal dish in a brass ring",
+   "frame": "free",
+   "size": [
+    0.328,
+    0.118,
+    0.328
+   ],
+   "tris": 192,
+   "materials": [
+    "GHM_Brass",
+    "GHM_Glow_Warm"
+   ],
+   "children": [
+    {
+     "name": "Glow",
+     "at": [
+      -0.0,
+      -0.05,
+      -0.0
+     ],
+     "tris": 96,
+     "materials": [
+      "GHM_Glow_Warm"
+     ]
+    }
+   ],
+   "rests": "hung from the ceiling at 3.00 m (its rose at the top)",
+   "floating": 0,
+   "islands": 2,
+   "bounds_local_unity": {
+    "min": [
+     -0.164,
+     -0.118,
+     -0.164
+    ],
+    "max": [
+     0.164,
+     0.0,
+     0.164
+    ]
+   },
+   "place": {
+    "plan": [
+     5.0,
+     2.4,
+     3.0
+    ],
+    "storey": 0,
+    "lamp": "the kitchen light"
+   },
+   "lamp": "the kitchen light",
+   "light_at": [
+    -0.0,
+    -0.05,
+    -0.0
+   ],
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Lamp_KitchenLight.fbx"
+  },
+  {
+   "name": "GHM_Lamp_UnderCupboards",
+   "what": "a slim cream strip light under the wall cupboards (hidden behind their pelmet in first person; its glow lands on the worktop)",
+   "frame": "free",
+   "size": [
+    0.924,
+    0.034,
+    0.062
+   ],
+   "tris": 112,
+   "materials": [
+    "GHM_Enamel_Cream",
+    "GHM_Glow_Warm"
+   ],
+   "children": [
+    {
+     "name": "Glow",
+     "at": [
+      -0.0,
+      -0.03,
+      -0.0
+     ],
+     "tris": 44,
+     "materials": [
+      "GHM_Glow_Warm"
+     ]
+    }
+   ],
+   "rests": "under the wall cupboards: its top at 1.5 m",
+   "floating": 0,
+   "islands": 4,
+   "bounds_local_unity": {
+    "min": [
+     -0.462,
+     -0.034,
+     -0.031
+    ],
+    "max": [
+     0.462,
+     0.0,
+     0.031
+    ]
+   },
+   "place": {
+    "plan": [
+     6.15,
+     0.4,
+     1.5
+    ],
+    "storey": 0,
+    "lamp": "under the cupboards"
+   },
+   "lamp": "under the cupboards",
+   "light_at": [
+    -0.0,
+    -0.03,
+    -0.0
+   ],
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Lamp_UnderCupboards.fbx"
+  },
+  {
+   "name": "GHM_Lamp_LandingLight",
+   "what": "the landing light (the scare's): an opal globe on a short brass rod",
+   "frame": "free",
+   "size": [
+    0.21,
+    0.355,
+    0.21
+   ],
+   "tris": 260,
+   "materials": [
+    "GHM_Brass",
+    "GHM_Glow_Warm"
+   ],
+   "children": [
+    {
+     "name": "Glow",
+     "at": [
+      -0.0,
+      -0.25,
+      -0.0
+     ],
+     "tris": 120,
+     "materials": [
+      "GHM_Glow_Warm"
+     ]
+    }
+   ],
+   "rests": "hung from the ceiling at 2.80 m (its rose at the top)",
+   "floating": 0,
+   "islands": 4,
+   "bounds_local_unity": {
+    "min": [
+     -0.105,
+     -0.355,
+     -0.105
+    ],
+    "max": [
+     0.105,
+     0.0,
+     0.105
+    ]
+   },
+   "place": {
+    "plan": [
+     1.2,
+     4.6,
+     2.8
+    ],
+    "storey": 1,
+    "lamp": "the landing light"
+   },
+   "lamp": "the landing light",
+   "light_at": [
+    -0.0,
+    -0.25,
+    -0.0
+   ],
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Lamp_LandingLight.fbx"
+  },
+  {
+   "name": "GHM_Lamp_BedroomLight",
+   "what": "her bedroom's pendant: a cream shade on a short brass rod",
+   "frame": "free",
+   "size": [
+    0.38,
+    0.354,
+    0.38
+   ],
+   "tris": 464,
+   "materials": [
+    "GHM_Brass",
+    "GHM_Glow_Warm",
+    "GH_Lampshade"
+   ],
+   "children": [
+    {
+     "name": "Glow",
+     "at": [
+      -0.0,
+      -0.25,
+      -0.0
+     ],
+     "tris": 176,
+     "materials": [
+      "GHM_Glow_Warm"
+     ]
+    }
+   ],
+   "rests": "hung from the ceiling at 2.80 m (its rose at the top)",
+   "floating": 0,
+   "islands": 10,
+   "bounds_local_unity": {
+    "min": [
+     -0.19,
+     -0.354,
+     -0.19
+    ],
+    "max": [
+     0.19,
+     0.0,
+     0.19
+    ]
+   },
+   "place": {
+    "plan": [
+     5.2,
+     11.6,
+     2.8
+    ],
+    "storey": 1,
+    "lamp": "the bedroom light"
+   },
+   "lamp": "the bedroom light",
+   "light_at": [
+    -0.0,
+    -0.25,
+    -0.0
+   ],
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Lamp_BedroomLight.fbx"
+  },
+  {
+   "name": "GHM_Lamp_DeskLamp",
+   "what": "her desk lamp: a brass banker's lamp with a green glass shade, 0.36 m, on her bureau",
+   "frame": "free",
+   "size": [
+    0.26,
+    0.36,
+    0.144
+   ],
+   "tris": 308,
+   "materials": [
+    "GHM_Brass",
+    "GHM_Glass_Green",
+    "GHM_Glow_Warm"
+   ],
+   "children": [
+    {
+     "name": "Glow",
+     "at": [
+      -0.0,
+      0.275,
+      0.012
+     ],
+     "tris": 60,
+     "materials": [
+      "GHM_Glow_Warm"
+     ]
+    }
+   ],
+   "rests": "on her bureau's top (1.0 m) at the plan lamp's place",
+   "floating": 0,
+   "islands": 12,
+   "bounds_local_unity": {
+    "min": [
+     -0.13,
+     0.0,
+     -0.065
+    ],
+    "max": [
+     0.13,
+     0.36,
+     0.0794
+    ]
+   },
+   "place": {
+    "plan": [
+     7.7,
+     6.45,
+     1.0
+    ],
+    "storey": 1,
+    "front_toward": "-x",
+    "lamp": "her desk lamp"
+   },
+   "lamp": "her desk lamp",
+   "light_at": [
+    -0.0,
+    0.275,
+    0.012
+   ],
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Lamp_DeskLamp.fbx"
+  },
+  {
+   "name": "GHM_Lamp_BathLight",
+   "what": "a flush ceiling light: an opal dish in a brass ring",
+   "frame": "free",
+   "size": [
+    0.278,
+    0.118,
+    0.278
+   ],
+   "tris": 192,
+   "materials": [
+    "GHM_Brass",
+    "GHM_Glow_Warm"
+   ],
+   "children": [
+    {
+     "name": "Glow",
+     "at": [
+      -0.0,
+      -0.05,
+      -0.0
+     ],
+     "tris": 96,
+     "materials": [
+      "GHM_Glow_Warm"
+     ]
+    }
+   ],
+   "rests": "hung from the ceiling at 2.80 m (its rose at the top)",
+   "floating": 0,
+   "islands": 2,
+   "bounds_local_unity": {
+    "min": [
+     -0.139,
+     -0.118,
+     -0.139
+    ],
+    "max": [
+     0.139,
+     0.0,
+     0.139
+    ]
+   },
+   "place": {
+    "plan": [
+     3.7,
+     2.2,
+     2.8
+    ],
+    "storey": 1,
+    "lamp": "the bath light"
+   },
+   "lamp": "the bath light",
+   "light_at": [
+    -0.0,
+    -0.05,
+    -0.0
+   ],
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Lamp_BathLight.fbx"
+  },
+  {
+   "name": "GHM_Lamp_BoxRoomBulb",
+   "what": "the box room's bare bulb on a flex from a bakelite rose",
+   "frame": "free",
+   "size": [
+    0.084,
+    0.398,
+    0.08
+   ],
+   "tris": 220,
+   "materials": [
+    "DC_Ceramic",
+    "GHM_Glow_Warm",
+    "GH_Plastic_Dark"
+   ],
+   "children": [
+    {
+     "name": "Glow",
+     "at": [
+      -0.0,
+      -0.35,
+      -0.0
+     ],
+     "tris": 100,
+     "materials": [
+      "GHM_Glow_Warm"
+     ]
+    }
+   ],
+   "rests": "hung from the ceiling at 2.80 m (its rose at the top)",
+   "floating": 0,
+   "islands": 4,
+   "bounds_local_unity": {
+    "min": [
+     -0.042,
+     -0.398,
+     -0.0399
+    ],
+    "max": [
+     0.042,
+     0.0,
+     0.0399
+    ]
+   },
+   "place": {
+    "plan": [
+     6.5,
+     2.2,
+     2.8
+    ],
+    "storey": 1,
+    "lamp": "the box room bulb"
+   },
+   "lamp": "the box room bulb",
+   "light_at": [
+    -0.0,
+    -0.35,
+    -0.0
+   ],
+   "fbx": "Assets/Art/Models/GraceHome/GHM_Lamp_BoxRoomBulb.fbx"
+  }
+ ],
+ "materials": {
+  "CC_Dark_Kick": {
+   "hex": "2A1E16",
+   "smoothness": 0.8,
+   "metallic": 0.0,
+   "existing": true,
+   "note": "the project's own (grace_house.py's palette); the wood ones take the house's tiling wood textures on box UVs at 1 UV = 1 m"
+  },
+  "CC_Wood_Counter": {
+   "hex": "8F5B32",
+   "smoothness": 0.4,
+   "metallic": 0.0,
+   "existing": true,
+   "note": "the project's own (grace_house.py's palette); the wood ones take the house's tiling wood textures on box UVs at 1 UV = 1 m"
+  },
+  "CC_Wood_Espresso": {
+   "hex": "4A3422",
+   "smoothness": 0.55,
+   "metallic": 0.0,
+   "existing": true,
+   "note": "the project's own (grace_house.py's palette); the wood ones take the house's tiling wood textures on box UVs at 1 UV = 1 m"
+  },
+  "DC_Ceramic": {
+   "hex": "F2EFE8",
+   "smoothness": 0.3,
+   "metallic": 0.0,
+   "existing": true,
+   "note": "the project's own (grace_house.py's palette); the wood ones take the house's tiling wood textures on box UVs at 1 UV = 1 m"
+  },
+  "DC_Steel": {
+   "hex": "93908A",
+   "smoothness": 0.35,
+   "metallic": 0.0,
+   "existing": true,
+   "note": "the project's own (grace_house.py's palette); the wood ones take the house's tiling wood textures on box UVs at 1 UV = 1 m"
+  },
+  "DC_SteelDark": {
+   "hex": "4E4B47",
+   "smoothness": 0.45,
+   "metallic": 0.0,
+   "existing": true,
+   "note": "the project's own (grace_house.py's palette); the wood ones take the house's tiling wood textures on box UVs at 1 UV = 1 m"
+  },
+  "GHM_BayFloor_G": {
+   "hex": "9C7048",
+   "smoothness": 0.45,
+   "metallic": 0.0,
+   "existing": false,
+   "note": "the bay's floor: map to the front room's floor finish ('boards')",
+   "finish_key": "boards"
+  },
+  "GHM_BayFloor_U": {
+   "hex": "9A858A",
+   "smoothness": 0.05,
+   "metallic": 0.0,
+   "existing": false,
+   "note": "the bay's floor: map to her bedroom's floor finish ('carpet')",
+   "finish_key": "carpet"
+  },
+  "GHM_Brass": {
+   "hex": "C49A47",
+   "smoothness": 0.55,
+   "metallic": 0.0,
+   "existing": false,
+   "note": "brass that stays brass at metallic 0 (stair rods, knobs, the bay pole, lamp fittings)"
+  },
+  "GHM_Ceiling": {
+   "hex": "EFEBE2",
+   "smoothness": 0.1,
+   "metallic": 0.0,
+   "existing": false,
+   "note": "the bays' ceilings: map to the house's ceiling paint",
+   "finish_key": "ceiling"
+  },
+  "GHM_Enamel_Cream": {
+   "hex": "EFE6CF",
+   "smoothness": 0.6,
+   "metallic": 0.0,
+   "existing": false,
+   "note": "the cooker's vitreous enamel"
+  },
+  "GHM_Glass": {
+   "hex": "B7C7CC",
+   "smoothness": 0.95,
+   "metallic": 0.0,
+   "existing": false,
+   "note": "clear window glass: transparent (alpha about 0.15), render both faces",
+   "transparent": true,
+   "alpha": 0.15,
+   "render_faces": "both"
+  },
+  "GHM_Glass_Etched": {
+   "hex": "D9E1E0",
+   "smoothness": 0.85,
+   "metallic": 0.0,
+   "existing": false,
+   "note": "Art B's texture (RGBA): her front door's glass. UVs in metres from each pane's bottom left corner",
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Glass_Etched_color.png",
+   "repeat_m": [
+    0.2,
+    0.2
+   ],
+   "texture_by": "Art B (grace_home_textures.py); repeat_m as it draws them",
+   "transparent": true,
+   "alpha": "from the texture",
+   "render_faces": "both"
+  },
+  "GHM_Glass_Frosted": {
+   "hex": "DDE3E1",
+   "smoothness": 0.7,
+   "metallic": 0.0,
+   "existing": false,
+   "note": "the bath window's frosted glass: translucent (alpha about 0.85)",
+   "transparent": true,
+   "alpha": 0.85,
+   "render_faces": "both"
+  },
+  "GHM_Glass_Green": {
+   "hex": "1F5B3D",
+   "smoothness": 0.8,
+   "metallic": 0.0,
+   "existing": false,
+   "note": "her desk lamp's cased green glass shade"
+  },
+  "GHM_Glow_Warm": {
+   "hex": "F4EBDA",
+   "smoothness": 0.4,
+   "metallic": 0.0,
+   "existing": false,
+   "note": "the lit part of every lamp (opal glass, a bulb, a shade's inside): the Unity step turns its emission on (2700 K, #FFB56B)",
+   "emission": "FFB56B",
+   "emission_note": "2700 K; on when the lamp is on, off otherwise (the base colour is the unlit opal)"
+  },
+  "GHM_Iron": {
+   "hex": "2A2826",
+   "smoothness": 0.3,
+   "metallic": 0.0,
+   "existing": false,
+   "note": "painted cast iron: the WC's high cistern and its brackets, the bay pole's brackets"
+  },
+  "GHM_Net": {
+   "hex": "F2EDE2",
+   "smoothness": 0.1,
+   "metallic": 0.0,
+   "existing": false,
+   "note": "Art B's texture (RGBA, mostly clear): the net curtains. UVs in metres across (u) and up from the hem (v); render both faces",
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Net_color.png",
+   "repeat_m": [
+    0.3,
+    0.3
+   ],
+   "texture_by": "Art B (grace_home_textures.py); repeat_m as it draws them",
+   "transparent": true,
+   "alpha": "from the texture",
+   "render_faces": "both"
+  },
+  "GHM_Paint_Sage": {
+   "hex": "8FA28A",
+   "smoothness": 0.35,
+   "metallic": 0.0,
+   "existing": false,
+   "note": "the kitchen's painted units: a muted sage that stands off the butter walls and the cream cooker"
+  },
+  "GHM_StairRunner": {
+   "hex": "7B2F31",
+   "smoothness": 0.05,
+   "metallic": 0.0,
+   "existing": false,
+   "note": "Art B's texture: a Victorian runner. UVs: u from the runner's west edge in metres (0..0.70), v along it in metres",
+   "texture": "Assets/Art/Textures/GraceHome/GHM_StairRunner_color.png",
+   "repeat_m": [
+    0.7,
+    0.7
+   ],
+   "texture_by": "Art B (grace_home_textures.py); repeat_m as it draws them"
+  },
+  "GHM_Tile_Splash": {
+   "hex": "E8E2D4",
+   "smoothness": 0.65,
+   "metallic": 0.0,
+   "existing": false,
+   "note": "Art B's texture: the kitchen splashback. UVs in metres from the run's west end (u) and the worktop (v)",
+   "texture": "Assets/Art/Textures/GraceHome/GHM_Tile_Splash_color.png",
+   "repeat_m": [
+    0.58,
+    0.58
+   ],
+   "texture_by": "Art B (grace_home_textures.py); repeat_m as it draws them"
+  },
+  "GHM_Wood_Pale": {
+   "hex": "C9A77C",
+   "smoothness": 0.3,
+   "metallic": 0.0,
+   "existing": false,
+   "note": "the inside of the cups' cupboard: pale pine, so her cups read in the dark"
+  },
+  "GH_Enamel_Red": {
+   "hex": "B13A2F",
+   "smoothness": 0.55,
+   "metallic": 0.0,
+   "existing": true,
+   "note": "the project's own (grace_house.py's palette); the wood ones take the house's tiling wood textures on box UVs at 1 UV = 1 m"
+  },
+  "GH_Fabric_Rose": {
+   "hex": "B7857C",
+   "smoothness": 0.12,
+   "metallic": 0.0,
+   "existing": true,
+   "note": "the project's own (grace_house.py's palette); the wood ones take the house's tiling wood textures on box UVs at 1 UV = 1 m"
+  },
+  "GH_Glass_Dark": {
+   "hex": "2A3438",
+   "smoothness": 0.85,
+   "metallic": 0.0,
+   "existing": true,
+   "note": "the project's own (grace_house.py's palette); the wood ones take the house's tiling wood textures on box UVs at 1 UV = 1 m"
+  },
+  "GH_Lace": {
+   "hex": "EFE7D6",
+   "smoothness": 0.1,
+   "metallic": 0.0,
+   "existing": true,
+   "note": "the project's own (grace_house.py's palette); the wood ones take the house's tiling wood textures on box UVs at 1 UV = 1 m"
+  },
+  "GH_Lampshade": {
+   "hex": "E7D5B0",
+   "smoothness": 0.1,
+   "metallic": 0.0,
+   "existing": true,
+   "note": "the project's own (grace_house.py's palette); the wood ones take the house's tiling wood textures on box UVs at 1 UV = 1 m"
+  },
+  "GH_Mirror": {
+   "hex": "C9D6DE",
+   "smoothness": 0.95,
+   "metallic": 0.0,
+   "existing": true,
+   "note": "the project's own (grace_house.py's palette); the wood ones take the house's tiling wood textures on box UVs at 1 UV = 1 m"
+  },
+  "GH_Paint_White": {
+   "hex": "ECE6D8",
+   "smoothness": 0.3,
+   "metallic": 0.0,
+   "existing": true,
+   "note": "the project's own (grace_house.py's palette); the wood ones take the house's tiling wood textures on box UVs at 1 UV = 1 m"
+  },
+  "GH_Pillow_Mustard": {
+   "hex": "C99A3E",
+   "smoothness": 0.12,
+   "metallic": 0.0,
+   "existing": true,
+   "note": "the project's own (grace_house.py's palette); the wood ones take the house's tiling wood textures on box UVs at 1 UV = 1 m"
+  },
+  "GH_Plastic_Dark": {
+   "hex": "2B2926",
+   "smoothness": 0.35,
+   "metallic": 0.0,
+   "existing": true,
+   "note": "the project's own (grace_house.py's palette); the wood ones take the house's tiling wood textures on box UVs at 1 UV = 1 m"
+  },
+  "GH_Velvet_Teal": {
+   "hex": "2F5D5A",
+   "smoothness": 0.25,
+   "metallic": 0.0,
+   "existing": true,
+   "note": "the project's own (grace_house.py's palette); the wood ones take the house's tiling wood textures on box UVs at 1 UV = 1 m"
+  }
+ },
+ "finish_keys": {
+  "GHM_BayFloor_G": "boards",
+  "GHM_BayFloor_U": "carpet",
+  "GHM_Ceiling": "ceiling"
+ },
+ "audit": {
+  "problems": [],
+  "result": "0 problem(s)"
+ }
+}
