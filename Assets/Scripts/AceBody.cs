@@ -75,6 +75,8 @@ public sealed class AceBody : MonoBehaviour
     public bool sidekickFootIK = true;
     [Tooltip("The face lives: blinks and small glances (AceFace). Off: the eyes stay open and still; the jaw is held shut either way.")]
     public bool sidekickFace = true;
+    [Tooltip("Bones of the Sidekick body brought to no size as it is put on. Each carries one piece the Character Creator hung on his outfit and nothing of the body itself, so the piece is gone and the exported character stays as he made it. hipAttachBack is the blade across the back of his hips (a café's owner wears no sword). His two hip pouches (hipAttach_l, hipAttach_r) stay. Empty: he wears everything.")]
+    public string[] sidekickLeftOff = { "hipAttachBack" };
 
     [Header("Sneaking, the crouch (break-ins chunk B): set by Fixit Fidget > Night > Ace's body 5")]
     [Tooltip("Humanoid crouch clips for the Sidekick body: crouched and still, and walking crouched (Crouch_Idle_Loop, Crouch_Fwd_Loop from the Humanoid copy). Missing: sneaking is slow but upright.")]
@@ -433,6 +435,7 @@ public sealed class AceBody : MonoBehaviour
         rigRoot = body.transform;
         // The size the set-up step chose (the café people's height), whatever Ace's own scale.
         rigRoot.localScale = Vector3.one * (sidekickScale / Mathf.Max(.01f, transform.lossyScale.y));
+        LeaveOff(rigRoot);
         // Nothing on the body takes part in the game: it is drawn and nothing else.
         foreach (Collider c in body.GetComponentsInChildren<Collider>(true)) Destroy(c);
         animator.runtimeAnimatorController = null;
@@ -465,6 +468,22 @@ public sealed class AceBody : MonoBehaviour
         Wear();
         return true;
     }
+
+    // What Ace doesn't wear (the audit of 8 Nov, MA2: "Ace wears a sword"). A piece the Character Creator hangs on an outfit is
+    // skinned whole to one bone of its own: measured on his exported body on 16 Nov, the blade across the back of his hips is
+    // 250 vertices, every one with its whole weight on hipAttachBack, in 488 faces of which none is shared with the body. So
+    // that bone at no size is the piece gone: nothing of his file is changed, and a new export from the Character Creator
+    // still works. The clips are Humanoid and move no such bone, so it stays as set.
+    void LeaveOff(Transform root)
+    {
+        LeftOff = 0;
+        if (sidekickLeftOff == null || sidekickLeftOff.Length == 0) return;
+        foreach (Transform bone in root.GetComponentsInChildren<Transform>(true))
+            if (System.Array.IndexOf(sidekickLeftOff, bone.name) >= 0) { bone.localScale = Vector3.zero; LeftOff++; }
+    }
+
+    /// <summary>How many of the bones in <see cref="sidekickLeftOff"/> were found on the body that's on, and brought to no size (the labs' check).</summary>
+    public int LeftOff { get; private set; }
 
     // The stand-in: a hidden café rig plays the café clips; look 11 copies it bone by bone.
     void PutOnStandIn()
