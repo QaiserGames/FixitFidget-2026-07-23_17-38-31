@@ -68,6 +68,9 @@ public class TicketRailUI : MonoBehaviour
     /// <summary>Where the rail must end on a canvas this wide (reference pixels): 16 px short of the window's left edge.</summary>
     public static float RailEnd(float canvasWidth) => canvasWidth * .5f - HudWindow.Width * .5f - WindowGap;
 
+    /// <summary>The width of the rail's canvas in its own units (labs: 1920 at Large, wider at Medium and Small since 15 Nov 2026).</summary>
+    public float CanvasWidth => canvas != null && canvas.transform is RectTransform r ? r.rect.width : 1920f;
+
     // ---- 7 Nov 2026 (Round 5, D4 A): the bench hears the counter (see the header) ----
     /// <summary>The café's own bell, rung flat when somebody reaches the counter while Ace is away from the till.</summary>
     public const string ChimeCue = "door.bell";
@@ -458,13 +461,13 @@ public class TicketRailUI : MonoBehaviour
         disc.pivot = new Vector2(.5f, .5f);
         disc.sizeDelta = new Vector2(CounterDiscSize, CounterDiscSize);
         UiSkin.Paint(disc, UiSkin.Paper, CounterDiscSize * .5f);
-        TMPro.TextMeshProUGUI initial = UiSkin.Text("Initial", disc, CounterNameSize, UiSkin.Ink, TMPro.TextAlignmentOptions.Center, TMPro.FontStyles.Bold);
+        TMPro.TextMeshProUGUI initial = UiSkin.Text("Initial", disc, UiSkin.Hud(CounterNameSize), UiSkin.Ink, TMPro.TextAlignmentOptions.Center, TMPro.FontStyles.Bold);
         initial.rectTransform.anchorMin = Vector2.zero;
         initial.rectTransform.anchorMax = Vector2.one;
         initial.rectTransform.offsetMin = initial.rectTransform.offsetMax = Vector2.zero;
         string called = who.CustomerName ?? "";
         initial.text = called.Length > 0 ? char.ToUpperInvariant(called[0]).ToString() : "?";
-        chip.name = UiSkin.Text("Name", chip.rect, CounterNameSize, UiSkin.BandText, TMPro.TextAlignmentOptions.MidlineLeft, TMPro.FontStyles.Bold);
+        chip.name = UiSkin.Text("Name", chip.rect, UiSkin.Hud(CounterNameSize), UiSkin.BandText, TMPro.TextAlignmentOptions.MidlineLeft, TMPro.FontStyles.Bold);
         RectTransform n = chip.name.rectTransform;
         n.anchorMin = Vector2.zero;
         n.anchorMax = Vector2.one;

@@ -56,6 +56,10 @@ public class ShopUI : MonoBehaviour
     // prompt line's rich text carries the icon tags.
     private void Start()
     {
+        // 15 Nov 2026 (the UI pass): the scene's own canvas (the prompt, the tickets' rail, the tooltip, the conversation's
+        // panel, the controls) is one of the HUD's: drawn at the player's UI size with the corners' pieces.
+        TMP_Text onTheCanvas = promptText != null ? promptText : moneyText != null ? moneyText : clockText != null ? clockText : viewHintText;
+        if (onTheCanvas != null) UiSkin.HudCanvas(onTheCanvas.GetComponentInParent<Canvas>());
         if (moneyText != null) moneyColour = moneyText.color;
         viewMode = interactor != null ? interactor.GetComponent<CafeViewMode>() : null;
         // Runtime-only UI: existing scenes need no new inspector wiring.

@@ -108,10 +108,13 @@ public sealed class Barks : MonoBehaviour
     public const string AceId = "ace";
     const int ViewCount = 4;
 
-    [Header("How it looks (reference pixels: the HUD's 1920 x 1080)")]
-    public float fontSize = 30f;
+    // 15 Nov 2026 (the UI pass): what people say is one size everywhere (UiSkin.Speech: 30 px at Medium, as the plates were;
+    // the panel came up to it). The canvas is one of the HUD's (drawn at the player's UI size), so the band's widest is
+    // written at Large too: 652 here is the 560 px it was, at Medium.
+    [Header("How it looks (canvas units: the HUD's, at Large)")]
+    public float fontSize = UiSkin.Speech;
     [Tooltip("The widest a band can be; longer lines wrap to a second line, then end with an ellipsis.")]
-    public float maxWidth = 560f;
+    public float maxWidth = 652f;
     // The UI skin's band and its writing (playtest 3, session 3): the phone's warm ink, see-through, and its cream.
     public Color bandColour = UiSkin.Band;
     public Color textColour = UiSkin.BandText;
@@ -1286,6 +1289,7 @@ public sealed class Barks : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = .5f;
+        UiSkin.HudCanvas(canvas);   // 15 Nov 2026: the plates at the player's UI size, with the rest of the HUD
         canvasRect = canvasObject.GetComponent<RectTransform>();
         font = UiSkin.Font;
         triangle = IconLibrary.Get(TailPicture);   // 8 Nov 2026: a file first (Icons/bark/bark-bubble-tail), TriangleSprite its painter
@@ -1352,7 +1356,7 @@ public sealed class Barks : MonoBehaviour
         chipStack.root.gameObject.SetActive(false);
     }
 
-    const float FooterSize = 24f, FooterGap = 8f, ChipGapBetween = 6f;   // 26 Oct 2026 (Readability): the replies' key line 22 to 24
+    const float FooterSize = UiSkin.SpeechKeys, FooterGap = 8f, ChipGapBetween = 6f;   // 26 Oct 2026 (Readability): the replies' key line 22 to 24
 
     // Sized to their words once, when they come up (never per frame); drawn again only when the highlight moves.
     void ShowChips(NightLines.Choice choice)

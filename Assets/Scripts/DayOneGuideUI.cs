@@ -1859,8 +1859,8 @@ public class DayOneGuideUI : MonoBehaviour
                 (compactLook ? CompactWidth : CardWidth) - PadLeft - PadRight);
             // The step bold (it instructs: "your text needs to be bolder"); the title bold in amber; the second line plain.
             string text = look == DayOneHintTimer.Look.Compact ? $"{chip}<b>{line}</b>"
-                : (title.Length > 0 ? $"<size={TitleSize}><color={TitleColour}><b>{title}</b></color></size>\n" : "") + $"{chip}<b>{step}</b>"
-                  + (also.Length > 0 ? $"\n<size={AlsoSize}><color={AlsoColour}>{also}</color></size>" : "");
+                : (title.Length > 0 ? $"<size={UiSkin.Hud(TitleSize)}><color={TitleColour}><b>{title}</b></color></size>\n" : "") + $"{chip}<b>{step}</b>"
+                  + (also.Length > 0 ? $"\n<size={UiSkin.Hud(AlsoSize)}><color={AlsoColour}>{also}</color></size>" : "");
             shownWanted = icon;
             shownIcon = chip.Length > 0 ? icon : "";
             Layout(text, look, bench);

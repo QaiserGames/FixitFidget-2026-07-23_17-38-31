@@ -568,14 +568,14 @@ public sealed class ThriftShelf : Interactable
     private void EnsureSells()
     {
         if (sellsCanvas != null) return;
-        sellsCanvas = UiSkin.ScreenCanvas("Thrift find's word (while playing)", null, SellsSortingOrder);
+        sellsCanvas = UiSkin.ScreenCanvas("Thrift find's word (while playing)", null, SellsSortingOrder, hud: true);
         sellsPlate = new GameObject("Sells tonight", typeof(RectTransform)).GetComponent<RectTransform>();
         sellsPlate.SetParent(sellsCanvas.transform, false);
         sellsPlate.anchorMin = sellsPlate.anchorMax = Vector2.zero;
         sellsPlate.pivot = Vector2.zero;
         sellsPlate.sizeDelta = new Vector2(200f, SellsHeight);
         UiSkin.Paint(sellsPlate, UiSkin.Band, UiSkin.Radius);
-        sellsText = UiSkin.Text("Words", sellsPlate, SellsSize, UiSkin.BandText, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+        sellsText = UiSkin.Text("Words", sellsPlate, UiSkin.Hud(SellsSize), UiSkin.BandText, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
         RectTransform words = sellsText.rectTransform;
         words.anchorMin = Vector2.zero;
         words.anchorMax = Vector2.one;

@@ -119,7 +119,7 @@ public sealed class HoldRing : MonoBehaviour
 
     void Build()
     {
-        canvas = UiSkin.ScreenCanvas("Hold ring (screen)", transform, 76);
+        canvas = UiSkin.ScreenCanvas("Hold ring (screen)", transform, 76, hud: true);
         badge = new GameObject("Ring", typeof(RectTransform)).GetComponent<RectTransform>();
         badge.SetParent(canvas.transform, false);
         badge.anchorMin = badge.anchorMax = Vector2.zero;

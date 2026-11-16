@@ -118,7 +118,9 @@ public sealed class HudLabCheck : PlayLab
         Check(Mathf.Abs(win.center.x - Screen.width * .5f) < Screen.width * .02f && win.yMax > Screen.height * .9f,
             $"the window sits top centre ({win.xMin:0}-{win.xMax:0} x {win.yMin:0}-{win.yMax:0} of {Screen.width} x {Screen.height})");
         Check(corners.CityShown == HudCity.SanFrancisco, $"its city is {corners.CityShown} (San Francisco: the Golden Gate, the Pyramid, the fog, the Ladies, a cable car)");
-        Check(corners.ClockLine.Contains(Weekdays.Label(clock.Day)), $"the time and the day on its sill: \"{corners.ClockLine}\"");
+        // 15 Nov 2026 (the UI pass): at the HUD's floor the weekday goes short on the sill ("Tue · Day 2"), as Day 10's did before.
+        Check(corners.ClockLine.Contains(Weekdays.Label(clock.Day)) || corners.ClockLine.Contains(HudWindow.Shorter(Weekdays.Label(clock.Day))),
+            $"the time and the day on its sill: \"{corners.ClockLine}\"");
         Check(corners.ClockLineSize >= 21.9f && corners.ClockGap >= 10f, $"...the day at {corners.ClockLineSize:0.#} px, {corners.ClockGap:0} px to spare with the time at its widest");
         Rect cash = OnScreen(corners.CashRect), sign = OnScreen(corners.SignRect);
         Check(cash.xMax > Screen.width * .8f && sign.xMax > Screen.width * .8f && sign.yMin >= cash.yMax - 1f,
@@ -135,6 +137,21 @@ public sealed class HudLabCheck : PlayLab
         Check(DayOneGuideSafe(), "the Now line's widest line stops short of the window (DayOneGuideUI.CompactWidth 740 at 24 in; the window starts 780 in)");
         Kept("9 AM");
         yield return Shot("01-day-9am");
+
+        // 15 Nov 2026 (the UI pass): the same moment at the other two UI sizes (Settings › Picture), every piece inside the
+        // screen and apart at each, its words measured against the floor at that size; then back to the player's own size
+        // (this session only: GameSettings.UiSizeForNow writes nothing).
+        UiSizeMode playersSize = GameSettings.UiSize;
+        foreach (UiSizeMode size in new[] { UiSizeMode.Small, UiSizeMode.Large })
+        {
+            GameSettings.UiSizeForNow(size);
+            yield return Seconds(.8f);
+            Kept($"9 AM at UI size {size}");
+            yield return Shot("01-day-9am-ui-" + size.ToString().ToLowerInvariant());
+        }
+        GameSettings.UiSizeForNow(playersSize);
+        yield return Seconds(.8f);
+        Kept($"9 AM, back at UI size {playersSize}");
 
         // ---------- 2. the tickets: 1, 3, 5, 7, 9: one row, every ticket visible, big icons, the ring ----------
         if (rail == null) Check(false, "the ticket rail is in the scene");
@@ -257,6 +274,9 @@ public sealed class HudLabCheck : PlayLab
         Check(corners.BenchStrip && corners.TopRightBottom < 120f, $"folded for the bench: the strip ends {corners.TopRightBottom:0} px down (110)");
         // 2 Nov 2026 (F1447: the strip showed the small jar alone: the figure faded with the board, its box past the screen's edge):
         // the till's figure stays at the bench, inside the screen, right of the small jar; today's line folds away with the board.
+        // 15 Nov 2026: the figure may still be counting to the money (a dollar short in the UI pass's first run): it is given 3 s.
+        float countedBy = Time.realtimeSinceStartup + 3f;
+        while (corners.TakingsShown != "$" + ShopEconomy.Instance.Money && Time.realtimeSinceStartup < countedBy) yield return null;
         Rect stripFigure = money.FigureOnScreen, smallJar = HudCorners.ScreenRectOf(money.JarRect);
         Check(money.FigureShowing && stripFigure.width > 0f && stripFigure.xMin >= smallJar.xMax - 2f && stripFigure.xMax <= Screen.width - 1f
               && stripFigure.yMin >= 0f && stripFigure.yMax <= Screen.height && corners.TodayShown.Length == 0
@@ -357,7 +377,7 @@ public sealed class HudLabCheck : PlayLab
         // "everyones ticket to be visibly seen"; from eight the dockets overlap, all open.)
         float settleBy = Time.realtimeSinceStartup + 2f;
         do { yield return null; } while (!rail.Settled && Time.realtimeSinceStartup < settleBy);
-        float railEnd = TicketRailUI.RailEnd(1920f);
+        float railEnd = TicketRailUI.RailEnd(rail.CanvasWidth);   // 15 Nov 2026: the canvas's own width (wider at Medium and Small)
         Check(rail.Count == count && rail.FormNow == form && rail.RightEdge <= railEnd + .5f,
             $"{count} ticket(s): one row of {rail.FormNow} dockets ending {railEnd - rail.RightEdge:0} px short of the window ({rail.Count} on the rail)");
         int withIcons = 0, inRow = 0;
@@ -869,7 +889,10 @@ public sealed class HudLabCheck : PlayLab
             {
                 if (!Ours(m) || m.alpha < .5f || string.IsNullOrWhiteSpace(m.text)) continue;
                 wordsMeasured++;
-                bool big = m.px1080 >= 21.5f;
+                // 15 Nov 2026: a word caught under a passing animation's scale (a docket dropping onto the rail grows from 0.86 to 1,
+                // photographed at its birth by design, 06d) is held to the floor at its size at rest.
+                float atRest = m.fontSize > 0f ? m.fontSize * UiSkin.UiScale : 0f;
+                bool big = Mathf.Max(m.px1080, atRest) >= FloorPx;
                 bool clear = !m.backgroundKnown || m.contrast < 0f || m.contrast >= 4.5f || m.outlined || m.underlay;
                 if (big && clear) continue;
                 under++;
@@ -880,6 +903,10 @@ public sealed class HudLabCheck : PlayLab
         }
         catch (Exception e) { Note($"{name}: the word measure could not be read ({e.Message})"); }
     }
+
+    // The HUD's floor in a photo: 21.5 px at Medium and Large (22 written, 15 Nov 2026: UiSkin.Label), and as much smaller at
+    // Small as the whole HUD is there (19 px).
+    static float FloorPx => 21.5f * Mathf.Min(1f, UiSkin.UiScale / UiSkin.MediumScale);
 
     static bool Ours(ReviewScreen.TextMeasure m) =>
         (m.root ?? "").StartsWith("HUD corners", StringComparison.Ordinal) || m.owner == "HudCorners" || m.owner == "JobTicket" || m.owner == "ArrangeUI"

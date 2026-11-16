@@ -187,7 +187,7 @@ public sealed class RefillGuide : MonoBehaviour
 
     void Build()
     {
-        canvas = UiSkin.ScreenCanvas("The refill's card (while playing)", null, SortingOrder);
+        canvas = UiSkin.ScreenCanvas("The refill's card (while playing)", null, SortingOrder, hud: true);
         group = canvas.gameObject.AddComponent<CanvasGroup>();
         group.blocksRaycasts = false;
         group.interactable = false;
@@ -224,9 +224,9 @@ public sealed class RefillGuide : MonoBehaviour
     static string CardText()
     {
         string machine = NoteIcons.Lead(NoteIcons.Machine), shelf = NoteIcons.Lead(NoteIcons.BackShelf);
-        return $"<size={TitleSize}><color={UiSkin.HexOf(UiSkin.Gold)}><b>{Title}</b></color></size>\n" +
+        return $"<size={UiSkin.Hud(TitleSize)}><color={UiSkin.HexOf(UiSkin.Gold)}><b>{Title}</b></color></size>\n" +
                $"{machine}<b>{StepWords}</b>\n" +
-               $"<size={AlsoSize}><color={UiSkin.HexOf(UiSkin.BandFaint)}>{shelf}{AlsoWords}</color></size>";
+               $"<size={UiSkin.Hud(AlsoSize)}><color={UiSkin.HexOf(UiSkin.BandFaint)}>{shelf}{AlsoWords}</color></size>";
     }
 
     static string Plain(string rich)

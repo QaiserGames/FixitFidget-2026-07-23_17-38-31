@@ -83,7 +83,7 @@ public class HoverTooltipUI : MonoBehaviour
             UiSkin.UseFont(actionText);
             actionText.color = UiSkin.BrandBright;
             actionText.fontStyle = FontStyles.Bold;
-            actionText.fontSize = ActionSize;
+            actionText.fontSize = UiSkin.Hud(ActionSize);
             Dress(actionText);
             UiSkin.Shadowed(actionText);   // 26 Oct 2026 (Readability)
         }

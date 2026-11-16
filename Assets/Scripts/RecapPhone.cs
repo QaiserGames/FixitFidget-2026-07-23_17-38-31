@@ -3695,6 +3695,12 @@ public sealed class RecapPhone : MonoBehaviour
         y = Section(y, "Picture");
         RectTransform picture = CardBox("Picture", y);
         cy = QualityRow(picture, 12f);
+        // 15 Nov 2026 (the UI pass; his note: "it just overall feels big"): the HUD at Small, Medium (the default) or Large, the
+        // size it was before the pass (GameSettings.UiSize; Stardew Valley's UI scale is the pattern). Under the quality, in the
+        // picture's card: both are about what is on the screen. PLACEHOLDER COPY.
+        cy = Rule(picture, cy);
+        cy = ChoiceRow(picture, cy, "UI size", "The clock, the money, tickets and what people say. Large is the size it was.",
+            UiSizeWords, GameSettings.UiSize.ToString(), "uisize", word => GameSettings.UiSize = UiSizeOf(word));
         y = FinishCard(picture, cy + 2f, y);
 
         // 7 Nov 2026 (his N005 at the title: "why can I quit from the settings?"): over the start screen there is no Leaving card;
@@ -3712,6 +3718,16 @@ public sealed class RecapPhone : MonoBehaviour
     {
         int at = Array.IndexOf(MorningWords, word);
         return at >= 0 ? Mornings[at] : DayIntroMode.Full;
+    }
+
+    // The HUD's three sizes in the row's order (15 Nov 2026), and their words on the pills: Small, Medium, Large.
+    static readonly UiSizeMode[] UiSizes = { UiSizeMode.Small, UiSizeMode.Medium, UiSizeMode.Large };
+    static readonly string[] UiSizeWords = Array.ConvertAll(UiSizes, size => size.ToString());
+
+    static UiSizeMode UiSizeOf(string word)
+    {
+        int at = Array.IndexOf(UiSizeWords, word);
+        return at >= 0 ? UiSizes[at] : UiSizeMode.Medium;
     }
 
     // The aim help's three settings in the row's order (23 Oct 2026), and their words on the pills: Light, Strong, Off.

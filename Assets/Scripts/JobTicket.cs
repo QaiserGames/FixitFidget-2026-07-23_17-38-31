@@ -518,7 +518,7 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         Place(portraitFrame.rectTransform, new Vector2((ringSize - faceSize) * .5f, -(ringSize - faceSize) * .5f), new Vector2(faceSize, faceSize));
         Place(portrait.rectTransform, Vector2.zero, new Vector2(faceSize, faceSize));
         Place(portraitInitial.rectTransform, Vector2.zero, new Vector2(faceSize, faceSize));
-        portraitInitial.fontSize = chip ? 22f : 24f;   // 26 Oct 2026 (his Mac): 24 on the dockets; (Readability) 22 on the bench's chip, was 17
+        portraitInitial.fontSize = UiSkin.Hud(chip ? 22f : 24f);   // 26 Oct 2026 (his Mac): 24 on the dockets; (Readability) 22 on the bench's chip, was 17
         // The foot, the tape.
         Place(foot.rectTransform, new Vector2(0f, -(cardHeight - FootHeight)), new Vector2(cardWidth, FootHeight));
         foot.gameObject.SetActive(!chip);
@@ -529,7 +529,7 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         {
             slotText.gameObject.SetActive(!chip);
             slotText.enableAutoSizing = false;
-            slotText.fontSize = wide ? NameSize : NarrowNameSize;
+            slotText.fontSize = UiSkin.Hud(wide ? NameSize : NarrowNameSize);
             slotText.color = Ink;
             slotText.overflowMode = TextOverflowModes.Ellipsis;
             slotText.textWrappingMode = TextWrappingModes.NoWrap;
@@ -542,7 +542,7 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         {
             jobText.gameObject.SetActive(wide);
             jobText.enableAutoSizing = false;
-            jobText.fontSize = FaultSize;
+            jobText.fontSize = UiSkin.Hud(FaultSize);
             jobText.color = Ink;
             jobText.fontStyle = UiSkin.SemiBold;
             jobText.lineSpacing = -6f;
@@ -561,7 +561,7 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         {
             Place(itemIcons[i].rectTransform, new Vector2(i * (iconSize + gap), 0f), new Vector2(iconSize, iconSize));
             Place(itemInitials[i].rectTransform, Vector2.zero, new Vector2(iconSize, iconSize));
-            itemInitials[i].fontSize = 22f;   // 26 Oct 2026 (Readability): was 16 on a chip, 20 on a docket (the HUD lab's floor is 21.5)
+            itemInitials[i].fontSize = UiSkin.Hud(22f);   // 26 Oct 2026 (Readability): was 16 on a chip, 20 on a docket (the HUD lab's floor is 21.5)
         }
         // The support call's band.
         if (callLine != null)
@@ -614,7 +614,7 @@ public class JobTicket : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         callSeconds = RepairOverlayUI.Text("Countdown", callLine, new Vector2(cardWidth - 110f, -2f), new Vector2(86f, 32f), 22, UiSkin.BandFaint);
         callSeconds.fontStyle = FontStyles.Bold;
         callState.textWrappingMode = callSeconds.textWrappingMode = TextWrappingModes.NoWrap;
-        foreach (TMP_Text t in new[] { callState, callSeconds }) { t.enableAutoSizing = true; t.fontSizeMin = 22f; t.fontSizeMax = 24f; }   // 26 Oct 2026 (Readability): 16-22 to 22-24
+        foreach (TMP_Text t in new[] { callState, callSeconds }) UiSkin.HudAuto(t, 22f, 24f);   // 26 Oct 2026 (Readability): 16-22 to 22-24
         UiSkin.UseFont(callState);
         UiSkin.UseFont(callSeconds);
         laidOut = (Form)(-1);

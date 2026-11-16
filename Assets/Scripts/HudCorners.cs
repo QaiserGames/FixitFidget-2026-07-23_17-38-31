@@ -415,7 +415,7 @@ public sealed class HudCorners : MonoBehaviour
 
     void Build()
     {
-        canvas = UiSkin.ScreenCanvas("HUD corners (while playing)", null, SortingOrder);
+        canvas = UiSkin.ScreenCanvas("HUD corners (while playing)", null, SortingOrder, hud: true);
         root = (RectTransform)canvas.transform;
 
         top = Stretch("Top (the window and the column)", root).gameObject.AddComponent<CanvasGroup>();
@@ -513,7 +513,7 @@ public sealed class HudCorners : MonoBehaviour
         Place(f.word.rectTransform, new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0f, 1f), new Vector2(SignWidth - 16f, 46f));
         // The line under the word, 22 px in sentence case (her: "your text needs to be bolder"; 26 Oct: up from 20, the HUD's floor).
         // 26 Oct 2026 (Readability): 24 px and semibold ("Come in" was the gather's most-seen small line, in 165 photos).
-        f.sub = UiSkin.Text("Under", f.rect, 24f, UiSkin.Brand, TextAlignmentOptions.Center, UiSkin.SemiBold);
+        f.sub = UiSkin.Text("Under", f.rect, UiSkin.Hud(24f), UiSkin.Brand, TextAlignmentOptions.Center, UiSkin.SemiBold);
         Place(f.sub.rectTransform, new Vector2(.5f, 0f), new Vector2(.5f, 0f), new Vector2(0f, 6f), new Vector2(SignWidth - 16f, 28f));
         return f;
     }
@@ -606,7 +606,8 @@ public sealed class HudCorners : MonoBehaviour
         shadow.effectDistance = new Vector2(0f, -3f);
         RectTransform edge = Box("Edge", toast, new Vector2(0f, .5f), new Vector2(0f, .5f), new Vector2(8f, 0f), new Vector2(5f, 46f));
         UiSkin.Paint(edge, UiSkin.Gold, 3f);
-        toastText = UiSkin.Text("Words", toast, ToastLineSize, UiSkin.BandText, TextAlignmentOptions.MidlineLeft, FontStyles.Bold, true);
+        // 15 Nov 2026 (the UI pass): the line in semibold (a sentence), the star's title bold in its own tag.
+        toastText = UiSkin.Text("Words", toast, UiSkin.Hud(ToastLineSize), UiSkin.BandText, TextAlignmentOptions.MidlineLeft, UiSkin.SemiBold, true);
         toastText.rectTransform.anchorMin = Vector2.zero; toastText.rectTransform.anchorMax = Vector2.one;
         toastText.rectTransform.offsetMin = new Vector2(24f, 8f); toastText.rectTransform.offsetMax = new Vector2(-16f, -8f);
         toastGroup = Quiet(toast);
@@ -629,15 +630,13 @@ public sealed class HudCorners : MonoBehaviour
         // 1 Nov 2026 (his playtest: LAST ORDERS over the time's first digit, "?:06 PM"): in the small window's own place and size.
         stateChip = Box("State chip (the bench)", parent, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(StripPad, -StripPad - 2f), new Vector2(MiniW, MiniH));
         stateChipFace = UiSkin.Paint(stateChip, Honey, 12f);
-        stateChipText = UiSkin.Text("Word", stateChip, ChipWordSize, UiSkin.Ink, TextAlignmentOptions.Center, FontStyles.Bold);
+        stateChipText = UiSkin.Text("Word", stateChip, UiSkin.Hud(ChipWordSize), UiSkin.Ink, TextAlignmentOptions.Center, FontStyles.Bold);
         StretchInside(stateChipText.rectTransform, 0f);
         stateChipText.rectTransform.offsetMin = new Vector2(ChipInnerPad, 3f);
         stateChipText.rectTransform.offsetMax = new Vector2(-ChipInnerPad, -3f);
         stateChipText.textWrappingMode = TextWrappingModes.Normal;
         stateChipText.overflowMode = TextOverflowModes.Overflow;
-        stateChipText.enableAutoSizing = true;
-        stateChipText.fontSizeMin = 22f;
-        stateChipText.fontSizeMax = ChipWordSize;
+        UiSkin.HudAuto(stateChipText, 22f, ChipWordSize);
         stateChipText.lineSpacing = -14f;
         stateChipGroup = Quiet(stateChip);
         stateChipGroup.alpha = 0f;
@@ -658,10 +657,10 @@ public sealed class HudCorners : MonoBehaviour
         chip.face = UiSkin.Paint(chip.rect, Ember, 16f);
         chip.glow = UiSkin.DropShadow(chip.rect, 12f, 3f, .3f);
         chip.glowRect = chip.glow.rectTransform;
-        chip.title = UiSkin.Text("Words", chip.rect, StockTitleSize, UiSkin.Paper, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+        chip.title = UiSkin.Text("Words", chip.rect, UiSkin.Hud(StockTitleSize), UiSkin.Paper, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
         Place(chip.title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -6f), new Vector2(268f, 28f));
         // Bold as well (paper on the old accent read 3.6:1; on Ember it is 5.6).
-        chip.line = UiSkin.Text("When", chip.rect, StockLineSize, UiSkin.Paper, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+        chip.line = UiSkin.Text("When", chip.rect, UiSkin.Hud(StockLineSize), UiSkin.Paper, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
         chip.line.text = "Restock at closing";
         Place(chip.line.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -34f), new Vector2(268f, 26f));
         chip.rect.gameObject.SetActive(false);
@@ -851,7 +850,7 @@ public sealed class HudCorners : MonoBehaviour
         if (cam == null) return null;
         Vector3 head = who != null ? Barks.HeadPointOf(who) : cam.transform.position + cam.transform.forward * 5f;
         Vector3 screen = cam.WorldToScreenPoint(head);
-        float scale = Mathf.Min(Screen.width / 1920f, Screen.height / 1080f);
+        float scale = Mathf.Min(Screen.width / 1920f, Screen.height / 1080f) * UiSkin.UiScale;
         Vector2 p = new Vector2(screen.x + 84f * scale, screen.y + 34f * scale);
         if (screen.z < 0f) p = new Vector2(Screen.width - p.x, Screen.height - p.y);
         p.x = Mathf.Clamp(p.x, 40f * scale, Screen.width - 40f * scale);
@@ -881,7 +880,7 @@ public sealed class HudCorners : MonoBehaviour
                 // (TheGoal; the words alone until the sheet carries it). "New star!" over "4 more for a second Ace's"; the fifth,
                 // "Five stars!" over "Next: a second Ace's". The count is the ledger's against ReputationRules.MaxStars.
                 int left = ReputationRules.MaxStars - earned;
-                Toast(now, "<color=" + UiSkin.HexOf(UiSkin.Gold) + "><size=" + ToastTitleSize + ">" + TheGoal.StarTitle(left) + "</size></color>\n"
+                Toast(now, "<b><color=" + UiSkin.HexOf(UiSkin.Gold) + "><size=" + ToastTitleSize + ">" + TheGoal.StarTitle(left) + "</size></color></b>\n"
                     + TheGoal.Lead + TheGoal.StarsToGo(left), ToastSeconds, .75f);
             }
         }

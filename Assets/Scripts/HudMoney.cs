@@ -198,9 +198,9 @@ public sealed class HudMoney
         footImage.type = Image.Type.Tiled;
         footImage.color = UiSkin.Paper;
         footImage.raycastTarget = false;
-        line1 = UiSkin.Text("Line 1", receiptBody, ReceiptSize, UiSkin.BrandDeep, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+        line1 = UiSkin.Text("Line 1", receiptBody, UiSkin.Hud(ReceiptSize), UiSkin.BrandDeep, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
         HudWindow.Place(line1.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(ReceiptMargin, -2f), new Vector2(ReceiptW - 2f * ReceiptMargin, ReceiptLine));
-        line2 = UiSkin.Text("Line 2", receiptBody, ReceiptSize, DeepGold, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+        line2 = UiSkin.Text("Line 2", receiptBody, UiSkin.Hud(ReceiptSize), DeepGold, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
         HudWindow.Place(line2.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(ReceiptMargin, -2f - ReceiptLine), new Vector2(ReceiptW - 2f * ReceiptMargin, ReceiptLine));
         line2.gameObject.SetActive(false);
         receipt.gameObject.SetActive(false);
@@ -228,8 +228,8 @@ public sealed class HudMoney
         figureRect = figure.rectTransform;
         HudWindow.Place(figureRect, new Vector2(1f, 1f), new Vector2(1f, .5f), new Vector2(-FigureRight, -BoardH * .5f), new Vector2(BoardW - FigureLeft - FigureRight, BoardH));
         // 2 Nov 2026: today's line, gilt on the board's green (about 7:1), 22 px semibold (the HUD's floor); off until asked for.
-        today = UiSkin.Text("Today", board, TodaySize, Gilt, TextAlignmentOptions.MidlineRight, UiSkin.SemiBold);
-        HudWindow.Place(today.rectTransform, new Vector2(1f, 1f), new Vector2(1f, .5f), new Vector2(-FigureRight, -TodayMid), new Vector2(BoardW - FigureLeft - FigureRight, TodaySize + 6f));
+        today = UiSkin.Text("Today", board, UiSkin.Hud(TodaySize), Gilt, TextAlignmentOptions.MidlineRight, UiSkin.SemiBold);
+        HudWindow.Place(today.rectTransform, new Vector2(1f, 1f), new Vector2(1f, .5f), new Vector2(-FigureRight, -TodayMid), new Vector2(BoardW - FigureLeft - FigureRight, UiSkin.Hud(TodaySize) + 6f));
         today.gameObject.SetActive(false);
 
         // The flights: a bill, its two ghosts, a coin, and the bill that leaves when spending; sparkles made as needed.

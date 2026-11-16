@@ -74,7 +74,7 @@ public sealed class AimHelpNotice : MonoBehaviour
     {
         if (instance != null && instance != this) { Destroy(gameObject); return; }
         instance = this;
-        canvas = UiSkin.ScreenCanvas("Aim help notice (screen)", transform, 13);
+        canvas = UiSkin.ScreenCanvas("Aim help notice (screen)", transform, 13, hud: true);
         plate = new GameObject("Plate", typeof(RectTransform)).GetComponent<RectTransform>();
         plate.SetParent(canvas.transform, false);
         plate.anchorMin = plate.anchorMax = new Vector2(.5f, 0f);

@@ -1282,7 +1282,9 @@ public sealed class SpineLab : PlayLab
         if (hud != null && quest != null)
         {
             QuestStep next = Quests.Next(Quests.Main);
-            Check(hud.CafeFrontShowing && hud.ClockLine.StartsWith("Monday · Day 1", StringComparison.Ordinal), $"the stars' road is back under the jar, the window says \"{hud.ClockLine}\"");
+            // 15 Nov 2026 (the UI pass): at the HUD's floor the weekday goes short on the sill ("Mon · Day 1").
+            Check(hud.CafeFrontShowing && (hud.ClockLine.StartsWith("Monday · Day 1", StringComparison.Ordinal) || hud.ClockLine.StartsWith("Mon · Day 1", StringComparison.Ordinal)),
+                $"the stars' road is back under the jar, the window says \"{hud.ClockLine}\"");
             Check(next != null && next.id == Quests.StepOpen && quest.ChipWords == next.words && quest.ChipUnder.Contains(Quests.Main.title) && quest.ChipUnder.Contains("0 / " + Quests.Main.steps.Length),
                 $"the chip is the café's first step: \"{quest.ChipWords}\" over \"{quest.ChipUnder.Trim()}\"");
             Check(quest.Waiting == 0, $"nothing of the cart's is waiting to be said (its checkpoints went with its scene; waiting {quest.Waiting})");

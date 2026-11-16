@@ -285,7 +285,7 @@ public sealed class Day1GuideCheck : PlayLab
         Rect name = pins.FocusOnScreen;
         Vector3 head = Camera.main.WorldToScreenPoint(Barks.HeadPointOf(grace.transform));
         Check(name.yMin >= head.y - 1f && Mathf.Abs(name.center.x - head.x) < name.width, $"...above her head ({name.yMin:0} px up; her head point {head.y:0})");
-        Check(Mathf.Abs(pins.FocusTextSize - UiPins.NameSize) < .01f,
+        Check(Mathf.Abs(pins.FocusTextSize - UiSkin.Hud(UiPins.NameSize)) < .01f,   // 15 Nov 2026: the HUD's floor (UiSkin.Label)
             $"...her name at {pins.FocusTextSize:0} px, the bar's family ({UiPins.Family()})");
         float sf = PinsScale();
         bool barUp = pins.TryGetBar(grace.transform, out Rect bar, out Color colour, out bool dot);
@@ -863,7 +863,7 @@ public sealed class Day1GuideCheck : PlayLab
         }
         yield return Seconds(.7f);   // the spring settles by 0.6 s
         bool up = Juice.ShowingOver(who, out _, out seen, out float size, out float life);
-        float sf = PinsScale();
+        float sf = HudScale();   // 15 Nov 2026: Juice's canvas is not drawn at the UI size (the pins' is), so the screen's own scale
         Check(up && seen == icon && Mathf.Abs(size / sf - Juice.EmoteSizeOverhead) <= 2f,
             $"{what}, from above, is {(up ? size / sf : 0f):0} px at 1080p (the rule: {Juice.EmoteSizeOverhead:0}; it was 58)");
         Check(up && life >= Juice.EmoteLifeOverhead - .01f, $"...and stays {life:0.0} s (the rule: {Juice.EmoteLifeOverhead:0.0}; it was 1.5)");
@@ -1319,7 +1319,7 @@ public sealed class Day1GuideCheck : PlayLab
         Check(on, $"{what}, {viewName}: the marker is drawn");
         if (!on || cam == null) yield break;
         Vector3 s = cam.WorldToScreenPoint(marker.DrawnBase);
-        float sf = PinsScale();
+        float sf = HudScale();   // 15 Nov 2026: the marker is in the world, not on the HUD's canvas (drawn at the UI size since)
         bool onScreen = s.z > 0f && s.x >= 0f && s.x <= Screen.width && s.y >= 0f && s.y <= Screen.height;
         if (!onScreen)
         {

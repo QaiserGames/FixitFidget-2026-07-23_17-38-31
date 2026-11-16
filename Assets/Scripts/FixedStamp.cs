@@ -165,7 +165,7 @@ public sealed class FixedStamp : MonoBehaviour
 
     void Build()
     {
-        canvas = UiSkin.ScreenCanvas("Fixed stamp (screen)", transform, SortingOrder);
+        canvas = UiSkin.ScreenCanvas("Fixed stamp (screen)", transform, SortingOrder, hud: true);
         canvasRect = canvas.GetComponent<RectTransform>();
         root = new GameObject("Stamp", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
         root.SetParent(canvasRect, false);

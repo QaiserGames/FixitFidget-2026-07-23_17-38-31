@@ -125,7 +125,9 @@ public sealed class PauseCheck : PlayLab
         yield return Seconds(1.5f);
         Check(corners.Showing && corners.BottomShowing, "the HUD is up by day: the window top centre, the column top right (the sign, the jar, the stars) and the chips' corner");
         Check(corners.SignWord == "OPEN" && corners.FaceShowing == "OPEN" && !corners.LastOrders && !corners.SignClosed, $"the sign reads {corners.SignWord}");
-        Check(corners.ClockLine.Contains(Weekdays.Label(clock.Day)), $"on the window's sill top centre, the time and the day: \"{corners.ClockLine}\"");   // 26 Oct 2026 (HUD 3)
+        // 26 Oct 2026 (HUD 3); 15 Nov 2026: at the HUD's floor the weekday goes short on the sill ("Mon · Day 1").
+        Check(corners.ClockLine.Contains(Weekdays.Label(clock.Day)) || corners.ClockLine.Contains(HudWindow.Shorter(Weekdays.Label(clock.Day))),
+            $"on the window's sill top centre, the time and the day: \"{corners.ClockLine}\"");
         Check(corners.ClockLineSize >= 21.9f, $"...the day line at {corners.ClockLineSize:0.#} px (24, or 22 before a long weekday goes short, never less: her \"way too small\"; 26 Oct 2026, Readability)");
         // Playtest 4 (the first hour: "Wednesday · Day 3 9:09 AM" ran together): the day line and the time each have room,
         // measured with the time at its widest, on today's line and on every weekday's (a long day number too).

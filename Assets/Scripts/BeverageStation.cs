@@ -141,7 +141,7 @@ public sealed class BeverageStation : MonoBehaviour
         supplies = GetComponentsInChildren<BeverageCupSupply>();
         stacks = GetComponentsInChildren<CupStack>();
         TakeTheCrateEverywhere();
-        canvas = UiSkin.ScreenCanvas("Drink station action", transform, 12);
+        canvas = UiSkin.ScreenCanvas("Drink station action", transform, 12, hud: true);
         Transform root = canvas.transform;
         BuildRing(root);
         action = Line("Next action", root, ActionSize, ActionMiddle);
@@ -171,7 +171,7 @@ public sealed class BeverageStation : MonoBehaviour
     // overflows its wide box).
     private static TMP_Text Line(string name, Transform parent, float size, float middle)
     {
-        TextMeshProUGUI text = UiSkin.Text(name, parent, size, UiSkin.BandText, TextAlignmentOptions.Center, UiSkin.SemiBold);
+        TextMeshProUGUI text = UiSkin.Text(name, parent, UiSkin.Hud(size), UiSkin.BandText, TextAlignmentOptions.Center, UiSkin.SemiBold);
         Place(text.rectTransform, middle, new Vector2(LineWidth, size * 2f));
         UiSkin.Shadowed(text);
         return text;
@@ -225,7 +225,7 @@ public sealed class BeverageStation : MonoBehaviour
         stepBackPlate.anchoredPosition = new Vector2(0f, StripBottom - StripPadY);
         stepBackPlate.sizeDelta = new Vector2(StripPadX * 2f, StripHeight + StripPadY * 2f);
         UiSkin.Paint(stepBackPlate, UiSkin.Band, UiSkin.Radius);
-        stepBack = UiSkin.Text("Step back", stepBackPlate, StepBackSize, UiSkin.BandText, TextAlignmentOptions.Center, UiSkin.SemiBold);
+        stepBack = UiSkin.Text("Step back", stepBackPlate, UiSkin.Hud(StepBackSize), UiSkin.BandText, TextAlignmentOptions.Center, UiSkin.SemiBold);
         RectTransform words = stepBack.rectTransform;
         words.anchorMin = Vector2.zero;
         words.anchorMax = Vector2.one;

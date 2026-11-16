@@ -37,9 +37,13 @@ using TMPro;
 //   * Ace's REPLIES stacked under the line, one row each, the highlighted one on a lit plate in the brand's light green with ►
 //     and its button's glyph (the turn-away row wears its own: ConversationController.Render); the keys' line at the panel's
 //     foot on the right ("✕ Choose   ○ Step away").
-// The panel's foot sits on the safe margin (5% of the screen) and it is as tall as what it holds. The replies' rows are kept
-// free from the line's first frame (ExpectReplies: the controller says how many it will offer), so when they come up nothing
-// the reader is reading moves. The face stays where the conversation's camera holds it, a little above the middle, clear over
+// The panel is as tall as what is said now, and its top stands where the whole panel's top will once the replies are up
+// (ExpectReplies: the controller says how many it will offer; the whole panel's foot is on the safe margin, 5% of the
+// screen): the replies and the keys' line come up UNDER the line, so nothing the reader is reading moves (15 Nov 2026, the
+// UI pass; before it the box was drawn at its whole height from the first word, 17% of the screen for one line).
+// SIZES SINCE 15 NOV 2026: the line and the replies are UiSkin.Speech (30 px at Medium on a 1080p screen, the plates' size),
+// semibold; the name is UiSkin.SpeechName, bold. Where the lines below say "26 px", read those.
+// The face stays where the conversation's camera holds it, a little above the middle, clear over
 // the panel. "26 px" is to the em on a 1080p screen (the house's measure): on a screen whose canvas comes out smaller than
 // that (a 16:10 Mac at match 0.5: 0.95), the sizes grow by as much (PxScale), so the words never read under it.
 // With Settings' dyslexia-friendly text on, the name, the line and the replies take the reading set (UiSkin.Reading: Open Sans,
@@ -397,16 +401,20 @@ public class ConversationUI : MonoBehaviour
 
     // Reference pixels (the HUD canvas is 1920 x 1080 at 16:9; other shapes keep the height near 1080).
     private const float SafeShare = .05f;          // the margin kept clear at every edge, as a share of the screen
-    /// <summary>The widest the panel grows (reference pixels): the BDA guide's 60-70 characters a line at 26 px.</summary>
-    public const float PanelWidest = 1180f;
+    // 15 Nov 2026 (the UI pass; his note: "it just overall feels big"): the canvas is one of the HUD's now, drawn at the player's
+    // UI size (UiSkin.UiScale), so these are canvas units at Large; at Medium the panel is 1000 px wide, its disc 72 and its
+    // line 30 px on a 1080p screen. The line is the plates' size (UiSkin.Speech): measured on eight games that sold, dialogue
+    // capitals are 21 to 40 px tall at 1080p, and this panel's were 17. About 55 characters a line (the BDA guide's most is 70).
+    /// <summary>The widest the panel grows (canvas units).</summary>
+    public const float PanelWidest = 1160f;
     private const float PanelNarrowest = 760f;
     private const float PadX = 28f, PadY = 20f;    // inside the panel
-    private const float Disc = 96f, DiscGap = 22f; // the portrait disc and the room right of it
-    /// <summary>The line's, the name's and the replies' size: 26 px to the em at 1080p (D8 A), bold for the name and the line.</summary>
-    public const float LineSize = 26f, NameSize = 26f, ReplySize = 26f;
-    /// <summary>The keys' line at the panel's foot (26 Oct 2026, Readability: 22 to 24).</summary>
-    public const float FooterSize = 24f;
-    private const float LetterSize = 48f;          // the initial in the disc
+    private const float Disc = 84f, DiscGap = 22f; // the portrait disc and the room right of it
+    /// <summary>The line's and the replies' size (what is said: UiSkin.Speech, semibold) and the name's (bold).</summary>
+    public const float LineSize = UiSkin.Speech, NameSize = UiSkin.SpeechName, ReplySize = UiSkin.Speech;
+    /// <summary>The keys' line at the panel's foot.</summary>
+    public const float FooterSize = UiSkin.SpeechKeys;
+    private const float LetterSize = 42f;          // the initial in the disc
     private const float NameGap = 2f, RuleGap = 12f, RowGap = 4f, RowPadX = 14f, RowPadY = 4f, FooterGap = 10f;
     private const int MaxRows = 4;                 // take it, two things to ask, turn away (ConversationController)
 
@@ -632,7 +640,8 @@ public class ConversationUI : MonoBehaviour
         float k = PxScale();
         bool reading = UiSkin.ReadingOn;
         if (nameText != null) { nameText.fontSize = NameSize * k; UiSkin.Reading(nameText, true); }
-        if (dialogueText != null) { dialogueText.fontSize = LineSize * k; UiSkin.Reading(dialogueText, true); }
+        // 15 Nov 2026: the line in the font's semibold, as the plates' lines are (bold is for names, numbers and buttons).
+        if (dialogueText != null) { dialogueText.fontSize = LineSize * k; UiSkin.Reading(dialogueText, false); }
         if (optionsText != null) optionsText.fontSize = FooterSize * k;
         foreach (TMP_Text t in rowTexts) { t.fontSize = ReplySize * k; UiSkin.Reading(t, false); }
         if (discLetter != null) discLetter.fontSize = LetterSize * k;
@@ -683,7 +692,8 @@ public class ConversationUI : MonoBehaviour
         Canvas canvas = GetComponentInParent<Canvas>();
         if (canvas != null) canvas = canvas.rootCanvas;
         if (canvas == null || Screen.height < 2) return 1f;
-        float perReference = canvas.scaleFactor * 1080f / Screen.height;
+        // 15 Nov 2026: against a 1080p screen at the player's UI size (the canvas is one of the HUD's: UiSkin.UiScale).
+        float perReference = canvas.scaleFactor * 1080f / (Screen.height * Mathf.Max(.5f, UiSkin.UiScale));
         return perReference > .01f && perReference < 1f ? 1f / perReference : 1f;
     }
 
@@ -768,17 +778,24 @@ public class ConversationUI : MonoBehaviour
                 h = Mathf.Max(oneRow, Mathf.Ceil(Preferred(rowTexts[i], shownRows[i], textWidth - RowPadX).y) + RowPadY * 2f);
             heights[i] = h;
         }
-        float rowsHeight = 0f;
+        // 15 Nov 2026 (the UI pass): the panel is as tall as what is said NOW, not as what will be. Its top stands where the
+        // whole panel's top will (the replies' rows and the keys' line counted), and it grows downward as they come up: the
+        // line being read still never moves (the 1 Nov rule), and one line no longer wears a box made for four.
+        float rowsHeight = 0f, shownHeight = 0f;
         for (int i = 0; i < reserved; i++) rowsHeight += heights[i] + (i > 0 ? RowGap : 0f);
-        bool footer = !string.IsNullOrEmpty(shownFooter) || reserved > 0;
-        float footerHeight = footer ? FooterSize * k * 1.45f : 0f;
+        for (int i = 0; i < count; i++) shownHeight += heights[i] + (i > 0 ? RowGap : 0f);
+        bool footerNow = !string.IsNullOrEmpty(shownFooter), footerThen = footerNow || reserved > 0;
+        float footerHeight = footerThen ? FooterSize * k * 1.45f : 0f;
 
-        float content = nameHeight + NameGap + lineHeight + (reserved > 0 ? RuleGap + rowsHeight : 0f) + (footer ? FooterGap + footerHeight : 0f);
-        float height = Mathf.Ceil(Mathf.Max(Disc * k, content) + 2f * PadY);
-        float left = (size.x - width) * .5f, bottom = safeY;
+        float sayHeight = nameHeight + NameGap + lineHeight;
+        float contentThen = sayHeight + (reserved > 0 ? RuleGap + rowsHeight : 0f) + (footerThen ? FooterGap + footerHeight : 0f);
+        float contentNow = sayHeight + (count > 0 ? RuleGap + shownHeight : 0f) + (footerNow ? FooterGap + footerHeight : 0f);
+        float heightThen = Mathf.Ceil(Mathf.Max(Disc * k, contentThen) + 2f * PadY);
+        float height = Mathf.Ceil(Mathf.Max(Disc * k, contentNow) + 2f * PadY);
+        float left = (size.x - width) * .5f;
+        float top = safeY + Mathf.Max(heightThen, height), bottom = top - height;
         var laid = new Laid { scale = k, rows = new List<Rect>() };
         laid.panel = new Rect(left, bottom, width, height);
-        float top = bottom + height;
         laid.disc = new Rect(left + PadX, top - PadY - Disc * k, Disc * k, Disc * k);
         float x = left + textX, y = top - PadY;
         laid.name = new Rect(x, y - nameHeight, textWidth, nameHeight);

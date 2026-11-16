@@ -973,7 +973,7 @@ public sealed class BenchCards : MonoBehaviour
 
     void Build()
     {
-        canvas = UiSkin.ScreenCanvas("Bench cards (while playing)", transform, SortingOrder);
+        canvas = UiSkin.ScreenCanvas("Bench cards (while playing)", transform, SortingOrder, hud: true);
         group = canvas.gameObject.AddComponent<CanvasGroup>();
         group.alpha = 0f;
         group.interactable = false;
@@ -1001,7 +1001,7 @@ public sealed class BenchCards : MonoBehaviour
         UiSkin.Paint(tape, UiSkin.Brand, 2f);
 
         // The customer's line at 24 px, semibold (19 Oct: "your text needs to be bolder"; the name in bold, SetLine; 26 Oct: 22 to 24).
-        lineText = UiSkin.Text("The customer's words", card, LineSize, UiSkin.Ink, TextAlignmentOptions.TopLeft, UiSkin.SemiBold, true);
+        lineText = UiSkin.Text("The customer's words", card, UiSkin.Hud(LineSize), UiSkin.Ink, TextAlignmentOptions.TopLeft, UiSkin.SemiBold, true);
 
         row = new GameObject("The steps", typeof(RectTransform)).GetComponent<RectTransform>();
         row.SetParent(card, false);
@@ -1009,17 +1009,17 @@ public sealed class BenchCards : MonoBehaviour
         for (int i = 0; i < MostIcons; i++) slots[i] = MakeSlot(i);
         // The verb at 28 px bold: the one line on the bench screen that says what to do now (her "it's just so tiny").
         verbText = UiSkin.Text("The verb", row, VerbSize, UiSkin.Ink, TextAlignmentOptions.TopLeft, FontStyles.Bold);
-        leftText = UiSkin.Text("How many left", row, LeftSize, UiSkin.InkSoft, TextAlignmentOptions.BottomLeft, FontStyles.Bold);
+        leftText = UiSkin.Text("How many left", row, UiSkin.Hud(LeftSize), UiSkin.InkSoft, TextAlignmentOptions.BottomLeft, FontStyles.Bold);
         leftText.gameObject.SetActive(false);
 
         finishedCheckImage = MakeImage("Fixed (check)", card, Check, UiSkin.Brand);
-        finishedText = UiSkin.Text("Take it back", card, FinishedSize, UiSkin.Ink, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+        finishedText = UiSkin.Text("Take it back", card, UiSkin.Hud(FinishedSize), UiSkin.Ink, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
         finishedCheckImage.gameObject.SetActive(false);
         finishedText.gameObject.SetActive(false);
 
         // The controls card and the hint, bottom right (24 px since 26 Oct, semibold: they instruct).
         controls = BandCard("The controls", root, ControlsWidth, out controlsShadow, out controlsEdge, out _);
-        controlsText = UiSkin.Text("Words", controls, ControlsSize, UiSkin.BandText, TextAlignmentOptions.TopLeft, FontStyles.Bold, true);
+        controlsText = UiSkin.Text("Words", controls, UiSkin.Hud(ControlsSize), UiSkin.BandText, TextAlignmentOptions.TopLeft, FontStyles.Bold, true);
         controlsText.lineSpacing = 4f;
         RectTransform ct = controlsText.rectTransform;
         ct.anchorMin = Vector2.zero;
@@ -1034,7 +1034,7 @@ public sealed class BenchCards : MonoBehaviour
         UiSkin.Round(hintFace, HintHeight * .5f);
         UiSkin.Round(hintEdge, HintHeight * .5f + 3f);
         hintShadow.gameObject.SetActive(false);
-        hintText = UiSkin.Text("Words", hint, HintSize, UiSkin.BandText, TextAlignmentOptions.Center, FontStyles.Bold);
+        hintText = UiSkin.Text("Words", hint, UiSkin.Hud(HintSize), UiSkin.BandText, TextAlignmentOptions.Center, FontStyles.Bold);
         hintText.lineSpacing = 4f;   // 7 Nov 2026: two lines when it carries the zoom's words (as the box spaces its lines)
         RectTransform ht = hintText.rectTransform;
         ht.anchorMin = Vector2.zero;

@@ -214,7 +214,7 @@ public sealed class HudWindow
         TimeText = UiSkin.Text("Time", Rect, TimeSize, Gilt, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
         Place(TimeText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(Pad, -SillY), new Vector2(Width - 2f * Pad, SillH));
         UiSkin.Shadowed(TimeText);
-        DayText = UiSkin.Text("Day", Rect, DaySize, Mint, TextAlignmentOptions.MidlineRight, UiSkin.SemiBold);   // 26 Oct 2026 (Readability): semibold
+        DayText = UiSkin.Text("Day", Rect, UiSkin.Hud(DaySize), Mint, TextAlignmentOptions.MidlineRight, UiSkin.SemiBold);   // 26 Oct 2026 (Readability): semibold
         Place(DayText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(Pad, -SillY), new Vector2(Width - 2f * Pad, SillH));
         if (!fine)
         {
@@ -326,9 +326,9 @@ public sealed class HudWindow
 
     void FitDay()
     {
-        float size = DaySize;
+        float size = UiSkin.Hud(DaySize);
         DayText.fontSize = size;
-        while (size > DaySizeMin + .01f && GapFor(DayText.text, WidestTime()) < LineGap)
+        while (size > UiSkin.Hud(DaySizeMin) + .01f && GapFor(DayText.text, WidestTime()) < LineGap)
         {
             size -= .5f;
             DayText.fontSize = size;
@@ -341,9 +341,9 @@ public sealed class HudWindow
             if (shorter != DayText.text)
             {
                 DayText.text = shorter;
-                size = DaySize;
+                size = UiSkin.Hud(DaySize);
                 DayText.fontSize = size;
-                while (size > DaySizeMin + .01f && GapFor(DayText.text, WidestTime()) < LineGap)
+                while (size > UiSkin.Hud(DaySizeMin) + .01f && GapFor(DayText.text, WidestTime()) < LineGap)
                 {
                     size -= .5f;
                     DayText.fontSize = size;
@@ -398,7 +398,7 @@ public sealed class HudWindow
         // 26 Oct 2026 (his Mac): as FitDay lays it, the long weekday first, then the short one ("Wed · Day 10").
         foreach (string label in new[] { dayLabel, Shorter(dayLabel) })
         {
-            for (float size = DaySize; size >= DaySizeMin - .01f; size -= .5f)
+            for (float size = UiSkin.Hud(DaySize); size >= UiSkin.Hud(DaySizeMin) - .01f; size -= .5f)
             {
                 DayText.fontSize = size;
                 gap = Width - 2f * Pad - Measure(DayText, label) - Measure(TimeText, time);

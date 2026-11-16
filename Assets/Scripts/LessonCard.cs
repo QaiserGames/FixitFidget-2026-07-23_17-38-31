@@ -164,7 +164,7 @@ public sealed class LessonCard : MonoBehaviour
 
     void Build()
     {
-        canvas = UiSkin.ScreenCanvas("Lesson card (screen)", transform, SortingOrder);
+        canvas = UiSkin.ScreenCanvas("Lesson card (screen)", transform, SortingOrder, hud: true);
         canvasRect = canvas.GetComponent<RectTransform>();
         card = new GameObject("Card", typeof(RectTransform), typeof(CanvasGroup), typeof(Image)).GetComponent<RectTransform>();
         card.SetParent(canvasRect, false);

@@ -295,7 +295,7 @@ public sealed class UiPins : MonoBehaviour
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
-        canvas = UiSkin.ScreenCanvas("Pins over the café", transform, SortingOrder);
+        canvas = UiSkin.ScreenCanvas("Pins over the café", transform, SortingOrder, hud: true);
         canvasRect = (RectTransform)canvas.transform;
         all = canvas.gameObject.AddComponent<CanvasGroup>();
         all.blocksRaycasts = false;
@@ -336,7 +336,7 @@ public sealed class UiPins : MonoBehaviour
         pin.chip.anchoredPosition = Vector2.zero;
         pin.shadow = UiSkin.DropShadow(pin.chip, 6f, 2f, .3f);
         pin.face = UiSkin.Paint(pin.chip, faceColour, 9f);
-        pin.label = UiSkin.Text("Words", pin.chip, size, ink, TextAlignmentOptions.Center, FontStyles.Bold);
+        pin.label = UiSkin.Text("Words", pin.chip, UiSkin.Hud(size), ink, TextAlignmentOptions.Center, FontStyles.Bold);
         RectTransform words = pin.label.rectTransform;
         words.anchorMin = Vector2.zero;
         words.anchorMax = Vector2.one;

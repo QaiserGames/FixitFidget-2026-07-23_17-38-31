@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -98,6 +99,95 @@ public static class UiSkin
     /// <summary>The space kept clear at the screen's edges by the HUD's corners.</summary>
     public const float Margin = 24f;
 
+    // ------------------------------------------------------------------ the HUD's size (15 Nov 2026: the UI pass)
+    //
+    // His note (15 Nov, 02:05): "i like it, it just overall feels big ... i do want it to look like a game ui, like how most
+    // games do it". Measured on games that sold, on their own 1080p screenshots (claude/ui-pass-2026-11-15-proposal.md): the
+    // pieces that are always up covered 11% of the screen, where Supermarket Simulator's cover about 4%, PowerWash Simulator's
+    // 5%, Dave the Diver's service 7 to 9% and Fields of Mistria's 9%. So the HUD is one scale smaller (about 8% at Medium),
+    // and the player picks the scale (Settings › Picture: Small, Medium, Large; Stardew Valley's UI scale and Overcooked! All
+    // You Can Eat's scalable UI are the pattern). The scale is the canvas's own: a HUD canvas's reference resolution is
+    // 1920 x 1080 divided by UiScale, so every piece and its words come out UiScale times the size they are written at, hung
+    // from the same corners, and nothing in a piece's own layout changes. Sizes in the HUD's files are canvas units ("at
+    // Large": the boxes are the size the game's were before the pass). Two rules sit on top:
+    //   * What people SAY is one size everywhere (Speech): the hits' dialogue capitals are 21 to 40 px tall at 1080p and the
+    //     panel's were 17 (the plates' 20), so the panel came up to the plates, not the plates down.
+    //   * Nothing on the HUD is under 22 px at Medium (Hud(): the 26 Oct 2026 readability floor, the HUD lab's 21.5): a label
+    //     written smaller is drawn at Label units, so the pieces shrink and the smallest words in them stop. The floor is in
+    //     canvas units, so Small is Medium shrunk whole (labels 19.8 px there, over Xbox's 18 px for a PC) and Large is
+    //     Medium grown whole (labels 26 px): one layout at three sizes.
+
+    /// <summary>The three sizes' scales (GameSettings.UiSize): Large is the size before 15 Nov 2026.</summary>
+    public const float SmallScale = .76f, MediumScale = .86f, LargeScale = 1f;
+
+    /// <summary>The scale every HUD canvas is drawn at now.</summary>
+    public static float UiScale => GameSettings.UiSize switch
+    {
+        UiSizeMode.Small => SmallScale,
+        UiSizeMode.Large => LargeScale,
+        _ => MediumScale,
+    };
+
+    /// <summary>What people say, on the plates over their heads and in the panel alike: 30 px to the em at Medium on a 1080p
+    /// screen (35 at Large, 27 at Small). Sentences in the font's semibold; names in its bold.</summary>
+    public const float Speech = 35f;
+    /// <summary>A speaker's name over their line: 26 px at Medium.</summary>
+    public const float SpeechName = 30f;
+    /// <summary>The keys' line under what is said: 22 px at Medium.</summary>
+    public const float SpeechKeys = 26f;
+
+    static readonly List<CanvasScaler> hudScalers = new();
+
+    /// <summary>Makes a canvas one of the HUD's: it is drawn at UiScale from now on, and follows the setting as it changes.
+    /// For the scene's own canvas (ShopUI) and any other not made by ScreenCanvas.</summary>
+    public static void HudCanvas(Canvas canvas)
+    {
+        if (canvas == null) return;
+        var scaler = canvas.rootCanvas.GetComponent<CanvasScaler>();
+        if (scaler == null) return;
+        if (!hudScalers.Contains(scaler)) hudScalers.Add(scaler);
+        Scale(scaler);
+    }
+
+    /// <summary>The setting changed (GameSettings.UiSize): every HUD canvas takes the new scale at once.</summary>
+    public static void ApplyUiScale()
+    {
+        for (int i = hudScalers.Count - 1; i >= 0; i--)
+        {
+            if (hudScalers[i] == null) { hudScalers.RemoveAt(i); continue; }
+            Scale(hudScalers[i]);
+        }
+        // (No Canvas.ForceUpdateCanvases here: each canvas's scaler takes the new size on its own next frame. 15 Nov 2026: the
+        // first lab to change the size mid-session hung his editor right after; whatever the cause, nothing is forced now.)
+    }
+
+    static void Scale(CanvasScaler scaler)
+    {
+        float s = Mathf.Max(.5f, UiScale);
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f / s, 1080f / s);
+        scaler.matchWidthOrHeight = .5f;
+    }
+
+    /// <summary>How many screen pixels one canvas unit of a HUD canvas is on a 16:9 screen 1080 high, at the size chosen now
+    /// (the checks' measure: a text of size t is t x this many pixels to the em there).</summary>
+    public static float PixelsPerUnitAt1080 => UiScale;
+
+    /// <summary>The HUD's smallest words, canvas units: 22.4 px to the em at Medium on a 1080p screen (19.8 at Small, 26 at Large).</summary>
+    public const float Label = 26f;
+
+    /// <summary>A HUD text's size, canvas units: as written, or Label when written smaller (see the header above).</summary>
+    public static float Hud(float written) => written < Label ? Label : written;
+
+    /// <summary>The same for a text that sizes itself to fit (TextMesh Pro's auto size): its range, never under Label.</summary>
+    public static void HudAuto(TMP_Text text, float min, float max)
+    {
+        if (text == null) return;
+        text.enableAutoSizing = true;
+        text.fontSizeMin = Hud(min);
+        text.fontSizeMax = Mathf.Max(Hud(max), text.fontSizeMin);
+    }
+
     // ------------------------------------------------------------------ the font
 
     /// <summary>Where the chosen font goes: a TextMesh Pro font asset at Assets/.../Resources/UI/UI font.</summary>
@@ -111,6 +201,7 @@ public static class UiSkin
     {
         font = null;
         fontFromResources = false;
+        hudScalers.Clear();
         shadowMaterial = null;
         shadowFor = null;
         rounded = null;
@@ -392,8 +483,10 @@ public static class UiSkin
         shadow.anchoredPosition += off;
     }
 
-    /// <summary>A screen-space canvas for a code-built screen: 1920 x 1080 reference, half width half height.</summary>
-    public static Canvas ScreenCanvas(string name, Transform parent, int order, bool raycasts = false)
+    /// <summary>A screen-space canvas for a code-built screen: 1920 x 1080 reference, half width half height.
+    /// <paramref name="hud"/>: one of the HUD's (a piece over the game while it is played), drawn at the player's UI size
+    /// (UiScale); a screen of its own (the start screen, a chapter card, the night) is not.</summary>
+    public static Canvas ScreenCanvas(string name, Transform parent, int order, bool raycasts = false, bool hud = false)
     {
         var go = raycasts
             ? new GameObject(name, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster))
@@ -406,6 +499,7 @@ public static class UiSkin
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = .5f;
+        if (hud) HudCanvas(canvas);
         return canvas;
     }
 

@@ -229,7 +229,23 @@ public sealed class ConversationViewProbe : PlayLab
             GameSettings.DyslexiaText = readingWas;
             readingRestored = true;
             yield return Frames(3);
-            Check(!ui.ReadingSet, $"{name}: and back to the skin's lettering when it is off");
+            // 15 Nov 2026: back as the player had it (on, on his Mac for the UI pass's runs).
+            Check(ui.ReadingSet == readingWas, $"{name}: and back as Settings had it ({(readingWas ? "on" : "off: the skin's lettering")})");
+        }
+        // 15 Nov 2026 (the UI pass): the same panel at the other two UI sizes (Settings › Picture; this session only, nothing
+        // written), still one panel inside the margins and under their face; then back to the player's own size.
+        if (!sizesChecked)
+        {
+            sizesChecked = true;
+            UiSizeMode playersSize = GameSettings.UiSize;
+            foreach (UiSizeMode size in new[] { UiSizeMode.Small, UiSizeMode.Large })
+            {
+                GameSettings.UiSizeForNow(size);
+                yield return Frames(3);
+                yield return OnePanel($"{name} (UI size {size})", who, faceBox, "d-ui-" + size.ToString().ToLowerInvariant());
+            }
+            GameSettings.UiSizeForNow(playersSize);
+            yield return Frames(3);
         }
 
         conversation.End();
@@ -249,7 +265,7 @@ public sealed class ConversationViewProbe : PlayLab
         yield return Seconds(.3f);
     }
 
-    bool readingChecked, readingWas, readingRestored = true;
+    bool readingChecked, readingWas, readingRestored = true, sizesChecked;
 
     // ONE PANEL (7 Nov 2026; the header): what's on the screen while they talk, and the photo's own measure of its words.
     IEnumerator OnePanel(string name, CustomerBrain who, Rect faceBox, string photo)
@@ -276,8 +292,9 @@ public sealed class ConversationViewProbe : PlayLab
             $"{name}: their portrait disc, at the left, with their initial (\"{ui.DiscLetter}\": a letter disc until there is art)");
         Check(Plain(ui.NameCard).Contains(who.CustomerName), $"{name}: the name card names them (\"{Plain(ui.NameCard)}\")");
         Check(ui.TypeSizes.x >= 26f && ui.TypeSizes.y >= 26f, $"{name}: the replies and their line are 26 px at 1080 ({ui.TypeSizes.x:0}, {ui.TypeSizes.y:0})");
-        yield return Photo(name.Replace(" (dyslexia-friendly text)", "") + "-" + photo);
-        WordCheck(name, name.Replace(" (dyslexia-friendly text)", "") + "-" + photo);
+        string file = name.Replace(" (dyslexia-friendly text)", "").Replace(" (UI size Small)", "").Replace(" (UI size Large)", "") + "-" + photo;
+        yield return Photo(file);
+        WordCheck(name, file);
     }
 
     // The panel's row plates reach this far left of their words (ConversationUI's RowPadX), in pixels on this screen.
@@ -301,12 +318,14 @@ public sealed class ConversationViewProbe : PlayLab
         catch (Exception e) { Note($"{name}: its word check couldn't be read ({e.Message})"); }
         if (check == null) return;
         List<ReviewScreen.TextMeasure> mine = check.items.Where(m => m.owner == nameof(ConversationUI) && m.kind != "world").ToList();
-        List<ReviewScreen.TextMeasure> small = mine.Where(m => m.px1080 < 22f).ToList();
+        // 22 px at Medium and Large; at Small as much smaller as the whole HUD (19.4 px: 15 Nov 2026, UiSkin.Label).
+        float floor = 22f * Mathf.Min(1f, UiSkin.UiScale / UiSkin.MediumScale) - .3f;
+        List<ReviewScreen.TextMeasure> small = mine.Where(m => m.px1080 < floor).ToList();
         List<ReviewScreen.TextMeasure> off = mine.Where(m => m.x < -1f || m.y < -1f || m.x + m.w > check.screenWidth + 1f || m.y + m.h > check.screenHeight + 1f).ToList();
         float least = mine.Count > 0 ? mine.Min(m => m.px1080) : 0f;
         Check(mine.Count >= 3 && small.Count == 0 && off.Count == 0,
-            $"{name}: the panel's {mine.Count} texts measured in the photo: none under 22 px (the smallest {least:0} px), all on the screen" +
-            (small.Count > 0 ? "; UNDER 22: " + string.Join("; ", small.Select(m => $"\"{Short(m.text)}\" {m.px1080:0} px")) : "") +
+            $"{name}: the panel's {mine.Count} texts measured in the photo: none under {floor + .3f:0.#} px (the smallest {least:0.#} px), all on the screen" +
+            (small.Count > 0 ? "; UNDER THE FLOOR: " + string.Join("; ", small.Select(m => $"\"{Short(m.text)}\" {m.px1080:0} px")) : "") +
             (off.Count > 0 ? "; OFF THE SCREEN: " + string.Join("; ", off.Select(m => $"\"{Short(m.text)}\"")) : ""));
         var sized = mine.Where(m => m.px1080 > 0f && m.px1080 < 25.5f && !(m.text ?? "").Contains("Step away") && !(m.text ?? "").Contains("Choose")).ToList();
         if (sized.Count > 0) Note($"{name}: under 26 px (not the keys' line): {string.Join("; ", sized.Select(m => $"\"{Short(m.text)}\" {m.px1080:0.0} px"))}");
@@ -319,7 +338,8 @@ public sealed class ConversationViewProbe : PlayLab
         var shapes = new (string name, float aspect)[] { ("16:9", 16f / 9f), ("16:10", 1.6f), ("4:3", 4f / 3f), ("21:9", 21f / 9f), ("32:9", 32f / 9f) };
         foreach (var (shape, aspect) in shapes)
         {
-            var size = new Vector2(Mathf.Sqrt(aspect * 1920f * 1080f), Mathf.Sqrt(1920f * 1080f / aspect));
+            // 15 Nov 2026: the HUD's canvas is drawn at the player's UI size, so its units cover 1920 x 1080 / UiScale.
+            var size = new Vector2(Mathf.Sqrt(aspect * 1920f * 1080f), Mathf.Sqrt(1920f * 1080f / aspect)) / UiSkin.UiScale;
             ConversationUI.Laid laid = ui.PanelIfTheScreenWere(size);
             Rect p = laid.panel;
             float faceFoot = size.y * (.5f + ui.FaceAboveMiddle) - .16f * size.y;   // a face at a metre and a bit (the 45° lens)

@@ -18,6 +18,9 @@ using UnityEngine;
 //   Reading    Dyslexia-friendly text (7 Nov 2026, Round 5, his D8 A): the dialogue in the reading set (UiSkin's header: Open
 //              Sans with the British Dyslexia Association guide's letter, word and line spacing). Off by default.
 //   Picture    The quality preset (QualityPreset: Low, Medium, High).
+//   Picture    and UI size (15 Nov 2026, the UI pass; his note: "it just overall feels big"): Small, Medium or Large. One scale on
+//              the HUD's canvases (UiSkin.UiScale: 0.76, 0.86, 1): the pieces and their words together, hung from the same
+//              corners. Large is the size the game was before the pass; Medium is the default.
 //
 // Defaults are the game as it played before there were settings: every multiplier 1, the volumes full but music at
 // four-fifths, nothing inverted, both helps on (the aim help at Light since 23 Oct 2026: AimLevel).
@@ -50,6 +53,20 @@ public enum DayIntroMode
     Off = 2,
 }
 
+/// <summary>
+/// How big the HUD is drawn (Settings › Picture; GameSettings.UiSize; UiSkin.UiScale has the numbers). Declared here, outside
+/// GameSettings, like DayIntroMode. The numbers are what PlayerPrefs keeps: never reorder them.
+/// </summary>
+public enum UiSizeMode
+{
+    /// <summary>The HUD at about three quarters of the size it was before 15 Nov 2026: for a monitor at arm's length.</summary>
+    Small = 0,
+    /// <summary>The default: every piece 14% smaller than before the pass.</summary>
+    Medium = 1,
+    /// <summary>The size the game was before the pass.</summary>
+    Large = 2,
+}
+
 public static class GameSettings
 {
     const string Prefix = "FixitFidget.Settings.";
@@ -62,6 +79,8 @@ public static class GameSettings
     public const string VibrationKey = Prefix + "Vibration";
     /// <summary>Where DyslexiaText is kept (0 or 1).</summary>
     public const string DyslexiaTextKey = Prefix + "DyslexiaText";
+    /// <summary>Where UiSize is kept (UiSizeMode as an int).</summary>
+    public const string UiSizeKey = Prefix + "UiSize";
 
     /// <summary>The ranges the sliders cover.</summary>
     public const float LookMin = .25f, LookMax = 3f, PadLookMin = .5f, PadLookMax = 2f;
@@ -69,6 +88,7 @@ public static class GameSettings
     static float? master, music, effects, look, padLook;
     static bool? invert, swapSticks, vibration, dyslexiaText;
     static DayIntroMode? dayIntro;
+    static UiSizeMode? uiSize;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() => Reload();
@@ -83,6 +103,7 @@ public static class GameSettings
         master = music = effects = look = padLook = null;
         invert = swapSticks = vibration = dyslexiaText = null;
         dayIntro = null;
+        uiSize = null;
         AimAssist.Reload();
     }
 
@@ -284,6 +305,41 @@ public static class GameSettings
         set => SetSwitch(ref dyslexiaText, DyslexiaTextKey, value);
     }
 
+    /// <summary>The checks: the reading set on or off for this session only, nothing written (15 Nov 2026: the plates lab measures
+    /// in the skin's lettering whatever the player chose, and a lab that stops halfway never leaves the player's choice changed).</summary>
+    public static void DyslexiaTextForNow(bool on) => dyslexiaText = on;
+
+    // ------------------------------------------------------------------ the screen
+
+    /// <summary>
+    /// How big the HUD is drawn: Small, Medium (the default) or Large, the size before 15 Nov 2026 (Settings › Picture). The
+    /// HUD's canvases take it at once (UiSkin.ApplyUiScale); a number the game doesn't know reads as Medium.
+    /// </summary>
+    public static UiSizeMode UiSize
+    {
+        get
+        {
+            uiSize ??= KnownSize(PlayerPrefs.GetInt(UiSizeKey, (int)UiSizeMode.Medium));
+            return uiSize.Value;
+        }
+        set
+        {
+            uiSize = KnownSize((int)value);
+            PlayerPrefs.SetInt(UiSizeKey, (int)uiSize.Value);
+            UiSkin.ApplyUiScale();
+        }
+    }
+
+    /// <summary>The checks: the size for this session only, nothing written (so a lab never changes what the player chose).</summary>
+    public static void UiSizeForNow(UiSizeMode size)
+    {
+        uiSize = KnownSize((int)size);
+        UiSkin.ApplyUiScale();
+    }
+
+    static UiSizeMode KnownSize(int kept) =>
+        kept >= (int)UiSizeMode.Small && kept <= (int)UiSizeMode.Large ? (UiSizeMode)kept : UiSizeMode.Medium;
+
     // ------------------------------------------------------------------ picture
 
     /// <summary>The quality preset's name (Low, Medium, High).</summary>
@@ -304,5 +360,5 @@ public static class GameSettings
         $"Settings: master {Master:0.00}, music {Music:0.00}, effects {Effects:0.00}; look x{LookScale:0.00}, pad look x{PadLookScale:0.00}, " +
         $"invert Y {(InvertY ? "on" : "off")}, aim help {AimLevel}, movement help {(MovementHelp ? "on" : "off")}, " +
         $"swap the sticks at the bench {(SwapBenchSticks ? "on" : "off")}, vibration {(Vibration ? "on" : "off")}; the morning {DayIntro}; " +
-        $"dyslexia-friendly text {(DyslexiaText ? "on" : "off")}; quality {Quality}.";
+        $"dyslexia-friendly text {(DyslexiaText ? "on" : "off")}; UI size {UiSize}; quality {Quality}.";
 }

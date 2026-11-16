@@ -68,6 +68,12 @@ public sealed class BarkCheck : MonoBehaviour
         report.AppendLine(DateTime.Now.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
         report.AppendLine();
 
+        // 15 Nov 2026: the plates are measured in the skin's lettering, whatever Settings › Reading says on this Mac (it was on for
+        // the UI pass's first run, and the reading set's wider letters stacked two plates the checks expect side by side). This
+        // session only: nothing is written, and Finish puts it back.
+        readingWas = GameSettings.DyslexiaText;
+        if (readingWas) { GameSettings.DyslexiaTextForNow(false); Note("Settings' dyslexia-friendly text is on here: off for this check only."); }
+
         float until = Time.realtimeSinceStartup + 25f;
         while ((NightWalk.Instance == null || !NightWalk.Instance.Active || Camera.main == null) && Time.realtimeSinceStartup < until) yield return null;
         movement = FindAnyObjectByType<PlayerMovement>();
@@ -559,7 +565,8 @@ public sealed class BarkCheck : MonoBehaviour
     static string Px(Vector2 v) => $"({v.x:0.0}, {v.y:0.0})";
 
     // The barks canvas's scale (a CanvasScaler at 1920 x 1080, matched half width, half height).
-    static float Scale() => Mathf.Pow(2f, Mathf.Lerp(Mathf.Log(Screen.width / 1920f, 2f), Mathf.Log(Screen.height / 1080f, 2f), .5f));
+    // The plates' canvas: 1920 x 1080 at match 0.5, drawn at the player's UI size since 15 Nov 2026 (UiSkin.UiScale).
+    static float Scale() => Mathf.Pow(2f, Mathf.Lerp(Mathf.Log(Screen.width / 1920f, 2f), Mathf.Log(Screen.height / 1080f, 2f), .5f)) * UiSkin.UiScale;
 
     IEnumerator Guard(IEnumerator section, string name)
     {
@@ -606,8 +613,11 @@ public sealed class BarkCheck : MonoBehaviour
 
     void Note(string what) => report.AppendLine($"{Time.realtimeSinceStartup - started,6:0.0}s  note  {what}");
 
+    bool readingWas;
+
     void Finish()
     {
+        if (readingWas) GameSettings.DyslexiaTextForNow(true);
         if (movement != null) movement.ScriptedInput = null;
         Barks.ClearAll();
         if (speaker != null) Destroy(speaker.gameObject);

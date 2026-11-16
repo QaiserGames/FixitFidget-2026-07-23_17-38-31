@@ -33,7 +33,10 @@ public sealed class QuestHud : MonoBehaviour
     /// <summary>How much lower the HUD's own toast sits, to hang under the chip (HudCorners.BuildToast).</summary>
     public const float ChipRoom = ChipHeight + 8f;
 
-    const float ChipWidth = HudCorners.ColumnWidth, ChipHeight = 68f, ChipGap = 10f;
+    // 15 Nov 2026 (the UI pass): 20 wider than the column above it, to the left. With the count at the HUD's floor (22 px at
+    // Medium) the quest's name beside it ("A second Ace's") had 9 fewer units and ran into "0 / 4" (his Mac, the talk lab's
+    // first frame); the pieces above are 242 to 282 wide and the goal under it 418, so nothing lines up on 296 anyway.
+    const float ChipWidth = HudCorners.ColumnWidth + 20f, ChipHeight = 68f, ChipGap = 10f;
     const float IconSize = 36f, WordsSize = 24f, CountSize = 22f, BarHeight = 6f;
     // The picture stands on a disc of the phone's paper (PaperSize across, PaperLeft in from the chip's left); the words begin
     // WordsLeft in, clear of the disc and of the tick on its corner.
@@ -143,7 +146,7 @@ public sealed class QuestHud : MonoBehaviour
 
     void Build()
     {
-        canvas = UiSkin.ScreenCanvas("Quest HUD canvas", transform, HudCorners.SortingOrder);
+        canvas = UiSkin.ScreenCanvas("Quest HUD canvas", transform, HudCorners.SortingOrder, hud: true);
         var root = (RectTransform)canvas.transform;
 
         // The chip, under the column (the HUD's toast hangs under it: ChipRoom).
@@ -186,24 +189,27 @@ public sealed class QuestHud : MonoBehaviour
         markImage.raycastTarget = false;
         disc.gameObject.SetActive(false);
 
-        words = UiSkin.Text("Step", chip, WordsSize, UiSkin.BandText, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+        words = UiSkin.Text("Step", chip, UiSkin.Hud(WordsSize), UiSkin.BandText, TextAlignmentOptions.MidlineLeft, UiSkin.SemiBold);
         Place(words.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(WordsLeft, -6f), new Vector2(ChipWidth - WordsLeft - 8f, 30f));
-        words.enableAutoSizing = true;       // four words always fit the column; a longer checkpoint shrinks, never wraps
-        words.fontSizeMax = WordsSize;
-        words.fontSizeMin = 18f;
+        // Four words always fit the column; a longer checkpoint shrinks, never wraps. 15 Nov 2026 (the UI pass): from the HUD's
+        // floor down to 18 px at Medium, as far as it shrank before the pass ("Lift the dust sheets" needs about 19): the one
+        // HUD text allowed under the floor, and only for the longest steps. Semibold: it says what to do.
+        words.enableAutoSizing = true;
+        words.fontSizeMax = UiSkin.Hud(WordsSize);
+        words.fontSizeMin = 21f;   // 18 px at Medium (a whole number: TextMesh Pro steps sizes by 0.05)
 
         // Under the words: the bar and its count, or the quest's name and its steps.
         bar = Box("Bar", chip, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(WordsLeft, -46f), new Vector2(118f, BarHeight));
         UiSkin.Paint(bar, UiSkin.BandLine, BarHeight / 2f);
         fill = Box("Fill", bar, new Vector2(0f, .5f), new Vector2(0f, .5f), Vector2.zero, new Vector2(0f, BarHeight));
         UiSkin.Paint(fill, UiSkin.Gold, BarHeight / 2f);
-        count = UiSkin.Text("Count", chip, CountSize, UiSkin.Gold, TextAlignmentOptions.MidlineRight, FontStyles.Bold);
+        count = UiSkin.Text("Count", chip, UiSkin.Hud(CountSize), UiSkin.Gold, TextAlignmentOptions.MidlineRight, FontStyles.Bold);
         Place(count.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-CountRight, -36f), new Vector2(150f, 26f));
-        under = UiSkin.Text("Quest", chip, CountSize, UiSkin.BandFaint, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+        under = UiSkin.Text("Quest", chip, UiSkin.Hud(CountSize), UiSkin.BandFaint, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
         Place(under.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(WordsLeft, -36f), new Vector2(ChipWidth - WordsLeft - 8f, 26f));
-        under.enableAutoSizing = true;
-        under.fontSizeMax = CountSize;
-        under.fontSizeMin = 18f;
+        under.enableAutoSizing = true;   // as the step's words (above)
+        under.fontSizeMax = UiSkin.Hud(CountSize);
+        under.fontSizeMin = 21f;
 
         // The quest-done card, under the window.
         card = Box("Quest done (card)", root, new Vector2(.5f, 1f), new Vector2(.5f, 1f), new Vector2(0f, -CardTop), new Vector2(CardWidth, CardHeight));
@@ -228,7 +234,7 @@ public sealed class QuestHud : MonoBehaviour
         cardIcon.raycastTarget = false;
         cardTitle = UiSkin.Text("Title", card, 34f, UiSkin.Gold, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
         Place(cardTitle.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(130f, -16f), new Vector2(CardWidth - 150f, 44f));
-        cardLine = UiSkin.Text("Line", card, 26f, UiSkin.BandText, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+        cardLine = UiSkin.Text("Line", card, 26f, UiSkin.BandText, TextAlignmentOptions.MidlineLeft, UiSkin.SemiBold);   // 15 Nov 2026: a sentence, semibold
         Place(cardLine.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(130f, -62f), new Vector2(CardWidth - 150f, 38f));
         card.gameObject.SetActive(false);
     }
