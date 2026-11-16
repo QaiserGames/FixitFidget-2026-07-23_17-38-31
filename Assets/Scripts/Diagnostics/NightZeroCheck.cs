@@ -77,6 +77,10 @@ using UnityEngine.UI;
 // ✕ moves his lines on, D-pad down moves the highlight and ✕ says it (never Barks.Choose or Barks.Advance). A watchdog fails the
 // lab if his scene holds Ace behind the page for more than 1.5 s (the lab's own deliberate opening aside). The virtual pad goes
 // after the deal; the rest of the night is driven as before. Photos 04b (the page open at the bins), 06b (his first line).
+//
+// 16 Nov 2026 (Round 2, the night's look; the ledger's hole 4): notes, not checks (the look is the lead's pick from Night look - the
+// sweep): the street's dark in the roof photos 02, 03, 09 and 12 (median 25 or less, 40% or more deep dark), and the lid in 06 (its
+// brightest pixel 235 or less, the photo under 0.1% blown). Once the look is chosen, the two lines become checks. The count is unchanged.
 // ---------------------------------------------------------------------------
 public sealed class NightZeroCheck : MonoBehaviour
 {
@@ -383,6 +387,7 @@ public sealed class NightZeroCheck : MonoBehaviour
         if (set.revealCamera != null && set.revealCamera.activeSelf) StartCoroutine(WatchTheHandBack());
         Check(guide == null || !guide.CardShowing, "the Now line hides while his scene plays");
         yield return Photo("06-the-deal-begins");
+        yield return LidHolds("06-the-deal-begins");   // 16 Nov 2026 (Round 2): the lid under the lamp holds its colour
         int warmthBefore = ledger.Warmth;
         int choices = 0;
         bool triedUpOverChips = false, triedPageBetween = false;
@@ -1134,14 +1139,66 @@ public sealed class NightZeroCheck : MonoBehaviour
         into.Add(frames > 0 ? sum / (double)frames : 0d);
     }
 
+    // 16 Nov 2026 (Round 2, the night's look; the ledger's hole 4): the roof photos whose dark is measured: median 25 or less and
+    // 40% or more in deep dark (below 25), on the frame with the HUD's boxes masked out (the street's own pixels, as the sweep
+    // measures: the HUD's panels sit over dark street and lift a whole frame's median by up to two levels). Checks since the look
+    // was chosen that day (CafeDaylight.NightLook: the moon x0.28, the ambient x0.4).
+    static readonly string[] DarkPhotos = { "02-night-0-at-the-back-door", "03-out-on-back-street", "09-barnaby-in-hand", "12-his-corner" };
+    const float DarkMedian = 25f, DarkDeep = 40f;
+
     IEnumerator Photo(string name)
     {
         yield return new WaitForEndOfFrame();
         Texture2D shot = ScreenCapture.CaptureScreenshotAsTexture();
+        if (Array.IndexOf(DarkPhotos, name) >= 0) StreetIsDark(shot, name);
         ReviewScreen.Scan(shot, folder, name);   // Review 2: the words in this photo, measured (reads the shot only; never throws)
         photos++;
         File.WriteAllBytes(Path.Combine(folder, name + ".jpg"), shot.EncodeToJPG(88));
         Destroy(shot);
+    }
+
+    // The street's dark in a roof photo: the street's own pixels (the HUD's boxes masked, as the sweep); the whole frame, as the
+    // audit read the JPGs, is told beside it.
+    void StreetIsDark(Texture2D shot, string name)
+    {
+        Color32[] px = shot.GetPixels32();
+        NightLookMeasure.Stats photo = NightLookMeasure.Measure(px, shot.width, shot.height, null, null);
+        NightLookMeasure.Stats street = NightLookMeasure.Measure(px, shot.width, shot.height, NightLookMeasure.HudMask(shot.width, shot.height), null);
+        Check(street.median <= DarkMedian && street.deep >= DarkDeep,
+            $"the street at night is dark in {name}: median {street.median:0.0} ({DarkMedian:0} or less), {street.deep:0}% deep dark ({DarkDeep:0}% or more) " +
+            $"[the whole frame, the HUD in: median {photo.median:0.0}, {photo.deep:0}% deep dark, blown {photo.blown:0.00}%; {CafeDaylight.NightLook.Describe()}]");
+    }
+
+    // The lid in the bins' close camera (16 Nov 2026, Round 2): its own pixels (a frame with the lids against one without): their
+    // brightest is 235 or less, and the lids add nothing blown to the photo (the photo against the one without them: the lamp's
+    // own strip is 0.14% of the frame and is a light, white as it should be). A check since the lids' shade was chosen that day.
+    IEnumerator LidHolds(string name)
+    {
+        if (set == null) yield break;
+        yield return new WaitForEndOfFrame();
+        Texture2D lit = ScreenCapture.CaptureScreenshotAsTexture();
+        int w = lit.width, h = lit.height;
+        Color32[] px = lit.GetPixels32();
+        bool[] hud = NightLookMeasure.HudMask(w, h);
+        Destroy(lit);
+        var lids = new List<Renderer>();
+        set.LidRenderers(lids);
+        var off = new List<Renderer>();
+        foreach (Renderer r in lids) if (r != null && r.enabled) { r.enabled = false; off.Add(r); }
+        yield return null;
+        yield return new WaitForEndOfFrame();
+        Texture2D bare = ScreenCapture.CaptureScreenshotAsTexture();
+        foreach (Renderer r in off) if (r != null) r.enabled = true;
+        Color32[] without = bare.GetPixels32();
+        Destroy(bare);
+        if (without.Length != px.Length) yield break;
+        NightLookMeasure.Stats lid = NightLookMeasure.Measure(px, w, h, null, null, null, NightLookMeasure.Changed(px, without, hud));
+        NightLookMeasure.Stats photo = NightLookMeasure.Measure(px, w, h, null, null);
+        NightLookMeasure.Stats withoutLids = NightLookMeasure.Measure(without, w, h, null, null);
+        Check(lid.pixels > 0 && lid.max <= NightLookMeasure.LidLimit && photo.blown <= withoutLids.blown + NightLookMeasure.LidAddsBlown,
+            $"the lid holds its colour in {name}: its brightest pixel {lid.max:0} ({NightLookMeasure.LidLimit:0} or less; {lid.over235:0.0}% of its {lid.pixels} px over), " +
+            $"and the lids add nothing blown (the photo {photo.blown:0.00}%, without them {withoutLids.blown:0.00}%) " +
+            $"[the lamp {(set.lamp != null ? set.lamp.intensity : 0f):0.0} (x{NightZero.LampScale:0.00}), {set.DescribeLids()}]");
     }
 
     void Check(bool ok, string what)

@@ -56,6 +56,13 @@ using UnityEngine;
 //     (from above: from inside the room, steeper and closer; in first person: facing the door);
 //   * his answer a2 (after the bins talk a zoom "lags or freezes for a moment"): the reveal camera hands back to his view over
 //     CafeViewMode.HandBackBlend (straight out of the talk), not the brain's ease-in-out whose slow start hid his first zoom.
+//
+// 16 Nov 2026 (Round 2, the night's look; the ledger's hole 4): the dumpster's lid blew out to white under the wall lamp (1.5-1.9%
+// of the close camera's frame over 245). The lamp's strength at night is LampScale's (times the scene's own, 1 = as it was), and
+// the lids' colour NightZeroSet.LidShade's (a copy of their materials, at run time). Both are set as the bins open and put back
+// when they go; the sweep lab (NightLookSweep) tries them, and the lead sets the Chosen constants from its numbers.
+// Chosen the same day: the lamp stays as it is (x1: it is the scene's light, his face 81-83 and the wall under it 123 on the
+// darker street), and the lids take half their shade (NightZeroSet.ChosenLidShade): the glare was the lid's, not the lamp's.
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public sealed class NightZero : MonoBehaviour
@@ -66,6 +73,11 @@ public sealed class NightZero : MonoBehaviour
     /// <summary>What Ace carries out every night (NightCarry's id).</summary>
     public const string BagId = "bag";
 
+    /// <summary>The lamp over the bins at night, times the scene's own strength (1 = as it was before 16 Nov 2026). The shipped look.</summary>
+    public const float ChosenLampScale = 1f;
+    /// <summary>The lamp's scale tonight (a lab may try others for one Play session; put back at every Play).</summary>
+    public static float LampScale = ChosenLampScale;
+
     public static NightZero Instance { get; private set; }
     /// <summary>For one Play session: a lab that checks the night proper (Night 1's checks) skips the bins.</summary>
     public static bool SkipForLab { get; set; }
@@ -75,6 +87,7 @@ public sealed class NightZero : MonoBehaviour
     {
         Instance = null;
         SkipForLab = false;
+        LampScale = ChosenLampScale;
     }
 
     /// <summary>Does tonight open with Night 0? Not met yet, the bins are in the scene, and no lab says otherwise.</summary>
@@ -138,6 +151,7 @@ public sealed class NightZero : MonoBehaviour
         PlayerMovement.Release(this);
         if (set != null && set.revealCamera != null) set.revealCamera.SetActive(false);
         if (set != null && set.lamp != null && lampIntensity > 0f) set.lamp.intensity = lampIntensity;
+        if (set != null) set.UnshadeLids();
     }
 
     void Open(NightZeroSet bins, Lodger lodger, PlayerMovement player)
@@ -149,6 +163,7 @@ public sealed class NightZero : MonoBehaviour
         ledger = SaveManager.Instance.Night;
         First = !ledger.MetHim;
         if (set.lamp != null) lampIntensity = set.lamp.intensity;
+        ApplyLook();
         NightWalk walk = NightWalk.Instance;
         if (walk != null) walk.ClockHeld = true;
         NightCycle.Put(set.insideDoor);
@@ -314,13 +329,30 @@ public sealed class NightZero : MonoBehaviour
         set.SetLid(hinge, b);
     }
 
+    /// <summary>
+    /// The night's look at the bins (16 Nov 2026): the lamp at the scene's strength times LampScale, the lids shaded by
+    /// NightZeroSet.LidShade. Called as the bins open; a lab calls it again after trying other values. Not mid-flicker.
+    /// </summary>
+    public void ApplyLook()
+    {
+        if (set == null) return;
+        if (set.lamp != null && lampIntensity > 0f && !flickering) set.lamp.intensity = LampOn;
+        set.ShadeLids();
+    }
+
+    /// <summary>The lamp's strength tonight, lit (the scene's own times LampScale).</summary>
+    public float LampOn => lampIntensity * Mathf.Max(0f, LampScale);
+
+    bool flickering;
+
     // The lamp over the bins cuts out twice and comes back.
     IEnumerator Flicker()
     {
         Light lamp = set.lamp;
         if (lamp == null) yield break;
         Sfx.Play("lamp.flicker", lamp.transform.position);
-        float on = lampIntensity > 0f ? lampIntensity : lamp.intensity;
+        float on = lampIntensity > 0f ? LampOn : lamp.intensity;
+        flickering = true;
         float[] steps = { .06f, .1f, .05f, .16f };
         for (int i = 0; i < steps.Length; i++)
         {
@@ -328,6 +360,7 @@ public sealed class NightZero : MonoBehaviour
             yield return new WaitForSeconds(steps[i]);
         }
         lamp.intensity = on;
+        flickering = false;
     }
 
     // ---------- the deal ----------

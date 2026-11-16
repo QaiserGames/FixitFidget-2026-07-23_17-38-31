@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 // ---------------------------------------------------------------------------
@@ -99,6 +100,7 @@ public sealed class NightZeroSet : MonoBehaviour
 
     void OnDisable()
     {
+        UnshadeLids();
         if (Instance == this) Instance = null;
         CustomerProfile.ReleaseStandInLook(this);
     }
@@ -117,6 +119,95 @@ public sealed class NightZeroSet : MonoBehaviour
     public float LidOpen(Transform hinge) => hinge == farLid ? farOpen : hinge == nearLid ? nearOpen : 0f;
 
     float farOpen, nearOpen;
+
+    // ---------- the lids' colour at night (16 Nov 2026, Round 2: the lid blew out to white under the wall lamp) ----------
+
+    /// <summary>
+    /// The lids' colour at night, times their material's own (1 = as the model is). The shipped look: half (16 Nov 2026, the
+    /// sweep's second and fourth runs): under the lamp at its own strength the lids' brightest pixel is 215 of 255 where it was
+    /// 252 with 12% of them blown; x0.6 holds by two levels only (233), x0.4 is a duller lid than it need be (191).
+    /// </summary>
+    public const float ChosenLidShade = .5f;
+    /// <summary>The lids' shade tonight (a lab may try others for one Play session; put back at every Play).</summary>
+    public static float LidShade = ChosenLidShade;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() => LidShade = ChosenLidShade;
+
+    static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+    static readonly int LegacyColor = Shader.PropertyToID("_Color");
+
+    struct LidWas { public Renderer renderer; public Material[] materials; }
+    readonly List<LidWas> lidsWere = new List<LidWas>();
+    readonly List<(Material copy, Color baseColor, Color legacy)> lidCopies = new List<(Material copy, Color baseColor, Color legacy)>();
+
+    /// <summary>The renderers of both lids (under their hinges).</summary>
+    public void LidRenderers(List<Renderer> into)
+    {
+        into.Clear();
+        foreach (Transform hinge in new[] { nearLid, farLid })
+            if (hinge != null) into.AddRange(hinge.GetComponentsInChildren<Renderer>(true));
+    }
+
+    /// <summary>
+    /// The lids at LidShade: the first time, their renderers get copies of their materials (never the assets: the dumpster's
+    /// atlas is shared with the city), then the copies' base colour is the original's times the shade. At 1 with no copies yet,
+    /// nothing is made. NightZero calls it as the bins open; UnshadeLids puts the originals back.
+    /// </summary>
+    public void ShadeLids()
+    {
+        float shade = Mathf.Max(0f, LidShade);
+        if (lidCopies.Count == 0)
+        {
+            if (Mathf.Approximately(shade, 1f)) return;
+            var renderers = new List<Renderer>();
+            LidRenderers(renderers);
+            var made = new Dictionary<Material, Material>();
+            foreach (Renderer r in renderers)
+            {
+                if (r == null) continue;
+                Material[] originals = r.sharedMaterials;
+                var copies = (Material[])originals.Clone();
+                for (int i = 0; i < copies.Length; i++)
+                {
+                    Material m = originals[i];
+                    if (m == null) continue;
+                    if (!made.TryGetValue(m, out Material copy))
+                    {
+                        copy = new Material(m) { name = m.name + " (the lid at night)", hideFlags = HideFlags.DontSave };
+                        made.Add(m, copy);
+                        lidCopies.Add((copy, m.HasProperty(BaseColor) ? m.GetColor(BaseColor) : Color.white,
+                            m.HasProperty(LegacyColor) ? m.GetColor(LegacyColor) : Color.white));
+                    }
+                    copies[i] = copy;
+                }
+                lidsWere.Add(new LidWas { renderer = r, materials = originals });
+                r.sharedMaterials = copies;
+            }
+        }
+        foreach (var lid in lidCopies)
+        {
+            if (lid.copy == null) continue;
+            Color b = lid.baseColor, l = lid.legacy;
+            if (lid.copy.HasProperty(BaseColor)) lid.copy.SetColor(BaseColor, new Color(b.r * shade, b.g * shade, b.b * shade, b.a));
+            if (lid.copy.HasProperty(LegacyColor)) lid.copy.SetColor(LegacyColor, new Color(l.r * shade, l.g * shade, l.b * shade, l.a));
+        }
+    }
+
+    /// <summary>The lids' own materials back, the copies gone (the bins' night is over, or the set goes).</summary>
+    public void UnshadeLids()
+    {
+        foreach (LidWas was in lidsWere)
+            if (was.renderer != null) was.renderer.sharedMaterials = was.materials;
+        foreach (var lid in lidCopies)
+            if (lid.copy != null) Destroy(lid.copy);
+        lidsWere.Clear();
+        lidCopies.Clear();
+    }
+
+    /// <summary>For reports: how the lids are shaded now.</summary>
+    public string DescribeLids() => lidCopies.Count == 0 ? "the lids as the model is (no copies)"
+        : $"the lids shaded x{LidShade:0.00} ({lidCopies.Count} material copies, on {lidsWere.Count} renderers; property {(lidCopies[0].copy != null && lidCopies[0].copy.HasProperty(BaseColor) ? "_BaseColor" : "_Color")})";
 
     public string Describe() =>
         $"The bins: back door {(insideDoor != null && outsideDoor != null ? "set" : "MISSING")}, dumpster lids {(nearLid != null && farLid != null ? "set" : "MISSING")}, " +

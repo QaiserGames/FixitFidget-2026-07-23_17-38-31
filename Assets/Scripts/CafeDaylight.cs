@@ -23,6 +23,24 @@ using UnityEngine.Rendering;
 /// day's cool grey; and the window and lamp glow lifts by a fifth from last orders
 /// until the night takes over (<c>goldenHour</c> in the sample). No new lights; the
 /// sun's path and the night's own look are unchanged.
+///
+/// THE STREET'S DARK (16 Nov 2026, Round 2; the ledger's hole 4, the audit's LC3; his M72: the night "should feel very
+/// scared"). The night street read as easily as the day: from the roof, median 29-40 of 255 with 20-33% of the frame in deep
+/// dark, where the café's own evening is median 15 with 64%. The night's own scales are <see cref="NightLook"/>: the moon, the
+/// three ambient colours, the reflections, the haze and the outdoor warm lights, each 1 for the look as it was. They apply only
+/// on a night walk, outdoors, in step with the night (the sample's night), so the day, the dusk, the café's own evening and the
+/// inside of a house (Indoor Ambient's dark) are untouched. No serialized value changes. The lab that tries them is
+/// NightLookSweep (Fixit Fidget > Night > Night look - the sweep); the lead picks, and sets the Chosen constants.
+/// The same day's second sweep found the hole the dark was hiding (Ace, away from every lamp, luma 12 on a road of 14): the
+/// people of the night keep a light of their own (<see cref="MoonOnPeople"/>; NightLook.People is its strength).
+///
+/// CHOSEN (16 Nov 2026, from four runs of the sweep on his Mac; reports night-look-sweep-2026-11-16_124542, _125629, _131456,
+/// _132043): the moon x0.28, the ambient, reflections and haze x0.4, the outdoor warm lights as they were; the people's moon
+/// 0.3. From the roof the street went from median 39.6-40.1 with 19-22% in deep dark to 22.9-24.1 with 52-54% (the target:
+/// 25 or less, 40% or more), first person from 35.6 / 34% to 22.1 / 53%, every lamp pool whole. The first candidates to meet
+/// the target in every roof place were the moon x0.28 with the ambient x0.5 and x0.4; x0.4 has the wider margin (23.9 for
+/// 24.6 at the bins) and no eye could tell them apart. In the street's dark Ace's figure went from 1.1 to 1 on the ground
+/// behind it (never made out, before any of this) to 4.2 to 1.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class CafeDaylight : MonoBehaviour
@@ -61,6 +79,47 @@ public sealed class CafeDaylight : MonoBehaviour
     [Range(0f, 1f)] public float indoorAmbient = .35f;
     [Tooltip("Seconds for the ambient to settle after Ace steps in or out.")]
     [Min(.05f)] public float indoorSeconds = .5f;
+
+    /// <summary>
+    /// The night's own look (16 Nov 2026, Round 2; see the header): scales on the night walk's light, 1 = the look as it was
+    /// before. Each is applied as Lerp(1, scale, night), the night counted only on a night walk and outdoors, so nothing by
+    /// day, at dusk, in the café's own evening or inside a house changes. The Chosen constants are the shipped look (the lead
+    /// sets them from the sweep's report); the statics are what a lab may try for one Play session, put back at every Play.
+    /// </summary>
+    public static class NightLook
+    {
+        /// <summary>The look the game ships with (chosen 16 Nov 2026: see the header). The look as it was before is 1 for every one.</summary>
+        public const float ChosenMoon = .28f, ChosenAmbient = .4f, ChosenReflections = .4f, ChosenHaze = .4f, ChosenLampsOutdoors = 1f;
+        /// <summary>The moon kept on people (MoonOnPeople): the strength of a moon of their own, 0 for none (the look as it was).</summary>
+        public const float ChosenPeople = .3f;
+        /// <summary>The moonlight's strength (times Moon Intensity and the night walk's moon).</summary>
+        public static float Moon = ChosenMoon;
+        /// <summary>The three ambient colours' strength (sky, equator, ground) at night.</summary>
+        public static float Ambient = ChosenAmbient;
+        /// <summary>The reflections' strength at night (the night's 0.2, times this).</summary>
+        public static float Reflections = ChosenReflections;
+        /// <summary>The distance haze's colour at night (its brightness: distant things fade to a darker blue).</summary>
+        public static float Haze = ChosenHaze;
+        /// <summary>The warm lights outside the café room (Warm Lights; not the street lamps of the night walk, which stay).</summary>
+        public static float LampsOutdoors = ChosenLampsOutdoors;
+        /// <summary>The moon kept on people while a night walk runs, indoors and out (MoonOnPeople reads it every frame).</summary>
+        public static float People = ChosenPeople;
+
+        /// <summary>Back to the shipped look (every Play, and after a lab).</summary>
+        public static void Reset()
+        {
+            Moon = ChosenMoon; Ambient = ChosenAmbient; Reflections = ChosenReflections; Haze = ChosenHaze; LampsOutdoors = ChosenLampsOutdoors;
+            People = ChosenPeople;
+        }
+
+        /// <summary>For reports: the scales now.</summary>
+        public static string Describe() =>
+            $"moon x{Moon:0.00}, ambient x{Ambient:0.00}, reflections x{Reflections:0.00}, haze x{Haze:0.00}, outdoor warm lights x{LampsOutdoors:0.00}, " +
+            $"the moon on people {People:0.00}";
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetNightLook() => NightLook.Reset();
 
     /// <summary>The café room: lights inside it are the café's own, dimmed while it is closed for the night.</summary>
     public static readonly Rect CafeInside = Rect.MinMaxRect(-7.4f, .1f, 7.4f, 18f);
@@ -193,8 +252,13 @@ public sealed class CafeDaylight : MonoBehaviour
         if (!captured) Capture();
         var sample = EvaluateAtHour(hour);
         lastAppliedHour = sample.hour;
+        // The night's own look (NightLook, 16 Nov 2026): how much of it applies now. Only on a night walk, and not inside a
+        // house (Indoor Ambient has the rooms' dark already), so the day, the dusk and the café's evening are as they were.
+        NightWalk walk = NightWalk.Instance;
+        float look = walk != null && walk.Active ? sample.night * (1f - indoor) : 0f;
+        float ambientScale = Mathf.Lerp(1f, NightLook.Ambient, look);
         // Night walk only: once the sun is down, the same light becomes the moon.
-        float moon = MoonStrength * sample.night * Mathf.Clamp01(1f - sample.sunStrength * 4f);
+        float moon = MoonStrength * sample.night * Mathf.Clamp01(1f - sample.sunStrength * 4f) * Mathf.Lerp(1f, NightLook.Moon, look);
         if (sun != null)
         {
             sun.transform.rotation = Quaternion.Euler(sample.altitude,
@@ -211,17 +275,19 @@ public sealed class CafeDaylight : MonoBehaviour
         // Indoors at night: the ambient goes down to Indoor Ambient while Ace is in a house (GraceHouse; Update eases it).
         float keep = Mathf.Lerp(1f, indoorAmbient, indoor * sample.night);
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = sample.ambientSky * keep;
-        RenderSettings.ambientEquatorColor = sample.ambientEquator * keep;
-        RenderSettings.ambientGroundColor = sample.ambientGround * keep;
-        RenderSettings.reflectionIntensity = Mathf.Lerp(previousReflectionIntensity, .2f, sample.night) * keep;
+        RenderSettings.ambientSkyColor = sample.ambientSky * (keep * ambientScale);
+        RenderSettings.ambientEquatorColor = sample.ambientEquator * (keep * ambientScale);
+        RenderSettings.ambientGroundColor = sample.ambientGround * (keep * ambientScale);
+        RenderSettings.reflectionIntensity = Mathf.Lerp(previousReflectionIntensity, .2f, sample.night) * keep * Mathf.Lerp(1f, NightLook.Reflections, look);
         if (useDistanceHaze)
         {
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogStartDistance = hazeStart;
             RenderSettings.fogEndDistance = Mathf.Max(hazeStart + 1f, hazeEnd);
-            RenderSettings.fogColor = sample.hazeColor;
+            Color haze = sample.hazeColor * Mathf.Lerp(1f, NightLook.Haze, look);
+            haze.a = sample.hazeColor.a;
+            RenderSettings.fogColor = haze;
         }
         if (skyCopy != null)
         {
@@ -233,8 +299,9 @@ public sealed class CafeDaylight : MonoBehaviour
         ShowNightSky(nightSky ? moon : 0f);
         float evening = Mathf.Max(sample.night, Smooth(17f, 19.3f, sample.hour));
         float lamps = Mathf.Lerp(daytimeLampStrength, 1f, evening);
+        float outdoorLamps = Mathf.Lerp(1f, NightLook.LampsOutdoors, look);
         foreach (var state in lightStates)
-            if (state.light != null) state.light.intensity = state.intensity * lamps * (state.inside ? InteriorLampScale : 1f);
+            if (state.light != null) state.light.intensity = state.intensity * lamps * (state.inside ? InteriorLampScale : outdoorLamps);
         // The windows and lamps glow up with the evening, and a fifth brighter through the last hour (goldenHour, the header).
         foreach (var copy in glowCopies.Values)
             copy.SetColor(Emission, eveningGlow * Mathf.Lerp(.035f, 1f, evening) * (1f + .2f * sample.goldenHour));

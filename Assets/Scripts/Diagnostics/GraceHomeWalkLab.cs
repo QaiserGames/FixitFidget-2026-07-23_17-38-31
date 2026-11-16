@@ -331,6 +331,15 @@ public sealed class GraceHomeWalkLab : MonoBehaviour
         lampsOn = false;
         foreach (GraceHomeLamp l in house.lamps) if (l != null) l.Set(false);
         yield return null;
+        // 16 Nov 2026 (the night's look): in her dark rooms Ace keeps the people's moon (MoonOnPeople), so he is made out where he
+        // was "only his ring" (the ledger). Then that moon is set aside while her floor is measured: it lights bodies, never her
+        // floor, and Ace stands on it (the first run with it counted his own lit shirt as 0.20% of her floor).
+        yield return AceIsMadeOutInHerDark();
+        float people = CafeDaylight.NightLook.People;
+        CafeDaylight.NightLook.People = 0f;
+        yield return null;
+        yield return null;
+        report.AppendLine($"      (the people's own moon, {people:0.00}, is set aside for this measure and put back after it)");
         const float x0 = -.3f, x1 = GraceHomePlan.W + .3f, y0 = -.3f, y1 = GraceHomePlan.D + .9f;
         var rt = new RenderTexture(688, 1216, 24, RenderTextureFormat.ARGB32) { name = "Moon probe" };   // 8.6 x 15.2 m, 80 px a metre
         probeX0 = x0; probeX1 = x1; probeY0 = y0; probeY1 = y1;
@@ -419,6 +428,51 @@ public sealed class GraceHomeWalkLab : MonoBehaviour
         Destroy(go);
         rt.Release();
         Destroy(rt);
+        CafeDaylight.NightLook.People = people;
+    }
+
+    // His figure in her dark kitchen, from the house view, as the night look's sweep measures it in the street's dark: his own
+    // pixels (the view with him against the same view with him set aside), each against the pixel of floor behind it: he is made
+    // out when 250 px of him or more stand 3 to 1 (NightLookMeasure.MadeOut; the sweep's header says why an area and not a share).
+    IEnumerator AceIsMadeOutInHerDark()
+    {
+        Camera cam = Camera.main;
+        if (cam == null || view == null) yield break;
+        if (MoonOnPeople.Instance != null) MoonOnPeople.Instance.Settle();   // her lamps have only just gone off
+        yield return new WaitForSecondsRealtime(.3f);
+        bool onScreen = NightLookMeasure.AceBox(cam, view, out RectInt box);
+        yield return new WaitForEndOfFrame();
+        Texture2D shot = ScreenCapture.CaptureScreenshotAsTexture();
+        int w = shot.width, h = shot.height;
+        Color32[] px = shot.GetPixels32();
+        bool[] hud = NightLookMeasure.HudMask(w, h);
+        string file = $"{++photos:00}-view-her-dark-kitchen-ace-by-the-peoples-moon.png";
+        File.WriteAllBytes(Path.Combine(folder, file), shot.EncodeToPNG());
+        Destroy(shot);
+        report.AppendLine($"      photo {file} (the house view, her lamps off; {Where()})");
+        view.AceSetAside = true;
+        yield return null;
+        yield return new WaitForEndOfFrame();
+        Texture2D aside = ScreenCapture.CaptureScreenshotAsTexture();
+        view.AceSetAside = false;
+        Color32[] without = aside.GetPixels32();
+        Destroy(aside);
+        yield return null;
+        if (!onScreen || without.Length != px.Length)
+        {
+            Line(true, "Ace's box is not whole on screen in the house view here: his figure is not measured");
+            yield break;
+        }
+        bool[] own = NightLookMeasure.ChangedIn(px, without, w, h, box, hud);
+        NightLookMeasure.Stats figure = NightLookMeasure.Measure(px, w, h, null, null, null, own);
+        NightLookMeasure.Stats behind = NightLookMeasure.Measure(without, w, h, null, null, null, own);
+        float contrast = NightLookMeasure.Contrast(figure.p75, behind.median);
+        float madeOut = NightLookMeasure.MadeOut(px, without, own, w, h);
+        MoonOnPeople moon = MoonOnPeople.Instance;
+        Check(madeOut >= NightLookMeasure.MadeOutArea,
+            $"in her dark kitchen Ace is made out from the house view: {madeOut:0} px of him stand 3 to 1 against the floor behind them " +
+            $"({NightLookMeasure.MadeOutArea:0} or more, of a 1920 x 1080 frame; {figure.pixels} px of him in all, his upper quarter {figure.p75:0.0} on a floor of " +
+            $"{behind.median:0.0}: {contrast:0.0} to 1; " + (moon != null ? moon.Describe() : "no MoonOnPeople in the scene") + ")");
     }
 
     const int BrightFrom = 28;

@@ -293,6 +293,7 @@ public sealed class NightWalk : MonoBehaviour
     NightHomes homes;
     NightNeighbours neighbourWalks;
     NightTorch torch;
+    MoonOnPeople peoplesMoon;
     NightNotebook notebook;
     NightPointer pointer;
     NoiseRings rings;
@@ -375,6 +376,9 @@ public sealed class NightWalk : MonoBehaviour
         BreakThings();
         torch = GetOrAdd<NightTorch>();
         torch.Begin();
+        // 16 Nov 2026 (the night's look): who walks the night keeps a moon of their own (CafeDaylight.NightLook.People).
+        peoplesMoon = GetOrAdd<MoonOnPeople>();
+        peoplesMoon.Begin();
         notebook = GetOrAdd<NightNotebook>();
         notebook.Begin();
         // 6 Nov 2026 (N6, his M69 "an arrow that tells where the player should go at night if he wants to"): on the notebook's key only.
@@ -408,6 +412,7 @@ public sealed class NightWalk : MonoBehaviour
         if (neighbourWalks != null) { neighbourWalks.Clear(); Destroy(neighbourWalks); neighbourWalks = null; }
         if (homes != null) { homes.Clear(); Destroy(homes); homes = null; }
         if (torch != null) { torch.End(); Destroy(torch); torch = null; }
+        if (peoplesMoon != null) { peoplesMoon.End(); Destroy(peoplesMoon); peoplesMoon = null; }
         if (notebook != null) { notebook.End(); Destroy(notebook); notebook = null; }
         if (pointer != null) { pointer.End(); Destroy(pointer); pointer = null; }
         if (rings != null) { rings.End(); Destroy(rings); rings = null; }

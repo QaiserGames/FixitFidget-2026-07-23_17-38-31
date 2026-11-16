@@ -590,6 +590,24 @@ public sealed class AceBody : MonoBehaviour
         if (wasWorn && view != null) view.BodyStandsIn = false;
     }
 
+    /// <summary>
+    /// The body's own renderers as Ace wears it now: the Sidekick body's, or the stand-in's city look's; none while he is
+    /// the capsule. What he carries is not among them. (16 Nov 2026: MoonOnPeople lights them at night.)
+    /// </summary>
+    public void BodyRenderers(System.Collections.Generic.List<Renderer> into)
+    {
+        if (into == null || !Worn) return;
+        if (WearsSidekick)
+        {
+            if (ownRenderers != null)
+                foreach (Renderer r in ownRenderers)
+                    if (r != null) into.Add(r);
+            return;
+        }
+        GameObject instance = visual != null ? visual.VisualInstance : null;
+        if (instance != null) into.AddRange(instance.GetComponentsInChildren<Renderer>(true));
+    }
+
     static float Tallness(Renderer[] renderers)
     {
         if (renderers == null) return 0f;
