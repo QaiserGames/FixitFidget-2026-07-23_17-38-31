@@ -465,9 +465,8 @@ public sealed class NightZero : MonoBehaviour
         StartCoroutine(After());
     }
 
-    /// <summary>The keys, said once on the first night (a beat after where to go), as icons: the torch and the notes. The way
-    /// home is the Now line's once the night is done ("Call it a night at a café door").</summary>
-    public static string KeysNote => $"{ControlHints.Torch} Torch  ·  {ControlHints.NotebookPage} Notes";
+    // (16 Nov 2026, round 1b: the first night's keys note, "Torch · Notes", is gone. The strip at the foot of the screen shows
+    // those keys all night; the note said them twice on one screen. The way home is the Now line's once the night is done.)
 
     // Ace's line of the night (Night 0), then what the night is for: one note a beat (the budget: 12 words).
     IEnumerator After()
@@ -482,9 +481,8 @@ public sealed class NightZero : MonoBehaviour
             yield return new WaitForSeconds(3.2f);
             NightThing gnome = NightThings.Find(LodgerStory.FirstErrand);
             string name = gnome == null ? "the gnome" : notebook != null && notebook.Knows(gnome.id) ? gnome.name : gnome.unknownName;
-            // Where to go; then, as it fades, the keys.
+            // Where to go (the keys are the strip's, at the foot of the screen all night).
             NightCycle.Note(LodgerStory.Hint(LodgerStory.Favours[0], name), 7f);
-            NightCycle.NoteThen(KeysNote, 7.5f, 6f);
             yield break;
         }
         LodgerStory.Favour errand = LodgerStory.FindFavour(ledger.Errand);

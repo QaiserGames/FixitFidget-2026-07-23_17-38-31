@@ -432,11 +432,11 @@ public sealed class NightCycle : MonoBehaviour
         BeginNight();
         yield return Fade(0f, .9f);
         Caption("", "");
-        bool first = SaveManager.Instance == null || SaveManager.Instance.Night.Nights == 0;
-        // One note a beat, within the budget (WordBudget.Note): where to go now; the keys come on the first night once
-        // the deal is done (NightZero.After), or here when a lab skips the bins.
+        // One note a beat, within the budget (WordBudget.Note): where to go now. 16 Nov 2026 (round 1b): the first night's keys
+        // note ("Torch · Notes") is gone: the strip at the foot of the screen shows the notebook's, the torch's and the sneak's
+        // keys all night, in both views, so the note said them a second time on one screen (the night's photo: the pill in the
+        // middle of the street over the same keys in the strip).
         if (NightZero.Pending) Note(LastJobNote, 6f);
-        else if (first) Note(NightZero.KeysNote, 8f);
     }
 
     /// <summary>The nightfall note on a night that opens at the bins; NightZero takes it down once the back door is used.</summary>

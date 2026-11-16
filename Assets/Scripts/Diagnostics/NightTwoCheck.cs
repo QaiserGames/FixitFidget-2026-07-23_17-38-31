@@ -467,8 +467,8 @@ public sealed class NightTwoCheck : MonoBehaviour
         Check(trophy.Taken && ledger.HasTrophy(cups.id) && !trophy.visual.activeSelf, "E took them: Ace's deed, gone from her cupboard");
         Check(NightCarry.Current != null && NightCarry.Current.HeldId == cups.id && shelf.Showing == 0, "in Ace's hand, for him, not on the shelf");
         Check(saves.Notebook.Find(cups.id + ".taken")?.text == cups.notebookTakenFor, "the notebook says who they were for");
-        Check(NoteShowing().Contains("back to the man at the bins"), $"the note says where to take them (\"{Short(NoteShowing())}\")");
         yield return NowLine("Bring the reunion cups to the man at the bins", "the Now line says to bring them to the man", NoteIcons.Bins);
+        Check(!NoteShowing().Contains("to the man at the bins"), $"...and no note repeats it (the ledger's hole 2; the note now: \"{Short(NoteShowing())}\")");
         string aceLine = lines.FindLine(favour.aceLine)?.text ?? "?";
         Check(Barks.TryGetShown(movement.transform, out Barks.Shown mine) && mine.text == aceLine, $"Ace mutters \"{aceLine}\"");
         yield return Seconds(.6f);

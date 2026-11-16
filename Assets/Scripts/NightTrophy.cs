@@ -203,9 +203,10 @@ public sealed class NightTrophy : NightInteractable
             NightCycle.Note(heardOfIt ? Thing.takenNote : Thing.takenNoteUnknown);
             return;
         }
-        // His errand: in Ace's hand, back to the bins.
+        // His errand: in Ace's hand, back to the bins. The Now line says where to take it the moment it is in hand (NightCycle:
+        // "Bring ... to the man at the bins", with the bins' icon), so no note says it a second time on the same screen (the
+        // ledger's hole 2, 16 Nov 2026: the same words twice).
         carry.Hold(visual, thingId);
-        NightCycle.Note($"Bring {(heardOfIt ? Thing.name : Thing.unknownName)} back to the man at the bins.");
         // Ace's line of the night for this favour ("It's a gnome. It's just a gnome.").
         NightLines lines = NightLines.Current;
         LodgerStory.Favour favour = LodgerStory.FindFavour(thingId);

@@ -524,10 +524,11 @@ public sealed class NightZeroCheck : MonoBehaviour
         Check(NightCarry.Current != null && NightCarry.Current.HeldId == barnaby.id, "he's in Ace's hand, for the man at the bins");
         Check(shelf.Showing == 0, "and not on Ace's shelf");
         Check(saves.Notebook.Find(barnaby.id + ".taken")?.text == barnaby.notebookTakenFor, "the notebook says who it was for");
-        // 20 Oct: notes queue now (each gets a slow reader's time), so this one may wait behind the keys' note; the Now line
-        // says it at once ("Bring Barnaby to the man at the bins").
-        yield return Until(() => NoteShowing().Contains("back to the man at the bins"), 10f, "the note says where to take him (after the note before it)");
+        // The Now line says it at once ("Bring Barnaby to the man at the bins"), and since 16 Nov no note says it a second time
+        // (the ledger's hole 2: the same words twice on one screen).
         yield return NowLine("Bring Barnaby to the man at the bins", "the Now line says to bring him to the man", NoteIcons.Bins);
+        yield return Seconds(1.2f);
+        Check(!NoteShowing().Contains("to the man at the bins"), $"...and no note repeats it (the note now: \"{NoteShowing()}\")");
         yield return Seconds(.6f);
         yield return Photo("09-barnaby-in-hand");
         // 26 Oct 2026 (Icons 2): the real page, opened now (after the nudge was seen above): tonight's entry wears the Now

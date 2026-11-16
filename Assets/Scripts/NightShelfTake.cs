@@ -58,6 +58,6 @@ public sealed class NightShelfTake : NightInteractable
         if (copy == null || carry == null) return;
         carry.Hold(copy, wanted);
         Sfx.Play("night.take", transform.position);
-        NightCycle.Note($"Bring {NameOf(wanted)} to the man at the bins.");
+        // The Now line says where to take it (NightCycle: "Bring ... to the man at the bins"); no note repeats it (16 Nov 2026).
     }
 }
