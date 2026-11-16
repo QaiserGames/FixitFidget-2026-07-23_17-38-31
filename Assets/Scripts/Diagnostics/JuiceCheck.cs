@@ -35,10 +35,10 @@ using UnityEngine;
 //      when the close-up closes its words go with it (1 Nov 2026: "Fixed! · Perfect" hung over the café after he stepped back).
 //      Round 4: the stamp comes down after the device's wake, once (a beat after the wake when the two come together: Juice.WakeBeat),
 //      with no sparkle ring; its owner (a customer in the café is made its owner) turns their head to the bench; with a ticket on
-//      the rail the stamp lies on it; and the stamp goes with the close-up;
+//      the rail since before the repair began the stamp lies on it (judged at least once a run); and the stamp goes with the close-up;
 //   9. a drink served (Round 4): a hot drink steams, from above and in first person (its own wisps, found in the photo's
-//      pixels: fix round 4, 7 Nov), a cold one doesn't; paid for, "+$X" rises from the till in its green, and the payer's own
-//      cup steams (a cup handed them when they hold none);
+//      pixels: fix round 4, 7 Nov; at a wisp's thickest age, over its whole footprint: 16 Nov), a cold one doesn't; paid for, one pill over the payer (16 Nov: no second "+$X" over the
+//      till; the till rings it on its own display), and the payer's own cup steams (a cup handed them when they hold none);
 //  10. a lesson learned (Round 4, for E's Nerve): the card, its picture and name, its sting, the meter's green growing, held,
 //      its line, gone;
 //  11. a device lands on the intake tray (Round 4): a hop as it lands, a ding, settled exactly where it landed;
@@ -244,11 +244,23 @@ public sealed class JuiceCheck : MonoBehaviour
             string mid = corners.TakingsShown;
             float punch = corners.TakingsPunch;
             yield return Photo("40-money-counting-up");
+            // 16 Nov 2026 (the lab read "$649" of $650: a café guest's $5 came in during its 0.9 s wait and its own count was still
+            // running): the figure is read once the HUD says its count has ended and it has seen the till as it is now, not after a
+            // guessed wait. 4 s at most (a count is 0.62 s; a bill and its tip land within about 1.7 s of a payment).
+            float waitFrom = Time.realtimeSinceStartup;
             yield return Seconds(.9f);
+            while (Time.realtimeSinceStartup - waitFrom < 4f &&
+                   (corners.TakingsCounting || corners.TakingsTarget != ShopEconomy.Instance.Money))
+                yield return null;
+            float waited = Time.realtimeSinceStartup - waitFrom;
+            bool stillCounting = corners.TakingsCounting;
             string end = corners.TakingsShown;
             int till = ShopEconomy.Instance.Money, today = DayClock.Instance.Earned;
-            Check(end == "$" + till && corners.TodayShown == HudMoney.TodayWords(today),
-                $"the till counted up from ${before} and landed on ${till} ({end}), \"{corners.TodayShown}\" under it (today ${today})");
+            int cafesOwn = till - before - 25;
+            Check(!stillCounting && end == "$" + till && corners.TodayShown == HudMoney.TodayWords(today),
+                $"the till counted up from ${before} and landed on ${till} ({end}), \"{corners.TodayShown}\" under it (today ${today}), " +
+                (stillCounting ? $"still counting {waited:0.0} s later" : $"read once its count had ended, {waited:0.0} s after the $25") +
+                (cafesOwn != 0 ? $" (the café took ${cafesOwn} of its own meanwhile)" : ""));
             Check(punch > 1.01f || mid != "$" + before && mid != "$" + till,
                 $"...moving on the way: {mid} at 0.18 s, {punch:0.00} times its size");
             Check(corners.BillShowing, "a bill lies on top of the stack once there's money in the till");
@@ -426,6 +438,7 @@ public sealed class JuiceCheck : MonoBehaviour
             ("Assets/AssetsPrefabs/PocketWatch.prefab", new[] { "seiz", "spring" }, -1, "the watch's seized movement"),
         };
         var fixedFor = new Dictionary<JobBase, int>();
+        int onTicketJudged = 0, repairsRun = 0;
         Action<JobBase> counted = job => { if (job != null) fixedFor[job] = (fixedFor.TryGetValue(job, out int n) ? n : 0) + 1; };
         Juice.OnFixed += counted;
         try
@@ -462,8 +475,18 @@ public sealed class JuiceCheck : MonoBehaviour
                     $"{what}: paid ${passable} (Passable) the pay pop would add \"{Juice.PerfectPays(null, passable, job)}\" (payout ${job.Payout}, x1.25 = ${perfect})");
                 // Round 4 (D9 A: "the customer's head turns"): someone in the café owns it, so their head can turn as the stamp comes
                 // down; one with a ticket on the rail if there is one, and then the stamp lands on that ticket.
+                // 16 Nov 2026 (the coordinator's second run: "judged 0 time(s) of 4"; the café was empty or nobody's order was
+                // taken when the repairs began): an owner in service with a ticket up is staged the game's way first (StageOwner).
+                yield return StageOwner();
                 CustomerBrain owner = Owner();
                 if (owner != null) job.SetOwner(owner);
+                // 16 Nov 2026 (the clean failed with "the ticket 0-0 x 0-0"; the phone on 9 Nov the same way): when nobody had a ticket,
+                // Owner() hands the device to someone still at the counter, and the café's autopilot can take their order DURING the
+                // repair, so their ticket came up after the stamp had looked for it (the photo: the stamp over the device, a fresh
+                // chip on the rail). A player can't end a repair before its owner's ticket is up (the ticket is born when the job is
+                // taken), so the stamp's place is judged only for an owner whose ticket was on the rail before the repair began.
+                bool ticketedAtStart = owner != null && TicketRailUI.InService.Contains(owner);
+                repairsRun++;
                 int slamsBefore = FixedStamp.Slams, ringsBefore = Juice.BigSparkles, platesBefore = Juice.WordsSaid, turnsBefore = Juice.HeadTurns;
                 if (!inspector.BeginInspection(job)) { Check(false, $"{what}: the close-up opens on it"); Destroy(device); continue; }
                 yield return Seconds(1.2f);
@@ -491,15 +514,19 @@ public sealed class JuiceCheck : MonoBehaviour
                     NpcSocial social = owner.GetComponent<NpcSocial>();
                     Check(Juice.HeadTurns == turnsBefore + 1 && Juice.LastHeadTurned == owner,
                         $"{what}: its owner's head turns to the bench ({owner.name}: {(social == null ? "no NpcSocial" : social.BrainHasFocus ? "already looking at Ace" : social.CurrentBeat.ToString())})");
-                    if (TicketRailUI.InService.Contains(owner))
+                    if (ticketedAtStart && TicketRailUI.InService.Contains(owner))
                     {
                         Rect stamp = FixedStamp.OnScreen, ticket = FixedStamp.TicketOnScreen;
+                        onTicketJudged++;
                         Check(FixedStamp.LastOnTicket && stamp.width > 0f && ticket.width > 0f && stamp.Overlaps(ticket),
-                            $"{what}: the stamp lies on its ticket on the rail (the stamp {stamp.xMin:0}-{stamp.xMax:0} x {stamp.yMin:0}-{stamp.yMax:0}, the ticket {ticket.xMin:0}-{ticket.xMax:0} x {ticket.yMin:0}-{ticket.yMax:0})");
+                            $"{what}: the stamp lies on its ticket on the rail, {owner.CustomerName}'s, up since before the repair began ({ownerStory}; the stamp {stamp.xMin:0}-{stamp.xMax:0} x {stamp.yMin:0}-{stamp.yMax:0}, the ticket {ticket.xMin:0}-{ticket.xMax:0} x {ticket.yMin:0}-{ticket.yMax:0})");
                     }
-                    else Note($"{what}: its owner has no ticket on the rail: the stamp landed over the device");
+                    else if (ticketedAtStart) Note($"{what}: its owner's ticket went during the repair: the stamp's place isn't judged");
+                    else Note($"{what}: its owner had no ticket when the repair began" +
+                              (TicketRailUI.InService.Contains(owner) ? " (one came up during it, the lab's staging: a player can't)" : "") +
+                              $": the stamp landed {(FixedStamp.LastOnTicket ? "on a ticket" : "over the device")}, not judged");
                 }
-                else Note($"{what}: nobody in the café to own it: the head turn and the ticket aren't checked");
+                else Note($"{what}: nobody in the café to own it ({ownerStory}): the head turn and the ticket aren't checked");
                 Check(job.IsFinished && Juice.PerfectPays(null, Mathf.RoundToInt(job.Payout * JobBase.PayMultiplier(JobGrade.Perfect)), job) == "",
                     $"{what}: fixed to Perfect, the pay pop adds nothing (19 Oct)");
                 yield return Photo("80-bench-ending-" + new string(what.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant());
@@ -517,6 +544,65 @@ public sealed class JuiceCheck : MonoBehaviour
             }
         }
         finally { Juice.OnFixed -= counted; }
+        // The place is proven at least once a run, or the check above passed by having nothing to judge.
+        if (repairsRun > 0)
+            Check(onTicketJudged > 0, $"the stamp's place on a ticket was judged {onTicketJudged} time(s) of {repairsRun} repair(s) (owners whose ticket was up before the repair began)");
+    }
+
+    // 16 Nov 2026: an owner in service with a ticket up before a bench repair begins, reached the game's way: someone already
+    // in service; else a walk-in at the counter, heard and taken as a player's "I'll take a look" does (HearIntake, AcceptJob:
+    // the ticket is born from that, on the rail's own scan), or turned away as the autopilot does when it can't be taken; with
+    // nobody at the counter, the spawner's next walk-in is brought on (CustomerSpawner.BringTheNextNow, the day's own rules).
+    // 45 s at most; ownerStory says which, for the sentences.
+    string ownerStory = "";
+    const float StageSeconds = 45f;
+
+    static bool Ownable(CustomerBrain c) => c != null && c.isActiveAndEnabled && !c.IsLeaving && c.GetComponent<NpcSocial>() != null;
+
+    static bool TicketedOwnerHere()
+    {
+        foreach (CustomerBrain c in TicketRailUI.InService) if (Ownable(c)) return true;
+        return false;
+    }
+
+    IEnumerator StageOwner()
+    {
+        if (TicketedOwnerHere()) { ownerStory = "already in service"; yield break; }
+        CustomerSpawner spawner = FindAnyObjectByType<CustomerSpawner>();
+        float from = Time.realtimeSinceStartup, nextBring = from;
+        string taken = "", turned = "";
+        int brought = 0;
+        while (Time.realtimeSinceStartup - from < StageSeconds && !TicketedOwnerHere())
+        {
+            CustomerBrain atCounter = null;
+            foreach (CustomerBrain c in FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude))
+                if (Ownable(c) && c.CanHearIntake) { atCounter = c; break; }
+            if (atCounter != null)
+            {
+                atCounter.HearIntake();
+                if (atCounter.CanAcceptJob)
+                {
+                    bool drinkOrder = atCounter.Record != null && atCounter.Record.kind == JobKind.Drink;
+                    atCounter.AcceptJob();
+                    taken = $"{atCounter.CustomerName}'s {(drinkOrder ? "drink order" : "repair")} taken at the counter by the lab";
+                }
+                else { atCounter.RefuseJob(); turned += (turned.Length > 0 ? ", " : "") + atCounter.CustomerName; }
+            }
+            else if (spawner != null && Time.realtimeSinceStartup >= nextBring)
+            {
+                spawner.BringTheNextNow();
+                brought++;
+                nextBring = Time.realtimeSinceStartup + 4f;
+            }
+            yield return Seconds(.25f);
+        }
+        float took = Time.realtimeSinceStartup - from;
+        bool ok = TicketedOwnerHere();
+        ownerStory = (ok ? (taken.Length > 0 ? taken : "taken in by the café's own autopilot") + $", ticket up {took:0.0} s after the lab began waiting"
+                         : $"no one in service with a ticket after {took:0.0} s" + (spawner == null ? ", no spawner here" : ""))
+                     + (brought > 0 ? $"; the next walk-in brought on {brought} time(s)" : "")
+                     + (turned.Length > 0 ? $"; turned away (couldn't be taken): {turned}" : "");
+        if (!ok) Note("the bench's endings: " + ownerStory);
     }
 
     // A customer in the café to own a lab's device (Round 4: their head turns at the stamp): one with a ticket on the rail if there
@@ -532,7 +618,8 @@ public sealed class JuiceCheck : MonoBehaviour
 
     // 9. A DRINK SERVED (Round 4, D9 A: "steam curls off the cup ... '+$5' on the till"; the brief: "a small particle; none on a
     // cold drink"). A hot drink in a cup as the machine makes it, held up in view: it steams, then, gone cold, it doesn't. Then a
-    // drink paid for: "+$X" rises from the till in the till's own green, and the payer's own cup steams.
+    // drink paid for: one pill over the payer (16 Nov 2026, hole B4: the "+$X" over the till is gone; the till rings the pay on
+    // its own display), and the payer's own cup steams.
     // FIX ROUND 4 (7 Nov 2026; his Mac's second run: "a hot drink steams (a Americano, fresh: 0 wisp(s) in the air)"; Juice.cs's
     // steam has the two causes). The check had counted every wisp in the air and asked only whether a steamer existed, so it could
     // never say which cup steamed, nor whether anything was drawn. Now: the wisps are counted off THIS cup (Juice.WispsOff: the
@@ -578,11 +665,15 @@ public sealed class JuiceCheck : MonoBehaviour
             yield return null;
             yield return null;
         }
-        int pops = Juice.TillPops, served = Juice.MomentCount(Juice.MomentServed);
+        int served = Juice.MomentCount(Juice.MomentServed);
         Juice.Money(payer, 6, 0);
         yield return Seconds(.6f);
-        Check(Juice.TillPops == pops + 1 && Juice.LastTillWords == "+$6" && Juice.MomentCount(Juice.MomentServed) == served + 1,
-            $"a drink paid for: \"{Juice.LastTillWords}\" rises from the till (the pay pop over them and the bill to the jar as before)");
+        // 16 Nov 2026 (round 1, hole B4: one payment read "+$12 +$3 tip" over the payer and "+$12" again over the till): one pill a
+        // payment, over the payer, and the till rings the pay on its own display (it reads its last sale, $6.00, from the payment).
+        int pills = Juice.MoneyPillsUp(6);
+        bool over = Juice.ShowingOver(payer, out _, out string pill) && pill.StartsWith("+$6", StringComparison.Ordinal);
+        Check(pills == 1 && over && TillDisplay.Main.LastSaleCents == 600 && Juice.MomentCount(Juice.MomentServed) == served + 1,
+            $"a drink paid for: {pills} pill says \"+$6\" (1 wanted), over {payer.name}, and the till rings ${TillDisplay.Main.LastSaleCents / 100f:0.00} on its own display");
         yield return Photo("91-plus-at-the-till");
         if (theirs != null && theirs.Cup != null && theirs.Cup.activeInHierarchy && (theirs.InHand || theirs.OnTable))
             yield return Steaming(theirs.Cup.transform,
@@ -618,30 +709,45 @@ public sealed class JuiceCheck : MonoBehaviour
         yield return Seconds(1f);
     }
 
-    // The steam off one cup, in the count and in the photo's pixels. Up to two seconds for a young wisp (in, under 0.4 s old: near
-    // its thickest), then the frame as it is and the next with the steam off (Juice.LabSteamOff). Each wisp drawn is judged at its
-    // middle, nine points across its inner third, where Juice's dust sprite is most opaque: the brightness it adds there, against
-    // what a white puff at its alpha adds over what is behind it (the frame without it); found when it adds at least half of that
-    // (the screen blends in linear light, which adds more than this, never less). A thin puff over something near white can't
-    // show: then it is said, not judged.
+    // The steam off one cup, in the count and in the photo's pixels. The frame is taken the moment a wisp off this cup is at its
+    // thickest (ThickFrom to ThickTo seconds old: its fade-in done, and its alpha times its area, (1 - k)^1.3 (1 + 0.9 k)^2, at
+    // its most near k = 0.17 of a life of 1.2 to 1.6 s), then the next frame with the steam off (Juice.LabSteamOff). Each wisp at
+    // that age is judged over its whole footprint, every pixel of the photo inside its ellipse: the brightness it adds there,
+    // against what a white puff at its alpha adds over what is behind it (the frame without it), pixel by pixel with Juice's
+    // dust sprite, (1 - d)^2; found when it adds at least half of that (the screen blends in linear light, which adds more
+    // than this, never less). A puff over something near white can't show: then it is said, not judged.
+    // 16 Nov 2026 (from above: +0.051 of 0.115 and +0.075 of 0.168 failed, +0.166 of 0.101 and +0.199 of 0.097 passed, the same
+    // check): it had judged nine points 0.15 of the wisp apart, each read at the nearest pixel, on a wisp about 9 by 11 px from
+    // the roof, where 0.7 px off its middle costs about a third of what the sprite shows there; and at any age under 0.4 s
+    // (fading in, or not), over whatever its random curl put behind it.
+    const float ThickFrom = .15f, ThickTo = .35f;
+
     IEnumerator Steaming(Transform cup, string what, string how, string photo)
     {
         var seen = new List<Juice.WispSeen>();
-        float until = Time.realtimeSinceStartup + 2f;
+        Texture2D withSteam = null, noSteam = null;
+        float until = Time.realtimeSinceStartup + 3f;
         while (Time.realtimeSinceStartup < until)
         {
             yield return new WaitForEndOfFrame();
             Juice.WispsOff(cup, seen);
-            if (seen.Any(w => w.age < .4f && w.alpha >= .25f)) break;
+            if (seen.Any(w => w.age >= ThickFrom && w.age <= ThickTo))
+            {
+                withSteam = ScreenCapture.CaptureScreenshotAsTexture();   // this frame, as WispsOff read it
+                break;
+            }
             yield return null;
         }
         int off = Juice.WispsOff(cup);
         Check(Juice.Steams(cup) && off > 0, $"{what}, {how}: {off} wisp(s) off it ({Juice.SteamUp} in the air)");
-        if (off == 0) { yield return Photo(photo); yield break; }
+        if (off == 0 || withSteam == null)
+        {
+            if (off > 0) Check(false, $"...{how}, drawn in the photo's pixels: no wisp off it was {ThickFrom:0.00}-{ThickTo:0.00} s old on a frame in 3 s");
+            if (withSteam != null) Destroy(withSteam);
+            yield return Photo(photo);
+            yield break;
+        }
 
-        yield return new WaitForEndOfFrame();
-        Juice.WispsOff(cup, seen);
-        Texture2D withSteam = ScreenCapture.CaptureScreenshotAsTexture(), noSteam = null;
         Juice.LabSteamOff = true;
         try
         {
@@ -651,48 +757,52 @@ public sealed class JuiceCheck : MonoBehaviour
         }
         finally { Juice.LabSteamOff = false; }
         float sx = withSteam.width / (float)Mathf.Max(1, Screen.width), sy = withSteam.height / (float)Mathf.Max(1, Screen.height);
-        int found = 0, judged = 0;
-        float bestGain = 0f, bestWant = 0f;
+        int found = 0, judged = 0, overWhite = 0;
+        float bestGain = 0f, bestWant = 0f, bestAge = 0f, bestAlpha = 0f, bestBehind = 0f, bestRatio = float.MinValue;
+        Vector2 bestSize = Vector2.zero;
         foreach (Juice.WispSeen w in seen)
         {
-            if (w.alpha < .08f) continue;   // fading out: too thin to judge
-            float gain = 0f, want = 0f;
+            if (w.age < ThickFrom || w.age > ThickTo || w.size.x < 1f || w.size.y < 1f) continue;
+            // The wisp's box in the photo's pixels; each pixel's middle placed in the wisp's own 0-1 square, as the sprite is drawn.
+            int x0 = Mathf.Max(0, Mathf.FloorToInt((w.centre.x - w.size.x * .5f) * sx)), x1 = Mathf.Min(withSteam.width, Mathf.CeilToInt((w.centre.x + w.size.x * .5f) * sx));
+            int y0 = Mathf.Max(0, Mathf.FloorToInt((w.centre.y - w.size.y * .5f) * sy)), y1 = Mathf.Min(withSteam.height, Mathf.CeilToInt((w.centre.y + w.size.y * .5f) * sy));
+            float gain = 0f, want = 0f, cover = 0f, open = 0f;
             int n = 0;
-            for (int i = -1; i <= 1; i++)
-                for (int j = -1; j <= 1; j++)
+            for (int y = y0; y < y1; y++)
+                for (int x = x0; x < x1; x++)
                 {
-                    var at = new Vector2(i * .15f, j * .15f);   // of the wisp's size, from its middle
-                    Vector2 p = w.centre + Vector2.Scale(at, w.size);
-                    if (p.x < 0f || p.y < 0f || p.x >= Screen.width || p.y >= Screen.height) continue;
-                    float lit = Luminance(Pixel(withSteam, p, sx, sy)), behind = Luminance(Pixel(noSteam, p, sx, sy));
-                    float sprite = Mathf.Pow(Mathf.Clamp01(1f - at.magnitude / .5f), 2f);   // Juice.DrawDust: (1 - d)^2
+                    float u = ((x + .5f) / sx - w.centre.x) / w.size.x, v = ((y + .5f) / sy - w.centre.y) / w.size.y;
+                    float sprite = Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(u * u + v * v) / .5f), 2f);   // Juice.DrawDust: (1 - d)^2
+                    if (sprite <= 0f) continue;
+                    float lit = Luminance(withSteam.GetPixel(x, y)), behind = Luminance(noSteam.GetPixel(x, y));
                     gain += lit - behind;
                     want += w.alpha * sprite * (1f - behind);
+                    cover += sprite;
+                    open += sprite * (1f - behind);
                     n++;
                 }
-            if (n == 0) continue;
+            if (n == 0 || cover <= 0f) continue;
+            if (open / cover < .03f) { overWhite++; continue; }   // over something near white: a white puff can't show there
+            judged++;
             gain /= n;
             want /= n;
-            if (want < .006f) continue;   // over something near white: a white puff can't show there
-            judged++;
             if (gain >= .5f * want) found++;
-            if (judged == 1 || gain - .5f * want > bestGain - .5f * bestWant) { bestGain = gain; bestWant = want; }
+            float ratio = want > 0f ? gain / want : 0f;
+            if (ratio > bestRatio)
+            {
+                bestRatio = ratio; bestGain = gain; bestWant = want; bestAge = w.age; bestAlpha = w.alpha; bestSize = w.size;
+                bestBehind = 1f - open / cover;
+            }
         }
         Destroy(withSteam);
         if (noSteam != null) Destroy(noSteam);
         if (judged == 0)
-            Note($"...{how}, the steam isn't judged in the pixels ({seen.Count} wisp(s) drawn; none thick enough over something dark enough to show)");
+            Note($"...{how}, the steam isn't judged in the pixels ({seen.Count} wisp(s) drawn, {overWhite} over something near white)");
         else
-            Check(found > 0, $"...{how}, drawn in the photo's pixels: {found} of {judged} wisp(s) brighten what's behind them " +
-                             $"(the best {bestGain:+0.000;-0.000;0.000} at its middle, where a white puff at its alpha adds {bestWant:0.000})");
+            Check(found > 0, $"...{how}, drawn in the photo's pixels at its thickest ({ThickFrom:0.00}-{ThickTo:0.00} s old): {found} of {judged} wisp(s) " +
+                             $"brighten what's behind them over their whole footprint (the best {bestAge:0.00} s old, {bestSize.x:0} x {bestSize.y:0} px, alpha {bestAlpha:0.00}, " +
+                             $"over {bestBehind:0.00}: {bestGain:+0.000;-0.000;0.000} a pixel where a white puff at its alpha adds {bestWant:0.000}, {bestRatio * 100f:0}%; half is the bar)");
         yield return Photo(photo);
-    }
-
-    static Color Pixel(Texture2D shot, Vector2 p, float sx, float sy)
-    {
-        if (shot == null) return Color.clear;
-        int x = Mathf.Clamp(Mathf.RoundToInt(p.x * sx), 0, shot.width - 1), y = Mathf.Clamp(Mathf.RoundToInt(p.y * sy), 0, shot.height - 1);
-        return shot.GetPixel(x, y);
     }
 
     static float Luminance(Color c) => .2126f * c.r + .7152f * c.g + .0722f * c.b;
