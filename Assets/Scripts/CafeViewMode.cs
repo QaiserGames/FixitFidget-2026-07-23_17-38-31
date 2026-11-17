@@ -239,7 +239,8 @@ public sealed class CafeViewMode : MonoBehaviour
     public bool InHouseView => inHouse;
     /// <summary>The point the overhead camera looks at: the café's centre by day, Ace (trailing) when following; while the café is
     /// arranged (7 Nov 2026), Arrange's (the room's middle, moving to the piece as the zoom comes in: ArrangeMode.ViewFocus).</summary>
-    public Vector3 OverheadFocus => following ? followFocus : ArrangeMode.FocusLent ? ArrangeMode.Instance.ViewFocus : isometricFocus;
+    // 16 Nov 2026 (FX6): following, the aim may be moved from Ace for a stretch kept in frame (KeepInFrame; zero otherwise).
+    public Vector3 OverheadFocus => following ? followFocus + frameOffset : ArrangeMode.FocusLent ? ArrangeMode.Instance.ViewFocus : isometricFocus;
     /// <summary>The overhead camera's limits right now: tilt min and max in degrees, distance min and max in metres
     /// (the café's own, and the night's own only while following with Follow With Day Framing off).</summary>
     public Vector4 OverheadLimits => new Vector4(PitchMin, PitchMax, DistanceMin, DistanceMax);
@@ -722,9 +723,136 @@ public sealed class CafeViewMode : MonoBehaviour
     {
         followFocus = AceFocus;
         followVelocity = Vector3.zero;
+        frameOffset = frameOffsetVelocity = keepWanted = Vector3.zero;   // a cut: no aim moved for a stretch carries over (FX6)
+        keepShare = 0f;
         if (turningAngle) { isoYaw = Mathf.Repeat(turnToYaw, 360f); isoPitch = turnToPitch; turningAngle = false; }
         if (turningDistance) { isoDistance = turnToDistance; turningDistance = false; }
         RefreshCameraPose();
+    }
+
+    // ---------- keeping a stretch of the world in frame (16 Nov 2026, FX6: the scare in the picture) ----------
+    //
+    // The scare lab's photo 24c (his Mac, 16 Nov, 13:36): Ace in Grace's hall by her front door, she came two treads down her
+    // stairs and stopped at the very top of the screen, under the clock window; her "Hello?" was pushed below the window with its
+    // tail pointing into it, a voice from the clock. While a beat asks for a stretch of the world to be kept in frame (GraceAtHome:
+    // from her feet on the tread she stops on to the point her line is pinned to over her head, from the creak until her lights go
+    // off), the view from above moves its aim from Ace toward it by as little as puts it inside the picture's free part (under the
+    // HUD's top pieces with room for a line, over the controls line, clear of the sides), with Ace still inside it; where it is in
+    // frame already, not at all. Only the aim moves: the angle and the distance stay the player's, and first person never moves by
+    // itself. Asked every frame; the frame it isn't asked for, the aim eases back to Ace.
+
+    /// <summary>The most of the way from Ace's aim toward the stretch the aim may go (a share of the way).</summary>
+    const float FrameShareMost = .6f;
+    /// <summary>Seconds the aim takes to move over, and to come back.</summary>
+    const float FrameInSeconds = .8f, FrameOutSeconds = 1f;
+    /// <summary>Kept clear, in reference pixels (1080 high): under the HUD's lowest top piece, room for a line over a head; at the
+    /// bottom, the controls line; at the sides.</summary>
+    const float FrameLineRoom = 96f, FrameBottom = 130f, FrameSide = 60f;
+    /// <summary>Where Barks and the mark pin a line, over the point they are given (metres): Ace's own line over his feet.</summary>
+    const float LineOverFeet = 2.15f;
+
+    Vector3 keepLow, keepHigh, keepWanted, frameOffset, frameOffsetVelocity;
+    int keepAskedFrame = -10;
+    float keepShare;
+    bool keepLogged;
+    readonly List<Rect> framePieces = new List<Rect>();
+
+    /// <summary>
+    /// For this frame: keep the stretch from <paramref name="low"/> to <paramref name="high"/> (someone's feet, and the point their
+    /// line is pinned to over their head) in the view from above, its aim moved from Ace by as little as that takes and Ace kept in
+    /// the picture. Ask every frame it should last; the frame it isn't asked, the aim eases back to Ace. Nothing in first person.
+    /// </summary>
+    public void KeepInFrame(Vector3 low, Vector3 high)
+    {
+        keepLow = low;
+        keepHigh = high;
+        keepAskedFrame = Time.frameCount;
+    }
+
+    /// <summary>For the checks: a stretch is asked to be kept in frame (this frame or the last).</summary>
+    public bool KeepingInFrame => Time.frameCount - keepAskedFrame <= 1;
+    /// <summary>For the checks: how far the aim is moved from Ace now for a stretch kept in frame (metres).</summary>
+    public Vector3 FrameOffset => frameOffset;
+    /// <summary>For the checks: how far the aim would go to keep the stretch in frame, last worked out (metres; 0: in frame).</summary>
+    public float FrameWanted => keepWanted.magnitude;
+
+    // Each frame, before the pose: what the stretch wants worked out while it is asked for, the share eased toward 1 (asked) or 0,
+    // and the move itself smoothed so no frame steps (the wanted move changes with Ace's walk and the player's orbit).
+    void StepKeepInFrame(float dt)
+    {
+        // Paused (the pause phone), the beat that asks is paused too and stops asking: the aim holds where it is.
+        if (Time.timeScale <= 0f) return;
+        bool asked = following && !firstPerson && KeepingInFrame;
+        if (asked) keepWanted = WantedFrameOffset(followFocus);
+        keepShare = Mathf.MoveTowards(keepShare, asked ? 1f : 0f, dt / (asked ? FrameInSeconds : FrameOutSeconds));
+        Vector3 target = keepWanted * Mathf.SmoothStep(0f, 1f, keepShare);
+        frameOffset = Vector3.SmoothDamp(frameOffset, target, ref frameOffsetVelocity, .12f, Mathf.Infinity, Mathf.Max(dt, 1e-4f));
+        if (keepShare <= 0f && frameOffset.sqrMagnitude < 1e-6f)
+        {
+            frameOffset = frameOffsetVelocity = keepWanted = Vector3.zero;
+            keepLogged = false;
+        }
+        if (asked && !keepLogged && keepWanted.sqrMagnitude > .01f)
+        {
+            keepLogged = true;
+            Debug.Log($"[View] Keeping a stretch in frame from above: the aim moves {keepWanted.magnitude:0.00} m from Ace toward it " +
+                      $"(its middle {Vector3.Distance(followFocus, (keepLow + keepHigh) * .5f):0.0} m away).");
+        }
+    }
+
+    // The least share of the way from the aim to the stretch's middle that puts both its ends inside the picture's free part; cut
+    // back to the most that keeps Ace's feet and his line's point inside too, should that come first (Ace is the player). Moving the
+    // aim along that line moves each point on the screen along a straight line (toward the middle for the stretch, away from it for
+    // Ace), so each test changes once along the way: a halving search finds each share.
+    Vector3 WantedFrameOffset(Vector3 aim)
+    {
+        if (isometricCamera == null || Screen.width <= 0 || Screen.height <= 0) return Vector3.zero;
+        Rect free = FreePart();
+        if (free.width <= 0f || free.height <= 0f) return Vector3.zero;
+        Quaternion angle = Quaternion.Euler(isoPitch, isoYaw, 0);
+        float tanHalf = Mathf.Tan(.5f * Mathf.Clamp(isometricCamera.Lens.FieldOfView, 1f, 170f) * Mathf.Deg2Rad);
+        float aspect = (float)Screen.width / Screen.height;
+        Vector3 towards = (keepLow + keepHigh) * .5f - aim;
+        Vector3 aceLow = AceFeet + Vector3.up * .1f, aceHigh = AceFeet + Vector3.up * LineOverFeet;
+        bool In(float share, Vector3 point)
+        {
+            Vector3 eye = aim + towards * share - angle * Vector3.forward * isoDistance;
+            Vector3 c = Quaternion.Inverse(angle) * (point - eye);
+            if (c.z < .2f) return false;
+            var s = new Vector2((c.x / (c.z * tanHalf * aspect) * .5f + .5f) * Screen.width, (c.y / (c.z * tanHalf) * .5f + .5f) * Screen.height);
+            return free.Contains(s);
+        }
+        bool Stretch(float share) => In(share, keepLow) && In(share, keepHigh);
+        bool Ace(float share) => In(share, aceLow) && In(share, aceHigh);
+        if (Stretch(0f)) return Vector3.zero;
+        float wanted = FrameShareMost;
+        if (Stretch(FrameShareMost))
+        {
+            float lo = 0f, hi = FrameShareMost;
+            for (int i = 0; i < 14; i++) { float mid = (lo + hi) * .5f; if (Stretch(mid)) hi = mid; else lo = mid; }
+            wanted = Mathf.Min(FrameShareMost, hi + .02f);
+        }
+        if (!Ace(wanted))
+        {
+            if (!Ace(0f)) return Vector3.zero;
+            float lo = 0f, hi = wanted;
+            for (int i = 0; i < 14; i++) { float mid = (lo + hi) * .5f; if (Ace(mid)) lo = mid; else hi = mid; }
+            wanted = lo;
+        }
+        return towards * wanted;
+    }
+
+    // The picture's free part, screen pixels from the bottom left: under the HUD's lowest top piece (the clock window) with room for
+    // a line over a head, over the controls line, clear of the sides.
+    Rect FreePart()
+    {
+        float w = Screen.width, h = Screen.height, scale = h / 1080f;
+        float top = h - 92f * scale;   // Barks' own top reserve, with no HUD up
+        framePieces.Clear();
+        if (HudCorners.TopPieces(framePieces))
+            foreach (Rect piece in framePieces) top = Mathf.Min(top, piece.yMin);
+        top -= FrameLineRoom * scale;
+        return Rect.MinMaxRect(FrameSide * scale, FrameBottom * scale, w - FrameSide * scale, top);
     }
 
     // ---------- the night's first view (1 Nov 2026; see the header) ----------
@@ -951,6 +1079,7 @@ public sealed class CafeViewMode : MonoBehaviour
         float dt = Mathf.Min(Time.unscaledDeltaTime, LongestStep);
         StepTurn(dt);
         KeepInLimits(dt);
+        StepKeepInFrame(dt);
         zoomedThisFrame = false;
         // 1 Nov 2026 (a2): the brain's own blend back once it has taken a talk's hand-back; the slowest frame since the talk.
         GiveBlendBack();

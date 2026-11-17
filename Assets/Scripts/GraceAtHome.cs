@@ -525,6 +525,7 @@ public sealed class GraceAtHome : MonoBehaviour
 
     // ---- Ace ----
     PlayerMovement ace;
+    AceBody aceBody;   // 16 Nov 2026 (FX6): his body turns to the scare's sounds (StageTheScare)
     Transform aceT;
     CharacterController aceController;
     CafeViewMode view;
@@ -622,6 +623,7 @@ public sealed class GraceAtHome : MonoBehaviour
         feetBefore = feet;
         Move(dt);
         ScareSteps();
+        StageTheScare();
         HerCreaks();
         Doors();
         HoldHerFrontDoor();
@@ -2467,6 +2469,7 @@ public sealed class GraceAtHome : MonoBehaviour
         {
             Lamp(BedsideLampName, true);
             Sfx.Play("grace.bed", W(BedMiddle), .9f);
+            if (aceBody != null) aceBody.Flinch();   // 16 Nov 2026 (FX6): Ace starts at the creak (StageTheScare turns his head)
             float sitUp = Time.time + NightScare.SitUpSeconds;
             while (Time.time < sitUp) yield return null;
             GetOutOfBed();
@@ -2516,6 +2519,28 @@ public sealed class GraceAtHome : MonoBehaviour
         }
     }
 
+    // 16 Nov 2026 (FX6, the scare in the picture; claude/fx6-scare-plan-2026-11-16.md). From the creak until her lights go off:
+    // Ace's body turns to the sound, her, wherever she is (her bed, her landing, her stairs: AceBody.LookToward; he started at the
+    // creak, TheScare), every night, so a later night's scare, which says nothing, still shows him hear it; and the view from above
+    // keeps the tread she stops on in frame, from her feet to the point her line is pinned to (CafeViewMode.KeepInFrame: no move
+    // where it's in frame already, the least that does it where it isn't, never in first person). The photo it answers: the lab's
+    // 24c (16 Nov), Ace in her hall by her front door, she stopped under the clock window and her "Hello?" was pushed under it.
+    // Nothing she sees, hears or does changes: her eyes, her ears and NightScare's numbers are as they were.
+    void StageTheScare()
+    {
+        if (!scareOn || house == null || LandingDarkAt >= ScareStartedAt) return;
+        if (aceBody != null) aceBody.LookToward(EyeNow);
+        if (view != null && house.Viewing)
+        {
+            Vector3 tread = W(ScarePoint);
+            view.KeepInFrame(tread, tread + Vector3.up * LineOverFeet);
+        }
+    }
+
+    /// <summary>Where a line is pinned over someone's feet, at most (Barks pins it at the head bone plus its clearance; her voices
+    /// 2.15 m over the point they're given): the top of the stretch the view keeps in frame (StageTheScare).</summary>
+    const float LineOverFeet = 2.15f;
+
     // Her footsteps while the scare plays and she walks (the stairs and her landing: an old house's boards), the soft creak
     // every ScareStepEvery seconds: the player hears her coming down and going back up. Only the sound: she makes no noise
     // anyone listens for.
@@ -2524,6 +2549,8 @@ public sealed class GraceAtHome : MonoBehaviour
         if (!scareOn || !walkingNow || pose != Pose.Standing || feet.z < .1f || Time.time < nextScareStep) return;
         nextScareStep = Time.time + ScareStepEvery;
         Sfx.Play("night.stair.creak.soft", FeetWorld, .45f);
+        // 17 Nov 2026 (FX6 call C): the step seen where it's heard, in first person while she's out of sight (HerSteps).
+        HerSteps.Step(body != null ? body.transform : transform, FeetWorld);
     }
 
     /// <summary>
@@ -3265,7 +3292,8 @@ public sealed class GraceAtHome : MonoBehaviour
         }
         Say(Barks.PoolLine("grace", "grace.caught"), "Ace?! What on earth—", 3f, force: true);
         Sfx.Play2D("grace.caught");
-        bool ended = NightCycle.Instance != null && NightCycle.Instance.Caught(NightCycle.WhereSeen(CaughtRoom), CaughtHeard, CaughtRoom);
+        // 16 Nov 2026 (FX6): the card shows what she saw, from her eye now (NightCycle.Caught: CaughtPicture).
+        bool ended = NightCycle.Instance != null && NightCycle.Instance.Caught(NightCycle.WhereSeen(CaughtRoom), CaughtHeard, CaughtRoom, EyeNow, AceMiddle);
         Debug.Log($"[Grace at home] She caught Ace at {GraceNight.Clock(hour)} ({Doing}); " +
                   (ended ? "the night ends on \"Caught.\"" : "no night cycle to end the night (a lab without one)") + ".");
     }
@@ -3312,12 +3340,33 @@ public sealed class GraceAtHome : MonoBehaviour
         turning = false;
         Say(Barks.PoolLine("grace", "grace.caught"), "Ace?! What on earth—", 3f, force: true);
         string where = sawThrough == Through.Door ? "from her front door" : "from her front window";
-        bool ended = NightCycle.Instance != null && NightCycle.Instance.Caught(where, false, CaughtRoom);
+        // 16 Nov 2026 (FX6): the card shows what she saw, from where her eyes were on the street (her window, or her open door).
+        bool door = sawThrough == Through.Door && house != null && house.door != null;
+        Vector3 from = door ? house.door.DoorwayPoint + Vector3.up * 1.6f : PastHerWindow(WindowEyeNow, AceMiddle);
+        bool ended = NightCycle.Instance != null && NightCycle.Instance.Caught(where, false, CaughtRoom, from, AceMiddle);
         // No night cycle to end the night (a lab without one): Ace isn't left standing held.
         if (!ended && holdingAce) { PlayerMovement.Release(caughtHold); holdingAce = false; }
         Debug.Log($"[Grace at home] She caught Ace {where} at {GraceNight.Clock(hour)} ({Doing}); " +
                   (ended ? "the night ends on \"Caught.\"" : "no night cycle to end the night (a lab without one)") + ".");
     }
+
+    // 17 Nov 2026 (the scare lab's w06: her window's mullion and the bay's frame stood across Ace in the card's picture). From her
+    // window the picture is taken on her line to Ace just past her window's glass and its outside trim, so the window's own frame
+    // isn't in it; her eye where the line doesn't cross the glass.
+    Vector3 PastHerWindow(Vector3 eye, Vector3 at)
+    {
+        if (house == null) return eye;
+        Vector3 e = house.Plan(eye), a = house.Plan(at);
+        float dy = a.y - e.y, length = Vector3.Distance(eye, at);
+        if (Mathf.Abs(dy) < 1e-4f || length < .5f) return eye;
+        float t = (GlassY - e.y) / dy;
+        if (t <= 0f || t >= .8f) return eye;
+        return Vector3.Lerp(eye, at, t + .25f / length);
+    }
+
+    // Ace's middle, for the Caught card's picture to look at (16 Nov 2026, FX6; 17 Nov: his middle, not his chest, so the lens that
+    // fits him from his feet to over his head is centred on him): over his feet as the view knows them, else his capsule.
+    Vector3 AceMiddle => view != null ? view.AceFeet + Vector3.up * .95f : aceT != null ? aceT.position : transform.position;
 
     // A line from her (over her head; from her pillow in bed). Not twice within a moment, unless it must be said (caught).
     void Say(string line, string fallback, float seconds = 0f, bool force = false)
@@ -3336,6 +3385,7 @@ public sealed class GraceAtHome : MonoBehaviour
         aceT = ace.transform;
         aceController = ace.GetComponent<CharacterController>();
         view = ace.GetComponent<CafeViewMode>();
+        aceBody = ace.GetComponent<AceBody>();
     }
 
     // ================================================================== reports

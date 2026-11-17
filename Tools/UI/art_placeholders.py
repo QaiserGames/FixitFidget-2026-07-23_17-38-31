@@ -82,6 +82,8 @@ DRAWN = {
     "bark-notice-fill": ("the same mark's fill, rising from the bottom as she notices (NoticeMark)", "54 x 54", TINTED,
                          "keep it the disc inside the rim, plain: the game fills it amber from the bottom"),
     "bark-bubble-tail": ("every speech bubble's tail, and the choosing arrow (Barks)", "10 x 18", TINTED, "a pointer: draw it pointing right"),
+    "bark-her-steps": ("Grace's footsteps at night, in first person, while she walks out of sight (HerSteps); over her mark's paper disc", "52 x 52", TINTED,
+                       "two footprints, one ahead of the other: draw them white, the game tints them ink"),
     # mark (Juice, BenchCards, JobMarker, FixedStamp, NightPointer, LessonCard)
     "mark-spark": ("sparks from a point: a part fitted, grime gone, a repair done (Juice.Sparkle)", "10 to 40 px", TINTED, "a spark"),
     "mark-dust-mote": ("the brush's puff of dust, the cloth's motes (Juice.Dust)", "14 to 48 px", TINTED, "a soft round mote with no edge"),

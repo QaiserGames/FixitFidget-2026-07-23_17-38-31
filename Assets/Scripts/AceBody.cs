@@ -280,6 +280,7 @@ public sealed class AceBody : MonoBehaviour
     {
         if (!Worn) return;
         Place(Time.deltaTime);
+        ApplyLook(Time.deltaTime);   // 16 Nov 2026 (FX6): a look and a start, over the clips and before a hold
         posedFrame = Time.frameCount;
         if (holdAsked == Time.frameCount) ApplyHold();
         Draw(Shown());
@@ -408,6 +409,152 @@ public sealed class AceBody : MonoBehaviour
         ArmReach = Vector3.Distance(armBones[0].position, armBones[1].position) + Vector3.Distance(armBones[1].position, armBones[2].position) + palm[0];
     }
 
+    // ------------------------------------------------------------------ a look and a start (16 Nov 2026, FX6)
+    //
+    // The scare's photos (his Mac, 16 Nov) had Ace stand as he was while a light came on up her stairs and she came down: the
+    // audit's "no reaction" (FX6: "the night's scare is two lines of text ... with no light, no sound in the picture and no
+    // reaction"). Now at the creak his shoulders jump and his head turns to the sound; it follows her while she's up and comes back
+    // when her lights go off (GraceAtHome asks, every night: on later nights it is the tell that isn't the light). The body only,
+    // posed after the clips as a hold is: the chest, the neck and the head turned toward a point (at most LookYawMost either side
+    // of where he faces, LookUpMost up, LookDownMost down), and a start: the shoulders up and the chest back for a moment. His legs,
+    // his capsule and his controls never change, and it shows only where the body is drawn (never in first person). The Sidekick
+    // body only (its Humanoid bones); the stand-in, the fallback, keeps its clips.
+
+    const float LookYawMost = 70f, LookUpMost = 40f, LookDownMost = 30f;   // degrees
+    const float LookInSeconds = .15f, LookOutSeconds = .6f;               // a turn to a sound is quick, the turn back is not
+    const float LookChestShare = .2f, LookNeckShare = .3f;                  // of the turn; the head takes the rest
+    const float StartRise = .08f, StartHold = .1f, StartFall = .45f;        // seconds
+    const float StartShoulders = 11f, StartChestBack = 6f;                  // degrees, at the start's height
+
+    Transform chestBone, neckBone, headBone, leftShoulderBone, rightShoulderBone, leftUpperArmBone, rightUpperArmBone;
+    Vector3 headForwardLocal = Vector3.forward;   // where the face looks, in the head bone's own space (as the body was put on)
+    Vector3 lookPoint;
+    float lookAsked, lookWeight, startedAt = -100f;
+    int lookAskedFrame = -10;
+
+    /// <summary>
+    /// For this frame: the head (the neck and the chest a little with it) turns toward <paramref name="point"/> by
+    /// <paramref name="weight"/> (0-1), eased in quickly and out slowly. Ask every frame the look lasts; it lapses the frame it isn't.
+    /// </summary>
+    public void LookToward(Vector3 point, float weight = 1f)
+    {
+        lookPoint = point;
+        lookAsked = Mathf.Clamp01(weight);
+        lookAskedFrame = Time.frameCount;
+    }
+
+    /// <summary>A start: the shoulders jump and the chest goes back for a moment (StartRise + StartHold + StartFall).</summary>
+    public void Flinch()
+    {
+        startedAt = Time.time;
+        Starts++;
+    }
+
+    /// <summary>For the checks: how much of a look is on now (0-1), and how many starts there have been.</summary>
+    public float LookWeight => lookWeight;
+    public int Starts { get; private set; }
+    /// <summary>For the checks: how far a start is through its height now (0-1).</summary>
+    public float StartNow => StartAt(Time.time - startedAt);
+    /// <summary>For the checks: when the last start came (Time.time; far in the past when none has).</summary>
+    public float LastStartAt => startedAt;
+    /// <summary>For the checks: the head's place and where the face looks, as drawn (the Sidekick body; else Ace's own).</summary>
+    public Vector3 HeadPoint => headBone != null ? headBone.position : transform.position + Vector3.up * 1.5f;
+    public Vector3 HeadLooks => headBone != null ? headBone.rotation * headForwardLocal : rigRoot != null ? rigRoot.forward : transform.forward;
+
+    static float StartAt(float t)
+    {
+        if (t < 0f || t > StartRise + StartHold + StartFall) return 0f;
+        if (t < StartRise) return Smooth(t / StartRise);
+        if (t < StartRise + StartHold) return 1f;
+        return 1f - Smooth((t - StartRise - StartHold) / StartFall);
+    }
+
+    // The Sidekick's look bones, by the Humanoid's names (Upper Chest where the rig has one, else Chest), and where the face looks
+    // in the head's own space: the body's forward, taken as it is put on (its bind pose faces it).
+    void BindLook(Animator animator)
+    {
+        Transform Bone(HumanBodyBones b) => animator.GetBoneTransform(b);
+        chestBone = Bone(HumanBodyBones.UpperChest);
+        if (chestBone == null) chestBone = Bone(HumanBodyBones.Chest);
+        neckBone = Bone(HumanBodyBones.Neck);
+        headBone = Bone(HumanBodyBones.Head);
+        leftShoulderBone = Bone(HumanBodyBones.LeftShoulder);
+        rightShoulderBone = Bone(HumanBodyBones.RightShoulder);
+        leftUpperArmBone = Bone(HumanBodyBones.LeftUpperArm);
+        rightUpperArmBone = Bone(HumanBodyBones.RightUpperArm);
+        headForwardLocal = headBone != null && rigRoot != null
+            ? (Quaternion.Inverse(headBone.rotation) * rigRoot.forward).normalized : Vector3.forward;
+        lookWeight = 0f;
+        startedAt = -100f;
+    }
+
+    void UnbindLook()
+    {
+        chestBone = neckBone = headBone = leftShoulderBone = rightShoulderBone = leftUpperArmBone = rightUpperArmBone = null;
+        lookWeight = 0f;
+        startedAt = -100f;
+    }
+
+    // After the clips have posed the body and it stands where Ace is (LateUpdate, before a hold): the start, then the look.
+    void ApplyLook(float dt)
+    {
+        bool asked = Time.frameCount - lookAskedFrame <= 1;
+        float want = asked ? lookAsked : 0f;
+        if (dt > 0f) lookWeight = Mathf.MoveTowards(lookWeight, want, dt / (want > lookWeight ? LookInSeconds : LookOutSeconds));
+        float start = StartAt(Time.time - startedAt);
+        if (!WearsSidekick || rigRoot == null || headBone == null || lookWeight <= 0f && start <= 0f) return;
+        Vector3 facing = Vector3.ProjectOnPlane(rigRoot.forward, Vector3.up);
+        if (facing.sqrMagnitude < 1e-6f) return;
+        facing.Normalize();
+        if (start > 0f)
+        {
+            // The chest back (its up leaning away from where he faces), the shoulders up (each collarbone's line toward the sky).
+            if (chestBone != null && neckBone != null)
+                TurnBone(chestBone, neckBone.position - chestBone.position, -facing, StartChestBack * start);
+            if (leftShoulderBone != null && leftUpperArmBone != null)
+                TurnBone(leftShoulderBone, leftUpperArmBone.position - leftShoulderBone.position, Vector3.up, StartShoulders * start);
+            if (rightShoulderBone != null && rightUpperArmBone != null)
+                TurnBone(rightShoulderBone, rightUpperArmBone.position - rightShoulderBone.position, Vector3.up, StartShoulders * start);
+        }
+        if (lookWeight <= 0f) return;
+        // Where to look, kept within what a neck turns: so far either side of his facing, so far up or down.
+        Vector3 to = lookPoint - headBone.position;
+        Vector3 flat = Vector3.ProjectOnPlane(to, Vector3.up);
+        if (to.sqrMagnitude < 1e-4f) return;
+        float yaw = flat.sqrMagnitude > 1e-6f ? Mathf.Clamp(Vector3.SignedAngle(facing, flat, Vector3.up), -LookYawMost, LookYawMost) : 0f;
+        float up = Mathf.Clamp(90f - Vector3.Angle(Vector3.up, to), -LookDownMost, LookUpMost);
+        Vector3 across = Quaternion.AngleAxis(yaw, Vector3.up) * facing;
+        Vector3 look = Quaternion.AngleAxis(-up, Vector3.Cross(Vector3.up, across).normalized) * across;
+        Quaternion turn = Quaternion.FromToRotation(facing, look);
+        float w = Smooth(lookWeight);
+        if (chestBone != null) chestBone.rotation = Quaternion.Slerp(Quaternion.identity, turn, LookChestShare * w) * chestBone.rotation;
+        if (neckBone != null) neckBone.rotation = Quaternion.Slerp(Quaternion.identity, turn, LookNeckShare * w) * neckBone.rotation;
+        // The head: whatever is left between where its face looks now and the look, by the weight.
+        Vector3 now = headBone.rotation * headForwardLocal;
+        headBone.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(now, look), w) * headBone.rotation;
+    }
+
+    // Turns a bone so the line along it (from it to its child) leans toward a way, by so many degrees (in the world).
+    static void TurnBone(Transform bone, Vector3 along, Vector3 toward, float degrees)
+    {
+        if (along.sqrMagnitude < 1e-8f || degrees <= 0f) return;
+        Vector3 from = along.normalized, to = Vector3.RotateTowards(from, toward.normalized, degrees * Mathf.Deg2Rad, 0f);
+        bone.rotation = Quaternion.FromToRotation(from, to) * bone.rotation;
+    }
+
+    /// <summary>
+    /// 16 Nov 2026 (FX6): one render with the body drawn whatever the view (the "Caught." card's picture, CaughtPicture: first
+    /// person hides it), put back as it was straight after.
+    /// </summary>
+    public void DrawnFor(Action render)
+    {
+        if (render == null) return;
+        if (!Worn || Drawn) { render(); return; }
+        Draw(true);
+        try { render(); }
+        finally { Draw(false); }
+    }
+
     // ------------------------------------------------------------------ on and off
 
     void PutOn()
@@ -453,6 +600,7 @@ public sealed class AceBody : MonoBehaviour
         crouchLeftNow = sidekickCrouchLeftForward;
         BuildGraph(animator, sidekickFootIK);
         BindArms(animator);
+        BindLook(animator);
 
         ownRenderers = body.GetComponentsInChildren<Renderer>(true);
         // The face: blinks and glances, and in any case the jaw held shut (the clips have no jaw; see AceFace).
@@ -581,6 +729,7 @@ public sealed class AceBody : MonoBehaviour
         visual = null;
         ownRenderers = null;
         armBones = null;
+        UnbindLook();
         face = null;
         crouchIdleNow = crouchWalkNow = null;
         drawnInstance = null;

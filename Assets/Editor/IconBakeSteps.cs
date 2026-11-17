@@ -50,7 +50,7 @@ public static class IconBakeSteps
         {
             IconLibrary.Entry[][] lists =
             {
-                HudArt.Pictures, Juice.Pictures, NoticeMark.Pictures, Barks.Pictures, BenchCards.Pictures, JobMarker.Pictures,
+                HudArt.Pictures, Juice.Pictures, NoticeMark.Pictures, Barks.Pictures, HerSteps.Pictures, BenchCards.Pictures, JobMarker.Pictures,
                 FixedStamp.Pictures, NightPointer.Pictures, LessonCard.Pictures, RecapPhone.Pictures, NotePhotos.Pictures,
             };
             foreach (IconLibrary.Entry[] list in lists)

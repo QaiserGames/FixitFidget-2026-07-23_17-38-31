@@ -981,6 +981,19 @@ public sealed class NightTwoCheck : MonoBehaviour
             $"...{after:0.0} s after the take, the first scare (it teaches); the record counts it ({ledger.Scares})");
         yield return NowLine(NightScare.HoldStill, "the Now line says to hold still");
         Check(guide.NowChip == "" && guide.NowText == NightScare.HoldStill, $"...the two words alone, no chip (\"{guide.NowText}\")");
+        // 16 Nov 2026 (FX6, call B; claude/fx6-scare-plan-2026-11-16.md): at the creak Ace starts and his head turns to the sound, toward
+        // her, as far as a neck turns (AceBody.LookToward); the body only: he holds still all the same (the checks below).
+        AceBody body = movement.GetComponent<AceBody>();
+        if (body != null && body.Worn && body.WearsSidekick)
+        {
+            while (Time.time < atHome.ScareStartedAt + .45f) yield return null;
+            Vector3 toHer = atHome.EyeNow - body.HeadPoint;
+            Vector3 facing = Quaternion.Euler(0f, body.BodyYaw, 0f) * Vector3.forward;
+            float was = Vector3.Angle(facing, toHer), now = Vector3.Angle(body.HeadLooks, toHer);
+            Check(Mathf.Abs(body.LastStartAt - atHome.ScareStartedAt) < .3f && body.LookWeight > .95f && (now < 30f || now < was - 15f),
+                $"...Ace starts at the creak ({body.LastStartAt - atHome.ScareStartedAt:0.00} s after it) and his head turns to the sound: it looks {now:0}° from her (his body faces {was:0}°)");
+        }
+        else Note("Ace's start and his look at the creak not checked (no Sidekick body on)");
         GraceHouse house = GraceHouse.Instance;
         yield return Until(() => atHome.LandingLitAt > 0f && house.LampOn(GraceAtHome.LandingLightName), 6f, "the landing light switches on");
         yield return Until(() => house.LampOn(GraceAtHome.HallLightName) && house.LampOn("the back hall light"), 10f,

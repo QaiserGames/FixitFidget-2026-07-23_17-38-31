@@ -286,6 +286,11 @@ public sealed class NightCycle : MonoBehaviour
     CanvasGroup curtain;
     TMP_Text title, subtitle, note;
     RectTransform noteBox;
+    // 16 Nov 2026 (FX6): the "Caught." card's picture of what she saw (CaughtPicture), set like one of her photos (BuildScreen).
+    RectTransform cardFrame;
+    RawImage cardPicture;
+    TMP_Text cardFoot;
+    RenderTexture cardTexture;
     float noteUntil;
 
     /// <summary>
@@ -384,6 +389,8 @@ public sealed class NightCycle : MonoBehaviour
     void OnDestroy()
     {
         if (Instance == this) Instance = null;
+        CaughtPicture.Let(cardTexture);
+        cardTexture = null;
     }
 
     // ---------- nightfall ----------
@@ -552,9 +559,11 @@ public sealed class NightCycle : MonoBehaviour
     /// Grace has caught Ace (GraceAtHome). Her line shows for a moment, then the screen goes dark on "Caught.", whatever Ace
     /// took tonight goes back, and the night ends there (Ace home, tomorrow opens, as after dawn). False when no night is
     /// on to end. <paramref name="where"/>: where she saw Ace from when it wasn't in her house ("from her front window",
-    /// "from her front door"; 12 Oct 2026, her sight out of her front window), for the card's words.
+    /// "from her front door"; 12 Oct 2026, her sight out of her front window), for the card's words. 16 Nov 2026 (FX6): given where
+    /// her eye was and where Ace was (<paramref name="from"/>, <paramref name="at"/>), the card shows what she saw (CaughtPicture),
+    /// taken now, the moment she caught him.
     /// </summary>
-    public bool Caught(string where = null, bool heard = false, string room = "")
+    public bool Caught(string where = null, bool heard = false, string room = "", Vector3? from = null, Vector3? at = null)
     {
         if (Now != Phase.Night || ending) return false;
         ending = true;
@@ -567,8 +576,24 @@ public sealed class NightCycle : MonoBehaviour
         // asleep and woken, or up for her glass of water.
         GraceAtHome grace = GraceAtHome.Instance;
         LastCaughtStillUp = grace != null && grace.NightOn && StillUp(grace.Step);
+        LastCaughtClock = NightWalk.Instance != null ? GraceNight.Clock(NightWalk.Instance.Hour) : "";
+        TakeTheCardPicture(from, at);
         StartCoroutine(CaughtTonight());
         return true;
+    }
+
+    // 16 Nov 2026 (FX6): what she saw, the moment she saw it (CaughtPicture), for the card; none when she wasn't said to see him.
+    void TakeTheCardPicture(Vector3? from, Vector3? at)
+    {
+        CaughtPicture.Let(cardTexture);
+        cardTexture = null;
+        CardPictureWhy = "";
+        if (from == null || at == null) { CardPictureWhy = "no eye and no Ace given"; return; }
+        AceBody body = view != null ? view.GetComponent<AceBody>() : FindAnyObjectByType<AceBody>();
+        string why = "";
+        Safely("the Caught card's picture", () => cardTexture = CaughtPicture.Take(from.Value, at.Value, body, out why));
+        CardPictureWhy = cardTexture != null ? "" : why;
+        if (cardTexture == null) Debug.LogWarning("[Night] The Caught card's picture wasn't taken (" + why + "): the card says it in words.");
     }
 
     /// <summary>Her night hadn't reached sleep yet: in her armchair, at the kettle, just in from her Thursday out, or on her
@@ -633,13 +658,21 @@ public sealed class NightCycle : MonoBehaviour
         // and says which button under its words.
         // Playtest 1 Nov: "Grace was still up and saw Ace in her house." when she was (CaughtLine): the why the card never said.
         CaughtWords = CaughtLine(LastCaughtWhere, LastCaughtStillUp, LastCaughtHeard);
+        int night = DayClock.Instance != null ? DayClock.Instance.Day : 0;
+        List<string> back = new List<string>();
+        Safely("putting back what Ace took", () => back = PutBack(night));
+        // 16 Nov 2026 (FX6; his law, "more icons, fewer words"): with the picture of what she saw (Caught: CaughtPicture), the card
+        // is that picture, set like one of her photos, the time and, when it isn't plain, why on its foot ("1:36 AM", "11:32 PM ·
+        // she was still up", "· she heard him"); under it what goes back by its picture ("[cups] goes back.") and that she'll
+        // remember it; then the button. 22 words became about 10. Without a picture, the words as before.
         // Round 4 (D13 A): being caught costs the next day now (Grace's cold visit), so the card's last line says so; it said
         // "For now, that's all." while nothing followed.
-        Caption("Caught.", CaughtWords + "\n" +
-                           $"<size=80%>{NightThings.Cold.CardLine}</size>\n" +
-                           $"<size=80%>{ControlHints.Interact}  Go on</size>");
-        int night = DayClock.Instance != null ? DayClock.Instance.Day : 0;
-        Safely("putting back what Ace took", () => PutBack(night));
+        CardPictureFoot = CardFootWords(LastCaughtClock, LastCaughtStillUp, LastCaughtHeard);
+        CardShown = cardTexture != null
+            ? $"{GoesBack(back)}{NightThings.Cold.CardLine}\n<size=80%>{ControlHints.Interact}  Go on</size>"
+            : CaughtWords + "\n" + $"<size=80%>{NightThings.Cold.CardLine}</size>\n" + $"<size=80%>{ControlHints.Interact}  Go on</size>";
+        if (cardTexture != null) ShowCardPicture(cardTexture, CardPictureFoot);
+        Caption("Caught.", CardShown);
         Safely("who caught Ace", () =>
         {
             if (SaveManager.Instance != null) SaveManager.Instance.Night.CaughtBy(GraceCameraEpisode.ProfileId, night, LastCaughtRoom);
@@ -666,16 +699,117 @@ public sealed class NightCycle : MonoBehaviour
     /// <summary>The press that moves the "Caught." card on, as a button does (for the labs).</summary>
     public void GoOn() => cardWaiting = false;
 
-    // Caught: out of Ace's hand, off the shelf, and crossed out of the notebook, whatever Ace took on this night.
-    static void PutBack(int night)
+    // Caught: out of Ace's hand, off the shelf, and crossed out of the notebook, whatever Ace took on this night. The things that
+    // went back (16 Nov 2026, FX6: the card shows them).
+    static List<string> PutBack(int night)
     {
         NightCarry carry = NightCarry.Current;
         if (carry != null && carry.Holding) carry.Drop();
         SaveManager saves = SaveManager.Instance;
-        if (saves == null) return;
+        if (saves == null) return new List<string>();
         var back = saves.Night.PutBack(night);
         foreach (string thing in back) saves.Notebook.Forget(thing + ".taken");
         if (back.Count > 0) Debug.Log("[Night] Caught: " + string.Join(", ", back) + " went back.");
+        return back;
+    }
+
+    // ---------- the card's picture (16 Nov 2026, FX6; see CaughtTonight) ----------
+
+    /// <summary>For the checks: the card's lines as drawn under "Caught.", the picture of what she saw (null: none, the card in
+    /// words), the words on its foot, and why there was no picture.</summary>
+    public string CardShown { get; private set; } = "";
+    public Texture CardPicture => cardFrame != null && cardFrame.gameObject.activeSelf ? cardPicture.texture : null;
+    public string CardPictureFoot { get; private set; } = "";
+    public string CardPictureWhy { get; private set; } = "";
+    /// <summary>The time she caught Ace, as the night's clock says it ("1:36 AM").</summary>
+    public string LastCaughtClock { get; private set; } = "";
+
+    /// <summary>The picture's foot: the time, and why when it isn't plain (she was still up; a sound brought her). PLACEHOLDER COPY.</summary>
+    public static string CardFootWords(string clock, bool stillUp, bool heard) =>
+        (clock ?? "") + (heard ? " · she heard him" : stillUp ? " · she was still up" : "");
+
+    // What went back, by its picture ("[cups] goes back."), and a line break; in words when a thing has no picture; "" when nothing
+    // was taken.
+    static string GoesBack(List<string> back)
+    {
+        if (back == null || back.Count == 0) return "";
+        var tags = new System.Text.StringBuilder();
+        foreach (string thing in back)
+        {
+            string tag = NoteIcons.Tag(NoteIcons.ForThing(thing));
+            if (tag.Length == 0) return "Whatever Ace took goes back.\n";
+            tags.Append(tag).Append(' ');
+        }
+        return tags + (back.Count == 1 ? "goes back.\n" : "go back.\n");
+    }
+
+    // The card's layout (reference pixels, 1920 x 1080, from the middle): "Caught." over the picture, the picture in its frame, the
+    // lines under it; the frame white with a deeper foot for the words, a slight tilt, a shadow under it on the dark.
+    const float PhotoWidth = 560f, PhotoHeight = 420f, PhotoEdge = 18f, PhotoFoot = 64f, PhotoTilt = -2.5f, PhotoY = 60f;
+    const float TitleOverPhoto = 405f, LinesUnderPhoto = -300f;
+    static readonly Vector2 TitleAlone = new Vector2(0f, 40f), LinesAlone = new Vector2(0f, -40f), LinesAloneSize = new Vector2(1300f, 90f);
+    static readonly Color PhotoInk = new Color(.17f, .15f, .13f, 1f);
+
+    void BuildCardPicture(RectTransform curtainRect, TMP_FontAsset font)
+    {
+        cardFrame = new GameObject("Caught picture", typeof(RectTransform)).GetComponent<RectTransform>();
+        cardFrame.SetParent(curtainRect, false);
+        cardFrame.anchorMin = cardFrame.anchorMax = cardFrame.pivot = new Vector2(.5f, .5f);
+        cardFrame.sizeDelta = new Vector2(PhotoWidth + 2f * PhotoEdge, PhotoHeight + PhotoEdge + PhotoFoot);
+        cardFrame.anchoredPosition = new Vector2(0f, PhotoY);
+        cardFrame.localRotation = Quaternion.Euler(0f, 0f, PhotoTilt);
+        var paper = cardFrame.gameObject.AddComponent<Image>();
+        paper.color = UiSkin.Paper;
+        paper.raycastTarget = false;
+        var drop = cardFrame.gameObject.AddComponent<Shadow>();
+        drop.effectColor = new Color(0f, 0f, 0f, .55f);
+        drop.effectDistance = new Vector2(4f, -8f);
+        var pictureRect = new GameObject("Picture", typeof(RectTransform)).GetComponent<RectTransform>();
+        pictureRect.SetParent(cardFrame, false);
+        pictureRect.anchorMin = pictureRect.anchorMax = pictureRect.pivot = new Vector2(.5f, 1f);
+        pictureRect.anchoredPosition = new Vector2(0f, -PhotoEdge);
+        pictureRect.sizeDelta = new Vector2(PhotoWidth, PhotoHeight);
+        cardPicture = pictureRect.gameObject.AddComponent<RawImage>();
+        cardPicture.raycastTarget = false;
+        cardFoot = Label("Foot", cardFrame, Vector2.zero, new Vector2(PhotoWidth, PhotoFoot), 28f, PhotoInk, font);
+        cardFoot.fontStyle = UiSkin.SemiBold;
+        RectTransform foot = cardFoot.rectTransform;
+        foot.anchorMin = foot.anchorMax = new Vector2(.5f, 0f);
+        foot.pivot = new Vector2(.5f, .5f);
+        foot.anchoredPosition = new Vector2(0f, PhotoFoot * .5f);
+        cardFrame.gameObject.SetActive(false);
+    }
+
+    void ShowCardPicture(Texture picture, string footWords)
+    {
+        if (cardFrame == null || picture == null) return;
+        cardPicture.texture = picture;
+        cardFoot.text = footWords ?? "";
+        cardFrame.gameObject.SetActive(true);
+        if (title != null) title.rectTransform.anchoredPosition = new Vector2(0f, TitleOverPhoto);
+        if (subtitle != null)
+        {
+            subtitle.rectTransform.anchoredPosition = new Vector2(0f, LinesUnderPhoto);
+            subtitle.rectTransform.sizeDelta = new Vector2(1300f, 150f);
+        }
+    }
+
+    // The card has gone: the picture let go, "Caught." and its lines back where every other caption sits.
+    void HideCardPicture()
+    {
+        if (cardFrame != null)
+        {
+            cardFrame.gameObject.SetActive(false);
+            cardPicture.texture = null;
+        }
+        CaughtPicture.Let(cardTexture);
+        cardTexture = null;
+        if (title != null) title.rectTransform.anchoredPosition = TitleAlone;
+        if (subtitle != null)
+        {
+            subtitle.rectTransform.anchoredPosition = LinesAlone;
+            subtitle.rectTransform.sizeDelta = LinesAloneSize;
+        }
     }
 
     // After the night (or a night that couldn't begin): the recap's own Open Tomorrow. The morning is
@@ -694,6 +828,7 @@ public sealed class NightCycle : MonoBehaviour
         // An error opening tomorrow: the recap again, rather than a closed day with no way on.
         if (!opened && clock != null && clock.DayOver && recap != null)
             Safely("showing the recap again", recap.ShowAgain);
+        HideCardPicture();   // 16 Nov 2026 (FX6): the Caught card's picture goes with the card
         // The day intro (13 Oct 2026) names the day itself: the night's caption keeps only "Morning" when it will play.
         if (tomorrow) Caption(DayIntro.WouldPlay ? "" : Weekdays.Label(clock.Day), "Morning");
         yield return new WaitForSecondsRealtime(tomorrow ? 1.3f : .2f);
@@ -897,6 +1032,7 @@ public sealed class NightCycle : MonoBehaviour
         title.fontStyle = FontStyles.Bold;
         title.characterSpacing = 4f;
         subtitle = Label("Subtitle", curtainRect, new Vector2(0f, -40f), new Vector2(1300f, 90f), 30f, UiSkin.BandFaint, font);
+        BuildCardPicture(curtainRect, font);   // 16 Nov 2026 (FX6): the Caught card's picture, hidden until a catch
 
         // Above the prompt ("[E]  Take Barnaby", "[F]  Serve at counter": bottom middle, about 180-220 up),
         // so a note never sits on it: by day too, when Grace's print is noted as her conversation closes.

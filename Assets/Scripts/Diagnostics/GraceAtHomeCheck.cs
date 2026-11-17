@@ -1368,6 +1368,7 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
               && NightCycle.Instance.CaughtWords.StartsWith(grace.CaughtHeard ? "Grace heard Ace and found him" : "Grace was still up", StringComparison.Ordinal),
             $"...and says why: \"{NightCycle.Instance.CaughtWords}\" ({(grace.CaughtHeard ? "she heard him first" : "she saw him")}, {NightCycle.WhereSeen(room)})");
         Check(grace.CaughtHeard, "...she heard his steps before she saw him (walking, in her lamplight)");
+        TheCardShowsWhatSheSaw(NightCycle.WhereSeen(room), false);
         yield return Seconds(.3f);
         yield return Photo("13-the-caught-card");
         yield return Until(() => NightCycle.Instance.CardWaiting, 2f, "the card holds, waiting for a press");
@@ -1528,6 +1529,28 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
             Check(grace.ScareOn && !grace.ScareTeaching && NightCycle.NowLine != NightScare.HoldStill, "...and nothing says what to do this time");
             yield return ScarePlays($"Ace standing {where}", false, photo, noticed, sounds);
         }
+        // ---- 16 Nov 2026 (FX6, call C; claude/fx6-scare-plan-2026-11-16.md): the scare in first person, as a player in first person
+        // meets it, the view held where he looks: crouched at her cupboard facing it ("Hold still.", as on a first night, where he
+        // held still at 22), and standing in her dining room by its doorway, facing the tread she stops on (where he stood at 24a).
+        // The photos are the call: do the light and her line say it without words? ----
+        foreach (var (where, place, photo, teaching, crouched, look, stepsPhoto) in new[] {
+                     ("crouched at her cupboard, in first person, facing it", AtHerCupboard, "22b-the-scare-first-person-at-her-cupboard", true, true,
+                      trophy.transform.position, "22c-her-steps-first-person-at-her-cupboard"),
+                     ("standing in her dining room by its doorway from her hall, in first person, facing her stairs", DiningByTheHall,
+                      "24e-the-scare-first-person-toward-her-stairs", false, false, W(scare) + Vector3.up * 1.5f, "24f-her-steps-first-person-toward-her-stairs") })
+        {
+            yield return Until(() => grace.Asleep && !house.LampOn(GraceAtHome.BedsideLampName) && grace.DoorsShut, 15f, $"asleep again, her lamp off, her doors shut ({grace.Doing})");
+            movement.ScriptedSneak = crouched;
+            PutAce(Cell(place));
+            yield return Until(() => (crouched ? movement.CapsuleHeight < 1.05f : movement.CapsuleHeight > 1.95f) && capsule.isGrounded, 2f,
+                $"Ace {(crouched ? "crouched" : "standing")} there");
+            yield return Seconds(.3f);
+            noticed = grace.Notices;
+            sounds = grace.SoundsHeard;
+            Check(grace.ScareNowForLab(teaching), $"a scare {(teaching ? "that teaches" : "as on a later night")}, Ace {where}");
+            yield return null;
+            yield return ScarePlays($"Ace {where}", false, photo, noticed, sounds, look, stepsPhoto);
+        }
         // ---- QA's B1 on her stairs: two steps on her landing by the top of her stairs while she stands two treads down (Ace in her dark
         // dining room, the floor between): she comes to look from the top of her stairs, gets there, and is calm again; the scare ends ----
         yield return Until(() => grace.Asleep && !house.LampOn(GraceAtHome.BedsideLampName) && grace.DoorsShut, 15f, $"asleep again ({grace.Doing})");
@@ -1587,6 +1610,7 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
         Check(!NightCycle.Instance.LastCaughtStillUp && NightCycle.Instance.CaughtWords == NightCycle.CaughtLine(NightCycle.WhereSeen(room), false, false)
               && NightCycle.Instance.CaughtWords.StartsWith("Grace saw Ace in her hall", StringComparison.Ordinal),
             $"the card says why: \"{NightCycle.Instance.CaughtWords}\"");
+        TheCardShowsWhatSheSaw(NightCycle.WhereSeen(room), true);
         yield return Seconds(.3f);
         yield return Photo("24d-the-caught-card-she-saw-you");
         yield return Until(() => NightCycle.Instance.CardWaiting, 2f, "the card holds, waiting for a press");
@@ -1605,17 +1629,28 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
     // the top of her stairs where her hall light goes on too, two treads down her upper flight (never lower), "Hello?", and (unless she has
     // caught sight of Ace: seesHim) back up, both lights off together about 10.5 s after the creak, her doors shut, back to bed. What Ace is
     // doing (holding still somewhere) is the caller's; here: whether she saw or heard him.
-    IEnumerator ScarePlays(string what, bool seesHim, string photo, int noticed, int sounds)
+    IEnumerator ScarePlays(string what, bool seesHim, string photo, int noticed, int sounds, Vector3? firstPersonAt = null, string stepsPhoto = null)
     {
         float creak = grace.ScareStartedAt;
         int from = timeline.Count;
+        StartCoroutine(WatchHerSteps(creak));   // 17 Nov 2026 (FX6, call C): her steps as the mark draws them, the whole scare long
+        // 16 Nov 2026 (FX6, call C): played in first person, as a player in first person meets it, the view held where he looks.
+        bool firstPerson = false;
+        if (firstPersonAt.HasValue)
+        {
+            firstPerson = view.SetFirstPerson(true);
+            Check(firstPerson, $"{what}: in first person");
+            Vector3 d = firstPersonAt.Value - view.EyePoint;
+            view.LookTo(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg);
+        }
+        yield return HeTurnsToTheSound(what, creak);
         yield return Until(() => grace.LandingLitAt > 0f && house.LampOn(GraceAtHome.LandingLightName), 6f, $"{what}: her door, and the landing light switches on");
         yield return Until(() => house.LampOn(GraceAtHome.HallLightName) && house.LampOn(BackHallLightName), 10f,
             "...at the top of her stairs her hall lights go on too (both pendants, one switch: QA's M5)");
         yield return Until(() => grace.Feet.z > .3f && grace.Feet.z < GraceHomePlan.Up - .1f, 8f, $"her steps on her stairs: she comes down ({grace.Doing})");
         float most = 0f, lowest = 9f, saw = -1f, atTread = -1f;
         Vector3 stoodAt = Vector3.zero;
-        bool photographed = false;
+        bool photographed = false, stepsPhotographed = false;
         float giveUp = Time.realtimeSinceStartup + NightScare.LightOffBy + 8f;
         // Seeing him, she may catch sight of him on her way down the two treads (her hall lit from the top of her stairs): the watch
         // goes on until she's at the tread too, or has caught him.
@@ -1628,7 +1663,15 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
             if (!photographed && atTread > 0f && Time.time - creak > atTread + .4f)
             {
                 photographed = true;
+                HerLineReads(what, firstPerson);   // 16 Nov 2026 (FX6, call A)
                 yield return Photo(photo);
+                continue;
+            }
+            // 17 Nov 2026 (FX6, call C): in first person, a frame of her steps as she comes down out of sight (HerSteps).
+            if (firstPerson && stepsPhoto != null && !stepsPhotographed && atTread < 0f && HerSteps.Drawn > .8f)
+            {
+                stepsPhotographed = true;
+                yield return Photo(stepsPhoto);
                 continue;
             }
             yield return null;
@@ -1643,6 +1686,7 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
                                                $"her landing to her stairs at {grace.walkSpeed:0.00} m/s, two treads at {grace.stairsSpeed:0.00} m/s; ±1.5 s)");
         if (seesHim)
         {
+            Check(stepsMost < .01f, $"{what}: from above her steps are never drawn (she is in the picture; the mark at most {stepsMost:0.00})");
             Check(saw > 0f && house.LampOn(GraceAtHome.HallLightName),
                 $"with her hall lit she sees Ace in her hall beyond the stair foot ({saw:0.0} s after the creak{(atTread > 0f && saw < atTread ? ", on her way down to the tread" : "")}; " +
                 $"{Vector3.Distance(grace.EyeNow, view.AceFeet + Vector3.up * 1.8f):0.0} m from her eye to his head)");
@@ -1657,7 +1701,138 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
             "the design's rule: by 11.5 s, or she stops a tread higher), she back up her stairs");
         Check(grace.Notices == noticed && grace.SoundsHeard == sounds && grace.Catches == 0 && most < GraceNight.Third,
             $"{what}: she never saw or heard him, never said \"Hm?\" (her mark at most {most:0.00})");
+        // 17 Nov 2026 (FX6, call C): in first person her steps were seen while she walked out of sight, and gone while she spoke;
+        // from above, never (she is in the picture).
+        if (firstPerson)
+            Check(stepsMost > .8f && stepsWhileSpeaking < .05f && (stepsAtEdge || stepsByHerFeet) && (stepsPhoto == null || stepsPhotographed),
+                $"{what}: her steps are seen while she walks out of sight (the mark at most {stepsMost:0.00}; " +
+                $"{(stepsAtEdge ? "at the screen's edge with its arrow" : "")}{(stepsAtEdge && stepsByHerFeet ? ", and " : "")}{(stepsByHerFeet ? "where her feet are" : "")}), " +
+                $"and gone while she speaks (at most {stepsWhileSpeaking:0.00}){(stepsPhotographed ? "; photo " + stepsPhoto : "")}");
+        else
+            Check(stepsMost < .01f, $"{what}: from above her steps are never drawn (she is in the picture; the mark at most {stepsMost:0.00})");
+        // 16 Nov 2026 (FX6, calls A and B): the lights off, his head comes back and the view's aim is back on him.
+        AceBody body = view.GetComponent<AceBody>();
+        yield return Until(() => (body == null || body.LookWeight < .02f) && view.FrameOffset.magnitude < .05f, 2.5f,
+            $"{what}: the lights off, Ace's head comes back and the view's aim is back on him");
         yield return Until(() => !grace.ScareOn && grace.InBed, 15f, "she's back in bed");
+        if (firstPerson)
+        {
+            view.SetFirstPerson(false);
+            yield return Seconds(.7f);
+        }
+    }
+
+    // 17 Nov 2026 (FX6, call C): her steps as the mark drew them through one scare, from the creak until her lights go off (or the
+    // scare ends): how bright at most, whether at the screen's edge with its arrow or where her feet were, and how bright while her
+    // line was up (it should have gone: nothing said twice).
+    float stepsMost, stepsWhileSpeaking;
+    bool stepsAtEdge, stepsByHerFeet;
+
+    IEnumerator WatchHerSteps(float creak)
+    {
+        stepsMost = stepsWhileSpeaking = 0f;
+        stepsAtEdge = stepsByHerFeet = false;
+        while (grace != null && grace.ScareOn && grace.ScareStartedAt == creak && grace.LandingDarkAt < creak)
+        {
+            float drawn = HerSteps.Drawn;
+            stepsMost = Mathf.Max(stepsMost, drawn);
+            if (drawn > .5f)
+            {
+                if (HerSteps.AtTheEdge) stepsAtEdge = true;
+                else stepsByHerFeet = true;
+            }
+            if (Barks.TryGetShown(grace.Speaker, out Barks.Shown said) && said.alpha > .5f) stepsWhileSpeaking = Mathf.Max(stepsWhileSpeaking, drawn);
+            yield return null;
+        }
+    }
+
+    // 16 Nov 2026 (FX6, call B; claude/fx6-scare-plan-2026-11-16.md): at the creak Ace starts (his shoulders, his chest) and his head
+    // turns to the sound, toward her, as far as a neck turns (AceBody.LookToward: 70° either side of where he faces). Asked of the
+    // Sidekick body, the one he wears; the stand-in keeps its clips.
+    IEnumerator HeTurnsToTheSound(string what, float creak)
+    {
+        AceBody body = view.GetComponent<AceBody>();
+        if (body == null || !body.Worn || !body.WearsSidekick)
+        {
+            Note($"{what}: Ace's start and his look not checked ({(body == null || !body.Worn ? "no body on" : "the stand-in body")}: the Sidekick body's only)");
+            yield break;
+        }
+        while (Time.time < creak + .45f) yield return null;
+        Vector3 toHer = grace.EyeNow - body.HeadPoint;
+        Vector3 facing = Quaternion.Euler(0f, body.BodyYaw, 0f) * Vector3.forward;
+        float was = Vector3.Angle(facing, toHer), now = Vector3.Angle(body.HeadLooks, toHer);
+        Check(Mathf.Abs(body.LastStartAt - creak) < .3f && body.LookWeight > .95f && (now < 30f || now < was - 15f),
+            $"{what}: at the creak Ace starts ({body.LastStartAt - creak:0.00} s after it) and his head turns to the sound: it looks {now:0}° from her " +
+            $"(his body faces {was:0}° from her; a neck turns 70° at most)");
+    }
+
+    // 16 Nov 2026 (FX6, call A): her "Hello?" where it can be read. From above: over her, its tail to her, clear of the clock window,
+    // with Ace still in the picture (the view keeps her tread in frame, moving its aim as little as that takes: CafeViewMode.KeepInFrame).
+    // In first person: on screen (by her, or at the edge with its arrow toward her), and the view never moved by itself.
+    void HerLineReads(string what, bool firstPerson)
+    {
+        bool shown = Barks.TryGetShown(grace.Speaker, out Barks.Shown said) && said.alpha > .5f;
+        var pieces = new List<Rect>();
+        HudCorners.TopPieces(pieces);
+        bool clearOfHud = shown && !pieces.Any(p => said.band.Overlaps(p));
+        AceBody body = view.GetComponent<AceBody>();
+        Camera cam = Camera.main;
+        Vector3 head = cam != null ? cam.WorldToScreenPoint(body != null && body.Worn ? body.HeadPoint : view.AceFeet + Vector3.up * 1.7f) : Vector3.zero;
+        bool aceOn = head.z > 0f && head.x > 0f && head.x < Screen.width && head.y > 0f && head.y < Screen.height;
+        string move = $"the aim moved {view.FrameOffset.magnitude:0.00} m for it (wanted {view.FrameWanted:0.00} m)";
+        if (firstPerson)
+        {
+            Check(shown && view.FrameOffset.sqrMagnitude < 1e-4f,
+                $"{what}: her \"{(shown ? said.text : "")}\" is on screen ({(!shown ? "not up" : said.clamped ? "at the edge, its arrow toward her" : "by her")}), and the view never moved by itself ({move})");
+            return;
+        }
+        Check(shown && !said.clamped && said.tail && clearOfHud && aceOn,
+            $"{what}: from above her \"{(shown ? said.text : "")}\" is over her, its tail to her, clear of the clock window, and Ace is in the picture ({move}; " +
+            $"{(shown ? $"clamped {said.clamped}, tail {said.tail}, clear of the HUD {clearOfHud}" : "her line isn't up")}; Ace's head at {(int)head.x}, {(int)head.y})");
+    }
+
+    // 16 Nov 2026 (FX6, call D): the card is what she saw: her eye's picture of Ace (CaughtPicture), light enough to read on the dark,
+    // the time on its foot, and under it what went back, by its picture. Its photo is the card's own (13, 24d, w06, t06).
+    const float PictureLightAtLeast = .03f;
+
+    void TheCardShowsWhatSheSaw(string where, bool tookSomething)
+    {
+        NightCycle cycle = NightCycle.Instance;
+        Texture picture = cycle != null ? cycle.CardPicture : null;
+        float light = MeanLight(picture);
+        Check(picture != null && light > PictureLightAtLeast,
+            $"the card shows what she saw {where}: her eye's picture of Ace ({(picture != null ? $"{picture.width} x {picture.height}, its light {light:0.000}, at least {PictureLightAtLeast:0.00}" : "none: " + (cycle != null ? cycle.CardPictureWhy : "no night cycle"))})");
+        Check(cycle != null && cycle.CardPictureFoot.Length > 0 && cycle.CardPictureFoot.StartsWith(cycle.LastCaughtClock, StringComparison.Ordinal),
+            $"...its foot says when (\"{(cycle != null ? cycle.CardPictureFoot : "")}\")");
+        if (tookSomething)
+            Check(cycle != null && cycle.CardShown.Contains("<sprite") && cycle.CardShown.Contains("goes back"),
+                $"...and under it what goes back, by its picture (\"{(cycle != null ? cycle.CardShown.Replace("\n", " / ") : "")}\")");
+    }
+
+    // A picture's mean light (0 black to 1 white, by its luminance), read from a small copy of it.
+    static float MeanLight(Texture picture)
+    {
+        if (!(picture is RenderTexture full)) return 0f;
+        const int w = 64, h = 48;
+        RenderTexture small = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
+        RenderTexture before = RenderTexture.active;
+        var read = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        try
+        {
+            Graphics.Blit(full, small);
+            RenderTexture.active = small;
+            read.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            read.Apply();
+            float sum = 0f;
+            foreach (Color c in read.GetPixels()) sum += .2126f * c.r + .7152f * c.g + .0722f * c.b;
+            return sum / (w * h);
+        }
+        finally
+        {
+            RenderTexture.active = before;
+            RenderTexture.ReleaseTemporary(small);
+            Destroy(read);
+        }
     }
 
     // ================================================================== her front window (playtest 4's ★1, 12 Oct 2026; her window watch, 16 Nov)
@@ -1846,6 +2021,7 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
             $"the card says where she saw Ace from (\"{(NightCycle.Instance != null ? NightCycle.Instance.LastCaughtWhere : "")}\")");
         Check(NightCycle.Instance != null && NightCycle.Instance.LastCaughtStillUp && NightCycle.Instance.CaughtWords.StartsWith("Grace was still up", StringComparison.Ordinal),
             $"...and that she was still up (\"{(NightCycle.Instance != null ? NightCycle.Instance.CaughtWords : "")}\")");
+        TheCardShowsWhatSheSaw("from her front window", false);
         yield return Seconds(.3f);
         yield return Photo("w06-the-caught-card");
         yield return Until(() => NightCycle.Instance.CardWaiting, 2f, "the card holds, waiting for a press (playtest 7)");
@@ -2115,7 +2291,9 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
     IEnumerator HerThursday(int day)
     {
         Check(day == 4 && Weekdays.IsThursday(day) && grace.Thursday, $"Day {day} is a {Weekdays.Name(day)}: her odd night");
-        yield return Until(() => HudClock().Contains("Thursday night"), 3f, $"the HUD names the night (\"{HudClock()}\")");
+        // 17 Nov 2026: the sill shortens a night's name that has no room beside the hour ("Thu night", HudWindow.Shorter: the sill
+        // fix of 16 Nov); either is the night named.
+        yield return Until(() => HudClock().Contains("Thursday night") || HudClock().Contains("Thu night"), 3f, $"the HUD names the night (\"{HudClock()}\")");
         walked = GraceNight.Walk(GraceNight.Thursday, SecondsAnHour, grace.walkSpeed, grace.stairsSpeed, grace.windowSeconds);
         GraceNight.Walked wHome = Walked(GraceNight.Act.ComeHome), wBed = Walked(GraceNight.Act.Bed), wSleep = Walked(GraceNight.Act.Sleep);
         Note($"her Thursday: {GraceNight.Describe(GraceNight.Thursday)}; walked: in at her door {Clock(wHome.start)}, at the kettle {Clock(wHome.done)}, in bed {Clock(wBed.done)}, " +
@@ -2258,6 +2436,7 @@ public sealed class GraceAtHomeCheck : MonoBehaviour
              "after her front door opened (QA's probe of her old entry, set down in her hall: 0.3 s and 1.0 s)");
         yield return Until(() => NightCycle.Instance != null && NightCycle.Instance.LastEnding == "caught" && Caption() == "Caught.", 4f, $"the screen goes dark on \"Caught.\" (\"{Caption()}\")");
         Note($"the card: \"{(NightCycle.Instance != null ? NightCycle.Instance.CaughtWords : "")}\"");
+        TheCardShowsWhatSheSaw("as she came in", false);
         yield return Photo("t06-caught-as-she-came-in");
         yield return Until(() => NightCycle.Instance.CardWaiting, 2f, "the card holds, waiting for a press");
         NightCycle.Instance.GoOn();
