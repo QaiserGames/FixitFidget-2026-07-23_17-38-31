@@ -19,6 +19,9 @@ static class Program
         StreetNames.Set("front", "Front Street");
         StreetNames.Set("back", "Back Street");
         foreach (string line in GraceRuleChecks.Report()) Console.WriteLine(line);
+        // 16 Nov 2026 (Night 3, the cones): what Routines writes in the notebook, from her plan as the code walks it.
+        foreach (NotebookFactData fact in LodgerStory.LessonFacts(LodgerStory.Routines))
+            Console.WriteLine($"Routines writes: \"{StreetNames.Resolve(fact.text)}\" ({fact.id}).");
         Console.WriteLine();
         int grace, night;
         try
@@ -34,8 +37,8 @@ static class Program
         }
         try
         {
-            night = NightRuleChecks.RunAll();
-            Console.WriteLine($"[Night 1 rules] PASS: {night} assertions (the pure part: the editor's adds Unity's JSON, her front window, the Caught card, the notebook's page).");
+            night = NightRuleChecks.RunAll() + NightRuleChecks.TheNotebookHoldsWhere();
+            Console.WriteLine($"[Night 1 rules] PASS: {night} assertions (the pure part and, since 16 Nov 2026, the notebook's page holding where every errand is; the editor's adds Unity's JSON, her front window, the Caught card).");
         }
         catch (Exception e)
         {

@@ -217,6 +217,9 @@ public static class Quests
                                     count = () => Given(NightThings.GraceGnome) },
                     new QuestStep { id = "side.bins.cups", words = "Bring Grace's cups", icon = NoteIcons.Cups, target = 1,
                                     count = () => Given(NightThings.GraceCups) },
+                    // 16 Nov 2026 (Night 3): his third favour, the cones from the road works.
+                    new QuestStep { id = "side.bins.cones", words = "Bring him the cones", icon = NoteIcons.Cones, target = 1,
+                                    count = () => Given(LodgerStory.Cones) },
                 },
             },
             new Quest

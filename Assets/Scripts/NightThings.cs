@@ -186,7 +186,38 @@ public static class NightThings
         patience = 5.5f,
     };
 
-    static readonly NightThing[] all = { GnomeOfGrace, CupsOfGrace };
+    // NIGHT 3, THE CONES (16 Nov 2026; the lead's calls 3 and 6, claude/long-middle-beat-plan-2026-11-16.md: "Night 3, the cones").
+    // The man's third favour (LodgerStory.Cones; the id is the favour's, "street.cones", which saves already hold as his favour):
+    // one thing, two spare cones stacked by the road works at the south end of West Street (Fixit Fidget > Night > Night 3 1 puts
+    // it there, night only, beside the works' own three, which stay standing). Taken, carried and given as the cups are. Nobody
+    // owns them: no owner (""), so nobody comes in about them the morning after (MorningFace reads the owner's complaint, and
+    // NightLedger.Unfaced never matches an empty owner), and the notebook files what Ace writes about them under the man at the
+    // bins (Fact, below: no nameless person in the phone's Notes). No complaint, no reactions, no meter. PLACEHOLDER COPY, for his
+    // sister. Each note within the budget (12 words); the page's short forms are NoteSubjects' gists.
+    public static readonly NightThing ConesOfTheWorks = new NightThing
+    {
+        id = LodgerStory.Cones,
+        owner = "",
+        name = "the cones",
+        unknownName = "a stack of cones",   // one thing, as the cups' sleeve is ("A stack of cones is on your shelf")
+        plural = true,
+        topic = "",
+        mention = "",
+        waitingMention = "",
+        complaint = "",
+        held = "",
+        cracked = "",
+        takenNote = "The cones are coming home with Ace.",
+        takenNoteUnknown = "A stack of cones is coming home with Ace.",
+        // His word, on his ask's line about the cones (NightZero.OnAskLine): where they are. 12 words as it reads.
+        notebookMention = "Two spare cones, stacked by the road works. South end, " + StreetNames.Token(LodgerStory.GraceStreet) + ".",
+        notebookComplaint = "",
+        notebookTaken = "Took two cones from the road works. They're on the shelf.",
+        notebookTakenFor = "Took two cones from the works, for the man at the bins.",
+        notebookCracked = "",
+    };
+
+    static readonly NightThing[] all = { GnomeOfGrace, CupsOfGrace, ConesOfTheWorks };
 
     public static IReadOnlyList<NightThing> All => all;
 
@@ -301,14 +332,19 @@ public static class NightThings
     public static NotebookFactData Suspects(NightThing thing, string ownerName) =>
         Fact(thing, thing != null ? thing.id + ".suspects" : null, ownerName, Notebook.Kinds.Claim, thing?.notebookCracked, Notebook.Sources.Told);
 
+    // A thing nobody owns (the cones, 16 Nov 2026): what Ace writes about it is filed under the man at the bins, whose errand it is
+    // (who LodgerStory.PagesWho, name LodgerStory.PagesName), never under a blank who: the phone's Notes lists people by who
+    // (NotebookRecap.People), and a blank one would be a person with no name. The night's page still files it under the thing
+    // (NoteSubjects.KeyOf reads the fact's id first).
     static NotebookFactData Fact(NightThing thing, string id, string ownerName, string kind, string text, string source)
     {
         if (thing == null || string.IsNullOrEmpty(id) || string.IsNullOrWhiteSpace(text)) return null;
+        bool nobodys = string.IsNullOrEmpty(thing.owner);
         return new NotebookFactData
         {
             id = id,
-            who = thing.owner,
-            name = string.IsNullOrWhiteSpace(ownerName) ? thing.owner : ownerName,
+            who = nobodys ? LodgerStory.PagesWho : thing.owner,
+            name = nobodys ? LodgerStory.PagesName : string.IsNullOrWhiteSpace(ownerName) ? thing.owner : ownerName,
             kind = kind,
             text = text,
             source = source,

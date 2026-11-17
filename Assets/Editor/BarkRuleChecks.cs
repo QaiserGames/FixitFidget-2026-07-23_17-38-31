@@ -120,7 +120,7 @@ public static class BarkRuleChecks
         // Each favour he can ask for in the game: its ask, the line said again, the return.
         foreach (LodgerStory.Favour f in LodgerStory.Favours)
         {
-            if (NightThings.Find(f.id) == null) continue;   // not in the game yet (the cones)
+            if (NightThings.Find(f.id) == null) continue;   // not a thing in the game yet (since 16 Nov 2026 all three are)
             Check(ids.Contains(f.remind), $"Favour '{f.id}': the line he says again after a skip ('{f.remind}') is in the asset.");
             Check(ids.Contains(f.aceLine), $"Favour '{f.id}': Ace's line on taking it ('{f.aceLine}') is in the asset.");
             foreach (string ask in new[] { f.ask, f.askWarm })

@@ -61,6 +61,9 @@ public sealed class NightZeroSet : MonoBehaviour
     public GameObject cornerCups;
     [Tooltip("The crate his cups stand on (by day too: a box by the bins).")]
     public GameObject crate;
+    [Tooltip("The two spare cones Ace brought him from the road works, at night once Ace has given them to him: set out on his line, " +
+             "one by one (each child is a cone). Switched off in the scene. Fixit Fidget > Night > Night 3 1 puts them in (16 Nov 2026).")]
+    public GameObject cornerCones;
 
     [Header("What's carried and worn")]
     [Tooltip("The bin bag Ace carries out (POLYGON City's SM_Prop_TrashBag_03).")]
@@ -213,5 +216,6 @@ public sealed class NightZeroSet : MonoBehaviour
         $"The bins: back door {(insideDoor != null && outsideDoor != null ? "set" : "MISSING")}, dumpster lids {(nearLid != null && farLid != null ? "set" : "MISSING")}, " +
         $"lamp {(lamp != null ? "set" : "none")}, reveal camera {(revealCamera != null ? "set" : "none")}, corner gnome {(cornerGnome != null ? "set" : "none")}, " +
         $"corner cups {(cornerCups != null ? cornerCups.transform.childCount + " on the crate" : "none (Night 2 1)")}, " +
+        $"corner cones {(cornerCones != null ? cornerCones.transform.childCount + " by the bins" : "none (Night 3 1)")}, " +
         $"bag {(bag != null ? bag.name : "none")}, his look {(look != null ? look.name : "none")}.";
 }

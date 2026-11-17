@@ -462,6 +462,58 @@ MonoBehaviour:
     speaker: scout
     situation: cart.scout
     text: I saw you read her messages.
+  - id: ace.night3.02a
+    speaker: ace
+    situation: night3.ask
+    text: Two cones. Fine.
+  - id: lodger.night3.03a
+    speaker: lodger
+    situation: night3.ask
+    text: Good. Quietly.
+  - id: ace.night3.02b
+    speaker: ace
+    situation: night3.ask
+    text: Why do you care who parks?
+  - id: lodger.night3.03b
+    speaker: lodger
+    situation: night3.ask
+    text: Cars bring people. People look in bins.
+  - id: lodger.night3.04
+    speaker: lodger
+    situation: night3.ask
+    text: Road works, south end. Two spares, stacked.
+  - id: lodger.night3.r01
+    speaker: lodger
+    situation: night3.return
+    text: Two cones. Look at that.
+  - id: ace.night3.r02a
+    speaker: ace
+    situation: night3.return
+    text: Both of them, as asked.
+  - id: ace.night3.r02b
+    speaker: ace
+    situation: night3.return
+    text: Who are they really for?
+  - id: lodger.night3.r03a
+    speaker: lodger
+    situation: night3.return
+    text: Both. Good.
+  - id: lodger.night3.r03b
+    speaker: lodger
+    situation: night3.return
+    text: Watch.
+  - id: lodger.night3.r04
+    speaker: lodger
+    situation: night3.return
+    text: They're not police. Worse. Management.
+  - id: lodger.night3.r05
+    speaker: lodger
+    situation: night3.return
+    text: Grace keeps hours. Learn them, and nobody sees you.
+  - id: lodger.night3.r06
+    speaker: lodger
+    situation: night3.return
+    text: And a page. Those works never move.
   scenes:
   - id: night0.deal
     holdAce: 1
@@ -509,11 +561,21 @@ MonoBehaviour:
         answer: lodger.night2.03
         warmth: 0
   - id: night3.ask
-    holdAce: 0
+    holdAce: 1
     lines:
     - lodger.night3.01
     - lodger.night3.02
-    choices: []
+    - lodger.night3.04
+    choices:
+    - after: lodger.night3.02
+      first:
+        line: ace.night3.02a
+        answer: lodger.night3.03a
+        warmth: 1
+      second:
+        line: ace.night3.02b
+        answer: lodger.night3.03b
+        warmth: 0
   - id: night.off
     holdAce: 1
     lines:
@@ -643,4 +705,21 @@ MonoBehaviour:
       second:
         line: ace.cart.handback
         answer: 
+        warmth: 0
+  - id: night3.return
+    holdAce: 1
+    lines:
+    - lodger.night3.r01
+    - lodger.night3.r04
+    - lodger.night3.r05
+    - lodger.night3.r06
+    choices:
+    - after: lodger.night3.r01
+      first:
+        line: ace.night3.r02a
+        answer: lodger.night3.r03a
+        warmth: 1
+      second:
+        line: ace.night3.r02b
+        answer: lodger.night3.r03b
         warmth: 0

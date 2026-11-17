@@ -93,6 +93,8 @@ public static class NoteSubjects
     public const string Grace = "grace", Lodger = "lodger", Officer = "officer", Neighbours = "neighbours", Someone = "someone";
     public const string GraceHouse = "gracehouse", BackDoor = "backdoor", Alley = "alley", Corner = "corner", Cafe = "cafe";
     public const string Barnaby = "barnaby", Cups = "cups", Crate = "crate", Cones = "cones";
+    /// <summary>16 Nov 2026 (Night 3): the road works at the south end of West Street, where the cones are (a place).</summary>
+    public const string Works = "works";
 
     const string Grey = "#A6A6A6";   // NotebookRecap's grey: a guess says so
 
@@ -124,6 +126,10 @@ public static class NoteSubjects
                           draw = "corner", colour = "#55606B", street = "back" },
         new NoteSubject { key = Cafe, kind = NoteKind.Place, title = "Ace's café", caption = "Your café. Home.",
                           draw = "cafe", colour = "#2E7D5B", street = "front" },
+        // 16 Nov 2026 (Night 3): the works the cones are by (NightEdges' "1 - West street, south end", night only), drawn as a cone
+        // until it has a photo.
+        new NoteSubject { key = Works, kind = NoteKind.Place, title = "The road works", caption = "South end of {street:west}. Night only.",
+                          draw = "cone", colour = "#D9822B", street = "west" },
         // Things.
         new NoteSubject { key = Barnaby, kind = NoteKind.Thing, title = "Barnaby", caption = "Grace's garden gnome.",
                           draw = "gnome", colour = "#C8452F", thing = NightThings.GraceGnome, street = "west" },
@@ -131,7 +137,7 @@ public static class NoteSubjects
                           draw = "cups", colour = "#E8DCC4", thing = NightThings.GraceCups, street = "west" },
         new NoteSubject { key = Crate, kind = NoteKind.Thing, title = "His crate", caption = "A box by the bins.",
                           draw = "crate", colour = "#B08A5A", street = "back" },
-        // His third favour (not in the game yet: nothing to take for it): kept so its page and note have a picture.
+        // His third favour (Night 3 since 16 Nov 2026: two spare cones stacked by the road works).
         new NoteSubject { key = Cones, kind = NoteKind.Thing, title = "The cones", caption = "From the road works on {street:west}.",
                           draw = "cone", colour = "#E5762E", thing = LodgerStory.Cones, street = "west" },
     };
@@ -187,7 +193,9 @@ public static class NoteSubjects
         new Errand { favour = NightThings.GraceCups, take = "Grace's cups. Bring him a sleeve.",
                      whereKey = GraceHouse, where = "Her kitchen, somewhere. After her bedtime.",
                      whereKnown = "Kitchen cupboard, top shelf. After her bedtime.", clue = NotebookEntries.GossipGraceCups },
-        new Errand { favour = LodgerStory.Cones, take = "From the road works on {street:west}.", whereKey = "", where = "" },
+        // 16 Nov 2026 (Night 3): the cones, then the works (the line opens with the Now line's "The cones"; 5 and 8 words as they read).
+        new Errand { favour = LodgerStory.Cones, take = "The cones. Two spares, stacked.",
+                     whereKey = Works, where = "By the barrier, south end of {street:west}." },
     };
 
     public static IReadOnlyList<Errand> Errands => errands;
@@ -207,7 +215,8 @@ public static class NoteSubjects
         ["lodger.page.grace"] = GraceHouse,     // her house, and when she's asleep
         ["lodger.page.gnome"] = Barnaby,
         ["lodger.page.windows"] = Neighbours,   // the street's windows going dark
-        ["lodger.page.parking"] = Cones,        // where the cones would go (it waits for them)
+        ["lodger.page.parking"] = Cones,        // where the cones go (it waits for them in the game)
+        ["lodger.page.works"] = Works,          // the cones' page (16 Nov 2026): the works never move
     };
 
     /// <summary>
@@ -297,6 +306,10 @@ public static class NoteSubjects
         ["Took a sleeve of her reunion cups. It's on the shelf."] = "Took a sleeve. On my shelf now.",
         ["Took a sleeve of her cups for the man at the bins."] = "Took a sleeve for the man.",
         ["Smiled when she told me about her cups. She's counting them now."] = "She's counting her cups now.",
+        // The cones (NightThings, 16 Nov 2026).
+        ["Two spare cones, stacked by the road works. South end, {street:west}."] = "Two spares, by the road works.",
+        ["Took two cones from the road works. They're on the shelf."] = "Took two. On my shelf now.",
+        ["Took two cones from the works, for the man at the bins."] = "Took two for the man at the bins.",
     };
 
     // The words saved notebooks still hold (16 Nov 2026: her new house's hours rewrote the times in three facts). A notebook keeps
@@ -510,9 +523,16 @@ public static class NoteSubjects
     /// shelf or for him, the owner's suspicion), his pages, the page each favour pays and his note on the counter
     /// (LodgerStory: NightZero's hand-over, Lodger's return, LodgerDay), and the officer's questions (OfficerStory, via
     /// MorningFace). The night itself only takes facts away (NightCycle: caught, the taken thing crossed out); GraceAtHome
-    /// writes none.
+    /// writes none. A source with nothing to write in a case (a thing nobody owns has no complaint and no suspicion: the cones) is
+    /// left out, never listed as a blank fact. A lesson's facts (Routines: her window, her water) are listed too.
     /// </summary>
     public static IEnumerable<(string from, NotebookFactData fact)> EveryFact(string graceLooks)
+    {
+        foreach (var item in EveryFactOrNone(graceLooks))
+            if (item.fact != null) yield return item;
+    }
+
+    static IEnumerable<(string from, NotebookFactData fact)> EveryFactOrNone(string graceLooks)
     {
         foreach (NotebookFactData f in NotebookEntries.GraceIntake(NotebookEntries.GraceName))
             yield return ("NotebookEntries.GraceIntake (her camera, Day 1)", f);
@@ -539,6 +559,9 @@ public static class NoteSubjects
             NotebookFactData note = LodgerStory.NotePage(f.id);
             if (note != null) yield return ("LodgerStory.NotePage (" + f.id + ": his note, the third skip)", note);
         }
+        foreach (LodgerStory.Lesson l in LodgerStory.Lessons)
+            foreach (NotebookFactData fact in LodgerStory.LessonFacts(l.id))
+                yield return ("LodgerStory.LessonFacts (" + l.id + ": the lesson's line)", fact);
         foreach (OfficerStory.Question q in OfficerStory.Questions)
         {
             yield return ("OfficerStory.Asked (" + q.id + ")", OfficerStory.Asked(q, OfficerStory.DefaultName));

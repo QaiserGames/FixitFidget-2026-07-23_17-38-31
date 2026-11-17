@@ -37,41 +37,8 @@ public static class NightRuleChecks
     public static void Run()
     {
         int count = RunAll() + CheckUnityJson() + HerFrontWindow() + TheCaughtCard() + TheNotebookHoldsWhere() + TheCupsWhereLine() + TheShelfLine();
+        // (TheNotebookHoldsWhere is pure since 16 Nov 2026: the console checks run it too.)
         Debug.Log("[Night 1 rules] PASS: " + count + " assertions. No scene, save or asset changes.");
-    }
-
-    // 2 Nov 2026 (Round 2, his D10: "After Night 1 the addresses live only in the notebook; the Now line points at it"): so the
-    // notebook's page must hold where every errand is, whatever Ace has written down. For each of his favours that is a thing in
-    // the game, still to take, the page's tonight entries are the thing first, its line opening with the Now line's own words
-    // ("Grace's cups. Bring him a sleeve." under "Grace's cups: see notes"), then its house titled with its address ("12 West
-    // Street") and where in it. Editor only: NoteSubjects isn't in the console build of the Night rules.
-    static int TheNotebookHoldsWhere()
-    {
-        int n = 0;
-        void Check(bool ok, string why) { n++; if (!ok) throw new InvalidOperationException(why); }
-        string address = StreetNames.Resolve("12 " + StreetNames.Token(LodgerStory.GraceStreet));
-        int favours = 0;
-        foreach (LodgerStory.Favour f in LodgerStory.Favours)
-        {
-            NightThing thing = NightThings.Find(f.id);
-            if (thing == null) continue;   // the cones: not a thing in the game yet, nothing to take
-            favours++;
-            string see = LodgerStory.SeeNotes(f);
-            string subject = see.IndexOf(':') > 0 ? see.Substring(0, see.IndexOf(':')) : see;
-            foreach (Notebook book in new[] { new Notebook(), WithMention(thing) })
-            {
-                List<NoteEntry> page = NoteSubjects.Entries(book, new NightLedger(), NoteStage.ToTake, f.id);
-                NoteEntry first = page.Count > 0 ? page[0] : null, where = page.Count > 1 ? page[1] : null;
-                string kind = book.Count == 0 ? "an empty notebook" : "a notebook that heard of it";
-                Check(first != null && first.now && first.key == NoteSubjects.KeyOfThing(f.id) && NoteSubjects.Plain(first.line).StartsWith(subject, StringComparison.Ordinal),
-                    $"Favour '{f.id}', {kind}: tonight's first entry is the thing, its line opening with the Now line's \"{subject}\" (\"{NoteSubjects.Plain(first?.line)}\").");
-                Check(where != null && where.now && where.subject != null && where.subject.kind == NoteKind.Place && where.title == address
-                      && NoteSubjects.Plain(where.line).Length > 0,
-                    $"Favour '{f.id}', {kind}: then its house, titled with the address (\"{where?.title}\", wanted \"{address}\"), and where in it (\"{NoteSubjects.Plain(where?.line)}\").");
-            }
-        }
-        Check(favours >= 2, $"The gnome and the cups are both checked ({favours} favour(s) that are things in the game).");
-        return n;
     }
 
     // 7 Nov 2026 (Round 4; his n7 pick a, "the thing is not in plain sight; the notebook's clue says where"): the page's line for
@@ -120,13 +87,6 @@ public static class NightRuleChecks
                     $"'{thing.id}' as \"{name}\": the shelf's Now line keeps to {WordBudget.NowLine} words.");
         Check(NightCycle.ShelfNowLine(null, "x") == "" && NightCycle.ShelfNowLine(gnome, "") == "", "No thing, no line.");
         return n;
-    }
-
-    static Notebook WithMention(NightThing thing)
-    {
-        var book = new Notebook();
-        book.Learn(NightThings.Mentioned(thing, NotebookEntries.GraceName), 1);
-        return book;
     }
 
     // Her front window (12 Oct 2026, playtest 4's ★1): the geometry her eyes work with, as GraceAtHome has it from the scene
@@ -349,6 +309,174 @@ public static class NightRuleChecks
         && (a.Questions.Count == 0 || a.Questions[0].id == b.Questions[0].id && a.Questions[0].cracked == b.Questions[0].cracked
             && a.Questions[0].day == b.Questions[0].day && a.Questions[0].who == b.Questions[0].who)
         && a.Suspicion(OfficerStory.ProfileId) == b.Suspicion(OfficerStory.ProfileId);
+
+    // ---------- Night 3, the cones (16 Nov 2026; the lead's seven calls) ----------
+    // The man's third favour, built as the cups are: a thing in the game nobody owns (so nobody comes in about it, and no fact about
+    // it is filed under a nameless person), asked on the night after the cups are back, given as the cups are, paying Routines (two
+    // facts of Grace's usual night from her own plan, nothing in the rules) and the works' page; the parking page waits for its ask
+    // in a save that heard the deal before the cones were in the game; the third quest step's thing.
+    static int TheCones()
+    {
+        int count = 0;
+        void Check(bool ok, string why) { count++; if (!ok) throw new InvalidOperationException(why); }
+        LodgerStory.Favour f = LodgerStory.FindFavour(LodgerStory.Cones);
+        NightThing cones = NightThings.Find(LodgerStory.Cones);
+        Check(f != null && cones == NightThings.ConesOfTheWorks && cones.id == "street.cones" && LodgerStory.Cones == "street.cones",
+            "The cones are a thing in the game, under the favour's saved id (\"street.cones\").");
+        Check(cones.owner == "" && NightThings.OwnedBy("") == null && NightThings.OwnedBy(GraceCameraEpisode.ProfileId) == NightThings.GnomeOfGrace,
+            "Nobody owns the cones (and by day Grace still talks about her gnome).");
+        Check(string.IsNullOrWhiteSpace(cones.complaint) && string.IsNullOrWhiteSpace(cones.held) && string.IsNullOrWhiteSpace(cones.cracked)
+              && string.IsNullOrWhiteSpace(cones.mention) && string.IsNullOrWhiteSpace(cones.topic),
+            "Nobody says a word about them by day: no mention, no complaint, no reaction.");
+        Check(cones.plural && cones.Is(cones.name) == "are" && cones.Is(cones.unknownName) == "is",
+            $"\"{cones.name}\" are; \"{cones.unknownName}\" is (one stack).");
+
+        // The notebook: what Ace writes about them goes under the man at the bins, never a blank who; the page files it under the cones.
+        NotebookFactData heard = NightThings.Mentioned(cones, ""), taken = NightThings.Taken(cones, "", true), shelved = NightThings.Taken(cones, null, false);
+        foreach (NotebookFactData fact in new[] { heard, taken, shelved })
+            Check(fact != null && fact.who == LodgerStory.PagesWho && fact.name == LodgerStory.PagesName && NoteSubjects.KeyOf(fact) == NoteSubjects.Cones,
+                $"'{fact?.id}': filed under \"{fact?.name}\" ({fact?.who}), not a nameless person; on the page, under the cones.");
+        Check(heard.text == cones.notebookMention && taken.text == cones.notebookTakenFor && shelved.text == cones.notebookTaken,
+            "In the cones' own words.");
+        Check(NightThings.Complained(cones, "x") == null && NightThings.Suspects(cones, "x") == null,
+            "No complaint and no suspicion to write: nobody owns them.");
+        foreach (NotebookFactData fact in new[] { heard, taken, shelved })
+            Check(NoteSubjects.Gist(fact.text) != null || WordBudget.Words(StreetNames.Resolve(fact.text)) <= NoteSubjects.LineWords,
+                $"\"{fact.text}\" fits the page's line, or has a short form.");
+        // The Grace facts of 2 Nov's people: a regular's fact still goes under her (the rule only changes for a thing nobody owns).
+        NotebookFactData barnaby = NightThings.Taken(NightThings.GnomeOfGrace, NotebookEntries.GraceName, true);
+        Check(barnaby.who == GraceCameraEpisode.ProfileId && barnaby.name == NotebookEntries.GraceName, "A thing someone owns is still filed under them.");
+
+        // The ledger: taken with no owner, given as the cups are; nobody due the morning after; nothing left to ask.
+        var ledger = new NightLedger();
+        ledger.Meet(1);
+        ledger.Take(NightThings.GraceGnome, GraceCameraEpisode.ProfileId, 1);
+        ledger.Give(NightThings.GraceGnome);
+        ledger.CameHome(1);
+        ledger.Ask(2);
+        ledger.Take(NightThings.GraceCups, GraceCameraEpisode.ProfileId, 2);
+        ledger.Give(NightThings.GraceCups);
+        ledger.CameHome(2);
+        Check(ledger.Favour == LodgerStory.Cones && ledger.AskedOn == 0 && LodgerStory.WhatTonight(ledger, 3, id => true) == LodgerStory.Tonight.Ask,
+            "The cups back: on Night 3 he asks for the cones (a night carries its day's number).");
+        Check(LodgerStory.WhatTonight(ledger, 4, id => true) == LodgerStory.Tonight.Off, "The night after Day 4 is still his night off.");
+        Check(LodgerStory.AskScene(f, 0) == "night3.ask" && LodgerStory.AskScene(f, 5) == "night3.ask" && f.firstLine == "lodger.night3.02",
+            "His ask is Night 3's scene, warm or not; Ace hears of the cones on its second line.");
+        ledger.Ask(3);
+        Check(LodgerStory.Errand(ledger) == LodgerStory.Cones && ledger.AskedOn == 3, "Asked: the cones are Ace's errand.");
+        Check(ledger.Take(LodgerStory.Cones, cones.owner, 3) && ledger.HasTrophy(LodgerStory.Cones), "Taken on Night 3, with no owner.");
+        int conesDeeds = 0, ownedCones = 0;
+        foreach (NightDeedData d in ledger.Deeds)
+            if (d.thing == LodgerStory.Cones) { conesDeeds++; if (!string.IsNullOrEmpty(d.owner)) ownedCones++; }
+        Check(conesDeeds == 1 && ownedCones == 0 && ledger.Unfaced("", 4) == null && !ledger.OwnersDue(4).Contains(""),
+            "Nobody has anything to tell Ace about them on Day 4 (the deed has no owner, and nobody is due about it).");
+        Check(ledger.Give(LodgerStory.Cones) && ledger.HasGiven(LodgerStory.Cones) && !ledger.OnShelf(LodgerStory.Cones), "Given to him: his, off Ace's shelf.");
+        Check(ledger.Favour == "" && LodgerStory.Errand(ledger) == "" && LodgerStory.WhatTonight(ledger, 5, id => true) == LodgerStory.Tonight.Wait,
+            "No favour left: from Night 5, nothing tonight (until the next favour is written).");
+        ledger.CameHome(3);
+        Check(ledger.Skips == 0 && !ledger.VisitDue(4) && !ledger.MessDue(4), "A night that ends with the cones given is no skip.");
+
+        // What he pays: Routines, two facts of her usual night from her plan, and the works' page.
+        Check(f.teaches == LodgerStory.Routines && LodgerStory.LessonFor(LodgerStory.Cones) == LodgerStory.Routines, "The cones pay Routines.");
+        LodgerStory.Lesson routines = LodgerStory.FindLesson(LodgerStory.Routines);
+        Check(routines != null && routines.name == "Routines" && routines.card.Length > 0 && !WordBudget.Over(routines.card, WordBudget.CardLineWords)
+              && routines.card.Length <= WordBudget.CardLineChars && !WordBudget.Over(routines.learned, WordBudget.Note),
+            $"Routines: its card's line keeps to a card's {WordBudget.CardLineWords} words and {WordBudget.CardLineChars} characters (\"{routines?.card}\").");
+        (float from, float to)[] watches = GraceNight.WindowWatches(GraceNight.Usual);
+        string window = LodgerStory.WindowAt(), water = LodgerStory.WaterAt();
+        string windowClock = watches.Length > 0 ? GraceNight.Clock(watches[0].from) : "?";
+        Check(watches.Length == 1 && windowClock.StartsWith(window + " ", StringComparison.Ordinal) && window.Length > 0,
+            $"Her window watch is her plan's, walked (\"{window}\": {windowClock} to {(watches.Length > 0 ? GraceNight.Clock(watches[0].to) : "?")}).");
+        Check(GraceNight.Clock(GraceNight.UsualWater).StartsWith(water + " ", StringComparison.Ordinal) && water.Length > 0,
+            $"Her water is her plan's (\"{water}\": {GraceNight.Clock(GraceNight.UsualWater)}).");
+        var facts = new List<NotebookFactData>(LodgerStory.LessonFacts(LodgerStory.Routines));
+        Check(facts.Count == 2 && facts[0].id == LodgerStory.WindowFactId && facts[1].id == LodgerStory.WaterFactId,
+            "Routines writes two facts: her window, her water.");
+        Check(facts.Count == 2 && facts[0].text.Contains(window) && facts[1].text.Contains(water), $"At her plan's hours: \"{facts[0].text}\", \"{facts[1].text}\".");
+        foreach (NotebookFactData fact in facts)
+            Check(fact.source == Notebook.Sources.Inherited && fact.who == LodgerStory.PagesWho && fact.kind == Notebook.Kinds.Schedule
+                  && NoteSubjects.KeyOf(fact) == NoteSubjects.Grace && WordBudget.Words(fact.text) <= NoteSubjects.LineWords && !WordBudget.Over(fact.text, WordBudget.Page),
+                $"'{fact.id}': in his hand, about Grace, within the page's line ({WordBudget.Report(fact.text, NoteSubjects.LineWords)}).");
+        foreach (string other in new[] { LodgerStory.Nerve, LodgerStory.Feet, LodgerStory.Doors, "" })
+            Check(!LodgerStory.LessonFacts(other).GetEnumerator().MoveNext(), $"Lesson '{other}' writes nothing in the notebook.");
+        NotebookFactData page = LodgerStory.PageFor(LodgerStory.Cones, id => false);
+        Check(page != null && page.id == "lodger.page.works" && page.kind == Notebook.Kinds.Secret && NoteSubjects.KeyOf(page) == NoteSubjects.Works
+              && WordBudget.Words(StreetNames.Resolve(page.text)) <= NoteSubjects.LineWords,
+            $"The cones' page is about the works, paid whatever else is in the game (\"{StreetNames.Resolve(page?.text)}\").");
+
+        // The parking page: with the notebook on Night 0 once the cones are in the game; at the cones' ask for a save that heard the deal before.
+        var about = new List<NotebookFactData>(LodgerStory.PagesAbout(LodgerStory.Cones));
+        Check(about.Count == 1 && about[0].id == "lodger.page.parking" && about[0].source == Notebook.Sources.Inherited,
+            "The first pages about the cones: the parking page (it goes in at their ask when a save never got it).");
+        Check(!LodgerStory.PagesAbout(NightThings.GraceGnome).GetEnumerator().MoveNext() && !LodgerStory.PagesAbout("").GetEnumerator().MoveNext(),
+            "No first page waits for the gnome.");
+        var old = new Notebook();
+        foreach (NotebookFactData p0 in LodgerStory.Pages(id => id != LodgerStory.Cones)) old.Learn(p0, 1);
+        int learned = 0;
+        foreach (NotebookFactData p1 in LodgerStory.PagesAbout(LodgerStory.Cones)) if (old.Learn(p1, 3)) learned++;
+        int again = 0;
+        foreach (NotebookFactData p2 in LodgerStory.PagesAbout(LodgerStory.Cones)) if (old.Learn(p2, 5)) again++;
+        Check(learned == 1 && again == 0 && old.Knows("lodger.page.parking") && old.Count == 4,
+            "A save from before the cones: the parking page goes in at their ask, once.");
+
+        // The page's words, the quest's step, the notes.
+        NoteSubjects.Errand errand = NoteSubjects.FindErrand(LodgerStory.Cones);
+        Check(errand != null && errand.whereKey == NoteSubjects.Works && NoteSubjects.Find(NoteSubjects.Works)?.kind == NoteKind.Place,
+            "The page says where: the road works, a place.");
+        Check(LodgerStory.SeeNotes(f) == "The cones: see notes" && LodgerStory.Hint(f, cones.name, 3) == "The cones: Ace wrote down where. See notes.",
+            $"From Night 2 on, the Now line and the note point at the notebook (\"{LodgerStory.Hint(f, cones.name, 3)}\").");
+        Check(LodgerStory.Door(f, cones.name) == "Hands full: the cones go to the man first.", "Her door says why, in the cones' words.");
+        return count;
+    }
+
+    // 2 Nov 2026 (Round 2, his D10: "After Night 1 the addresses live only in the notebook; the Now line points at it"): so the
+    // notebook's page must hold where every errand is, whatever Ace has written down. For each of his favours that is a thing in
+    // the game, still to take, the page's tonight entries are the thing first, its line opening with the Now line's own words
+    // ("Grace's cups. Bring him a sleeve." under "Grace's cups: see notes"), then its place titled as the page names it, and where
+    // in it. 16 Nov 2026 (Night 3, the cones): the cones are a thing in the game now, and their place is the road works, not her
+    // house: the gnome's and the cups' place is still titled with her address ("12 West Street"), the cones' "The road works" (the
+    // check said every place was her address while the cones were left out). Pure since then (NoteSubjects and the notebook have no
+    // Unity types): the console checks (Tools/claude/grace_house/night) run it as the editor's menu does.
+    public static int TheNotebookHoldsWhere()
+    {
+        int n = 0;
+        void Check(bool ok, string why) { n++; if (!ok) throw new InvalidOperationException(why); }
+        string address = StreetNames.Resolve("12 " + StreetNames.Token(LodgerStory.GraceStreet));
+        int favours = 0;
+        foreach (LodgerStory.Favour f in LodgerStory.Favours)
+        {
+            NightThing thing = NightThings.Find(f.id);
+            if (thing == null) continue;   // a favour that isn't a thing in the game: nothing to take
+            favours++;
+            string see = LodgerStory.SeeNotes(f);
+            string subject = see.IndexOf(':') > 0 ? see.Substring(0, see.IndexOf(':')) : see;
+            NoteSubjects.Errand errand = NoteSubjects.FindErrand(f.id);
+            NoteSubject place = errand != null ? NoteSubjects.Find(errand.whereKey) : null;
+            string title = f.id == LodgerStory.Cones ? "The road works" : address;
+            Check(place != null && place.kind == NoteKind.Place && StreetNames.Resolve(place.title) == title,
+                $"Favour '{f.id}': its place on the page is \"{title}\" (\"{(place != null ? StreetNames.Resolve(place.title) : "none")}\").");
+            foreach (Notebook book in new[] { new Notebook(), WithMention(thing) })
+            {
+                List<NoteEntry> page = NoteSubjects.Entries(book, new NightLedger(), NoteStage.ToTake, f.id);
+                NoteEntry first = page.Count > 0 ? page[0] : null, where = page.Count > 1 ? page[1] : null;
+                string kind = book.Count == 0 ? "an empty notebook" : "a notebook that heard of it";
+                Check(first != null && first.now && first.key == NoteSubjects.KeyOfThing(f.id) && NoteSubjects.Plain(first.line).StartsWith(subject, StringComparison.Ordinal),
+                    $"Favour '{f.id}', {kind}: tonight's first entry is the thing, its line opening with the Now line's \"{subject}\" (\"{NoteSubjects.Plain(first?.line)}\").");
+                Check(where != null && where.now && where.subject != null && where.subject.kind == NoteKind.Place && where.title == title
+                      && NoteSubjects.Plain(where.line).Length > 0,
+                    $"Favour '{f.id}', {kind}: then its place, titled \"{where?.title}\" (wanted \"{title}\"), and where in it (\"{NoteSubjects.Plain(where?.line)}\").");
+            }
+        }
+        Check(favours == 3, $"The gnome, the cups and the cones are all checked ({favours} favour(s) that are things in the game).");
+        return n;
+    }
+
+    static Notebook WithMention(NightThing thing)
+    {
+        var book = new Notebook();
+        book.Learn(NightThings.Mentioned(thing, NotebookEntries.GraceName), 1);
+        return book;
+    }
 
     public static int RunAll()
     {
@@ -579,6 +707,7 @@ public static class NightRuleChecks
         count += HerColdDay();
         count += TheScareOnTheWayOut();
         count += WhoKnowsAboutGrace();
+        count += TheCones();
         return count;
     }
 

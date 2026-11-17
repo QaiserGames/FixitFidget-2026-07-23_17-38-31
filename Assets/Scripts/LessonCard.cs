@@ -350,10 +350,12 @@ public sealed class LessonCard : MonoBehaviour
     public static readonly IconLibrary.Entry NervePicture = new IconLibrary.Entry("mark-lesson-nerve", Px, Px, () => Badge(StraightFace, UiSkin.Brand));
     public static readonly IconLibrary.Entry FeetPicture = new IconLibrary.Entry("mark-lesson-feet", Px, Px, () => Badge(SoftFeet, UiSkin.Brand));
     public static readonly IconLibrary.Entry DoorsPicture = new IconLibrary.Entry("mark-lesson-doors", Px, Px, () => Badge(Door, UiSkin.Brand));
+    /// <summary>16 Nov 2026 (Night 3, the cones): Routines' badge, a clock (her hours).</summary>
+    public static readonly IconLibrary.Entry RoutinesPicture = new IconLibrary.Entry("mark-lesson-routines", Px, Px, () => Badge(Clock, UiSkin.Brand));
     public static readonly IconLibrary.Entry NoPicturePicture = new IconLibrary.Entry("mark-lesson-star", Px, Px, () => Badge(p => Letter(p), UiSkin.Brand));
 
     /// <summary>LessonCard's pictures (the icons' registry).</summary>
-    public static IconLibrary.Entry[] Pictures => new[] { NervePicture, FeetPicture, DoorsPicture, NoPicturePicture };
+    public static IconLibrary.Entry[] Pictures => new[] { NervePicture, FeetPicture, DoorsPicture, RoutinesPicture, NoPicturePicture };
 
     /// <summary>The picture for an icon name: drawn here for the man's lessons, else the icon sheet's, else the title's letter.</summary>
     public static Sprite PictureFor(string icon, string title)
@@ -366,6 +368,7 @@ public sealed class LessonCard : MonoBehaviour
             case "nerve": sprite = IconLibrary.Get(NervePicture); break;
             case "feet": sprite = IconLibrary.Get(FeetPicture); break;
             case "doors": sprite = IconLibrary.Get(DoorsPicture); break;
+            case "routines": sprite = IconLibrary.Get(RoutinesPicture); break;
         }
         if (sprite == null && key.Length > 0) sprite = NoteIcons.SpriteOf(icon.Trim());
         if (sprite == null) sprite = IconLibrary.Get(NoPicturePicture);
@@ -472,6 +475,24 @@ public sealed class LessonCard : MonoBehaviour
         float knob = Circle(p, new Vector2(.04f, -.04f), .022f);
         float d = Mathf.Min(frame, Mathf.Max(leaf, -knob - .012f));
         return Mathf.Min(d, Mathf.Abs(knob) - .006f);
+    }
+
+    // Routines (16 Nov 2026): a clock face, its rim, four hour marks, and its hands at about a quarter past twelve (her window,
+    // after her tea), the minute hand in the brand's colour: knowing someone's hours.
+    static float Clock(Vector2 p)
+    {
+        Vector2 c = new Vector2(0f, -.01f);
+        float rim = Mathf.Abs(Circle(p, c, .25f)) - .018f;
+        float marks = Mathf.Min(Mathf.Min(Segment(p, c + new Vector2(0f, .2f), c + new Vector2(0f, .17f), .012f),
+                                          Segment(p, c + new Vector2(0f, -.2f), c + new Vector2(0f, -.17f), .012f)),
+                                Mathf.Min(Segment(p, c + new Vector2(.2f, 0f), c + new Vector2(.17f, 0f), .012f),
+                                          Segment(p, c + new Vector2(-.2f, 0f), c + new Vector2(-.17f, 0f), .012f)));
+        float hour = Segment(p, c, c + new Vector2(.02f, .12f), .016f);
+        float hub = Circle(p, c, .022f);
+        float face = Mathf.Min(Mathf.Min(rim, marks), Mathf.Min(hour, hub));
+        float minute = Segment(p, c, c + new Vector2(.15f, .0f), .012f);
+        if (minute < face) { tint = 1; return minute; }
+        return face;
     }
 
     // No picture: a round letter-less mark (a five-point star), so the card never shows an empty badge.

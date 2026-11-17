@@ -10,7 +10,7 @@ using System.Collections.Generic;
 //   * his pages: the notebook he hands over on Night 0 is his, its first pages in his hand (the inherited source).
 //     NotebookRecap lays them out first, in italics, under his heading;
 //   * his favours, one at a time, in order (Favours): Grace's gnome (asked in Night 0's deal), a sleeve of her reunion
-//     cups (Night 2), the cones (when they exist). Every night after the deal opens at the bins (NightZero), where he
+//     cups (Night 2), the cones on West Street (Night 3, since 16 Nov 2026). Every night after the deal opens at the bins (NightZero), where he
 //     says his verdict on the day just ended, then tonight's scene (WhatTonight): the ask, the ask again (colder, after
 //     a skip), a night off (Nights 4 and 7), or nothing yet (the next favour isn't in the game);
 //   * what a favour pays: never money (the 25 Sept rule). A lesson (Nerve: the straight face's green is wider; Doors:
@@ -223,10 +223,22 @@ public static class LodgerStory
             door = "Hands full: the cups go to the man first.",
             note = "Reviews are easy. Bring the cups.", corner = "cups",
         },
+        // 16 Nov 2026 (Night 3, the cones; the lead's seven calls): built as the cups are. Asked on the first night after the cups
+        // are back (Night 3 for a player who skips nothing; a night carries its day's number); the thing is two spare cones stacked
+        // by the road works at the south end of West Street (NightThings.ConesOfTheWorks); the return sets them out on his line
+        // (Lodger: his third corner, NightZeroSet.cornerCones), "They're not police. Worse. Management."; the lesson is Routines
+        // (knowledge, not a dial: two facts of Grace's night from her own plan, RoutineFacts); the page is the works'. His ask's
+        // second line is the one on which Ace hears of the cones (the notebook learns where: NightZero.OnAskLine), and the parking
+        // page waits for it in a save that heard the deal before the cones were in the game (PagesAbout). The hint is only ever
+        // read on Night 1's terms (a later night says "Ace wrote down where": Hint with the night). The id is unchanged (saves
+        // hold it as his favour).
         new Favour
         {
-            id = Cones, ask = "night3.ask", askWarm = "", firstLine = "", remind = "lodger.remind.cones", returnScene = "",
-            teaches = "routines", aceLine = "ace.line.night3", hint = "Two spots on West Street. The road works have cones.",
+            id = Cones, ask = "night3.ask", askWarm = "", firstLine = "lodger.night3.02", remind = "lodger.remind.cones",
+            returnScene = "night3.return",
+            takes = "lodger.night3.r01", sets = "lodger.night3.r04", lesson = "lodger.night3.r05", page = "lodger.night3.r06",
+            teaches = Routines, pageId = "lodger.page.works", pageText = "The road works on " + StreetNames.Token(GraceStreet) + " never move.",
+            aceLine = "ace.line.night3", hint = "Two spots on West Street. The road works have cones.",
             now = "The cones: the road works on " + StreetNames.Token(GraceStreet),
             seeNotes = "The cones: see notes",
             door = "Hands full: the cones go to the man first.",
@@ -379,7 +391,7 @@ public static class LodgerStory
 
     // ---------- lessons ----------
 
-    public const string Nerve = "nerve", Feet = "feet", Doors = "doors";
+    public const string Nerve = "nerve", Feet = "feet", Doors = "doors", Routines = "routines";
     /// <summary>
     /// With Nerve the straight face's green is this much wider (its yellow "near enough" either side stays as it is). Round 4
     /// (7 Nov 2026; his n7 pick a, the 1 Nov plan's D13 A: "a small green that Nerve visibly widens"; his N115 on 1 Nov, "he
@@ -421,6 +433,10 @@ public static class LodgerStory
         // Nobody pays it yet: its edge (spare keys in the notebook, learned by day) comes with the keys (break-ins chunk D).
         // Kept so a save that learned it (before 6 Oct's rewrite) still finds it.
         new Lesson { id = Doors, name = "Doors", learned = "Learned: Doors. Every house has a key somewhere." },
+        // 16 Nov 2026 (Night 3, the cones; the lead's call 4): knowledge, not a dial. Nothing in the rules changes with it: the
+        // notebook learns two facts of Grace's night from her own plan (RoutineFacts, read by Lodger on the lesson's line).
+        new Lesson { id = Routines, name = "Routines", learned = "Learned: Routines. Grace's hours are in your notebook.",
+                     card = "Grace's hours are in your notebook now." },
     };
 
     public static IReadOnlyList<Lesson> Lessons => lessons;
@@ -429,6 +445,51 @@ public static class LodgerStory
     {
         foreach (Lesson l in lessons) if (l.id == id) return l;
         return null;
+    }
+
+    // ---------- Routines: what Grace's night is, from her own plan (16 Nov 2026) ----------
+
+    /// <summary>The fact Routines writes about her window: when she stands at her front window with her tea.</summary>
+    public const string WindowFactId = "lodger.page.grace.window";
+    /// <summary>The fact Routines writes about her water: when she comes down for her glass of water.</summary>
+    public const string WaterFactId = "lodger.page.grace.water";
+
+    /// <summary>
+    /// When she is at her front window with her tea on her usual night, as a line says it ("12:04"): the first of her window
+    /// watches as she walks her plan (GraceNight.WindowWatches: her walk from the kettle, at her pace, on the night's clock), never a
+    /// number of its own, so tuning her night retunes the words. "" when her plan has no watch.
+    /// </summary>
+    public static string WindowAt()
+    {
+        (float from, float to)[] watches = GraceNight.WindowWatches(GraceNight.Usual);
+        return watches.Length > 0 ? Short(GraceNight.Clock(watches[0].from)) : "";
+    }
+
+    /// <summary>When she comes down for her glass of water on her usual night ("2:15"): her plan's Water step. "" when none.</summary>
+    public static string WaterAt()
+    {
+        float water = GraceNight.At(GraceNight.Usual, GraceNight.Act.Water);
+        return water < 0f ? "" : Short(GraceNight.Clock(water));
+    }
+
+    // "12:04 AM" to "12:04": a line's budget is tight, and her night is all after midnight but its first hour.
+    static string Short(string clock)
+    {
+        int space = clock.IndexOf(' ');
+        return space > 0 ? clock.Substring(0, space) : clock;
+    }
+
+    /// <summary>
+    /// What a lesson writes in the notebook when he teaches it (Lodger, on the lesson's line): Routines, two facts of Grace's usual
+    /// night in his hand, her window watch and her water, at the hours her plan walks them (8 words each: the page's line). Every
+    /// other lesson writes nothing. Facts about Grace (their ids are "lodger.page.grace.*": NoteSubjects files them under her).
+    /// </summary>
+    public static IEnumerable<NotebookFactData> LessonFacts(string lesson)
+    {
+        if (lesson != Routines) yield break;
+        string window = WindowAt(), water = WaterAt();
+        if (window.Length > 0) yield return Page(WindowFactId, Notebook.Kinds.Schedule, "Grace: front window at " + window + ", tea in hand.");
+        if (water.Length > 0) yield return Page(WaterFactId, Notebook.Kinds.Schedule, "Grace comes down for water at " + water + ".");
     }
 
     /// <summary>The lesson bringing <paramref name="thing"/> back to him pays, or "".</summary>
@@ -461,18 +522,36 @@ public static class LodgerStory
     /// </summary>
     public static IEnumerable<NotebookFactData> Pages(Func<string, bool> inTheGame = null)
     {
+        foreach ((string about, NotebookFactData page) in FirstPages())
+            if (about.Length == 0 || inTheGame == null || inTheGame(about)) yield return page;
+    }
+
+    /// <summary>
+    /// His first pages about <paramref name="favour"/> (the parking page about the cones): the ones a save that heard the deal before
+    /// that favour was in the game never got. 16 Nov 2026 (Night 3; the lead's call 7): they go in on that favour's ask, on the line
+    /// Ace hears of the thing (NightZero.OnAskLine); a notebook that has them already learns nothing.
+    /// </summary>
+    public static IEnumerable<NotebookFactData> PagesAbout(string favour)
+    {
+        if (string.IsNullOrEmpty(favour)) yield break;
+        foreach ((string about, NotebookFactData page) in FirstPages())
+            if (about == favour) yield return page;
+    }
+
+    // The first pages, each with what it is about when it waits for that to be in the game ("" for none).
+    static IEnumerable<(string about, NotebookFactData page)> FirstPages()
+    {
         // Her house as the night names it everywhere (playtest 7; 12 words as it reads). Playtest 4: her usual bedtime moved to
         // 1:20, lamp off 1:40 (GraceNight). 16 Nov 2026, her new house: bed 12:50, her lamp off about 1:23; asleep by 1:30
         // (AsleepBy). The page's id is unchanged (saves hold it); a notebook that has the old words keeps them.
-        yield return Page("lodger.page.grace", Notebook.Kinds.Schedule,
-            "Grace: 12 " + StreetNames.Token(GraceStreet) + ", the yellow house, porch light. Asleep by " + AsleepBy + ".");
-        yield return Page("lodger.page.gnome", Notebook.Kinds.Possession,
-            "A gnome on her step. It faces the alley.");
-        yield return Page("lodger.page.windows", Notebook.Kinds.Schedule,
-            "The street's windows go dark one by one. All by three.");
-        if (inTheGame == null || inTheGame(Cones))
-            yield return Page("lodger.page.parking", Notebook.Kinds.Claim,
-                "Nobody parks on " + StreetNames.Token("west") + " at night.");
+        yield return ("", Page("lodger.page.grace", Notebook.Kinds.Schedule,
+            "Grace: 12 " + StreetNames.Token(GraceStreet) + ", the yellow house, porch light. Asleep by " + AsleepBy + "."));
+        yield return ("", Page("lodger.page.gnome", Notebook.Kinds.Possession,
+            "A gnome on her step. It faces the alley."));
+        yield return ("", Page("lodger.page.windows", Notebook.Kinds.Schedule,
+            "The street's windows go dark one by one. All by three."));
+        yield return (Cones, Page("lodger.page.parking", Notebook.Kinds.Claim,
+            "Nobody parks on " + StreetNames.Token("west") + " at night."));
     }
 
     /// <summary>

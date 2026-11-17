@@ -470,12 +470,19 @@ public sealed class NightZero : MonoBehaviour
         return false;
     }
 
-    // On the ask's first line Ace hears of the thing: the notebook learns it (his word for it).
+    // On the ask's first line Ace hears of the thing: the notebook learns it (his word for it). 16 Nov 2026 (Night 3, the lead's call
+    // 7): with it, any of his first pages about this favour that the notebook doesn't have (the parking page, about the cones: a save
+    // that heard the deal before the cones were in the game never got it).
     void OnAskLine(string id)
     {
         if (asked == null || string.IsNullOrEmpty(id) || id != asked.firstLine) return;
         NightThing thing = NightThings.Find(asked.id);
-        if (thing != null && NotebookHooks.HeardFromHim(thing)) Sfx.Play2D("notebook.page");
+        bool learned = thing != null && NotebookHooks.HeardFromHim(thing);
+        Notebook notebook = SaveManager.Instance != null ? SaveManager.Instance.Notebook : null;
+        if (notebook != null)
+            foreach (NotebookFactData page in LodgerStory.PagesAbout(asked.id))
+                learned |= notebook.Learn(page, NotebookHooks.Today);
+        if (learned) Sfx.Play2D("notebook.page");
     }
 
     void SceneDone()

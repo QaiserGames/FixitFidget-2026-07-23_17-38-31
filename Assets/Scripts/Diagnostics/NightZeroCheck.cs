@@ -476,10 +476,13 @@ public sealed class NightZeroCheck : MonoBehaviour
         yield return null;
         Check(brain != null && !view.HandingBack && brain.DefaultBlend.Style == ownBlend.Style && Mathf.Approximately(brain.DefaultBlend.Time, ownBlend.Time),
             $"...and the brain has its own default blend back ({(brain != null ? brain.DefaultBlend.Style + " " + brain.DefaultBlend.Time.ToString("0.00") + " s" : "no brain")})");
+        // 16 Nov 2026 (Night 3, the cones): the cones are in the game (Night 3 1 puts them by the road works), so the parking page
+        // comes with the notebook too: four pages. Until then three, the parking page waiting for the cones.
         var pages = LodgerStory.Pages(NightZero.InTheGame).ToList();
-        Check(pages.Count == 3 && pages.All(p => saves.Notebook.Knows(p.id) && saves.Notebook.Find(p.id).source == Notebook.Sources.Inherited)
-              && !saves.Notebook.Knows("lodger.page.parking"),
-            $"his pages are in the notebook ({pages.Count}), in his hand; the parking page waits for the cones");
+        Check(pages.Count == 4 && pages.All(p => saves.Notebook.Knows(p.id) && saves.Notebook.Find(p.id).source == Notebook.Sources.Inherited)
+              && saves.Notebook.Knows("lodger.page.parking") && NightZero.InTheGame(LodgerStory.Cones),
+            $"his pages are in the notebook ({pages.Count}), in his hand, the parking page with them: the cones are in the game " +
+            $"({(NightZero.InTheGame(LodgerStory.Cones) ? "their stack is in the scene" : "NOT in the scene: Night 3 1")})");
         foreach (NotebookFactData p in pages)
             Check(!WordBudget.Over(p.text, WordBudget.Page), $"\"{p.text}\" keeps to the budget ({WordBudget.Report(p.text, WordBudget.Page)})");
         // The night's page (pictures first since 23 Oct 2026; NoteSubjects lays it out, read here without opening it): Barnaby on

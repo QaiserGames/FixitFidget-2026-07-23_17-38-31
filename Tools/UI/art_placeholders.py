@@ -97,6 +97,7 @@ DRAWN = {
     "mark-lesson-nerve": ("the lesson card's picture: Nerve (LessonCard)", "160 x 160", COLOURED, "keeping a straight face"),
     "mark-lesson-feet": ("the lesson card's picture: Soft feet (LessonCard)", "160 x 160", COLOURED, "walking quietly"),
     "mark-lesson-doors": ("the lesson card's picture: Doors (LessonCard)", "160 x 160", COLOURED, "a door left ajar"),
+    "mark-lesson-routines": ("the lesson card's picture: Routines (LessonCard)", "160 x 160", COLOURED, "her hours: a clock"),
     "mark-lesson-star": ("the lesson card's picture when a lesson has none of its own (LessonCard)", "160 x 160", COLOURED, "a lesson learned"),
     # app: the phone's own glyphs (RecapPhone)
     "app-glyph-star": ("the phone's stars (Franchise's bar, Tonight's road) and a star badge (RecapPhone)", "24 to 32 px", TINTED, "a star"),

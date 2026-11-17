@@ -95,7 +95,11 @@ internal static class NotePhotoSteps
                    take = s => s.Thing(Trophy(NightThings.GraceCups), 30f, 38f) },
         new Shot { key = NoteSubjects.Crate, what = "his crate: the box by the bins (NightZeroSet.crate)",
                    take = s => s.Crate() },
-        new Shot { key = NoteSubjects.Cones, what = "the cones: the road works' cones on West Street (scene objects named *cone*)",
+        // 16 Nov 2026 (Night 3): the thing is the two spares he asks for, stacked by the works (as Barnaby and the cups are their
+        // trophies); the works themselves are a place of their own now, and keep the picture the cones had.
+        new Shot { key = NoteSubjects.Cones, what = "the cones: the two spares stacked by the road works (the night's trophy street.cones)",
+                   take = s => s.Thing(Trophy(LodgerStory.Cones), 30f, 24f) },
+        new Shot { key = NoteSubjects.Works, what = "the road works: their cones on West Street (scene objects named *cone*)",
                    take = s => s.Cones() },
     };
 
@@ -321,6 +325,12 @@ internal static class NotePhotoSteps
             case NoteSubjects.BackDoor: at = set != null && set.outsideDoor != null ? set.outsideDoor.position : (Vector3?)null; break;
             case NoteSubjects.Alley: at = set != null ? set.Bins : (Vector3?)null; break;
             case NoteSubjects.Corner: at = set != null && set.cornerGnome != null ? set.cornerGnome.transform.position : (Vector3?)null; break;
+            case NoteSubjects.Works:   // where the spare cones stand, by the works (16 Nov 2026)
+            {
+                NightTrophy spares = Trophy(LodgerStory.Cones);
+                at = spares != null ? spares.transform.position : (Vector3?)null;
+                break;
+            }
         }
         if (at == null) return;
         entry.hasSpot = true;

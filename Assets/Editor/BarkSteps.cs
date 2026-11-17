@@ -51,6 +51,10 @@ using UnityEngine;
 // alley. I want it watching the street."; the return's "It was watching me. Now it watches for me." pays it off). And "You're
 // going the wrong way." is out of his waiting pool (it was picked at random and could mislead a lost player): "Tick tock."
 // Three more rewordings, once, only to a line still exactly as it was made (Retexts).
+//
+// 16 Nov 2026 (Night 3, the cones): thirteen placeholder lines (the ask's reply and its where-line; the return: he takes the cones,
+// "They're not police. Worse. Management." as he sets them out, Routines, the works' page), the return scene, and Night 3's ask
+// of 5 Oct upgraded once, only if it is still exactly as Barks 1 made it: held, Ace's reply after the line that names the cones.
 // ---------------------------------------------------------------------------
 internal static class BarkSteps
 {
@@ -180,6 +184,22 @@ internal static class BarkSteps
         ("lodger.visit.cold.01", "lodger", "lodger.visit.cold", "Nice place. Shame if people asked questions."),
         // Playtest 4: the deal's third line on a night Grace's visit went wrong (its own scene, the deal's sibling).
         (LodgerStory.GraceWalkedOutLine, "lodger", "night0.deal", GraceWalkedOutText),
+        // 16 Nov 2026 (Night 3, the cones; the lead's brief). PLACEHOLDER COPY, every line, for his sister. The ask: Ace answers once
+        // after the line that names the cones (lodger.night3.02, the notebook learns where on it), and then where they are.
+        ("ace.night3.02a", "ace", "night3.ask", "Two cones. Fine."),
+        ("lodger.night3.03a", "lodger", "night3.ask", "Good. Quietly."),
+        ("ace.night3.02b", "ace", "night3.ask", "Why do you care who parks?"),
+        ("lodger.night3.03b", "lodger", "night3.ask", "Cars bring people. People look in bins."),
+        ("lodger.night3.04", "lodger", "night3.ask", "Road works, south end. Two spares, stacked."),
+        // Night 3's return: he takes them; sets them out on his line (the beat plan's line, given); Routines; the works' page.
+        ("lodger.night3.r01", "lodger", "night3.return", "Two cones. Look at that."),
+        ("ace.night3.r02a", "ace", "night3.return", "Both of them, as asked."),
+        ("ace.night3.r02b", "ace", "night3.return", "Who are they really for?"),
+        ("lodger.night3.r03a", "lodger", "night3.return", "Both. Good."),
+        ("lodger.night3.r03b", "lodger", "night3.return", "Watch."),
+        ("lodger.night3.r04", "lodger", "night3.return", "They're not police. Worse. Management."),
+        ("lodger.night3.r05", "lodger", "night3.return", "Grace keeps hours. Learn them, and nobody sees you."),
+        ("lodger.night3.r06", "lodger", "night3.return", "And a page. Those works never move."),
     };
 
     // The deal as Barks 1 first made it (5 Oct), and as it is with Ace's replies (6 Oct): his "...I didn't see you."
@@ -220,6 +240,11 @@ internal static class BarkSteps
     static readonly string[] NightTwoAskOfFifthOctober = { "lodger.night2.01", "ace.night2.02", "lodger.night2.03" };
     static readonly string[] NightTwoAsk = { "lodger.night2.01", "lodger.night2.04" };
     static readonly string[] NightOff = { "lodger.off.01" };
+    // Night 3's ask as Barks 1 first made it (5 Oct: not held, no reply), and as it is since 16 Nov (held, Ace's reply after the
+    // line that names the cones, then where they are).
+    static readonly string[] NightThreeAskOfFifthOctober = { "lodger.night3.01", "lodger.night3.02" };
+    static readonly string[] NightThreeAsk = { "lodger.night3.01", "lodger.night3.02", "lodger.night3.04" };
+    static readonly string[] ConesReturn = { "lodger.night3.r01", "lodger.night3.r04", "lodger.night3.r05", "lodger.night3.r06" };
 
     static readonly (string id, bool hold, string[] lines)[] Scenes =
     {
@@ -228,7 +253,8 @@ internal static class BarkSteps
         ("night2.ask", true, NightTwoAsk),
         ("night2.ask.warm", true, new[] { "lodger.night2.01", "lodger.night2.w02", "lodger.night2.04" }),
         ("night2.return", true, CupsReturn),
-        ("night3.ask", false, new[] { "lodger.night3.01", "lodger.night3.02" }),
+        ("night3.ask", true, NightThreeAsk),
+        ("night3.return", true, ConesReturn),
         ("night.off", true, NightOff),
         ("night.wait", true, new[] { "lodger.wait.01" }),
         (LodgerStory.DealSceneLetDown, true, DealEightLetDown),
@@ -287,6 +313,8 @@ internal static class BarkSteps
         ("night2.ask", "lodger.night2.01", "ace.night2.02a", "lodger.night2.03a", 1, "ace.night2.02", "lodger.night2.03", 0),
         ("night2.ask.warm", "lodger.night2.w02", "ace.night2.02a", "lodger.night2.03a", 1, "ace.night2.02w", "lodger.night2.03w", 0),
         ("night2.return", "lodger.night2.r01", "ace.night2.r02a", "lodger.night2.r03a", 1, "ace.night2.r02b", "lodger.night2.r03b", 0),
+        ("night3.ask", "lodger.night3.02", "ace.night3.02a", "lodger.night3.03a", 1, "ace.night3.02b", "lodger.night3.03b", 0),
+        ("night3.return", "lodger.night3.r01", "ace.night3.r02a", "lodger.night3.r03a", 1, "ace.night3.r02b", "lodger.night3.r03b", 0),
     };
 
     // ================================================================== Barks 1
@@ -365,6 +393,19 @@ internal static class BarkSteps
                     dealNote += " Night 2's ask now holds Ace, with a reply.";
                 }
                 else dealNote += " Night 2's ask has been rewritten, so it was left alone: it should hold Ace and have a choice.";
+            }
+            // 16 Nov 2026 (Night 3, the cones): Night 3's ask of 5 Oct, untouched: held, with Ace's reply, and where the cones are.
+            NightLines.Scene nightThree = sceneList.FirstOrDefault(x => x != null && x.id == "night3.ask");
+            if (nightThree != null && !nightThree.holdAce && (nightThree.choices == null || nightThree.choices.Length == 0))
+            {
+                if (nightThree.lines != null && nightThree.lines.SequenceEqual(NightThreeAskOfFifthOctober))
+                {
+                    nightThree.lines = NightThreeAsk.ToArray();
+                    nightThree.holdAce = true;
+                    nightThree.choices = ChoicesOf("night3.ask");
+                    dealNote += " Night 3's ask now holds Ace, with a reply, and says where the cones are.";
+                }
+                else dealNote += " Night 3's ask has been rewritten, so it was left alone: it should hold Ace, have a choice after lodger.night3.02, and say where (lodger.night3.04).";
             }
             NightLines.Scene off = sceneList.FirstOrDefault(x => x != null && x.id == "night.off");
             if (off != null && !off.holdAce && off.lines != null && off.lines.SequenceEqual(NightOff)) off.holdAce = true;

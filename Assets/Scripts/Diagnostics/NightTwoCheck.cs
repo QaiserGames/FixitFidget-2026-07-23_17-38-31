@@ -579,7 +579,7 @@ public sealed class NightTwoCheck : MonoBehaviour
         Check(LessonMoment.LastShown == LodgerStory.Feet && LessonMoment.LastOnCard,
             $"...the lesson's moment, on the lesson card (\"{LodgerStory.FindLesson(LodgerStory.Feet)?.card}\")");
         Check(!saves.Notebook.Knows("lodger.page.grace.photos"), "no page about her photos: they aren't in the game yet");
-        Check(ledger.Favour == LodgerStory.Cones && LodgerStory.Errand(ledger) == "", "the cups are done: his next favour comes up (the cones, not in the game yet)");
+        Check(ledger.Favour == LodgerStory.Cones && LodgerStory.Errand(ledger) == "", "the cups are done: his next favour comes up (the cones, asked for on the next night after Day 3)");
         Note($"Soft feet came with {cupsWhenPaid} cup(s) out");
         yield return Until(() => man.Hidden, 4f, "a moment after the return he's back in the bin, the lid shut");
         yield return Seconds(.4f);

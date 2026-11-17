@@ -5,7 +5,8 @@ using UnityEngine;
 //
 // A place (a trigger) in front of Ace's trophy shelf, behind the counter. When the man at the bins is still waiting
 // for a thing that is on Ace's shelf (the night ended with it in Ace's hand, so it went on the shelf; or a save from
-// before he existed), "Take Barnaby off the shelf": it's in Ace's hand again (NightCarry), to bring to the bins.
+// before he existed), "Take Barnaby off the shelf": it's in Ace's hand again (NightCarry), to bring to the bins (the cones,
+// a smaller copy on the shelf, at their own size again: StreetSize).
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public sealed class NightShelfTake : NightInteractable
@@ -49,6 +50,20 @@ public sealed class NightShelfTake : NightInteractable
         return thing == null ? "it" : notebook != null && notebook.Knows(thing.id) ? thing.name : thing.unknownName;
     }
 
+    // 16 Nov 2026 (Night 3, the cones): a thing whose place on the shelf is a smaller copy (two road cones would stand taller than
+    // the shelf's wall allows) is carried at the size it is in the street, as Ace first took it: its trophy's own size over the
+    // copy's. The gnome and the cups stand on the shelf at their own size, so they are held as before (1).
+    static float StreetSize(string id, GameObject copy)
+    {
+        foreach (NightTrophy trophy in FindObjectsByType<NightTrophy>(FindObjectsInactive.Include))
+        {
+            if (trophy.thingId != id || trophy.visual == null) continue;
+            float street = trophy.visual.transform.lossyScale.x, shelved = copy.transform.lossyScale.x;
+            return shelved > 1e-4f && street > shelved * 1.1f ? street / shelved : 1f;
+        }
+        return 1f;
+    }
+
     public override void Interact(PlayerInteractor player)
     {
         if (!IsAvailable) return;
@@ -56,7 +71,7 @@ public sealed class NightShelfTake : NightInteractable
         GameObject copy = shelf.CopyOf(wanted);
         NightCarry carry = NightCarry.Ensure();
         if (copy == null || carry == null) return;
-        carry.Hold(copy, wanted);
+        carry.Hold(copy, wanted, StreetSize(wanted, copy));
         Sfx.Play("night.take", transform.position);
         // The Now line says where to take it (NightCycle: "Bring ... to the man at the bins"); no note repeats it (16 Nov 2026).
     }

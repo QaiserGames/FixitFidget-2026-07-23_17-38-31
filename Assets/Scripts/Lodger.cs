@@ -27,7 +27,8 @@ using UnityEngine.AI;
 //     what it was for (turns the gnome to face the street; sets four of Grace's cups out on the crate, one by one), and
 //     he pays: a lesson and a page. Ace answers once, as in the deal.
 //   * His corner: what Ace has brought him, at night only: the gnome on the trash can's lid, the cups on the crate
-//     beside it (NightZeroSet).
+//     beside it, and (16 Nov 2026, Night 3) the two spare cones from the road works, set out on his line one by one as the
+//     cups are ("They're not police. Worse. Management."; NightZeroSet.cornerCones).
 //   * Round the back the camera looks at the bins from the street (CafeViewMode's house view, NightZeroSet.view*):
 //     from the front, the café's back wall stands between the camera and the dumpster.
 //
@@ -106,6 +107,8 @@ public sealed class Lodger : MonoBehaviour
     bool inView, moving;
     float nextLook, awaySince = -1f;
     Coroutine turningGnome, settingOut, motion;
+    // What settingOut is setting out (his cups or his cones): ShowCorner leaves that group to it until it's done.
+    GameObject settingGroup;
 
     void Awake() => Instance = this;
 
@@ -117,6 +120,7 @@ public sealed class Lodger : MonoBehaviour
         {
             if (set.cornerGnome != null) set.cornerGnome.SetActive(false);
             if (set.cornerCups != null) set.cornerCups.SetActive(false);
+            if (set.cornerCones != null) set.cornerCones.SetActive(false);
             set.SetLid(set.farLid, 0f);
             set.SetLid(set.nearLid, 0f);
         }
@@ -564,10 +568,12 @@ public sealed class Lodger : MonoBehaviour
                 if (turningGnome != null) StopCoroutine(turningGnome);
                 turningGnome = StartCoroutine(TurnTheGnome());
             }
-            else if (returned.corner == "cups")
+            else if (returned.corner == "cups" || returned.corner == "cones")
             {
+                // The cones (16 Nov 2026) as the cups: on his line he sets them out, one by one.
                 if (settingOut != null) StopCoroutine(settingOut);
-                settingOut = StartCoroutine(SetOutTheCups());
+                settingGroup = CornerOf(returned);
+                settingOut = StartCoroutine(SetOut(settingGroup, returned.corner == "cones" ? "item.putdown" : "lodger.cup"));
             }
         }
         else if (id == returned.lesson)
@@ -580,6 +586,14 @@ public sealed class Lodger : MonoBehaviour
                 // (Builder J's LessonCard, through LessonMoment; Nerve's with the meter's green growing on it), and the
                 // six-second note it always was should the card fail.
                 LessonMoment.Learned(lesson);
+                // 16 Nov 2026 (Night 3): Routines is knowledge, not a dial: the notebook learns her hours, from her plan, in his hand
+                // (the page's sound, once, for both). Every other lesson writes nothing here.
+                Notebook book = SaveManager.Instance != null ? SaveManager.Instance.Notebook : null;
+                bool wrote = false;
+                if (book != null)
+                    foreach (NotebookFactData fact in LodgerStory.LessonFacts(lesson.id))
+                        wrote |= book.Learn(fact, NotebookHooks.Today);
+                if (wrote) Sfx.Play2D("notebook.page");
             }
         }
         else if (id == returned.page)
@@ -603,6 +617,7 @@ public sealed class Lodger : MonoBehaviour
             OnReturnLine(returned.page);
         }
         if (settingOut != null) { StopCoroutine(settingOut); settingOut = null; }
+        settingGroup = null;
         ShowCorner(turned: true);
         Returning = false;
         returned = null;
@@ -613,7 +628,8 @@ public sealed class Lodger : MonoBehaviour
     // ---------- his corner ----------
 
     GameObject CornerOf(LodgerStory.Favour favour) =>
-        favour == null ? null : favour.corner == "gnome" ? set.cornerGnome : favour.corner == "cups" ? set.cornerCups : null;
+        favour == null ? null : favour.corner == "gnome" ? set.cornerGnome : favour.corner == "cups" ? set.cornerCups
+        : favour.corner == "cones" ? set.cornerCones : null;
 
     // What Ace has brought him, at night only: the gnome on the trash can's lid (set down facing the alley; on his line
     // he turns it to face the street), the cups on the crate (on his line he sets them out, one by one). Turned: as
@@ -628,15 +644,20 @@ public sealed class Lodger : MonoBehaviour
             if (given && turned && turningGnome == null) set.cornerGnome.transform.localRotation = Quaternion.identity;
             else if (given && !turned) set.cornerGnome.transform.localRotation = Quaternion.Euler(0f, -set.gnomeTurn, 0f);
         }
-        if (set.cornerCups != null && settingOut == null)
-        {
-            // Before he sets them out, the crate stands empty.
-            bool shown = turned && ledger != null && ledger.HasGiven(NightThings.GraceCups);
-            if (set.cornerCups.activeSelf != shown) set.cornerCups.SetActive(shown);
-            if (shown)
-                foreach (Transform cup in set.cornerCups.transform)
-                    if (!cup.gameObject.activeSelf) cup.gameObject.SetActive(true);
-        }
+        ShowSetOut(set.cornerCups, NightThings.GraceCups, turned, ledger);
+        ShowSetOut(set.cornerCones, LodgerStory.Cones, turned, ledger);
+    }
+
+    // The cups on the crate, the cones on his line: before he sets them out the place stands empty; once he has, all of them stand.
+    // A group he is setting out now is his until he's done (settingOut).
+    void ShowSetOut(GameObject group, string thing, bool turned, NightLedger ledger)
+    {
+        if (group == null || settingOut != null && settingGroup == group) return;
+        bool shown = turned && ledger != null && ledger.HasGiven(thing);
+        if (group.activeSelf != shown) group.SetActive(shown);
+        if (shown)
+            foreach (Transform each in group.transform)
+                if (!each.gameObject.activeSelf) each.gameObject.SetActive(true);
     }
 
     IEnumerator TurnTheGnome()
@@ -655,11 +676,11 @@ public sealed class Lodger : MonoBehaviour
         turningGnome = null;
     }
 
-    // "Four cups. Old habit.": he sets them out on the crate one at a time, each popping into place with a clink.
-    IEnumerator SetOutTheCups()
+    // "Four cups. Old habit.": he sets them out on the crate one at a time, each popping into place with a clink. The cones (16 Nov
+    // 2026): the same, two of them on his line, each set down with a soft knock.
+    IEnumerator SetOut(GameObject group, string sound)
     {
-        GameObject group = set.cornerCups;
-        if (group == null) { settingOut = null; yield break; }
+        if (group == null) { settingOut = null; settingGroup = null; yield break; }
         Transform cups = group.transform;
         int count = cups.childCount;
         var sizes = new Vector3[count];
@@ -676,7 +697,7 @@ public sealed class Lodger : MonoBehaviour
             yield return new WaitForSeconds(i == 0 ? .25f : .4f);
             Transform cup = cups.GetChild(i);
             cup.gameObject.SetActive(true);
-            Sfx.Play("lodger.cup", cup.position);
+            Sfx.Play(sound, cup.position);
             for (float t = 0f; t < 1f; t += Time.deltaTime / .14f)
             {
                 cup.localScale = sizes[i] * Mathf.SmoothStep(.35f, 1f, t);
@@ -685,18 +706,21 @@ public sealed class Lodger : MonoBehaviour
             cup.localScale = sizes[i];
         }
         settingOut = null;
+        settingGroup = null;
     }
 
     /// <summary>The cups standing on the crate now (checks).</summary>
-    public int CupsOut
+    public int CupsOut => Standing(set != null ? set.cornerCups : null);
+
+    /// <summary>The cones standing on his line now (checks; 16 Nov 2026).</summary>
+    public int ConesOut => Standing(set != null ? set.cornerCones : null);
+
+    static int Standing(GameObject group)
     {
-        get
-        {
-            if (set == null || set.cornerCups == null || !set.cornerCups.activeInHierarchy) return 0;
-            int n = 0;
-            foreach (Transform cup in set.cornerCups.transform) if (cup.gameObject.activeSelf) n++;
-            return n;
-        }
+        if (group == null || !group.activeInHierarchy) return 0;
+        int n = 0;
+        foreach (Transform each in group.transform) if (each.gameObject.activeSelf) n++;
+        return n;
     }
 
     public string Describe() =>
