@@ -353,11 +353,14 @@ public sealed class HudWindow
         laidOutDaySize = DayText.fontSize;
     }
 
-    /// <summary>"Wednesday · Day 10" → "Wed · Day 10": the weekday's first three letters (26 Oct 2026).</summary>
+    /// <summary>"Wednesday · Day 10" → "Wed · Day 10": the weekday's first three letters (26 Oct 2026). By night the line has no
+    /// day number, so the same from its first space: "Wednesday night" → "Wed night" (16 Nov 2026: Night 3's first photos, the
+    /// first Wednesday night any lab played: "11:00 PM" and "Wednesday night" ran into each other on the sill).</summary>
     public static string Shorter(string dayLabel)
     {
         if (string.IsNullOrEmpty(dayLabel)) return dayLabel;
         int dot = dayLabel.IndexOf(" · ", System.StringComparison.Ordinal);
+        if (dot < 0) dot = dayLabel.IndexOf(' ');
         if (dot <= 3) return dayLabel;
         return dayLabel.Substring(0, 3) + dayLabel.Substring(dot);
     }

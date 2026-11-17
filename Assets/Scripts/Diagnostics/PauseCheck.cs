@@ -151,6 +151,18 @@ public sealed class PauseCheck : PlayLab
             if (gap < least) { least = gap; tightest = Weekdays.Label(d); }
         }
         Check(least >= 10f, $"...and on every weekday's line (the tightest, \"{tightest}   12:00 PM\", keeps {least:0} px)");
+        // 16 Nov 2026 (Night 3's photos: "11:00 PM" ran into "Wednesday night"): the night's line too, every weekday's, beside the
+        // night's widest hours.
+        float leastNight = float.MaxValue;
+        string tightestNight = "";
+        foreach (int d in new[] { 1, 2, 3, 4, 5, 6, 7 })
+            foreach (string hour in new[] { "11:00 PM", "12:00 AM" })
+            {
+                string nightLine = Weekdays.Name(d) + " night";
+                float gap = corners.GapFor(nightLine, hour);
+                if (gap < leastNight) { leastNight = gap; tightestNight = nightLine + "   " + hour; }
+            }
+        Check(leastNight >= 10f, $"...and on every night's line (the tightest, \"{tightestNight}\", keeps {leastNight:0} px)");
         // The sun dial: the sun where the day's clock is, up (not set), no moon yet.
         Check(Mathf.Abs(corners.SunProgress - clock.NormalizedDay) < .03f && !corners.SunSet && !corners.MoonShowing,
             $"the sun is {corners.SunProgress:0.00} of the way through its day in the window (the day is {clock.NormalizedDay:0.00} through); no moon");   // 26 Oct 2026 (HUD 3): the window, not the dial
