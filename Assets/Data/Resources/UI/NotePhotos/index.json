@@ -1,6 +1,6 @@
 {
     "version": 1,
-    "made": "2026-10-23 21:37",
+    "made": "2026-11-17 11:43",
     "photos": [
         {
             "key": "grace",
@@ -46,7 +46,7 @@
             "key": "gracehouse",
             "file": "gracehouse",
             "how": "12 West Street: Grace's house (her HomeDoor's house), from her street (1 - Saffron bay-window house)",
-            "made": "c3b7d60fd11724f3",
+            "made": "88d67f4c0a48e283",
             "kept": false,
             "hasSpot": true,
             "x": -17.260000228881837,
@@ -66,7 +66,7 @@
             "key": "alley",
             "file": "alley",
             "how": "the bins: the dumpster and the trash can, from the street (the bins' view)",
-            "made": "519a942575ebfdb9",
+            "made": "74eb55c799bd2329",
             "kept": false,
             "hasSpot": true,
             "x": 4.420000076293945,
@@ -76,7 +76,7 @@
             "key": "corner",
             "file": "corner",
             "how": "his corner: the trash can with Barnaby on its lid, and his crate",
-            "made": "8269b0ed29a4c084",
+            "made": "b6b864cb0f204648",
             "kept": false,
             "hasSpot": true,
             "x": 2.6500000953674318,
@@ -106,7 +106,7 @@
             "key": "cups",
             "file": "cups",
             "how": "the reunion cups: the sleeve on her worktop (the night's trophy grace.cups) (A sleeve of reunion cups)",
-            "made": "47cc0d9350dca966",
+            "made": "46bd9c4e4ca81d59",
             "kept": false,
             "hasSpot": false,
             "x": 0.0,
@@ -125,12 +125,22 @@
         {
             "key": "cones",
             "file": "cones",
-            "how": "the cones: the road works' cones on West Street (scene objects named *cone*) (SM_Prop_Cone_01)",
-            "made": "62e10360bd42a65a",
+            "how": "the cones: the two spares stacked by the road works (the night's trophy street.cones) (Two cones, stacked)",
+            "made": "481b378d2ffe06dd",
             "kept": false,
             "hasSpot": false,
             "x": 0.0,
             "z": 0.0
+        },
+        {
+            "key": "works",
+            "file": "works",
+            "how": "the road works: their cones on West Street (scene objects named *cone*) (SM_Prop_Cone_01)",
+            "made": "217a8af197942db2",
+            "kept": false,
+            "hasSpot": true,
+            "x": -12.119999885559082,
+            "z": -42.04999923706055
         },
         {
             "key": "someone",
