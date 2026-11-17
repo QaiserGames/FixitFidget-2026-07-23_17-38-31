@@ -56,7 +56,7 @@ internal static class NightWalkSteps
     // The late spot: the corner shop at the south-west junction, across the front street from the café.
     static readonly Vector3 LateSpotNear = new Vector3(-18f, 0f, -14.8f);
 
-    static readonly Color LampColour = new Color(1f, .80f, .56f);
+    internal static readonly Color LampColour = new Color(1f, .80f, .56f);
     static readonly Color OldLampColour = new Color(1f, .74f, .46f);
     static readonly Color LateSpotColour = new Color(1f, .78f, .5f);
 
@@ -892,7 +892,7 @@ internal static class NightWalkSteps
     /// A POLYGON lamp's head: of the pole's vertices in its top metre, the ones furthest out from the
     /// pole (the tip of the arm). Returns their middle; headBottom is the lowest of them.
     /// </summary>
-    static Vector3 LampHead(GameObject pole, Vector3 pivot, Bounds bounds, out float headBottom)
+    internal static Vector3 LampHead(GameObject pole, Vector3 pivot, Bounds bounds, out float headBottom)
     {
         var top = new List<Vector3>();
         foreach (var f in pole.GetComponentsInChildren<MeshFilter>(true))
@@ -984,7 +984,7 @@ internal static class NightWalkSteps
 
     // Unlit and brighter than white, so it reads as a light and the night look's bloom catches it.
     // (A Lit material's emission keyword did not survive being saved from script.)
-    static Material BulbMaterial()
+    internal static Material BulbMaterial()
     {
         var shader = Shader.Find("Universal Render Pipeline/Unlit");
         var m = AssetDatabase.LoadAssetAtPath<Material>(BulbMaterialPath);

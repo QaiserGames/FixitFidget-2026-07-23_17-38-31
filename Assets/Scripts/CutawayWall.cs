@@ -334,6 +334,24 @@ public sealed class CutawayWall
         appliedKeep = -1f;
     }
 
+    /// <summary>
+    /// The game's own question for one renderer, asked without changing anything (16 Nov 2026, for Street 2's checks): does it
+    /// fade with this wall (the wall's whole bounds) when the wall goes down to a sill at world height sillTop? Asked exactly
+    /// as FindDecor asks it: a mesh renderer that rises above the sill and stands near the wall puts forward the object it
+    /// belongs to (ObjectRoot: the largest group above it that still fits), and Mounted judges that object. judgedAs: the
+    /// object that was judged (so a check can see that a piece is judged as itself). Reads bounds and the hierarchy only.
+    /// </summary>
+    public static bool WouldFadeWith(Renderer part, Bounds wall, float sillTop, out Transform judgedAs)
+    {
+        judgedAs = null;
+        if (part is not MeshRenderer) return false;
+        bool normalX = wall.size.x < wall.size.z;
+        judgedAs = ObjectRoot(part.transform, new Dictionary<Transform, bool>());
+        Bounds b = part.bounds;
+        if (b.max.y <= sillTop + .02f || !NearWall(b, wall, normalX)) return false;
+        return Mounted(judgedAs, wall, normalX, sillTop);
+    }
+
     static bool NearWall(Bounds b, Bounds w, bool normalX)
     {
         float a = normalX ? b.min.x : b.min.z, e = normalX ? b.max.x : b.max.z;

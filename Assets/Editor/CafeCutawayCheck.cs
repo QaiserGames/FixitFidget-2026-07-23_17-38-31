@@ -36,6 +36,13 @@ using Object = UnityEngine.Object;
 // the menu board, the long shelf, the tile, the bean bags and the pothos, and the
 // ones expected to stay solid are the back bar, the parts wall and the grinder;
 // without it, the old list as before.
+//
+// 16 Nov 2026 (Street 2 - The back of house, CafeBackOfHouseSteps): with that step's marker in the scene (BackOfHouse
+// on its group), the back wall down also expects every piece the marker lists as fading with the back wall (the frame's
+// posts, header and cap, the ACE'S sign, the brass plate, the vent box, the ivies) to be in that wall's list and wearing
+// its see-through copy, and every piece it lists as staying solid (the plinths, the back door's frame, the ivy's stem,
+// the conduits) in its own materials; the west wall's plaster end down, the same for what fades with it (its posts,
+// header and cap, the condenser, the framed chalk words). Without the marker the lab is exactly as before.
 // ---------------------------------------------------------------------------
 public static class CafeCutawayCheck
 {
@@ -156,13 +163,19 @@ public static class CafeCutawayCheck
             yield return Settle;
             Photo("2-back-wall-down.png");
             CheckDecor(back);
+            BackOfHouse house = BackOfHouse.Instance;
+            if (house != null) CheckBackOfHouse(back, house.fadesWithTheBackWall, house.staysSolid, "back wall");
         }
         if (tanDownAt is Vector3 t)
         {
             view.OrbitTo(t.x, t.y, t.z);
             yield return Settle;
             Photo("3-tan-rear-wall-down.png");
+            BackOfHouse house = BackOfHouse.Instance;
+            if (house != null) CheckBackOfHouse(tan, house.fadesWithTheWestWall, house.staysSolid, "west wall's plaster end");
         }
+        else if (BackOfHouse.Instance != null)
+            Check(false, "The back of house: the sweep found a stop where the west wall's plaster end fades, to check what fades with it");
         view.OrbitTo(135, 40, 28);
         yield return Settle;
         Photo("4-both-rear-walls-turn-135.png");
@@ -294,6 +307,25 @@ public static class CafeCutawayCheck
             Renderer r = all.FirstOrDefault(x => x.name == stays && Vector3.Distance(x.bounds.center, new Vector3(x.bounds.center.x, 1f, 17.6f)) < 1.2f);
             if (r != null) Check(!SeeThroughMaterials.IsWorn(r) && !r.forceRenderingOff, $"{stays} ({Path3(r)}) stays solid: it stands on a counter or the floor");
         }
+    }
+
+    // Street 2's back of house (16 Nov 2026), with this wall down: what its marker says fades with this wall is in this wall's
+    // list and wears its see-through copy (or is hidden, when its shader has none, as CheckDecor allows); what stands on the
+    // pavement or below the sill keeps its own materials.
+    static void CheckBackOfHouse(CutawayWall wall, Renderer[] fading, Renderer[] solid, string which)
+    {
+        if (wall == null) { Check(false, $"The back of house: the {which} is one of the cut-away walls"); return; }
+        Renderer[] expected = (fading ?? Array.Empty<Renderer>()).Where(r => r != null).ToArray();
+        Renderer[] missed = expected.Where(r => !wall.Decor.Contains(r) || !SeeThroughMaterials.IsWorn(r) || !(r.forceRenderingOff || r.sharedMaterials.All(WearsDots))).ToArray();
+        Note($"The back of house, the {which} down: {expected.Length - missed.Length} of its {expected.Length} pieces faded with it.");
+        Check(expected.Length > 0 && missed.Length == 0,
+            $"The back of house: every piece on the {which} fades with it, wearing its see-through copy ({expected.Length - missed.Length} of {expected.Length})" +
+            (missed.Length > 0 ? "; not: " + string.Join(", ", missed.Select(Path3).Distinct().Take(10)) : ""));
+        Renderer[] stays = (solid ?? Array.Empty<Renderer>()).Where(r => r != null).ToArray();
+        Renderer[] gone = stays.Where(r => SeeThroughMaterials.IsWorn(r) || r.forceRenderingOff || r.sharedMaterials.Any(WearsDots)).ToArray();
+        Check(stays.Length > 0 && gone.Length == 0,
+            $"…and with the {which} down its {stays.Length} pieces on the pavement or below the sill stay solid, their own materials on" +
+            (gone.Length > 0 ? "; not: " + string.Join(", ", gone.Select(Path3).Distinct().Take(10)) : ""));
     }
 
     static void Photo(string file)

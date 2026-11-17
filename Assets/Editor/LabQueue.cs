@@ -56,7 +56,11 @@ internal static class LabQueue
     const string Tag = "[Lab queue] ";
     const string Menu = "Fixit Fidget/Lab queue/";
     const string ReimportMenu = "Fixit Fidget/Checks/Pick up scripts changed from outside (reimport)";
-    const string PassPattern = @"All \d+ checks passed|PASS|passed, 0 failed|\bdone\b";
+    // (16 Nov 2026: the café redesign's scene steps end "] DONE. <title>", "CHECKED: ready." or "UNDONE: <title>": passes too;
+    // and four lines that were passes read as fails: the wall cut-away's "N/N passed", Night 3's "Put the cones by the road works"
+    // and "Scene check: all N passed", the performance lab's "All clear." A line with FAIL in it is never a pass.)
+    const string PassPattern = @"All \d+ checks passed|PASS|passed, 0 failed|\bdone\b|\] DONE\. |CHECKED: ready|\] UNDONE: " +
+                               @"|: \d+/\d+ passed|\[Night 3\] Put the cones by the road works|Scene check: all \d+ passed|\] All clear\.";
     const int ReimportTimeout = 900;      // seconds: a full compile on his Mac is well under this
     const double ReimportQuiet = 10;      // seconds of no compiling or updating in a row
     const double SettleSeconds = 2;       // the pause between entries, once in Edit Mode

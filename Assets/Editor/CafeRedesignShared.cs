@@ -248,6 +248,17 @@ internal static class CafeRedesignShared
                 if (list.GetArrayElementAtIndex(i).objectReferenceValue == l.item) { RemoveAt(list, i); listed++; break; }
             so.ApplyModifiedProperties();
         }
+        // 1b. Numbers as they were.
+        foreach (CafeRedesignRecord.Number n in Enumerable.Reverse(r.numbers))
+        {
+            if (n.target == null) { missing++; continue; }
+            var so = new SerializedObject(n.target);
+            SerializedProperty p = so.FindProperty(n.property);
+            if (p == null || p.propertyType != SerializedPropertyType.Float) { missing++; continue; }
+            p.floatValue = n.was;
+            so.ApplyModifiedProperties();
+            restored++;
+        }
         // 2. Components as they were.
         foreach (CafeRedesignRecord.Lamp l in Enumerable.Reverse(r.lights))
         {
@@ -519,6 +530,21 @@ internal static class CafeRedesignShared
         run.Record.listed.Add(new CafeRedesignRecord.Listed { owner = owner, field = field, item = item, why = why });
     }
 
+    // A number on a component in the scene (a float, by its serialized name: e.g. CafeViewMode's "nightOpeningLook"), with
+    // the value before kept in the record. The same number already at that value: nothing changes, nothing is recorded.
+    public static void SetNumber(Run run, Component target, string property, float value, string why)
+    {
+        Changing(run);
+        var so = new SerializedObject(target);
+        SerializedProperty p = so.FindProperty(property);
+        if (p == null || p.propertyType != SerializedPropertyType.Float) throw new InvalidOperationException($"{target.GetType().Name} has no number called {property}.");
+        if (Mathf.Approximately(p.floatValue, value)) return;
+        if (!run.Record.numbers.Any(n => n.target == target && n.property == property))
+            run.Record.numbers.Add(new CafeRedesignRecord.Number { target = target, property = property, was = p.floatValue, why = why });
+        p.floatValue = value;
+        so.ApplyModifiedProperties();      // recorded in the undo group
+    }
+
     // A note in the record (and the report).
     public static void Note(Run run, string text)
     {
@@ -617,6 +643,102 @@ internal static class CafeRedesignShared
 
     public static string F(float f, string format = "0.000") => f.ToString(format, CultureInfo.InvariantCulture);
 
+    // ================================================================== what is drawn, exactly (16 Nov 2026)
+    //
+    // A renderer's box is only a first sieve in this scene: the street's merged meshes ("Leaf green", "Ironwork", "Asphalt",
+    // "Sidewalk stone": one mesh a material) have boxes as big as the neighbourhood, so "its box crosses mine" says nothing.
+    // These two read the drawn triangles themselves (active, enabled MeshRenderers; people's skinned meshes are not read).
+
+    // The drawn things with a triangle through `box` (world, axis-aligned), by their paths. `aside`: leave those out.
+    public static List<string> DrawnThrough(Run run, Bounds box, Func<Transform, bool> aside = null)
+    {
+        var found = new List<string>();
+        Vector3 c = box.center, h = box.extents;
+        foreach (MeshFilter f in InScene<MeshFilter>(run, false))
+        {
+            MeshRenderer r = f.GetComponent<MeshRenderer>();
+            Mesh m = f.sharedMesh;
+            if (r == null || !r.enabled || m == null || !r.bounds.Intersects(box)) continue;
+            if (aside != null && aside(f.transform)) continue;
+            Matrix4x4 w = f.transform.localToWorldMatrix;
+            Vector3[] v = m.vertices;
+            int[] t = m.triangles;
+            for (int i = 0; i + 2 < t.Length; i += 3)
+                if (TriangleBox(c, h, w.MultiplyPoint3x4(v[t[i]]), w.MultiplyPoint3x4(v[t[i + 1]]), w.MultiplyPoint3x4(v[t[i + 2]])))
+                {
+                    found.Add(PathOf(f.transform));
+                    break;
+                }
+        }
+        return found;
+    }
+
+    // The nearest drawn triangle along a ray, either side of it, within `max` metres: how far, and whose. Null: nothing.
+    public static (float distance, MeshRenderer renderer)? DrawnAlong(Run run, Vector3 origin, Vector3 direction, float max, Func<Transform, bool> aside = null)
+    {
+        direction.Normalize();
+        var ray = new Ray(origin, direction);
+        (float distance, MeshRenderer renderer)? best = null;
+        foreach (MeshFilter f in InScene<MeshFilter>(run, false))
+        {
+            MeshRenderer r = f.GetComponent<MeshRenderer>();
+            Mesh m = f.sharedMesh;
+            if (r == null || !r.enabled || m == null) continue;
+            Bounds b = r.bounds;
+            if (!b.Contains(origin) && (!b.IntersectRay(ray, out float enter) || enter > max)) continue;
+            if (aside != null && aside(f.transform)) continue;
+            Matrix4x4 w = f.transform.localToWorldMatrix;
+            Vector3[] v = m.vertices;
+            int[] t = m.triangles;
+            float limit = best?.distance ?? max;
+            for (int i = 0; i + 2 < t.Length; i += 3)
+            {
+                Vector3 a = w.MultiplyPoint3x4(v[t[i]]), ab = w.MultiplyPoint3x4(v[t[i + 1]]) - a, ac = w.MultiplyPoint3x4(v[t[i + 2]]) - a;
+                Vector3 p = Vector3.Cross(direction, ac);
+                float det = Vector3.Dot(ab, p);
+                if (Mathf.Abs(det) < 1e-9f) continue;
+                float inv = 1f / det;
+                Vector3 s = origin - a;
+                float u = Vector3.Dot(s, p) * inv;
+                if (u < 0f || u > 1f) continue;
+                Vector3 q = Vector3.Cross(s, ab);
+                float k = Vector3.Dot(direction, q) * inv;
+                if (k < 0f || u + k > 1f) continue;
+                float d = Vector3.Dot(ac, q) * inv;
+                if (d < 0f || d > limit) continue;
+                limit = d;
+                best = (d, r);
+            }
+        }
+        return best;
+    }
+
+    // A triangle against an axis-aligned box (centre, half size): the separating axis test (as CafeLivedInSteps').
+    public static bool TriangleBox(Vector3 centre, Vector3 half, Vector3 a, Vector3 b, Vector3 d)
+    {
+        Vector3 v0 = a - centre, v1 = b - centre, v2 = d - centre;
+        if (Mathf.Max(v0.x, Mathf.Max(v1.x, v2.x)) < -half.x || Mathf.Min(v0.x, Mathf.Min(v1.x, v2.x)) > half.x) return false;
+        if (Mathf.Max(v0.y, Mathf.Max(v1.y, v2.y)) < -half.y || Mathf.Min(v0.y, Mathf.Min(v1.y, v2.y)) > half.y) return false;
+        if (Mathf.Max(v0.z, Mathf.Max(v1.z, v2.z)) < -half.z || Mathf.Min(v0.z, Mathf.Min(v1.z, v2.z)) > half.z) return false;
+        Vector3 e0 = v1 - v0, e1 = v2 - v1, e2 = v0 - v2;
+        if (TriangleBoxApart(Vector3.Cross(e0, e1), v0, v1, v2, half)) return false;
+        foreach (Vector3 axis in new[] { Vector3.right, Vector3.up, Vector3.forward })
+            foreach (Vector3 e in new[] { e0, e1, e2 })
+            {
+                Vector3 s = Vector3.Cross(axis, e);
+                if (s.sqrMagnitude < 1e-12f) continue;
+                if (TriangleBoxApart(s, v0, v1, v2, half)) return false;
+            }
+        return true;
+    }
+
+    static bool TriangleBoxApart(Vector3 axis, Vector3 v0, Vector3 v1, Vector3 v2, Vector3 half)
+    {
+        float p0 = Vector3.Dot(axis, v0), p1 = Vector3.Dot(axis, v1), p2 = Vector3.Dot(axis, v2);
+        float r = half.x * Mathf.Abs(axis.x) + half.y * Mathf.Abs(axis.y) + half.z * Mathf.Abs(axis.z);
+        return Mathf.Min(p0, Mathf.Min(p1, p2)) > r || Mathf.Max(p0, Mathf.Max(p1, p2)) < -r;
+    }
+
     // ================================================================== the plumbing
 
     static void Begin(Run run)
@@ -646,7 +768,8 @@ internal static class CafeRedesignShared
     static string Summary(CafeRedesignRecord r) =>
         $"The record ({r.step}, step {r.order} of the redesign): {r.made.Count} made, {r.switchedOff.Count} switched off, {r.moved.Count} moved, {r.repainted.Count} repainted, " +
         $"{r.lights.Count} light(s) changed, {r.boxes.Count} collider(s) refitted, {r.shapes.Count} mesh(es) replaced, {r.toggled.Count} component(s) switched, " +
-        $"{r.addedComponents.Count} component(s) added, {r.listed.Count} list entr(ies) added." +
+        $"{r.addedComponents.Count} component(s) added, {r.listed.Count} list entr(ies) added, {r.numbers.Count} number(s) changed." +
+        (r.numbers.Count > 0 ? "\nNumbers:\n" + string.Join("\n", r.numbers.Where(n => n.target != null).Select(n => $"  {n.target.GetType().Name}.{n.property}: was {F(n.was)}: {n.why}")) : "") +
         (r.switchedOff.Count > 0 ? "\nSwitched off:\n" + string.Join("\n", r.switchedOff.Where(o => o.target != null).Select(o => $"  {PathOf(o.target.transform)}: {o.why}")) : "");
 
     // Not worse: as many paths and served places as before, and a PASS kept if there was one (CafeTidySteps' rule).

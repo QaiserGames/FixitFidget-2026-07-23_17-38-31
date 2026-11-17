@@ -49,6 +49,8 @@ public sealed class CafeRedesignRecord : MonoBehaviour
 
     [Serializable] public sealed class Listed { public Component owner; public string field; public Object item; public string why; }
 
+    [Serializable] public sealed class Number { public Component target; public string property; public float was; public string why; }
+
     [Tooltip("The step that wrote this record, as its menu names it (e.g. \"Bar 1 - The front counter\").")]
     public string step;
     [Tooltip("When it ran (yyyy-MM-dd HH:mm, the machine's clock).")]
@@ -76,6 +78,8 @@ public sealed class CafeRedesignRecord : MonoBehaviour
     public List<Toggle> toggled = new List<Toggle>();
     [Tooltip("Entries the step added to a scene list (CafeViewMode.overheadFixtures, CafeDaylight.warmLights, ...).")]
     public List<Listed> listed = new List<Listed>();
+    [Tooltip("Numbers on components the step changed (a float, by its serialized name), each with the value before (16 Nov 2026).")]
+    public List<Number> numbers = new List<Number>();
     [Tooltip("Anything worth knowing later.")]
     public List<string> notes = new List<string>();
 }

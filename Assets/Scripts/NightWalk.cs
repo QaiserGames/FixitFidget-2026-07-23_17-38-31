@@ -585,6 +585,14 @@ public sealed class NightWalk : MonoBehaviour
         return buildingRenderers[i] != null && pattern >= 0 && pattern < windowMasks.Length && windowMasks[pattern] != null;
     }
 
+    /// <summary>Read-only (16 Nov 2026, the hill streets' lab): true when this building part's windows are lit now.</summary>
+    public bool WindowsLit(Renderer part)
+    {
+        if (part == null) return false;
+        int i = Array.IndexOf(buildingRenderers, part);
+        return i >= 0 && i < cityLitNow.Length && cityLitNow[i];
+    }
+
     // Each lit building part's bedtime, the same every night: about cityLitAtStart of them lit at the start
     // hour (of those the set-up gave a window mask), going dark one by one until cityLastLightsOut; a few
     // night owls never do. The late spot is open all night.

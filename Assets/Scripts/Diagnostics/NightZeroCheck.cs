@@ -82,7 +82,7 @@ using UnityEngine.UI;
 // sweep): the street's dark in the roof photos 02, 03, 09 and 12 (median 25 or less, 40% or more deep dark), and the lid in 06 (its
 // brightest pixel 235 or less, the photo under 0.1% blown). Once the look is chosen, the two lines become checks. The count is unchanged.
 // ---------------------------------------------------------------------------
-public sealed class NightZeroCheck : MonoBehaviour
+public sealed partial class NightZeroCheck : MonoBehaviour
 {
     public const string PendingKey = "FixitFidget.NightZero.Check";
     /// <summary>Set with PendingKey by the "Grace walked out" lab (Playtest4ContentSteps): the deal should say she walked out.</summary>
@@ -273,6 +273,7 @@ public sealed class NightZeroCheck : MonoBehaviour
         yield return null;
         yield return null;
         yield return FacesTheDoor("the night's first view in first person, the day ended looking away from the door", "02f-opens-in-first-person-facing-the-door");
+        yield return NoticeReads("02f-opens-in-first-person-facing-the-door");   // 16 Nov 2026 (Door 1): the lamp over the back door
         view.SetFirstPerson(false);
         Camera upEye = Camera.main;
         yield return Until(() => !view.FirstPersonSelected && upEye != null && Vector3.Distance(upEye.transform.position, movement.transform.position) > 5f, 3f,
@@ -511,6 +512,11 @@ public sealed class NightZeroCheck : MonoBehaviour
         // ---------- no garbage from him: near the bins, and far from them ----------
         var near = new List<double>();
         for (int i = 0; i < 3; i++) yield return Measure(near);
+
+        // ---------- the back of the café and the hill streets, as Ace sees them (16 Nov 2026, the ledger's hole 14) ----------
+        // Each in its own file (NightZeroCheck.BackOfHouse.cs, NightZeroCheck.HillStreets.cs); each puts Ace and the view back.
+        yield return BackOfHouseFrames();
+        yield return HillStreetFrames();
 
         // ---------- the errand: Grace's step ----------
         Vector3 forward = Flat(door.transform.forward).normalized;
@@ -1072,6 +1078,55 @@ public sealed class NightZeroCheck : MonoBehaviour
     // A lid's opening, in degrees from shut.
     static float Angle(Transform hinge) => hinge != null ? Quaternion.Angle(hinge.localRotation, Quaternion.identity) : 0f;
 
+    // ---------- a frame from a spot, in first person (16 Nov 2026, the ledger's hole 14) ----------
+
+    // Ace stood at a spot in first person, looking at a point: the game's own walking camera, as the scout takes it.
+    IEnumerator StandAndLook(Vector3 feet, Vector3 lookAt)
+    {
+        MoveAce(feet);
+        if (!view.FirstPersonSelected)
+        {
+            view.SetFirstPerson(true);
+            float until = Time.realtimeSinceStartup + 2f;
+            while (!(view.FirstPersonSelected && view.WalkingFirstPerson) && Time.realtimeSinceStartup < until) yield return null;
+            yield return Seconds(1.2f);   // the blend into first person
+        }
+        for (int pass = 0; pass < 2; pass++)
+        {
+            Camera eye = Camera.main;
+            Vector3 from = eye != null ? eye.transform.position : movement.transform.position + Vector3.up * .65f;
+            Vector3 d = lookAt - from;
+            view.LookTo(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg);
+            yield return Seconds(pass == 0 ? .6f : .1f);   // the capsule settles, then the look is set again from where the eye came to rest
+        }
+    }
+
+    // The view from above again, Ace where he was before the frames.
+    IEnumerator BackToTheRoof(Vector3 feet)
+    {
+        view.SetFirstPerson(false);
+        MoveAce(feet);
+        Camera eye = Camera.main;
+        yield return Until(() => !view.FirstPersonSelected && eye != null
+                                 && Vector3.Distance(eye.transform.position, movement.transform.position) > 5f, 3f,
+            "the frames taken, the view is from above again and Ace is back where he stood");
+    }
+
+    /// <summary>Seen from the camera now: its middle is on the screen and nothing solid stands between (its own collider aside).</summary>
+    static bool Seen(Camera eye, Renderer piece, out Vector2 at)
+    {
+        at = default;
+        if (eye == null || piece == null || !piece.enabled || !piece.gameObject.activeInHierarchy) return false;
+        Vector3 middle = piece.bounds.center;
+        Vector3 p = eye.WorldToViewportPoint(middle);
+        at = new Vector2(p.x, p.y);
+        if (p.z <= 0f || p.x < .01f || p.x > .99f || p.y < .01f || p.y > .99f) return false;
+        if (!Physics.Linecast(eye.transform.position, middle, out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return true;
+        Transform t = hit.collider.transform;
+        return t == piece.transform || t.IsChildOf(piece.transform) || piece.transform.IsChildOf(t)
+               || Vector3.Distance(hit.point, middle) < .35f;
+    }
+
     // ---------- what's on screen ----------
 
     Button RecapButton() => Field<Button>(FindAnyObjectByType<RecapUI>(), "nextDayButton");
@@ -1202,6 +1257,46 @@ public sealed class NightZeroCheck : MonoBehaviour
             $"the lid holds its colour in {name}: its brightest pixel {lid.max:0} ({NightLookMeasure.LidLimit:0} or less; {lid.over235:0.0}% of its {lid.pixels} px over), " +
             $"and the lids add nothing blown (the photo {photo.blown:0.00}%, without them {withoutLids.blown:0.00}%) " +
             $"[the lamp {(set.lamp != null ? set.lamp.intensity : 0f):0.0} (x{NightZero.LampScale:0.00}), {set.DescribeLids()}]");
+    }
+
+    // The final notice in the night's first view (16 Nov 2026; Door 1, the lamp over the back door): the notice's own pixels (a
+    // frame with it against one without, the HUD's boxes masked out) are bright enough to read, and none is blown. On 15 Nov its
+    // paper stood at 32 (dim, but read); with the night's look of 16 Nov and no lamp, at 16 (not read). A check since the lamp.
+    const float NoticeReadsFrom = 60f;   // (the first run with the lamp: 106; without it: 16)
+    const int NoticePixels = 20000;
+
+    IEnumerator NoticeReads(string name)
+    {
+        var parts = new List<Renderer>();
+        foreach (MeshRenderer r in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude))
+        {
+            if (!r.enabled) continue;
+            for (Transform t = r.transform; t != null; t = t.parent)
+                if (t.name.StartsWith("LI_FinalNotice", StringComparison.Ordinal)) { parts.Add(r); break; }
+        }
+        if (parts.Count == 0) { Check(false, $"the final notice reads in {name}: there is no LI_FinalNotice in the scene"); yield break; }
+        yield return new WaitForEndOfFrame();
+        Texture2D lit = ScreenCapture.CaptureScreenshotAsTexture();
+        int w = lit.width, h = lit.height;
+        Color32[] px = lit.GetPixels32();
+        bool[] hud = NightLookMeasure.HudMask(w, h);
+        Destroy(lit);
+        foreach (Renderer r in parts) r.enabled = false;
+        yield return null;
+        yield return new WaitForEndOfFrame();
+        Texture2D bare = ScreenCapture.CaptureScreenshotAsTexture();
+        foreach (Renderer r in parts) if (r != null) r.enabled = true;
+        Color32[] without = bare.GetPixels32();
+        Destroy(bare);
+        if (without.Length != px.Length) yield break;
+        NightLookMeasure.Stats paper = NightLookMeasure.Measure(px, w, h, null, null, null, NightLookMeasure.Changed(px, without, hud));
+        NightLookMeasure.Stats photo = NightLookMeasure.Measure(px, w, h, hud, null);
+        GameObject lamp = GameObject.Find("Back door lamp light (night only: on the final notice)");
+        Check(paper.pixels >= NoticePixels && paper.median >= NoticeReadsFrom && paper.max <= NightLookMeasure.LidLimit,
+            $"the final notice reads in {name}: its paper at {paper.median:0} ({NoticeReadsFrom:0} or more; a quarter of it over {paper.p75:0}, its brightest {paper.max:0}, " +
+            $"{NightLookMeasure.LidLimit:0} or less), {paper.pixels} px of it seen ({NoticePixels} or more) " +
+            $"[the frame round it: median {photo.median:0.0}, blown {photo.blown:0.00}%; the lamp over the back door: {(lamp != null ? "on" : "none, or off")}]");
+        yield return null;
     }
 
     void Check(bool ok, string what)
