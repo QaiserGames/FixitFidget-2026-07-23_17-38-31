@@ -48,9 +48,13 @@ public static class Spine
     public const int Deposit = 4000;
 
     /// <summary>The café's last step: the second café's lease, paid from the till once the five stars are in. PLACEHOLDER NUMBER
-    /// (the café's economy by five stars hasn't been measured yet; and it is less than the deposit HQ paid, which the story
-    /// may want to look at: his to tune).</summary>
-    public const int Lease = 1500;
+    /// (his to tune). 29 Nov 2026: $8,000, twice the deposit HQ paid. It was $1,500, measured that night as 2.5 days of average
+    /// takings: the till held the game's last price by Day 3 or 4, before the tutorial's days were over, so money had no long
+    /// goal (the ledger's hole "the $4,000 deposit against the $1,500 lease"). Everything else a player can buy is $5,860 (the
+    /// room $940, the looks $245, the upgrades' fourteen levels $4,675); a day takes about $600 (steady hands) to $930 (good
+    /// hands). With the lease at $8,000 the whole is earned by about Day 16 (good) to Day 24 (steady), inside the climb to five
+    /// stars (Day 22 to 45) instead of before it. One line to put back.</summary>
+    public const int Lease = 8000;
 
     /// <summary>The next city's name (the HUD's placeholder since 26 Oct: "Seattle stays the placeholder next city").</summary>
     public const string NextCityName = "Seattle";

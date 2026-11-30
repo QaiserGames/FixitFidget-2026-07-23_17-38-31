@@ -60,7 +60,7 @@ public sealed class SpineLab : PlayLab
     public const string PendingKey = "FixitFidget.Spine.Lab";
     public const int CartMode = 1, LadderMode = 2, TitleMode = 3, CartFirstPersonMode = 4, CartTurnedAwayMode = 5;
     /// <summary>The ladder lab's made-up save: the till holds the lease and a little over.</summary>
-    public const int LadderMoney = 2000;
+    public const int LadderMoney = Spine.Lease + 500;   // 29 Nov 2026: it follows the lease (it was 2000 against 1500)
     public int mode = CartMode;
 
     protected override string Title => mode == LadderMode
