@@ -112,6 +112,13 @@ public sealed class DayIntro : MonoBehaviour
     public static DayIntro Instance { get; private set; }
     /// <summary>The intro owns the screen and the controls: from its first frame until the pull-out lands (the title may outlast it).</summary>
     public static bool Playing => Instance != null && Instance.playing;
+    /// <summary>
+    /// 29 Nov 2026 (the café's stage; the photo review's item 1): the morning still has the middle of the screen: its shots, or its
+    /// title card held over a game that is already his (the title holds up to TitleHoldSeconds after the controls are back, and
+    /// goes on his first move or press). What belongs to "the morning after" and must be seen (a new star's landing on the HUD
+    /// with HQ's toast, the things the star brings to the shop front: CafeStage) waits until this is false.
+    /// </summary>
+    public static bool HasTheScreen => Instance != null && (Instance.playing || Instance.titleShown && !Instance.titleDone);
     /// <summary>A lab's hand: the intro plays in this lab session whatever the setting says (DayIntroCheck).</summary>
     public static bool ForceOn { get; set; }
     /// <summary>A lab's hand: stands in for the player's setting while set.</summary>

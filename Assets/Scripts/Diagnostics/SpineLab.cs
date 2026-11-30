@@ -1317,8 +1317,11 @@ public sealed class SpineLab : PlayLab
         GameObject root = GameObject.Find("ACE'S CAFE - layout study 02");
         Transform bistro = root != null ? root.transform.Find("08 - front patio bistro nook") : null;
         Transform words = root != null ? root.transform.Find("30 - cafe redesign/Street 1 - the storefront's words") : null;
-        Check(bistro != null && bistro.gameObject.activeInHierarchy && words != null && words.gameObject.activeInHierarchy,
-            "the patio is dressed again and the café's name is over its door (nothing the cart put away stayed away)");
+        // 29 Nov 2026 (the café's stage; CafeStage): what the cart put away is back, and of it the pavement's pieces now stand as the
+        // stars say: on this Day 1, with no star, the name is up and the A-board, the planters and the table have not arrived yet.
+        bool frontRight = CafeStage.FrontAsItsStarsSay(out string front);
+        Check(bistro != null && bistro.gameObject.activeInHierarchy && words != null && words.gameObject.activeInHierarchy && frontRight,
+            "the café's name is over its door and nothing the cart put away stayed away; the pavement is as the stars have it (" + front + ")");
         Check(FindAnyObjectByType<AceCart>() == null && FindAnyObjectByType<ShutShop>() == null && CartChapter.Instance == null,
             "the barrow and the shut shop's set are gone with the cart's scene");
         Check(!NavMesh.SamplePosition(CartChapter.Pitch + new Vector3(0f, 0f, 1f), out NavMeshHit strip, .6f, NavMesh.AllAreas),

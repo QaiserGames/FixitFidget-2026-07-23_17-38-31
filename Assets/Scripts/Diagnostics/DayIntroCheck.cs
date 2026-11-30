@@ -85,6 +85,10 @@ public sealed class DayIntroCheck : PlayLab
     string lastOrderBefore, historyBefore;
     object settingBefore;
     bool settingRead;
+    // 29 Nov 2026 (the café's stage): the stars' things the shop front had before the storyboard (-1: the lab never changed it),
+    // and the star that brings the pavement table (CafeStage's table: star2.table-west).
+    int stageBefore = -1;
+    const int PatioFlowerFromStar = 2;
     readonly HashSet<string> photographed = new HashSet<string>(StringComparer.Ordinal);
     readonly HashSet<string> begunThisRun = new HashSet<string>(StringComparer.Ordinal);
 
@@ -165,6 +169,24 @@ public sealed class DayIntroCheck : PlayLab
             $"consecutive mornings differ in at least two slots ({day2.order} / {day3.order} / {day4.order})");
         Check(day2.order != day3.order && day3.order != day4.order && day2.order != day4.order, "no free morning repeats a recent order");
         Check(DayIntro.TodaysTie(1).kind == DayIntro.Tie.None, "Day 1 is never tied (its order is fixed)");
+
+        // 29 Nov 2026 (the café's stage; CafeStage): the pavement table arrives with the second star, so on this fresh Day 1 it is
+        // away and patio.flower has no subject. A real morning's picker then never draws it; the storyboard below films every shot
+        // in the pool, so the lab stands two stars' things on the shop front for it, at once, and puts the front back after (Restore).
+        if (CafeStage.Instance != null)
+        {
+            var framedNotes = new List<string>();
+            bool flowerFramable = false;
+            foreach (DayIntro.Shot framable in DayIntro.PreparedNow(framedNotes)) if (framable.Id == "patio.flower") flowerFramable = true;
+            bool tableStands = CafeStage.Instance.Stands("star2.table-west");
+            Check(tableStands == flowerFramable && framedNotes.Count == 0,
+                $"the pavement table is {(tableStands ? "out" : "still away")} ({CafeStage.Instance.StarsShown} star(s)' things stand), and patio.flower is " +
+                $"{(flowerFramable ? "among" : "left out of")} the shots a morning can frame, with nothing noted ({framedNotes.Count} notes)");
+            stageBefore = CafeStage.Instance.StarsShown;
+            CafeStage.Instance.Apply(Mathf.Max(stageBefore, PatioFlowerFromStar), true);
+            Note($"the storyboard is filmed with {CafeStage.Instance.StarsShown} stars' things on the shop front (patio.flower's table arrives with star {PatioFlowerFromStar}); the save has {stageBefore}");
+            yield return null;
+        }
 
         // ---------- 3. the storyboard, by name ----------
         var storyboard = new (int day, string[] order)[]
@@ -793,6 +815,7 @@ public sealed class DayIntroCheck : PlayLab
     {
         DayIntro.ShotBegan -= Began;
         if (DayIntro.Instance != null) DayIntro.RequestSkip();
+        if (stageBefore >= 0 && CafeStage.Instance != null) CafeStage.Instance.Apply(stageBefore, true);   // the shop front as the save has it
         DayIntro.ForceOn = false;
         DayIntro.ModeOverride = null;
         if (settingRead && settingBefore != null) TrySetSetting(settingBefore.ToString());

@@ -875,6 +875,11 @@ public sealed class HudCorners : MonoBehaviour
     {
         ReputationLedger ledger = SaveManager.Instance != null ? SaveManager.Instance.Reputation : null;
         int earned = ledger != null ? Mathf.Clamp(ledger.StarsEarned, 0, ReputationRules.MaxStars) : 0;
+        // 29 Nov 2026 (the café's stage; the photo review's item 1): a star's landing waits while the day's title card is still
+        // up (DayIntro.HasTheScreen: the card holds in the middle of the screen for up to 6 s after the HUD is back). HQ's toast
+        // is the caption of what the star brings to the shop front (CafeStage waits on the same thing), so the two come together
+        // and neither is spent under the card. Until then the pips show the stars they showed.
+        if (shownStars >= 0 && earned > shownStars && DayIntro.HasTheScreen) earned = shownStars;
         if (earned != shownStars)
         {
             bool landing = shownStars >= 0 && earned > shownStars;
