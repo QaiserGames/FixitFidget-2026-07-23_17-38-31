@@ -116,7 +116,7 @@ public static class Playtest4ContentSteps
     const string ShelfSpacePath = "Assets/AssetsPrefabs/Upgrade_ShelfSpace.asset";
     const string ShelfSpaceWas = "One more slot on the intake shelf.";
     // The same words are UpgradeEconomyPass's (so running the economy pass again keeps them). PLACEHOLDER COPY.
-    const string ShelfSpaceNow = "One more intake tray at the till.";
+    const string ShelfSpaceNow = "One more tray at the till.";   // 29 Nov 2026: six words (the Shop's header line)
 
     // ================================================================== 0 - Check first
 

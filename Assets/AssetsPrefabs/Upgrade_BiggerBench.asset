@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Upgrade_BiggerBench
   m_EditorClassIdentifier: Assembly-CSharp::UpgradeDefinition
   upgradeName: Bigger Bench
-  description: Hold one more device on the bench at once.
+  description: One more device on the bench.
   type: 2
   valuePerLevel: 1
   costPerLevel: fa0000008a020000

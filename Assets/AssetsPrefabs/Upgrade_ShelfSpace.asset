@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Upgrade_ShelfSpace
   m_EditorClassIdentifier: Assembly-CSharp::UpgradeDefinition
   upgradeName: Shelf Space
-  description: One more intake tray at the till.
+  description: One more tray at the till.
   type: 5
   valuePerLevel: 1
   costPerLevel: c8000000f4010000

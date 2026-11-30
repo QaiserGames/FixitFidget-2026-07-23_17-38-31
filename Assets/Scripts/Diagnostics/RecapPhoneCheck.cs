@@ -92,6 +92,26 @@ using UnityEngine.UI;
 //     Shop's "!"; within RecapPhone.ShopWords words (the rows had about 150), every one 22 px or more.
 //   * TITLE CASE (his 19 Oct review standard): the weekday as "Wednesday · Day 3", a fact learned today marked "New", an upgrade at
 //     its last level "Max".
+// 29 Nov 2026 (the phone says it; his words that night: "I want more attention to detail ... with the mechanics of the overall game").
+// Four things the phone knew and never said, each held here against the game itself (never against the phone's own tables):
+//   * WHAT AN UPGRADE DOES (ShopSaysRight): pointing at each upgrade's tile puts its asset's line in the Shop's header, six words
+//     or fewer, on one line; nothing pointed at, nothing said; after a buy the header still says it; and on a pad the ring goes
+//     onto a price out of reach, the header says what it does, and A buys nothing (PadSteps).
+//   * THE CAFÉ CAN GROW (CafeBadgeGrows): on this evening after the first, a dust sheet laid for the check and $100 put in the
+//     till: the Café tile's badge is "!"; with $0 it is bare; with $100 and no sheet lying it is bare; then all as it was.
+//   * GUESTS AND SEATS (GuestsRight): "2 guests · 34 seats" beside the guests' money on Tonight (over the split) and on Reviews
+//     (under the guests' tile), the guests the day's record of their money over what one pays, the seats the room's own.
+//   * A REVIEW'S POINTS (TagsRight): every review row's pill ends in its signed points (ReputationRules.Points), and on Reviews
+//     the rows' points add up to the day's reputation.
+// The same night, the stars' rule ("stars grow the shop front, which is HQ's": StarPrizes) on the phone:
+//   * WHAT EACH STAR BRINGS (LadderRight): on Quests each of the five star rungs carries HQ's mark and StarPrizes.Words(n) under
+//     its name, each once on the page, the mark grey on a rung that is done; shown at two stars (the evening's own), at none
+//     and at five (made-up ledgers through the phone's Preview: the ladder follows them), a photo of each.
+//   * THE EVENING'S PROMISE (PromiseRight): Tonight's stars card names the morning's delivery on the evening a star lands (the
+//     evening's own), the next star's prize on a plain evening (no star yet), and nothing at five stars; six words at most.
+//   * THE CAFÉ THEN AND NOW (AlbumRight): with two pictures given (the check's own, drawn here; the album's are set aside)
+//     Tonight shows both side by side with their days, between the stars and the reviews; with one, that one in the middle;
+//     with none, no card; and the pictures are still whole after the phone has built itself again (never destroyed).
 // ---------------------------------------------------------------------------
 public sealed class RecapPhoneCheck : MonoBehaviour
 {
@@ -103,6 +123,9 @@ public sealed class RecapPhoneCheck : MonoBehaviour
     // without them keeps the rule's 40). The rule itself stays his (WordBudget.ClosingScreen, which BarkRuleChecks holds at
     // 40). If the split's wording ever grows, the check that it adds exactly SplitWords fails first, so the room can't creep.
     const int SplitWords = 8;
+    // 29 Nov 2026 (the phone says it): the guests' count beside the split, "2 guests · 34 seats", is 4 words (two figures, two
+    // words), on the same evenings as the split's guests. They count against the rule's own 40 (no room is added for them).
+    const int GuestsWords = 4;
 
     public string folder;
 
@@ -220,6 +243,14 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         string over = DrawnOverThePhone();
         Check(over.Length == 0, "nothing else draws over the phone" + (over.Length == 0 ? "" : $" ({over} does)"));
         Check(phone.Current == RecapPhone.App.Tonight, "it opens on Tonight");
+        // 29 Nov 2026 (the café then and now): the album's own pictures, if the lab's save has any from an earlier run, are set
+        // aside for the whole check (Tonight is read first as an evening with no picture; the card has its own reads below).
+        if (CafeAlbum.First != null || CafeAlbum.Latest != null)
+        {
+            Note($"the album holds pictures for this save (Day {CafeAlbum.FirstDay} and Day {CafeAlbum.LatestDay}): set aside for the check, which shows its own");
+            phone.PreviewAlbum(null, 0, null, 0);
+            yield return null;
+        }
         Check(!PadInput.UsingPad || Note("a pad was the last device used before the check"), "the keyboard and mouse are in use");
         // The buttons are icons (19 Oct 2026): compared through the same helpers the phone writes with, never literal words.
         Check(phone.HintText.Contains(ControlHints.Key("Q") + " / " + ControlHints.Key("E")), $"the hint under it is the keyboard's (\"{phone.HintText}\")");
@@ -259,17 +290,27 @@ public sealed class RecapPhoneCheck : MonoBehaviour
             Check(SplitPlaced(out string placed), "...in its place: " + placed);
         }
         else Check(phone.TonightSplit.Length == 0 && !tonight.Contains("from café guests"), "no guests paid tonight: no split line");
+        // 29 Nov 2026 (the phone says it): the count that explains the guests' money, beside it.
+        bool guestsFine = GuestsRight(true, out string guestsSay);
+        Check(guestsFine && phone.TonightGuestsWords == (guestsPaid > 0 ? GuestsWords : 0),
+            $"the guests' count and the seats beside the guests' money: {guestsSay}; {phone.TonightGuestsWords} of Tonight's words");
         Check(rep.EarnedStarToday && tonight.Contains("New star!"), "a new star, in gold");
         Check(tonight.Contains($"{rep.ReviewCount} reviews today") && tonight.Contains(ReputationRecap.Signed(rep.TodayChange) + " reputation"),
             "how many reviews, and the reputation they made");
         // The star bar (N047: "It needs to say one, two, three, how many stars?").
         Check(StarBarRight(rep, "Stars", true, out string bar), "the star bar: " + bar);
+        // 29 Nov 2026 (the evening's promise): a star landed today, so the card names what arrives in the morning.
+        bool promiseFine = PromiseRight(rep, out string promiseSay, out string promiseOnStarEvening);
+        Check(promiseFine, "under the star bar, what the new star brings in the morning: " + promiseSay);
         List<ReviewCard> picks = ReputationLedger.PickCards(rep.Cards);
         Check(picks.Count >= 1 && picks.Count <= 3 && phone.TonightLines == picks.Count && picks.All(p => tonight.Contains(p.line) && tonight.Contains(p.name)),
             $"the {picks.Count} review lines worth reading (the best, the worst, a regular's), each with its name");
         Check(picks.All(p => tonight.Contains(RecapPhone.VerdictWord(p.review))) && VerdictsUnder("Review line") == picks.Count
               && StarsUnder("Review line") == 0,
             $"each says its verdict in words ({string.Join(", ", picks.Select(p => RecapPhone.VerdictWord(p.review)))}), with no stars on a review");
+        // 29 Nov 2026 (the phone says it): a review is worth points, and its tag says them.
+        bool tagsFine = TagsRight("Review line", picks.Select(p => p.review).ToList(), out string tagsSay, out _);
+        Check(tagsFine, "every review line's tag ends in its signed points (\"Fine\" alone): " + tagsSay);
         // No More (N049: "So we'll press More, which I don't like"), and no sentence a badge says instead (his D6: icons, not
         // sentences): the notebook's line is Notes' number, the low stock the Shop's "!".
         Check(phone.ContentButton("more") == null && !tonight.Contains("More") && !tonight.Contains("Low on") && CountNamed("Notebook line") == 0,
@@ -303,7 +344,7 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         // events, nothing saved); the phone is built again from them. The reviews, notes and stock stay the evening's own.
         DayClock clock = DayClock.Instance;
         RecapSaveData own = clock.CaptureRecap();
-        int wordsOwn = phone.TonightWords;
+        int wordsOwn = phone.TonightWords, guestsWordsOwn = phone.TonightGuestsWords;
         float cardOwn = CardHeight("Tonight");
         // 1. The café's guests paid nothing: no line, no room taken.
         RecapSaveData none = clock.CaptureRecap();
@@ -319,9 +360,11 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         Check(own.patronIncome <= 0 || CardHeight("Tonight") < cardOwn - 10f,
             $"...and no gap where it would be (the card {CardHeight("Tonight"):0} px tall, {cardOwn:0} with the line)");
         // 24 Oct 2026 (Days): the thrift lines ("Sold ...", "Tomorrow: ...") bring exactly their own words of room (ThriftRoom).
-        Check(phone.TonightWords <= WordBudget.ClosingScreen + ThriftRoom && (own.patronIncome <= 0 || phone.TonightWords == wordsOwn - SplitWords),
+        Check(phone.TonightWords <= WordBudget.ClosingScreen + ThriftRoom && (own.patronIncome <= 0 || phone.TonightWords == wordsOwn - SplitWords - guestsWordsOwn),
             $"...{phone.TonightWords} words: within the rule's {WordBudget.ClosingScreen}{(ThriftRoom > 0 ? $" and the thrift lines' {ThriftRoom}" : "")}, no room added" +
-            (own.patronIncome > 0 ? $" (exactly {SplitWords} fewer than with the split)" : ""));
+            (own.patronIncome > 0 ? $" (exactly {SplitWords} fewer than with the split, and the guests' count's {guestsWordsOwn})" : ""));
+        bool noGuestsFine = GuestsRight(true, out string noGuestsSay);
+        Check(noGuestsFine && phone.TonightGuests.Length == 0, "...and no guests' count either: " + noGuestsSay);
         Looking("the made-up evening's scroll range");
         Check(phone.ScrollRange <= .5f && Fits(), "...still one screen, every line fitting");
         yield return Photo("01c-tonight-no-guests");
@@ -341,7 +384,9 @@ public sealed class RecapPhoneCheck : MonoBehaviour
               && phone.ContentText().Contains("$65") && phone.TonightSplitShown,
             $"an evening every dollar came from the guests: \"{zero}\" under the $65 (shown at once: the count had landed)");
         Check(SplitPlaced(out string placedZero), "...in its place: " + placedZero);
-        Check(WithinBudget(out string budgetZero) && phone.TonightWords == wordsOwn + (own.patronIncome > 0 ? 0 : SplitWords),
+        bool allGuestsFine = GuestsRight(true, out string allGuestsSay);
+        Check(allGuestsFine, "...and the guests' count beside it: " + allGuestsSay);
+        Check(WithinBudget(out string budgetZero) && phone.TonightWords == wordsOwn + (own.patronIncome > 0 ? 0 : SplitWords + GuestsWords),
             "...within the budget: " + budgetZero);
         Looking("the made-up evening's scroll range");
         Check(phone.ScrollRange <= .5f && Fits(), "...still one screen, every line fitting");
@@ -373,10 +418,20 @@ public sealed class RecapPhoneCheck : MonoBehaviour
             $"with no star yet, the star bar says what the first one needs (\"{needs}\"): {noStarBar}");
         WithinBudget(out string starless);
         Note($"that screen has {starless}");
+        // 29 Nov 2026 (the evening's promise): no star landed, so the card names what the next star brings, in other words than
+        // the star evening's.
+        bool plainFine = PromiseRight(noStarYet, out string plainSay, out string promiseOnPlainEvening);
+        Check(plainFine && FirstWords(promiseOnPlainEvening, 2) != FirstWords(promiseOnStarEvening, 2),
+            $"on a plain evening, what the next star brings: {plainSay}; it begins \"{FirstWords(promiseOnPlainEvening, 2)}\", " +
+            $"the star evening's \"{FirstWords(promiseOnStarEvening, 2)}\"");
         yield return Photo("01b-tonight-before-the-first-star");
-        phone.Preview(null);
-        yield return null;
+        // 29 Nov 2026 (the café then and now): the same plain evening with the first picture alone, then the evening's own
+        // (a star evening) with two, then none.
+        yield return ThenAndNow(noStarYet, day);
         Check(phone.Current == RecapPhone.App.Tonight && phone.ContentText().Contains("New star!"), "...and back to the evening's own");
+
+        // ---------- the Café tile's "!" whenever the café can grow (29 Nov 2026, the phone says it) ----------
+        yield return CafeBadgeGrows(till, day);
 
         // ---------- one press from the home (2 Nov 2026; N048, "I'm not gonna know that I could be able to franchise") ----------
         // Every app on the bar opens in one press of its tile. 7 Nov 2026 (ONE BAR ON EVERY PAGE; his: "i like how the logos or apps
@@ -445,6 +500,13 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         // the day's figure and four pictured tiles, always shown (until today the takings, a split sentence and a Details button over
         // twelve label-and-number rows). What Ace's work earned apart from the guests is its first two tiles now.
         Check(MoneyCardRight(rep, day, out string moneyCard), "the money card: " + moneyCard);
+        // 29 Nov 2026 (the phone says it): the guests' count under the guests' tile; every card's tag with its points, adding up.
+        bool guestsOnReviews = GuestsRight(false, out string guestsOnReviewsSay);
+        Check(guestsOnReviews, "the guests' count and the seats, once, by the guests' money: " + guestsOnReviewsSay);
+        bool cardTagsFine = TagsRight("Review", rep.Cards.Reverse().Select(c => c.review).ToList(), out string cardTagsSay, out int pointsSum);
+        Check(cardTagsFine && rep.Cards.Count > 0 && pointsSum == rep.TodayChange,
+            $"every review card's tag ends in its signed points: {cardTagsSay}; they add up to {ReputationRecap.Signed(pointsSum)}, " +
+            $"the day's {ReputationRecap.Signed(rep.TodayChange)} reputation");
         Check(phone.ContentButton("details") == null && !reviews.Contains("Closing till") && !reviews.Contains("People served")
               && !reviews.Contains("Passable") && !reviews.Contains("from café guests"),
             "...no Details button, none of its rows' words (\"People served\", \"Closing till\", the grades), no split sentence");
@@ -474,8 +536,11 @@ public sealed class RecapPhoneCheck : MonoBehaviour
             "Shop has a \"!\": the beans are low");
         Check(fresh > 0 && phone.BadgeText(RecapPhone.App.Notes) == (fresh > 9 ? "9+" : fresh.ToString()),
             $"Notes shows how many lines are new today ({fresh})");
-        Check(!phone.BadgeShowing(RecapPhone.App.Reviews) && !phone.BadgeShowing(RecapPhone.App.Tonight) && !phone.BadgeShowing(RecapPhone.App.Cafe),
-            "Reviews and Tonight have no badge (nor the Café: its \"!\" is Day 1's first table)");
+        // 29 Nov 2026: the Café's "!" is Day 1's first table, or an evening the café can grow (worked out here: CafeGrowsHere).
+        bool cafeGrows = CafeGrowsHere(out string cafeWhy);
+        Check(!phone.BadgeShowing(RecapPhone.App.Reviews) && !phone.BadgeShowing(RecapPhone.App.Tonight)
+              && phone.BadgeShowing(RecapPhone.App.Cafe) == ((day == 1 && phone.FirstTableBadge) || cafeGrows),
+            $"Reviews and Tonight have no badge; the Café's is {(phone.BadgeShowing(RecapPhone.App.Cafe) ? "\"!\"" : "bare")} ({cafeWhy})");
 
         // ---------- switching apps by key ----------
         yield return PressKey(Key.E, RecapPhone.App.Franchise, "E opens the next app (Franchise)");
@@ -499,7 +564,11 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         Check(!franchise.Contains("REQUESTS FROM HQ") && !franchise.Contains("to go") && !franchise.Contains("fee to save") && !franchise.Contains("WHAT CHANGED TODAY"),
             "...and nothing of the old tab: no requests, no \"to go\", no fee");
         Check(Fits(), "every line fits the phone's width");
+        // 29 Nov 2026 (what each star brings): every rung of HQ's ladder says it, here at the evening's own two stars.
+        bool ladderFine = LadderRight(rep.StarsEarned, out string ladderSay);
+        Check(ladderFine, $"HQ's ladder says what each star brings (at {rep.StarsEarned} stars): {ladderSay}");
         yield return Photo("04-franchise");
+        yield return LadderAtNoneAndFive(day);
 
         yield return PressKey(Key.Q, RecapPhone.App.Reviews, "Q goes back (Reviews)");
         yield return PressKey(Key.Digit4, RecapPhone.App.Shop, "4 jumps to the fourth app (Shop)");
@@ -552,6 +621,8 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         Check(BarRight(out string barOnShop), "the bar under the Shop: " + barOnShop);
         Check(Fits(), "every line fits the phone's width");
         yield return Photo("05-shop");
+        // 29 Nov 2026 (the phone says it): an upgrade says what it does, in the header, while its tile is pointed at.
+        yield return ShopSaysRight(upgrades);
 
         // ---------- the motion (23 Oct 2026): a switch's timing, a photo mid-motion, a press during a switch ----------
         yield return TheMotion();
@@ -635,7 +706,7 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         yield return null;
         yield return Settle();
         Button bag = phone.ContentButton(RecapPhone.PackKey(ShopInventory.Pack.Beans));
-        Check(bag != null && bag.interactable && Clickable(bag), $"the bag of beans can be bought (${bagCost}, and nothing covers its button; on top: {LastHit})");
+        Check(bag != null && phone.PriceInReach(RecapPhone.PackKey(ShopInventory.Pack.Beans)) && Clickable(bag), $"the bag of beans can be bought (${bagCost}, and nothing covers its button; on top: {LastHit})");
         Click(bag);
         yield return null;
         Check(stock.Beans == beans + adds && stock.Cups == cups && till.Money == money - bagCost,
@@ -654,7 +725,7 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         yield return null;
         yield return Settle();
         Button sleeve = phone.ContentButton(RecapPhone.PackKey(ShopInventory.Pack.Cups));
-        Check(sleeve != null && sleeve.interactable && Clickable(sleeve), $"the sleeve of cups can be bought (${sleeveCost}; on top: {LastHit})");
+        Check(sleeve != null && phone.PriceInReach(RecapPhone.PackKey(ShopInventory.Pack.Cups)) && Clickable(sleeve), $"the sleeve of cups can be bought (${sleeveCost}; on top: {LastHit})");
         Click(sleeve);
         yield return null;
         Check(stock.Cups == cups + adds && stock.Beans == beans && till.Money == money - sleeveCost,
@@ -674,8 +745,12 @@ public sealed class RecapPhoneCheck : MonoBehaviour
             yield return null;
             yield return Settle();
             Button buy = phone.ContentButton("upgrade:" + cheapest.name);
-            Check(buy != null && buy.interactable && Clickable(buy), $"{cheapest.upgradeName}'s button can be pressed (${cost})");
+            Check(buy != null && phone.PriceInReach("upgrade:" + cheapest.name) && Clickable(buy), $"{cheapest.upgradeName}'s button can be pressed (${cost})");
             labBefore = labAfter;
+            // 29 Nov 2026: the pointer comes onto the tile before it clicks the price, as a mouse does (the header says its line).
+            Point(ShopTile("upgrade:" + cheapest.name), true);
+            yield return Frames(2);
+            string saidBefore = phone.ShopSays;
             Click(buy);
             yield return null;
             Check(upgrades.LevelOf(cheapest) == level + 1 && till.Money == before - cost, $"buying {cheapest.upgradeName} takes it to level {level + 1} for ${cost}");
@@ -686,8 +761,13 @@ public sealed class RecapPhoneCheck : MonoBehaviour
             string expected = upgrades.IsMaxed(cheapest) ? RecapPhone.MaxWord : "$" + cheapest.CostAt(level + 1);
             int gold = DotsOn("upgrade:" + cheapest.name, "Level bought"), white = DotsOn("upgrade:" + cheapest.name, "Level to come");
             Check(gold == level + 1 && gold + white == Mathf.Max(1, cheapest.MaxLevel) && !phone.ContentText().Contains("Lv.")
-                  && label == expected && after != null && after.interactable == upgrades.CanAfford(cheapest),
+                  && label == expected && after != null && phone.PriceInReach("upgrade:" + cheapest.name) == upgrades.CanAfford(cheapest),
                 $"its tile shows the level as dots ({gold} gold of {gold + white}), and its price the next level's, greyed out of reach (\"{label}\")");
+            // 29 Nov 2026 (the phone says it): after a buy the same place holds the same line (the pointer hasn't left the tile).
+            yield return Frames(2);
+            string wantSaid = (cheapest.description ?? "").Trim();
+            Check(wantSaid.Length > 0 && saidBefore == wantSaid && phone.ShopSays == wantSaid && phone.ShopSaysKey == "upgrade:" + cheapest.name,
+                $"the Shop's header said what {cheapest.upgradeName} does before the buy (\"{saidBefore}\") and still says it after (\"{phone.ShopSays}\")");
             Check(TillChip() == "$" + till.Money, $"the till's chip follows (\"{TillChip()}\")");
             // Bulk Restock (2 Nov 2026): the packs grow, at the same price (a sleeve of 25, a 1.25 kg bag). 7 Nov 2026: their tiles
             // say the new size ("25 cups", "1.25 kg beans").
@@ -872,9 +952,11 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         yield return Photo("10-pad-close-up");
 
         // 7 Nov 2026 (ONE BAR ON EVERY PAGE): up from Close up is the bar, on the open app's tile (the Shop's, lit); up again is the
-        // app's last row of things that can be pressed. With the upgrades out of reach now, that's the packs' row, and the Shop's
-        // column lands on its last pack, the bag of beans (2 Nov 2026: the packs; until then the one restock). Until today Close up's
-        // up was the bag itself (the tab bar was under Close up).
+        // app's last row. 29 Nov 2026 (the phone says it): that row is the Shop's last three upgrades whether or not their prices
+        // are in reach (a price out of reach can be stood on, so its tile can say what it does), and under the Shop's tile is its
+        // third: with $69 left it is out of reach. The ring lands on it, the header says its line, and A buys nothing. Two more ups
+        // keep the column, over the upgrade above it, to the bag of beans. (Until today a pad skipped every greyed price, and up
+        // from the bar was the bag itself.)
         Button shopTile = phone.DockTile(RecapPhone.App.Shop);
         Selectable upFromClose = phone.CloseButton.navigation.selectOnUp;
         string routes = ($"before the D-pad: Close up's up leads to {Name(upFromClose != null ? upFromClose.gameObject : null)}" +
@@ -902,12 +984,48 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         }
         yield return PadPress(GamepadButton.DpadUp);
         yield return Frames(2);
-        Button restock = phone.ContentButton(RecapPhone.PackKey(ShopInventory.Pack.Beans));
-        if (restock != null && Selected() != restock.gameObject)
+        yield return Settle();   // the app glides to the row and the ring glides after it
+        UpgradeManager padUpgrades = UpgradeManager.Instance;
+        List<string> shopKeys = phone.ShopTileKeys.ToList();
+        string farKey = shopKeys.Count > 0 ? shopKeys[shopKeys.Count - 1] : "";
+        Button far = phone.ContentButton(farKey);
+        UpgradeDefinition farDef = padUpgrades != null ? padUpgrades.Catalogue.FirstOrDefault(d => d != null && "upgrade:" + d.name == farKey) : null;
+        bool onFar = far != null && farDef != null && Selected() == far.gameObject;
+        if (!onFar)
             Note($"after the second up: selected {Name(Selected())}; the Shop tile's up leads to {Name(shopTile.navigation.selectOnUp != null ? shopTile.navigation.selectOnUp.gameObject : null)}; " +
+                 $"the Shop's last tile is \"{farKey}\" ({(far != null ? far.IsInteractable() ? "a button a pad can stand on" : "NOT a button a pad can stand on" : "no button")})");
+        string ringOnFar = "";
+        bool ringFar = onFar && RingOn(far.gameObject, out ringOnFar);
+        Check(onFar && !phone.PriceInReach(farKey) && phone.IsFullyVisible((RectTransform)far.transform) && ringFar,
+            $"...and up again into the app, onto the price under the Shop's tile: {(farDef != null ? farDef.upgradeName : "?")}'s \"{PriceOn(far)}\", " +
+            $"{(phone.PriceInReach(farKey) ? "IN reach" : "out of reach")} with ${till.Money} (on {Name(Selected())}), in view, the ring exactly on it: {ringOnFar}");
+        if (onFar)
+        {
+            yield return Frames(2);   // the phone reads what the ring is on once a frame
+            string wantFar = (farDef.description ?? "").Trim();
+            Check(wantFar.Length > 0 && phone.ShopSays == wantFar && phone.ShopSaysKey == farKey,
+                $"...and with the ring on it the Shop's header says what it does: \"{phone.ShopSays}\" (its asset: \"{wantFar}\")");
+            yield return Photo("11a-pad-on-a-price-out-of-reach");
+            int farLevel = padUpgrades.LevelOf(farDef), farMoney = till.Money, farBuilds = phone.Builds;
+            yield return PadPress(GamepadButton.South);
+            yield return Frames(2);
+            yield return Settle();   // its little shake
+            Check(padUpgrades.LevelOf(farDef) == farLevel && till.Money == farMoney && phone.Builds == farBuilds && Selected() == far.gameObject,
+                $"...A on it buys nothing (level {padUpgrades.LevelOf(farDef)}, ${till.Money} still), and the pad stays on it (on {Name(Selected())})");
+        }
+        Button restock = phone.ContentButton(RecapPhone.PackKey(ShopInventory.Pack.Beans));
+        int ups = 0;
+        for (; ups < 3 && onFar && restock != null && Selected() != restock.gameObject; ups++)
+        {
+            yield return PadPress(GamepadButton.DpadUp);
+            yield return Frames(2);
+        }
+        if (restock != null && Selected() != restock.gameObject)
+            Note($"after {ups} more up(s): selected {Name(Selected())}; " +
                  $"the bag is {(restock.IsActive() ? "active" : "not active")}, {(restock.IsInteractable() ? "pressable" : "not pressable")}, " +
                  $"its routes {restock.navigation.mode} (down to {Name(restock.navigation.selectOnDown != null ? restock.navigation.selectOnDown.gameObject : null)})");
-        Check(restock != null && Selected() == restock.gameObject, $"...and up again into the app, to the bag of beans (on {Name(Selected())})");
+        Check(restock != null && Selected() == restock.gameObject && ups == 2,
+            $"...and {ups} more ups keep the column, over the upgrade above it, to the bag of beans (on {Name(Selected())}; 2 expected)");
         if (restock == null || Selected() != restock.gameObject)
         {
             Note("the D-pad's steps, frame by frame: " + padTrace);
@@ -929,11 +1047,17 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         Button again = phone.ContentButton(RecapPhone.PackKey(ShopInventory.Pack.Beans));
         Check(again != null && Selected() == again.gameObject, "…and the pad stays on the bag after the phone rebuilds");
 
-        // Down from the app's last row is the bar again (the tab bar under Close up went); along it to the Café.
-        yield return PadPress(GamepadButton.DpadDown);
-        yield return Frames(2);
+        // Down from the app's last row is the bar again (the tab bar under Close up went); along it to the Café. 29 Nov 2026: down
+        // the bag's column, over its two upgrades out of reach (three presses: the grid keeps its columns).
         RecapPhone.App? onBar = OnTheBar();
-        Check(onBar.HasValue, $"down from the bag is the bar (on {Name(Selected())})");
+        int downs = 0;
+        for (; downs < 4 && !onBar.HasValue; downs++)
+        {
+            yield return PadPress(GamepadButton.DpadDown);
+            yield return Frames(2);
+            onBar = OnTheBar();
+        }
+        Check(onBar.HasValue && downs == 3, $"down the column from the bag, over the two upgrades out of reach, is the bar ({downs} presses, 3 expected; on {Name(Selected())})");
         if (!onBar.HasValue) Note("the D-pad's steps, frame by frame: " + padTrace);
         Button cafeTile = phone.DockTile(RecapPhone.App.Cafe);
         if (onBar.HasValue && cafeTile != null && ArrangeMode.Instance != null)
@@ -1129,6 +1253,9 @@ public sealed class RecapPhoneCheck : MonoBehaviour
 
     // The PlayerInput the pad steps switched to the check's pad (PadSteps), if any.
     PlayerInput padUser;
+
+    // 29 Nov 2026 (the café then and now): the check's own two pictures (drawn here, the album's size), let go at the end.
+    Texture2D albumThen, albumNow;
 
     // Gives the check's pad back to PlayerInput if it switched to another device since; what happened, for the trace.
     string KeepPadPaired()
@@ -1437,7 +1564,8 @@ public sealed class RecapPhoneCheck : MonoBehaviour
     // The bar (his D6's dock; 7 Nov 2026, ONE BAR ON EVERY PAGE: on every page, where it was the home's alone, as DockRight). Its
     // tiles in order (Reviews, Franchise, Shop, Notes, the Café), every one on the phone, over Close up and clear of it, clickable
     // (nothing over it) and named under it in words of 22 px or more; the evening's badges (Franchise's star the day a star lands,
-    // the Shop's "!" while cups or beans are low, Notes' count, nothing on Reviews, the Café's "!" for Day 1's first table only); the
+    // the Shop's "!" while cups or beans are low, Notes' count, nothing on Reviews, the Café's "!" for Day 1's first table or, since
+    // 29 Nov 2026, on a later evening the café can grow: CafeGrowsHere); the
     // bar the phone's own (outside the scrolling window: it never scrolls away). On the home nothing is lit and there is no back
     // link; on an app its tile is lit (the plate under it, its name in another colour than the others') and "‹ Tonight" is in the
     // status bar. And every tile and Close up stand where they stand on the home (the first call, on the home, keeps those places;
@@ -1460,7 +1588,7 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         string Want(RecapPhone.App app) => app == RecapPhone.App.Franchise ? (rep != null && rep.EarnedStarToday ? "star" : "")
             : app == RecapPhone.App.Shop ? (stock != null && (stock.CupsLow || stock.BeansLow) ? "!" : "")
             : app == RecapPhone.App.Notes ? (barFresh <= 0 ? "" : barFresh > 9 ? "9+" : barFresh.ToString())
-            : app == RecapPhone.App.Cafe ? (barDay == 1 && phone.FirstTableBadge ? "!" : "") : "";
+            : app == RecapPhone.App.Cafe ? ((barDay == 1 && phone.FirstTableBadge) || CafeGrowsHere(out _) ? "!" : "") : "";   // 29 Nov 2026: or the café can grow
         Color litInk = Color.clear;
         bool litSeen = false;
         var otherInks = new List<Color>();
@@ -1694,7 +1822,9 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         if (rects.Count > 0 && rects.Any(r => Mathf.Abs(r.width - rects[0].width) > .5f)) problems.Add("the tiles aren't all one width");
         Rect window = ScreenRect(phone.Viewport);
         if (rects.Any(r => r.xMin < window.xMin - .5f || r.xMax > window.xMax + .5f)) problems.Add("a tile outside the phone's width");
-        TMP_Text[] texts = phone.Viewport.GetComponentsInChildren<TMP_Text>(false).Where(t => !string.IsNullOrWhiteSpace(t.text)).ToArray();
+        // 29 Nov 2026: the header's line for the tile pointed at is apart from the page's words (one line, at most six: ShopSaysRight).
+        TMP_Text[] texts = phone.Viewport.GetComponentsInChildren<TMP_Text>(false)
+            .Where(t => !string.IsNullOrWhiteSpace(t.text) && t.name != RecapPhone.ShopSaysName).ToArray();
         int words = texts.Sum(t => WordBudget.Words(t.text));
         if (words > RecapPhone.ShopWords) problems.Add($"{words} words (the most is {RecapPhone.ShopWords})");
         TMP_Text small = texts.OrderBy(t => t.fontSize).FirstOrDefault();
@@ -1703,6 +1833,586 @@ public sealed class RecapPhoneCheck : MonoBehaviour
                string.Join(", ", keys.Select(k => $"{TileWords(k, "Name")} {PriceOn(phone.ContentButton(k))}")) +
                $"; {words} words on the page (at most {RecapPhone.ShopWords}; the rows had about 150)" +
                (problems.Count == 0 ? ", every one 22 px or more" : "; WRONG: " + string.Join("; ", problems));
+        return problems.Count == 0;
+    }
+
+    // ---------- the phone says it (29 Nov 2026) ----------
+
+    // The pointer comes onto a thing, or leaves it, as the mouse's does: the pointer's own event on the thing itself (Click's way).
+    static void Point(Transform target, bool onto)
+    {
+        if (target == null) return;
+        var data = new PointerEventData(EventSystem.current) { position = Centre(target) };
+        if (onto) ExecuteEvents.Execute(target.gameObject, data, ExecuteEvents.pointerEnterHandler);
+        else ExecuteEvents.Execute(target.gameObject, data, ExecuteEvents.pointerExitHandler);
+    }
+
+    // WHAT AN UPGRADE DOES. With the mouse in use: the pointer on each upgrade's tile in turn puts that upgrade's own line (its
+    // asset's description, read here from the catalogue) in the Shop's header, six words or fewer, on one line inside the header;
+    // off the tile again the header is empty. A pack's tile says nothing there. One photo with the first upgrade pointed at.
+    IEnumerator ShopSaysRight(UpgradeManager upgrades)
+    {
+        yield return Settle();
+        TMP_Text line = TextNamed(RecapPhone.ShopSaysName);
+        if (phone.ShopSays.Length > 0)
+        {
+            // The mouse's own pointer was left resting on a tile in the Game view: the check takes it off, and says so.
+            Note($"the mouse's own pointer rests on a tile (the header says \"{phone.ShopSays}\"): taken off it for the check");
+            Point(ShopTile(phone.ShopSaysKey), false);
+            yield return Frames(2);
+        }
+        Check(line != null && !PadInput.UsingPad && phone.ShopSays.Length == 0,
+            $"the Shop's header has its line's place, empty while nothing is pointed at (it says \"{phone.ShopSays}\"; the mouse in use)");
+        if (line == null) yield break;
+        var said = new List<string>();
+        var wrong = new List<string>();
+        int judged = 0;
+        Transform first = null;
+        foreach (UpgradeDefinition def in upgrades.Catalogue)
+        {
+            if (def == null) continue;
+            string key = "upgrade:" + def.name, want = (def.description ?? "").Trim();
+            Transform tile = ShopTile(key);
+            if (tile == null) { wrong.Add(def.upgradeName + " has no tile"); continue; }
+            if (first == null) first = tile;
+            Point(tile, true);
+            yield return Frames(2);   // the phone reads what is pointed at once a frame
+            string shown = line.text;
+            int words = WordBudget.Words(shown);
+            judged++;
+            said.Add($"{def.upgradeName} \"{shown}\" ({words})");
+            if (want.Length == 0) wrong.Add(def.upgradeName + "'s asset has no line");
+            else if (shown != want) wrong.Add($"{def.upgradeName} shows \"{shown}\" (its asset says \"{want}\")");
+            if (phone.ShopSaysKey != key) wrong.Add($"{def.upgradeName}: the header holds the line of \"{phone.ShopSaysKey}\"");
+            if (words > RecapPhone.ShopSaysWords) wrong.Add($"{def.upgradeName}'s line has {words} words (the most is {RecapPhone.ShopSaysWords})");
+            if (line.preferredWidth > line.rectTransform.rect.width + .5f)
+                wrong.Add($"{def.upgradeName}'s line is {line.preferredWidth:0} wide in a place {line.rectTransform.rect.width:0} wide");
+            Point(tile, false);
+            yield return Frames(2);
+            if (line.text.Length > 0) wrong.Add($"{def.upgradeName}'s line stays (\"{line.text}\") with the pointer off its tile");
+        }
+        int catalogue = upgrades.Catalogue.Count(d => d != null);
+        Check(judged > 0 && judged == catalogue && wrong.Count == 0,
+            $"the pointer on an upgrade's tile puts its line in the Shop's header ({judged} of {catalogue} judged; at most {RecapPhone.ShopSaysWords} words): " +
+            string.Join(", ", said) + (wrong.Count > 0 ? "; WRONG: " + string.Join("; ", wrong) : "; and off the tile the header is empty again"));
+        // A pack keeps the line on its own tile and says nothing in the header.
+        string cupsKey = RecapPhone.PackKey(ShopInventory.Pack.Cups);
+        Point(ShopTile(cupsKey), true);
+        yield return Frames(2);
+        Check(line.text.Length == 0 && phone.ShopLineOf(cupsKey).Length == 0 && TileWords(cupsKey, "Line").Length > 0,
+            $"a pack says nothing in the header (\"{line.text}\"): its line is on its own tile (\"{TileWords(cupsKey, "Line").Replace("\n", " / ")}\")");
+        Point(ShopTile(cupsKey), false);
+        if (first == null) yield break;
+        Point(first, true);
+        yield return Frames(2);
+        Check(Fits(), "with a line in the header every line still fits the phone's width");
+        yield return Photo("05c-shop-says-what-it-does");
+        Point(first, false);
+        yield return Frames(2);
+        Check(line.text.Length == 0, "...and with the pointer gone the header's line is empty again");
+    }
+
+    // THE CAFÉ CAN GROW, worked out here from the game (never read from the phone): an evening after the first, a dust sheet still
+    // lying, and the till holding the cheapest piece with seats on sale tonight. Why goes in why, either way.
+    bool CafeGrowsHere(out string why)
+    {
+        CafeLayout layout = CafeLayout.Instance;
+        DayClock clock = DayClock.Instance;
+        ShopEconomy till = ShopEconomy.Instance;
+        if (layout == null || clock == null || till == null || ArrangeMode.Instance == null)
+        {
+            why = "no café to arrange in this scene";
+            return false;
+        }
+        int lying = layout.Sheets.Count(x => x != null && x.Lying), total = layout.Sheets.Count(x => x != null);
+        int cheapest = CheapestOnSale(layout);
+        why = $"Day {clock.Day}, {lying} of {total} dust sheets lying, ${till.Money} in the till, the cheapest piece with seats on sale ${cheapest}";
+        return clock.Day > 1 && lying > 0 && cheapest >= 0 && till.Money >= cheapest;
+    }
+
+    // What the cheapest piece of furniture with seats on sale tonight costs, from the catalogue and the day's prices (-1: none on
+    // sale). The lead's call of 29 Nov: growth is seats, so a plant ($35, no seats) doesn't count.
+    static int CheapestOnSale(CafeLayout layout)
+    {
+        int cheapest = -1;
+        if (layout == null || layout.Catalogue == null || layout.Catalogue.kinds == null) return cheapest;
+        foreach (FurnitureDefinition kind in layout.Catalogue.kinds)
+        {
+            if (kind == null || kind.seats <= 0 || !layout.ForSale(kind)) continue;
+            int price = FurnitureRules.PriceToday(kind);
+            if (cheapest < 0 || price < cheapest) cheapest = price;
+        }
+        return cheapest;
+    }
+
+    // The Café tile's "!" on an evening after the first. The lab's café is today's (an old save: every piece on, no sheet lying),
+    // so one dust sheet is laid for the check and the till set, the phone built again each time (nothing is bought, so nothing is
+    // saved): a sheet and $100, "!"; a sheet and $0, bare; $100 and no sheet, bare. Then the sheet and the till as they were.
+    IEnumerator CafeBadgeGrows(ShopEconomy till, int day)
+    {
+        CafeLayout layout = CafeLayout.Instance;
+        if (layout == null || ArrangeMode.Instance == null || phone.DockTile(RecapPhone.App.Cafe) == null)
+        {
+            Note("no café to arrange in this scene: the Café tile's \"!\" isn't checked");
+            yield break;
+        }
+        DustSheet sheet = layout.Sheets.FirstOrDefault(x => x != null && !x.Lying) ?? layout.Sheets.FirstOrDefault(x => x != null);
+        int cheapest = CheapestOnSale(layout), total = layout.Sheets.Count(x => x != null);
+        Check(sheet != null && cheapest > 0 && cheapest <= 100 && day > 1,
+            $"the check can lay a dust sheet (the café has {total}) on an evening after the first (Day {day}), with seats on sale (the cheapest piece with seats ${cheapest})");
+        if (sheet == null || cheapest <= 0) yield break;
+        int money = till.Money;
+        var wasLying = layout.Sheets.Where(x => x != null && x.Lying).ToList();
+        bool ownBadge = phone.BadgeShowing(RecapPhone.App.Cafe);
+
+        sheet.SetLying(true);
+        till.SetMoney(100);
+        phone.RebuildNow();
+        yield return null;
+        yield return Settle();
+        bool grows = CafeGrowsHere(out string whyGrows);
+        Check(grows && phone.DockBadge(RecapPhone.App.Cafe) == "!" && phone.BadgeText(RecapPhone.App.Cafe) == "!" && phone.CafeGrowBadge && !phone.FirstTableBadge,
+            $"a dust sheet lying and $100 in the till: the Café tile's badge is \"{phone.DockBadge(RecapPhone.App.Cafe)}\" (wants \"!\"; {whyGrows})");
+        yield return Photo("01e-tonight-the-cafe-can-grow");
+
+        till.SetMoney(0);
+        phone.RebuildNow();
+        yield return null;
+        yield return Settle();
+        bool growsBroke = CafeGrowsHere(out string whyBroke);
+        Check(!growsBroke && phone.DockBadge(RecapPhone.App.Cafe) == "" && !phone.BadgeShowing(RecapPhone.App.Cafe),
+            $"...with $0 in the till the tile is bare (its badge \"{phone.DockBadge(RecapPhone.App.Cafe)}\"; {whyBroke})");
+
+        foreach (DustSheet other in layout.Sheets) if (other != null && other.Lying) other.SetLying(false);
+        till.SetMoney(100);
+        phone.RebuildNow();
+        yield return null;
+        yield return Settle();
+        bool growsBare = CafeGrowsHere(out string whyBare);
+        Check(!growsBare && phone.DockBadge(RecapPhone.App.Cafe) == "",
+            $"...and with $100 and no sheet lying it is bare too (its badge \"{phone.DockBadge(RecapPhone.App.Cafe)}\"; {whyBare})");
+
+        // As it was: the sheets that lay, the till's money, the phone built from them.
+        foreach (DustSheet lay in wasLying) lay.SetLying(true);
+        till.SetMoney(money);
+        phone.RebuildNow();
+        yield return null;
+        yield return Settle();
+        Check(till.Money == money && layout.Sheets.Count(x => x != null && x.Lying) == wasLying.Count && phone.BadgeShowing(RecapPhone.App.Cafe) == ownBadge,
+            $"...and the evening's own again (${till.Money} in the till, {wasLying.Count} sheet(s) lying, the Café tile {(ownBadge ? "with its \"!\"" : "bare")})");
+    }
+
+    // GUESTS AND SEATS. The count beside the guests' money, worked out here: the guests are the day's record of their money over
+    // what one guest pays at the door (PatronSpawner), the seats the room's own (CafeLayout). On Tonight (tonight true) it is
+    // there only on an evening the guests paid: on "earned today"'s row, right over the split, clear of "earned today"'s words,
+    // inside the card, landed. On Reviews: under the guests' tile, starting at its left edge, inside the money card.
+    bool GuestsRight(bool tonight, out string what)
+    {
+        Looking("the guests' count on " + phone.Current);
+        DayClock clock = DayClock.Instance;
+        PatronSpawner door = FindAnyObjectByType<PatronSpawner>();
+        int each = door != null ? door.PayPerPatron : 0, paid = clock != null ? Mathf.Max(0, clock.PatronIncome) : 0;
+        int seats = CafeLayout.Instance != null ? CafeLayout.Instance.Seats : 0;
+        TMP_Text line = TextNamed(RecapPhone.GuestsName);
+        string shown = line != null ? "\"" + line.text + "\"" : "none";
+        if (each <= 0)
+        {
+            what = $"no guests' door in this scene, or guests who pay nothing: nothing to count (shown: {shown})";
+            return line == null;
+        }
+        if (tonight && paid <= 0)
+        {
+            what = $"the guests paid nothing, so no count (shown: {shown})";
+            return line == null;
+        }
+        int guests = Mathf.RoundToInt(paid / (float)each);
+        string want = $"{guests} guest{(guests == 1 ? "" : "s")}" + (seats > 0 ? $" · {seats} seat{(seats == 1 ? "" : "s")}" : "");
+        string sum = $"${paid} at ${each} a guest is {guests}; the room has {seats} seats";
+        if (line == null)
+        {
+            what = $"NO count on the page (wants \"{want}\": {sum})";
+            return false;
+        }
+        Rect g = ScreenRect(line.rectTransform);
+        float px = phone.Root.transform.lossyScale.x;
+        bool placed;
+        string where;
+        if (tonight)
+        {
+            TMP_Text split = TextNamed("Takings split"), earned = TextSaying("earned today");
+            Transform card = TonightCardBox();
+            if (split == null || earned == null || card == null)
+            {
+                what = $"{shown}, but not found: {(split == null ? "the split " : "")}{(earned == null ? "\"earned today\" " : "")}{(card == null ? "the card" : "")}";
+                return false;
+            }
+            Rect s = ScreenRect(split.rectTransform), e = ScreenRect(earned.rectTransform), c = ScreenRect((RectTransform)card);
+            bool row = Mathf.Abs(g.yMax - e.yMax) <= 1f;
+            bool over = g.yMin >= s.yMax - .5f && g.yMin - s.yMax <= 12f * px;
+            bool clear = g.xMin >= e.xMin + (earned.preferredWidth + 8f) * px;
+            bool inside = g.xMin >= c.xMin - .5f && g.xMax <= c.xMax + .5f;
+            bool landed = line.alpha >= .99f;
+            placed = row && over && clear && inside && landed;
+            where = $"{(row ? "on" : "NOT on")} \"earned today\"'s row, {(over ? "right over" : "NOT right over")} the split (\"{split.text}\"), " +
+                    $"{(clear ? "clear of" : "OVER")} \"earned today\", {(inside ? "inside" : "OUTSIDE")} the card{(landed ? "" : ", NOT landed yet")}";
+        }
+        else
+        {
+            Transform card = phone.Viewport.GetComponentsInChildren<Transform>(false).FirstOrDefault(x => x.name == "Today");
+            Transform tile = card != null ? card.Find("Stat: guests") : null;
+            if (tile == null)
+            {
+                what = $"{shown}, but the money card has no guests' tile";
+                return false;
+            }
+            TMP_Text number = tile.GetComponentsInChildren<TMP_Text>(false).FirstOrDefault(x => x.name == "Number");
+            Rect tileBox = ScreenRect((RectTransform)tile), c = ScreenRect((RectTransform)card);
+            bool under = g.yMax <= tileBox.yMin + .5f && tileBox.yMin - g.yMax <= 12f * px;
+            bool starts = Mathf.Abs(g.xMin - tileBox.xMin) <= 1f;
+            bool inside = g.xMin >= c.xMin - .5f && g.xMax <= c.xMax + .5f && g.yMin >= c.yMin - .5f && g.yMax <= c.yMax + .5f;
+            int count = phone.Viewport.GetComponentsInChildren<TMP_Text>(false).Count(x => x.name == RecapPhone.GuestsName);
+            placed = under && starts && inside && count == 1 && number != null && number.text == "$" + paid;
+            where = $"{(under ? "right under" : "NOT under")} the guests' tile (\"{(number != null ? number.text : "?")} guests\"), " +
+                    $"{(starts ? "starting at its left edge" : "NOT at its left edge")}, {(inside ? "inside" : "OUTSIDE")} the money card, {count} on the page";
+        }
+        what = $"{shown} ({sum}), {where}" + (line.text == want ? "" : $"; WRONG: wants \"{want}\"");
+        return line.text == want && placed;
+    }
+
+    // A REVIEW'S POINTS. Every card of this name ("Review line" on Tonight, "Review" on Reviews), in the order drawn, against these
+    // reviews in that order: its verdict's pill says the verdict's word and then its points, signed, as worked out here from
+    // ReputationRules ("Loved it +2" ... "Never again -2"; "Fine" alone); the points are inside the pill. The points drawn, added
+    // up, go in sum. It fails with nothing to judge.
+    bool TagsRight(string cardName, IReadOnlyList<Review> reviews, out string what, out int sum)
+    {
+        Looking("the verdicts' points on " + cardName);
+        sum = 0;
+        var drawn = new List<string>();
+        var wrong = new List<string>();
+        List<Transform> cards = phone.Viewport.GetComponentsInChildren<Transform>(false).Where(t => t.name == cardName).ToList();
+        for (int i = 0; i < cards.Count; i++)
+        {
+            Transform pill = cards[i].GetComponentsInChildren<Transform>(false).FirstOrDefault(t => t.name == "Verdict");
+            if (pill == null) { wrong.Add($"row {i + 1} has no verdict"); continue; }
+            TMP_Text[] texts = pill.GetComponentsInChildren<TMP_Text>(false);
+            TMP_Text word = texts.FirstOrDefault(t => t.name != RecapPhone.PointsName), points = texts.FirstOrDefault(t => t.name == RecapPhone.PointsName);
+            string tag = (word != null ? word.text : "?") + (points != null ? " " + points.text : "");
+            drawn.Add(tag);
+            if (points != null)
+            {
+                if (int.TryParse(points.text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int worthDrawn))
+                    sum += worthDrawn;
+                else wrong.Add($"row {i + 1}'s points \"{points.text}\" aren't a number");
+                Rect p = ScreenRect(points.rectTransform), box = ScreenRect((RectTransform)pill);
+                if (p.xMin < box.xMin - .5f || p.xMax > box.xMax + .5f || p.yMin < box.yMin - .5f || p.yMax > box.yMax + .5f) wrong.Add($"row {i + 1}'s points are outside its pill");
+                if (word != null && p.xMin < ScreenRect(word.rectTransform).xMin + word.preferredWidth * phone.Root.transform.lossyScale.x - 1f)
+                    wrong.Add($"row {i + 1}'s points are over its word");
+            }
+            if (i >= reviews.Count) continue;
+            int worth = ReputationRules.Points(reviews[i]);
+            string want = ReputationRules.Label(reviews[i]) + (worth == 0 ? "" : " " + (worth > 0 ? "+" : "") + worth.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            if (tag != want) wrong.Add($"row {i + 1} says \"{tag}\" (wants \"{want}\")");
+        }
+        if (cards.Count != reviews.Count) wrong.Add($"{cards.Count} rows for {reviews.Count} reviews");
+        what = $"{string.Join(", ", drawn)} ({cards.Count} judged)" + (wrong.Count > 0 ? "; WRONG: " + string.Join("; ", wrong) : "");
+        return cards.Count > 0 && wrong.Count == 0;
+    }
+
+    // ---------- the stars' rule on the phone (29 Nov 2026): the promise, the ladder, the café then and now ----------
+
+    // The first n words of a line ("By morning: tables on the pavement", 2: "By morning:").
+    static string FirstWords(string line, int n) =>
+        string.Join(" ", (line ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Take(n));
+
+    // THE EVENING'S PROMISE on Tonight's stars card, against this ledger and StarPrizes (never the phone's own table): a star
+    // landed today, and the line ends in that star's prize; none landed and stars are still to come, and it ends in the next
+    // star's; five in and none new, and there is no line and no mark. Where there is a line: six words at most, not begun as the
+    // dark card's "Tomorrow:" is, HQ's mark on its row to its left, under the reputation's line, inside the card; and "New
+    // star!" stands once on a star evening and not at all on another. The line as drawn goes in drawn ("" for none).
+    bool PromiseRight(ReputationLedger ledger, out string what, out string drawn)
+    {
+        Looking("the stars card's promise");
+        drawn = "";
+        int stars = Mathf.Clamp(ledger.StarsEarned, 0, ReputationRules.MaxStars);
+        bool landed = ledger.EarnedStarToday;
+        string prize = landed ? StarPrizes.Words(stars) : stars < ReputationRules.MaxStars ? StarPrizes.Words(stars + 1) : "";
+        Transform card = phone.Viewport.GetComponentsInChildren<Transform>(false).FirstOrDefault(x => x.name == "Stars");
+        if (card == null)
+        {
+            what = "no stars card";
+            return false;
+        }
+        TMP_Text line = card.GetComponentsInChildren<TMP_Text>(false).FirstOrDefault(x => x.name == RecapPhone.PromiseName);
+        Transform mark = card.GetComponentsInChildren<Transform>(false).FirstOrDefault(x => x.name == RecapPhone.HqMarkName);
+        int newStars = phone.Viewport.GetComponentsInChildren<TMP_Text>(false).Count(x => x.text == "New star!");
+        drawn = line != null ? line.text : "";
+        if (prize.Length == 0)
+        {
+            what = $"{stars} stars and none new: {(line == null && mark == null ? "no line and no mark" : $"WRONG: it says \"{drawn}\"")}";
+            return line == null && mark == null && newStars == 0;
+        }
+        if (line == null || mark == null)
+        {
+            what = $"NO {(line == null ? "line" : "mark")} (wants one ending in \"{prize}\")";
+            return false;
+        }
+        var problems = new List<string>();
+        if (!drawn.EndsWith(prize, StringComparison.OrdinalIgnoreCase)) problems.Add($"it doesn't end in StarPrizes' \"{prize}\"");
+        int words = WordBudget.Words(drawn);
+        if (words > 6) problems.Add($"{words} words (six at most)");
+        if (drawn.StartsWith("Tomorrow", StringComparison.OrdinalIgnoreCase)) problems.Add("it begins as the dark card's \"Tomorrow:\" line does");
+        if (newStars != (landed ? 1 : 0)) problems.Add($"\"New star!\" stands {newStars} time(s)");
+        Rect l = ScreenRect(line.rectTransform), m = ScreenRect((RectTransform)mark), c = ScreenRect((RectTransform)card);
+        TMP_Text reputation = card.GetComponentsInChildren<TMP_Text>(false).FirstOrDefault(x => x.text == phone.StarBarLine);
+        if (Mathf.Abs(l.center.y - m.center.y) > 2f || m.xMax > l.xMin + .5f) problems.Add("HQ's mark isn't on its row to its left");
+        if (reputation == null || l.yMax > ScreenRect(reputation.rectTransform).yMin + .5f) problems.Add("it isn't under the reputation's line");
+        if (l.xMin < c.xMin - .5f || l.xMax > c.xMax + .5f || l.yMin < c.yMin - .5f || m.yMin < c.yMin - .5f) problems.Add("it runs outside the card");
+        what = $"\"{drawn}\" ({words} words; {stars} stars, {(landed ? "one new today" : "none new")}; StarPrizes: \"{prize}\"), HQ's mark before it" +
+               (problems.Count > 0 ? "; WRONG: " + string.Join("; ", problems) : "");
+        return problems.Count == 0;
+    }
+
+    // WHAT EACH STAR BRINGS on the Quests page, with this many stars shown: in the ladder's card ("A second Ace's") five prize
+    // lines, the n-th StarPrizes.Words(n), at most four words, once on the whole page, right under its own rung's name with HQ's
+    // mark before it at the name's left edge; the mark of a rung that is done another colour than a rung's still to do; as many
+    // rungs ticked as stars; and no sixth line (the lease's row has none).
+    bool LadderRight(int stars, out string what)
+    {
+        Looking("HQ's ladder on Quests");
+        Transform card = phone.Viewport.GetComponentsInChildren<Transform>(false).FirstOrDefault(x => x.name == "Quest: " + Quests.SecondAces);
+        if (card == null)
+        {
+            what = "no ladder on the page";
+            return false;
+        }
+        TMP_Text[] texts = card.GetComponentsInChildren<TMP_Text>(false);
+        List<TMP_Text> prizes = texts.Where(x => x.name == RecapPhone.PrizeName).ToList();
+        List<Transform> marks = card.GetComponentsInChildren<Transform>(false).Where(x => x.name == RecapPhone.HqMarkName).ToList();
+        TMP_Text[] page = phone.Viewport.GetComponentsInChildren<TMP_Text>(false);
+        var problems = new List<string>();
+        var said = new List<string>();
+        var doneInks = new List<Color>();
+        var toDoInks = new List<Color>();
+        int judged = 0;
+        for (int star = 1; star <= ReputationRules.MaxStars; star++)
+        {
+            string want = StarPrizes.Words(star);
+            QuestStep step = Quests.FindStep(Quests.StepStar(star), out _);
+            TMP_Text prize = star - 1 < prizes.Count ? prizes[star - 1] : null;
+            Transform mark = star - 1 < marks.Count ? marks[star - 1] : null;
+            TMP_Text name = step != null ? texts.FirstOrDefault(x => x.name == "Step" && x.text == step.words) : null;
+            if (prize == null || mark == null || name == null || want.Length == 0)
+            {
+                problems.Add($"star {star}: {(want.Length == 0 ? "StarPrizes has no words" : prize == null ? "no prize line" : mark == null ? "no mark" : "no rung's name")}");
+                continue;
+            }
+            judged++;
+            said.Add($"{name.text}: \"{prize.text}\"");
+            if (prize.text != want) problems.Add($"star {star} says \"{prize.text}\" (StarPrizes: \"{want}\")");
+            if (WordBudget.Words(prize.text) > Quests.StepWords) problems.Add($"star {star}'s line has {WordBudget.Words(prize.text)} words (four at most)");
+            int times = page.Count(x => x.text == want);
+            if (times != 1) problems.Add($"\"{want}\" stands {times} times on the page");
+            Rect p = ScreenRect(prize.rectTransform), m = ScreenRect((RectTransform)mark), n = ScreenRect(name.rectTransform);
+            float px = phone.Root.transform.lossyScale.x;
+            if (p.yMax > n.yMin + 4f * px || n.yMin - p.yMax > 14f * px) problems.Add($"star {star}'s line isn't right under its name");
+            if (Mathf.Abs(m.xMin - n.xMin) > 1f || m.xMax > p.xMin + .5f || Mathf.Abs(m.center.y - p.center.y) > 2f) problems.Add($"star {star}'s mark isn't before its line, at the name's left edge");
+            Image face = mark.GetComponent<Image>();
+            if (face != null) (star <= stars ? doneInks : toDoInks).Add(face.color);
+        }
+        if (prizes.Count != ReputationRules.MaxStars) problems.Add($"{prizes.Count} prize lines (five rungs; the lease has none)");
+        if (doneInks.Count > 0 && toDoInks.Count > 0 && doneInks.Any(a => toDoInks.Any(b => SameColour(a, b)))) problems.Add("a done rung's mark is the colour of a rung's still to do");
+        int ticked = card.GetComponentsInChildren<Transform>(false).Count(x => x.name == "Step done");
+        if (ticked != stars) problems.Add($"{ticked} rungs ticked (wants {stars})");
+        what = $"{string.Join(", ", said)} ({judged} of {ReputationRules.MaxStars} judged; {ticked} ticked" +
+               (doneInks.Count > 0 && toDoInks.Count > 0 ? ", their marks grey" : "") + ")" + (problems.Count > 0 ? "; WRONG: " + string.Join("; ", problems) : "");
+        return judged == ReputationRules.MaxStars && problems.Count == 0;
+    }
+
+    // The ladder at no stars and at five, on made-up ledgers shown with the phone's Preview (the ladder follows them, as HQ's road
+    // does; nothing is saved), a photo of each; on the way, Tonight at five stars promises nothing more. Then the evening's own
+    // Quests page again, where the check goes on from.
+    IEnumerator LadderAtNoneAndFive(int day)
+    {
+        var none = new ReputationLedger();
+        none.Restore(0, 0, day, false, null);
+        phone.Preview(none);
+        phone.Open(RecapPhone.App.Franchise);
+        yield return null;
+        yield return Settle();
+        bool noneFine = LadderRight(0, out string noneSay);
+        Check(noneFine && phone.Current == RecapPhone.App.Franchise, "...and with no star yet every rung still says what it brings: " + noneSay);
+        Check(Fits(), "every line fits the phone's width");
+        yield return Photo("04b-quests-no-stars");
+
+        var five = new ReputationLedger();
+        five.Restore(ReputationRules.StarThresholds[ReputationRules.MaxStars - 1] + 10, ReputationRules.MaxStars, day, false, null);
+        phone.Preview(five);   // (it opens Tonight)
+        yield return null;
+        yield return Settle();
+        bool fiveQuiet = PromiseRight(five, out string fiveSay, out _);
+        Check(five.StarsEarned == ReputationRules.MaxStars && fiveQuiet, "with the five stars in, Tonight's stars card promises nothing more: " + fiveSay);
+        phone.Open(RecapPhone.App.Franchise);
+        yield return null;
+        yield return Settle();
+        bool fiveFine = LadderRight(ReputationRules.MaxStars, out string fiveLadder);
+        Check(fiveFine, "...and at five stars the ladder is the record of what HQ sent: " + fiveLadder);
+        Check(Fits(), "every line fits the phone's width");
+        yield return Photo("04c-quests-five-stars");
+
+        phone.Preview(null);
+        phone.Open(RecapPhone.App.Franchise);
+        yield return null;
+        yield return Settle();
+        Check(phone.Current == RecapPhone.App.Franchise && LadderRight(SaveManager.Instance.Reputation.StarsEarned, out _),
+            "...and the evening's own Quests page again");
+    }
+
+    // A picture for the then-and-now card, the album's size (960 x 540), drawn here: a room from above (a wall, a floor) with
+    // this many tables. The check's own; let go at its end (DropPictures).
+    static Texture2D RoomPicture(string name, int tables)
+    {
+        const int width = 960, height = 540;
+        var pixels = new Color32[width * height];
+        Color32 wall = new Color32(58, 52, 46, 255), floor = new Color32(196, 170, 132, 255), table = new Color32(92, 62, 40, 255);
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+                pixels[y * width + x] = x > 80 && x < width - 80 && y > 60 && y < height - 60 ? floor : wall;
+        for (int i = 0; i < tables; i++)
+        {
+            int cx = 180 + i % 5 * 150, cy = 170 + i / 5 * 200;
+            for (int y = cy - 40; y < cy + 40; y++)
+                for (int x = cx - 40; x < cx + 40; x++)
+                    pixels[y * width + x] = table;
+        }
+        var picture = new Texture2D(width, height, TextureFormat.RGBA32, false) { name = name };
+        picture.SetPixels32(pixels);
+        picture.Apply(false);
+        return picture;
+    }
+
+    void DropPictures()
+    {
+        if (albumThen != null) Destroy(albumThen);
+        if (albumNow != null) Destroy(albumNow);
+        albumThen = albumNow = null;
+    }
+
+    // THE CAFÉ THEN AND NOW on Tonight, with the check's own pictures in the album's place (RecapPhone.PreviewAlbum): on a plain
+    // evening (this made-up ledger, no star yet) the first picture alone; on the evening's own (a star evening) two; then none.
+    // Ends on the evening's own with no card, as the rest of the check reads it.
+    IEnumerator ThenAndNow(ReputationLedger plain, int day)
+    {
+        albumThen = RoomPicture("Recap phone check - then", 3);
+        albumNow = RoomPicture("Recap phone check - now", 8);
+
+        // 1. The first evening's: one picture, on the plain evening already up.
+        phone.PreviewAlbum(albumThen, 1, null, 0);
+        yield return null;
+        yield return Settle();
+        bool oneFine = AlbumRight(albumThen, 1, null, 0, out string oneSay);
+        Check(oneFine, "with one picture the then-and-now card shows that one: " + oneSay);
+        Check(WithinBudget(out string oneBudget) && Fits(), "...within the budget, every line fitting: " + oneBudget);
+        yield return Photo("01g-tonight-plain-evening-first-picture");
+
+        // 2. The evening's own (a star landed) with two.
+        phone.Preview(null);
+        phone.PreviewAlbum(albumThen, 1, albumNow, day);
+        yield return null;
+        yield return Settle();
+        bool twoFine = AlbumRight(albumThen, 1, albumNow, day, out string twoSay);
+        Check(twoFine, "with two pictures it shows the first morning beside this one: " + twoSay);
+        Transform card = phone.Viewport.GetComponentsInChildren<Transform>(false).FirstOrDefault(x => x.name == RecapPhone.AlbumName);
+        Looking("the then-and-now card in the window");
+        Check(card != null && phone.IsFullyVisible((RectTransform)card) && phone.ScrollOffset <= .5f,
+            $"...the takings, the stars and both pictures show before any scroll; the reviews follow ({phone.ScrollRange:0} to scroll)");
+        Check(WithinBudget(out string twoBudget) && Fits(), "...within the budget, every line fitting: " + twoBudget);
+        yield return Photo("01f-tonight-star-evening-then-and-now");
+
+        // 3. None: no card; and the pictures are whole (the phone built itself again twice and never destroyed them).
+        phone.PreviewAlbum(null, 0, null, 0);
+        yield return null;
+        yield return null;
+        yield return Settle();
+        bool noneFine = AlbumRight(null, 0, null, 0, out string noneSay);
+        Check(noneFine && albumThen != null && albumNow != null && albumThen.width == 960 && albumNow.height == 540,
+            $"with no picture there is no card ({noneSay}), and the two pictures are still whole (the phone never destroys a picture it showed)");
+        Looking("Tonight's scroll range with no card");
+        Check(phone.ScrollRange <= .5f, $"...and Tonight is one screen again ({phone.ScrollRange:0} over)");
+    }
+
+    // The then-and-now card as drawn against the pictures and days given (null for none): no card with none; with one, one frame
+    // ("Picture: then") showing that very picture, in the card's middle; with two, "then" left of "now", the same size, each
+    // showing its own picture; every frame in the picture's shape (16 to 9), inside the card, its day ("Day 3") right under it
+    // and nothing else written on the card; the card after the stars card and before the first review line. What it found goes in what.
+    bool AlbumRight(Texture first, int firstDay, Texture latest, int latestDay, out string what)
+    {
+        Looking("the then-and-now card");
+        Transform[] all = phone.Viewport.GetComponentsInChildren<Transform>(false);
+        Transform card = all.FirstOrDefault(x => x.name == RecapPhone.AlbumName);
+        int want = first == null && latest == null ? 0 : latest == null || first == null ? 1 : 2;
+        if (want == 0)
+        {
+            what = card == null ? "no card" : "WRONG: a card with no picture to show";
+            return card == null && phone.AlbumPictures == 0;
+        }
+        if (card == null)
+        {
+            what = $"NO card (wants {want} picture(s))";
+            return false;
+        }
+        var problems = new List<string>();
+        Transform then = card.Find(RecapPhone.AlbumThenName), now = card.Find(RecapPhone.AlbumNowName);
+        TMP_Text[] words = card.GetComponentsInChildren<TMP_Text>(false);
+        Rect c = ScreenRect((RectTransform)card);
+        float px = phone.Root.transform.lossyScale.x;
+        var said = new List<string>();
+        void Judge(Transform frame, Texture picture, int day, string which)
+        {
+            if (frame == null) { problems.Add($"no \"{which}\" picture"); return; }
+            RawImage shown = frame.GetComponentInChildren<RawImage>(false);
+            Rect f = ScreenRect((RectTransform)frame);
+            if (shown == null || shown.texture != picture) problems.Add($"\"{which}\" doesn't show its own picture");
+            else if (shown.raycastTarget) problems.Add($"\"{which}\" catches clicks");
+            else
+            {
+                Rect photo = ScreenRect(shown.rectTransform);
+                float shape = photo.width / Mathf.Max(1f, photo.height);
+                if (Mathf.Abs(shape - 16f / 9f) > .03f) problems.Add($"\"{which}\" is drawn {shape:0.00} to 1 (16 to 9 is 1.78)");
+            }
+            if (f.xMin < c.xMin - .5f || f.xMax > c.xMax + .5f || f.yMin < c.yMin - .5f || f.yMax > c.yMax + .5f) problems.Add($"\"{which}\" outside the card");
+            TMP_Text when = words.FirstOrDefault(x => x.name == RecapPhone.AlbumDayName && x.text == "Day " + day);
+            if (when == null) problems.Add($"no \"Day {day}\" under \"{which}\"");
+            else
+            {
+                Rect w = ScreenRect(when.rectTransform);
+                if (w.yMax > f.yMin + .5f || f.yMin - w.yMax > 10f * px || Mathf.Abs(w.center.x - f.center.x) > 2f) problems.Add($"\"Day {day}\" isn't right under \"{which}\"");
+            }
+            said.Add($"{which} {f.width / px:0} x {f.height / px:0}, \"Day {day}\"");
+        }
+        Transform starsCard = all.FirstOrDefault(x => x.name == "Stars"), review = all.FirstOrDefault(x => x.name == "Review line");
+        if (starsCard == null || c.yMax > ScreenRect((RectTransform)starsCard).yMin + .5f) problems.Add("the card isn't under the stars card");
+        if (review != null && c.yMin < ScreenRect((RectTransform)review).yMax - .5f) problems.Add("the card isn't over the reviews");
+        if (want == 1)
+        {
+            Texture only = first != null ? first : latest;
+            Judge(then, only, first != null ? firstDay : latestDay, "then");
+            if (now != null) problems.Add("a second picture with only one to show");
+            if (then != null && Mathf.Abs(ScreenRect((RectTransform)then).center.x - c.center.x) > 2f) problems.Add("the one picture isn't in the card's middle");
+        }
+        else
+        {
+            Judge(then, first, firstDay, "then");
+            Judge(now, latest, latestDay, "now");
+            if (then != null && now != null)
+            {
+                Rect a = ScreenRect((RectTransform)then), b = ScreenRect((RectTransform)now);
+                if (a.xMax > b.xMin + .5f) problems.Add("\"then\" isn't left of \"now\"");
+                if (Mathf.Abs(a.width - b.width) > .5f || Mathf.Abs(a.height - b.height) > .5f || Mathf.Abs(a.yMax - b.yMax) > .5f) problems.Add("the two pictures aren't one size, side by side");
+            }
+        }
+        if (words.Length != want) problems.Add($"{words.Length} labels on the card (only the {want} day(s))");
+        if (phone.AlbumPictures != want) problems.Add($"the phone counts {phone.AlbumPictures} picture(s)");
+        what = string.Join("; ", said) + (problems.Count > 0 ? "; WRONG: " + string.Join("; ", problems) : "; under the stars card, over the reviews, nothing else written");
         return problems.Count == 0;
     }
 
@@ -2045,6 +2755,8 @@ public sealed class RecapPhoneCheck : MonoBehaviour
             pad = null;
         }
         if (phone != null) phone.MotionScale = 1f;   // whatever stopped the check, the phone moves at its own speed again
+        if (phone != null) phone.PreviewAlbumOff();   // 29 Nov 2026: the album's own pictures again
+        DropPictures();
         report.AppendLine();
         report.AppendLine($"{checks} checks, {failures} failed; {photos} photos; {Time.realtimeSinceStartup - started:0} s.");
         string text = report.ToString();
@@ -2058,5 +2770,6 @@ public sealed class RecapPhoneCheck : MonoBehaviour
     void OnDestroy()
     {
         if (pad != null) InputSystem.RemoveDevice(pad);
+        DropPictures();
     }
 }

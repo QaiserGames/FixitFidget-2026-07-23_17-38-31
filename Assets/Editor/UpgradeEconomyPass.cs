@@ -150,7 +150,7 @@ public static class UpgradeEconomyPass
         {
             assetName = "Upgrade_FastMachine",
             displayName = "Faster Machine",
-            description = "Pulls coffee and latte in less time.",
+            description = "Coffee and latte pour faster.",
             type = UpgradeType.BrewSpeed,
             valuePerLevel = 0.25f,
             costs = new[] { 125, 325, 700 },
@@ -190,7 +190,7 @@ public static class UpgradeEconomyPass
             assetName = "Upgrade_ShelfSpace",
             displayName = "Shelf Space",
             // Playtest 4 run 2 (11 Oct 2026): the object is the intake tray everywhere else (Playtest 4 › Content › 5).
-            description = "One more intake tray at the till.",
+            description = "One more tray at the till.",
             type = UpgradeType.ShelfCapacity,
             valuePerLevel = 1f,
             costs = new[] { 200, 500 },
@@ -203,7 +203,7 @@ public static class UpgradeEconomyPass
         {
             assetName = "Upgrade_BiggerBench",
             displayName = "Bigger Bench",
-            description = "Hold one more device on the bench at once.",
+            description = "One more device on the bench.",
             type = UpgradeType.BenchCapacity,
             valuePerLevel = 1f,
             costs = new[] { 250, 650 },

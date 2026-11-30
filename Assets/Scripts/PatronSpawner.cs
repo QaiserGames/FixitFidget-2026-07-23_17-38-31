@@ -30,6 +30,10 @@ public class PatronSpawner : MonoBehaviour
     /// <summary>The body patrons are made from. The night walk borrows it for the neighbours coming home (NightNeighbours).</summary>
     public GameObject PatronPrefab => patronPrefab;
 
+    /// <summary>29 Nov 2026 (the phone says it): what one guest pays on the way in (Pay Per Patron, below). Read only: the evening's
+    /// phone counts the day's guests from the day's record of their money (DayClock.PatronIncome over this), "7 guests · 10 seats".</summary>
+    public int PayPerPatron => payPerPatron;
+
     [Header("How many")]
     [Tooltip("Ceiling on patrons alive at once. occupancy-and-pacing.md sets " +
              "total occupancy at 20: ~6 customers plus ~14 patrons.")]
