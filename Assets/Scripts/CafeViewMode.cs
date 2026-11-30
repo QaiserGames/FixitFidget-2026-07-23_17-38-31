@@ -1205,6 +1205,66 @@ public sealed class CafeViewMode : MonoBehaviour
                 overheadFixtures[i].enabled = fixtureVisibility[i] && !overhead;
     }
 
+    // ---------- one render as the roof's home view shows the café (29 Nov 2026, "the café is the baby": CafeAlbum) ----------
+
+    /// <summary>
+    /// One render by <paramref name="camera"/> (a camera of the caller's own, switched off, its target set) of the café as the
+    /// roof's home view shows it, whatever is on the screen now: first person, a view turned to look from behind, a zoom. The
+    /// camera is put where R3 brings the roof camera home (the day's home turn, tilt and distance round the café's middle) with
+    /// the roof camera's own lens. For that one render the ceiling's pieces are not drawn (Overhead Fixtures: the roof view hides
+    /// them, first person hangs them, and from above they would lie across the room), a wall that has faded to its ghost is drawn
+    /// whole (its see-through copy with every dot kept), and Ace's body is drawn (AceBody.DrawnFor: first person hides it). All
+    /// of it is put back exactly as it was before this returns, so nothing the player sees changes. Returns how many ceiling
+    /// pieces were hanging and were kept out of the render (0 when the roof view is on screen: they are hidden already), or -1
+    /// when nothing was rendered (no camera given, or the scene has no roof camera).
+    /// </summary>
+    public int RenderFromTheRoofAtHome(Camera camera)
+    {
+        if (camera == null || isometricCamera == null) return -1;
+        // Home is the day's own while the night follows Ace (FollowAce kept it; a house view changes homeIso*).
+        float homeYaw = following ? dayHomeYaw : homeIsoYaw, homePitch = following ? dayHomePitch : homeIsoPitch;
+        float homeDistance = following ? dayHomeDistance : homeIsoDistance;
+        Quaternion angle = Quaternion.Euler(homePitch, homeYaw, 0);
+        camera.transform.SetPositionAndRotation(isometricFocus - angle * Vector3.forward * homeDistance, angle);
+        camera.fieldOfView = Mathf.Clamp(isometricCamera.Lens.FieldOfView, 1f, 170f);
+        int keptOut = 0;
+        var forcedOff = new bool[overheadFixtures.Length];
+        for (int i = 0; i < overheadFixtures.Length; i++)
+        {
+            Renderer fixture = overheadFixtures[i];
+            if (fixture == null) continue;
+            forcedOff[i] = fixture.forceRenderingOff;
+            if (fixture.enabled && !fixture.forceRenderingOff && fixture.gameObject.activeInHierarchy) keptOut++;
+            fixture.forceRenderingOff = true;
+        }
+        if (cuts != null)
+            foreach (CutawayWall cut in cuts) ShowCutForARender(cut, 1f);
+        try
+        {
+            AceBody body = GetComponent<AceBody>();
+            if (body != null) body.DrawnFor(camera.Render);
+            else camera.Render();
+        }
+        finally
+        {
+            if (cuts != null)
+                foreach (CutawayWall cut in cuts) ShowCutForARender(cut, cut != null ? cut.Keep : 1f);
+            for (int i = 0; i < overheadFixtures.Length; i++)
+                if (overheadFixtures[i] != null) overheadFixtures[i].forceRenderingOff = forcedOff[i];
+        }
+        return keptOut;
+    }
+
+    // A wall wearing its see-through copy (down, or on its way): how much of it above the sill is drawn, set as CutawayWall sets
+    // it (SeeThroughMaterials.Show on the wall and on what hangs on it). A wall as built, or one that hides instead of fading,
+    // is left alone.
+    static void ShowCutForARender(CutawayWall cut, float keep)
+    {
+        if (cut == null || cut.Wall == null || !cut.Fades || !cut.Worn) return;
+        SeeThroughMaterials.Show(cut.Wall, keep, cut.SillTop, cut.GhostFrom);
+        foreach (Renderer decor in cut.Decor) SeeThroughMaterials.Show(decor, keep, cut.SillTop, cut.GhostFrom);
+    }
+
     static bool PointerOverUI() => EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
     void OnApplicationFocus(bool focused) { acceptingLook = false; if (!focused) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; } }
     void OnDisable()

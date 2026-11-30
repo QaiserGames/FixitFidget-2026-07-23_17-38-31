@@ -63,6 +63,13 @@ public class SaveManager : MonoBehaviour
         }
     }
 
+    /// <summary>29 Nov 2026 (the café's album, CafeAlbum): where this session's save is, to read only. The album keeps its
+    /// pictures beside it, named after it, so a lab's pictures (the lab's save has its own name) can never be his.</summary>
+    public string SaveFilePath => PathToFile;
+    /// <summary>29 Nov 2026 (the café's album): true when nothing is written this session: a save was found that could not be
+    /// loaded, and it is kept as it is (LoadFromDisk). The album writes nothing then either.</summary>
+    public bool WritesBlocked => writesBlocked;
+
     // "playtest-aces-cafe.json" -> "playtest-aces-cafe-build.json".
     public static string BuildFileName(string editorFileName) =>
         Path.GetFileNameWithoutExtension(editorFileName) + "-build" + Path.GetExtension(editorFileName);
@@ -475,6 +482,10 @@ public class SaveManager : MonoBehaviour
             problem = $"Kept a copy at {kept}, but couldn't take the save away ({e.Message}). Your save is as it was.";
             return false;
         }
+        // 29 Nov 2026 (the café's album): the old café's pictures go the way its save went (each copied to backups and proved,
+        // then taken away), so a new game never shows the last game's café. It never throws; what it couldn't do is in
+        // CafeAlbum.Problems, and a picture it couldn't move is still never shown (CafeAlbum: no save, no pictures).
+        CafeAlbum.PutAwayWith(path);
         return true;
     }
 
