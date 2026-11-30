@@ -224,8 +224,8 @@ using Object = UnityEngine.Object;
 //   * THE EVENING'S PROMISE (Tonight's stars card): one soft line with HQ's mark, "By morning: tables on the pavement" on the
 //     evening a star lands, "Next star: the East Street sign" on any other, nothing at five stars. (StarPromise.)
 //   * THE CAFÉ THEN AND NOW (Tonight, between the stars and the reviews): the album's first morning beside this morning, each
-//     with its day; one picture alone on the first evening; no card with none. Tonight scrolls for it: the reviews follow the
-//     pictures (it was one screen since 2 Nov). (AlbumCard.)
+//     with its day, both cut to the café and its pavement (AlbumCrop); no card until there are two pictures of two days, so
+//     the first evening stays one screen. From then Tonight scrolls for it: the reviews follow the pictures. (AlbumCard.)
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public sealed class RecapPhone : MonoBehaviour
@@ -979,7 +979,7 @@ public sealed class RecapPhone : MonoBehaviour
     }
 
     /// <summary>29 Nov 2026 (the café then and now), for the labs: Tonight's then-and-now card shows these pictures and days in the
-    /// album's place (either may be null: one picture alone; both null: no card), until PreviewAlbumOff or a new evening. It
+    /// album's place (with either null, or one day twice, there is no card: it takes two), until PreviewAlbumOff or a new evening. It
     /// outlives the phone's going away (unlike Preview), so a lab's whole run can hold the card still. The textures stay the
     /// caller's: the phone never destroys a picture it shows.</summary>
     public void PreviewAlbum(Texture first, int firstDay, Texture latest, int latestDay)
@@ -2411,58 +2411,64 @@ public sealed class RecapPhone : MonoBehaviour
     // THE CAFÉ THEN AND NOW (his words that night: "the cafe itself should be the baby, and seeing it grow ... should be sooo
     // aparent"; a parent keeps the first photo). Between the stars and the reviews, one card: the album's first morning of this game
     // beside this morning's (CafeAlbum.First and Latest: the roof's own view of the room, 960 x 540), each with its day under it
-    // and nothing else. While only one picture exists (the first evening) it stands alone, in the card's middle; with none (an
-    // old save's first evening) there is no card. The pictures are the album's: shown through a RawImage inside a paper frame
-    // (NotePhotos.Thumb's way: a rounded frame, a border, the photo inside), never copied and never destroyed here. The card is
-    // built again when the album says a picture came or went (AlbumChanged). Tonight scrolls for it: the reviews follow the
-    // pictures (it was one screen since 2 Nov; the first review still shows on an evening like the lab's).
+    // and nothing else. NO CARD UNTIL THERE ARE TWO PICTURES OF TWO DAYS (the photo review's item 4, the lead's call that night: a
+    // lone first picture had nothing to be compared with, and on Day 1's evening it pushed every review, with its new points, off
+    // the screen and its own "Day 1" under the fold): the first evening is one screen, as it was, and from the second evening on
+    // the two stand side by side. The pictures are the album's: shown through a RawImage inside a paper frame (NotePhotos.Thumb's
+    // way: a rounded frame, a border, the photo inside), cut to the café (AlbumCrop), never copied and never destroyed here. The
+    // card is built again when the album says a picture came or went (AlbumChanged). Tonight scrolls for it: the reviews follow
+    // the pictures (it was one screen since 2 Nov; the first review still shows on an evening like the lab's).
 
     /// <summary>29 Nov 2026: the names of the then-and-now card, its two pictures' frames and a picture's day, for the checks.</summary>
     public const string AlbumName = "Then and now", AlbumThenName = "Picture: then", AlbumNowName = "Picture: now", AlbumDayName = "Picture day";
-    /// <summary>29 Nov 2026: how many pictures Tonight's then-and-now card last showed (0: no card).</summary>
+    /// <summary>29 Nov 2026: how many pictures Tonight's then-and-now card last showed: 2, or 0 for no card.</summary>
     public int AlbumPictures { get; private set; }
 
     const float AlbumGap = 10f, AlbumBorder = 4f, AlbumRadius = 10f;
-    // One picture alone is this share of the card's inner width, in its middle: at the whole width it is 298 tall and its own foot
-    // and day fall under the fold on a first evening; at three quarters the card shows whole.
-    const float AlbumAloneShare = .75f;
+
+    /// <summary>
+    /// 29 Nov 2026 (the photo review's item 3: at 249 px wide the whole crossroads made a new table 11 x 7 px, and Day 1 and Day 3
+    /// read as one picture twice): THE PART OF THE ALBUM'S PICTURE THE CARD SHOWS, the café and its pavement, as a share of the
+    /// picture from its bottom left (a RawImage's uvRect). Measured on the album's real pictures of that night (960 x 540: the
+    /// building stands in columns 283 to 678, its back wall at row 118 from the top, the kerb in front at about row 484): columns
+    /// 144 to 816 and rows 112 to 490, so the whole building, its two corner signs, the brass rail over the door and the pavement
+    /// down to the kerb are in, and the streets around are out. Everything draws 1.43 times bigger. Width and height are the
+    /// same share, so the cut keeps the picture's own shape; the frame is made in the cut's shape whatever these numbers are
+    /// (AlbumPicture), so nothing is ever stretched. Both pictures get this one cut, to be compared by eye. The one place to tune.
+    /// </summary>
+    public static readonly Rect AlbumCrop = new Rect(.150f, .093f, .700f, .700f);
 
     float AlbumCard(float y)
     {
         AlbumPictures = 0;
         Texture first = albumGiven ? albumFirst : CafeAlbum.First, latest = albumGiven ? albumLatest : CafeAlbum.Latest;
         int firstDay = albumGiven ? albumFirstDay : CafeAlbum.FirstDay, latestDay = albumGiven ? albumLatestDay : CafeAlbum.LatestDay;
-        if (first == null)
-        {
-            // Only the newest is known: it is the one picture.
-            first = latest;
-            firstDay = latestDay;
-            latest = null;
-        }
-        if (first == null) return y;
-        bool two = latest != null && latest != first && latestDay != firstDay;
+        // Two pictures of two days, or no card (the album's Latest is its First while only one exists).
+        if (first == null || latest == null || latest == first || latestDay == firstDay) return y;
         RectTransform card = CardBox(AlbumName, y);
-        float inner = ContentWidth - 2f * CardPadX;
         const float top = 12f;
-        float width = two ? (inner - AlbumGap) / 2f : Mathf.Round(inner * AlbumAloneShare);
-        float left = two ? CardPadX : CardPadX + (inner - width) / 2f;
-        float bottom = AlbumPicture(card, AlbumThenName, first, firstDay, left, top, width);
-        if (two) bottom = Mathf.Max(bottom, AlbumPicture(card, AlbumNowName, latest, latestDay, left + width + AlbumGap, top, width));
-        AlbumPictures = two ? 2 : 1;
+        float width = (ContentWidth - 2f * CardPadX - AlbumGap) / 2f;
+        float bottom = AlbumPicture(card, AlbumThenName, first, firstDay, CardPadX, top, width);
+        bottom = Mathf.Max(bottom, AlbumPicture(card, AlbumNowName, latest, latestDay, CardPadX + width + AlbumGap, top, width));
+        AlbumPictures = 2;
         return FinishCard(card, bottom + 10f, y);
     }
 
-    // One picture in its paper frame, width wide at (x, y) on the card, in the picture's own shape (16 to 9), and "Day 3" centred
-    // under it (a word on the closing screen: counted). Returns its foot.
+    // One picture in its paper frame, width wide at (x, y) on the card: the part of it AlbumCrop names (the café and its pavement),
+    // the frame in that part's own shape (its height over its width in pixels: 16 to 9 for today's cut), and "Day 3" centred under
+    // it (a word on the closing screen: counted). Returns its foot.
     float AlbumPicture(RectTransform card, string name, Texture picture, int day, float x, float y, float width)
     {
-        float shape = picture.width > 0 && picture.height > 0 ? picture.height / (float)picture.width : 9f / 16f;
+        Rect cut = AlbumCrop;
+        float cutWidth = cut.width * picture.width, cutHeight = cut.height * picture.height;
+        float shape = cutWidth > 0f && cutHeight > 0f ? cutHeight / cutWidth : 9f / 16f;
         float photoWidth = width - 2f * AlbumBorder, photoHeight = Mathf.Round(photoWidth * shape), height = photoHeight + 2f * AlbumBorder;
         RectTransform frame = Box(name, card, x, y, width, height);
         Paint(frame, IconBox, AlbumRadius);
         RectTransform photo = Box("Photo", frame, AlbumBorder, AlbumBorder, photoWidth, photoHeight);
         var shown = photo.gameObject.AddComponent<RawImage>();
         shown.texture = picture;
+        shown.uvRect = cut;
         shown.raycastTarget = false;
         float foot = y + height;
         if (day <= 0) return foot;

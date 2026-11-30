@@ -55,8 +55,12 @@ using UnityEngine;
 // short of the next star by the lab's hand, four stand-ins leave their reviews through the game's own call
 // (SaveManager.RecordReview): "Liked it" (+1) makes the chip jump once and lights its row gold for half a second; "Loved it"
 // (+2) fills the bar and the chip turns to the star's name in gold over "Star at closing", no bar, no count, no checkpoint and no
-// tick (the star lands at closing), with one jump and the Now line's soft tick, from the roof and in first person; "Never
-// again" (-2) the same day takes it back under and the bar returns without ceremony; "Let down" (-1) lights the row in the
+// tick (the star lands at closing), with one jump and the Now line's soft tick; ROUND 2 (the photo review's item 5: the chip
+// stopped counting there for the rest of Day 1): that is a moment of about four seconds, then the chip moves on to the next
+// star's rung with its own bar and count and a gold badge that says a star is waiting (from the roof and in first person), and
+// a later "Loved it" moves that bar; "Never again" (-2) the same day takes it back under: the first rung's bar returns and the
+// mark goes, without ceremony; and each of the five star names lies inside the plate (the review's old line: "Neighbourhood
+// favourite" ran 23 px past it); "Let down" (-1) lights the row in the
 // sign's plum-pink. A pill is made for each (Juice.ReviewPoints). Then the lab takes its own points back out, so the day
 // closes without a star of the lab's making. (With the autopilot off a walk-in can give up at the till meanwhile: their review
 // is a review like any other, so every count is read against the ledger as it stands, and each stand-in's review is left in
@@ -399,6 +403,10 @@ public sealed class HudLabCheck : PlayLab
         Check(ready, "before closing a star's rung is on the chip, for the lab's reviews to fill (" +
                      (rung != null ? $"\"{rung.words}\" {Quests.CountWords(rung)}" : "no rung") + (rep != null && rep.Settled ? "; the day is already settled" : "") + ")");
         if (!ready) yield break;
+        // (The star's toast of step 4, the lab's own replay of a landing, has gone before these photos: under "Star at closing" it
+        // read as a second star.)
+        yield return Await(() => corners.ToastLines == 0, 10f);
+        if (!lastWait) Note("the toast of the lab's star landing was still up after 10 s: it is in these photos");
         int starsWas = rep.StarsEarned, target = rung.target;
         string starName = rung.words, countWas = Quests.CountWords(rung);
         labPoints = 0;
@@ -472,21 +480,71 @@ public sealed class HudLabCheck : PlayLab
         Check(quest.StarWaitsSaid == said + 1 && biggest > 1.005f && quest.CountJumps == jumps && Sfx.Requested(DayOneGuideUI.ChangeCue) > ticks,
             $"...it jumped once as it turned (up to {biggest:0.00} times its size; turned {quest.StarWaitsSaid - said} time(s)) with the Now line's soft tick " +
             $"(\"{DayOneGuideUI.ChangeCue}\" asked for {Sfx.Requested(DayOneGuideUI.ChangeCue) - ticks} time(s))");
+        float turnedAt = Time.realtimeSinceStartup - .25f;   // (the quarter second just watched)
+        Check(quest.StarMarked, "...and its badge is gold with a dark star: a star is waiting for closing");
         Kept("\"Star at closing\" on the chip");
         yield return Shot("10d-star-at-closing-from-the-roof");
-        if (view != null && view.SetFirstPerson(true))
-        {
-            yield return Seconds(.7f);
-            Check(quest.StarWaitsShowing && quest.ChipUnder.Trim() == QuestHud.StarAtClosingWords && quest.StarWaitsSaid == said + 1,
-                $"the same in first person: \"{quest.ChipWords}\" over \"{quest.ChipUnder.Trim()}\", and it has not jumped again ({quest.StarWaitsSaid - said} turn(s))");
-            Kept("\"Star at closing\" in first person");
-            yield return Shot("10e-star-at-closing-in-first-person");
-            view.SetFirstPerson(false);
-            yield return Seconds(.5f);
-        }
-        else Note("first person could not be entered here: \"Star at closing\" is photographed from the roof only");
 
-        // ---- "Never again", -2, the same day: back under the star: the bar returns without ceremony ----
+        // ---- round 2: about four seconds later the chip moves on to the NEXT star's rung, its own bar and count, the mark kept ----
+        QuestStep nextRung = Quests.FindStep(Quests.StepStar(starsWas + 2), out _);
+        string nextName = nextRung != null ? nextRung.words : "none";
+        Check(nextRung != null && nextRung.done != null, $"there is a next star's rung for the chip to move on to (star {starsWas + 2}: {nextName})");
+        if (nextRung != null)
+        {
+            yield return Until(() => !quest.StarWaitsShowing && quest.StarMarked && quest.BarShowing && quest.ChipWords == nextRung.words, QuestHud.StarMomentSeconds + 3f,
+                "\"Star at closing\" is a moment: then the chip moves on to the next star's rung");
+            float stood = Time.realtimeSinceStartup - turnedAt;
+            yield return Frames(2);
+            bool fits = quest.TitleInsidePlate(out Rect title, out Rect plate, out float titleSize);
+            Check(quest.ChipWords == nextRung.words && quest.ChipUnder.Trim() == Quests.CountWords(nextRung) && quest.BarShowing && quest.WordsColour == UiSkin.BandText
+                  && stood >= QuestHud.StarMomentSeconds - .6f && stood <= QuestHud.StarMomentSeconds + 2.5f && quest.StarWaitsSaid == said + 1,
+                $"...after {stood:0.0} s (the rule: {QuestHud.StarMomentSeconds:0}): \"{quest.ChipWords}\" {quest.ChipUnder.Trim()} (the ledger's {Quests.CountWords(nextRung)}: " +
+                $"the reputation carries over to the next star's own bar and count)");
+            Check(quest.StarMarked && !quest.ChipTicked && !quest.CheckpointShowing && rep.StarsEarned == starsWas,
+                $"...wearing the mark that a star is waiting (its badge gold, a dark star in it), no tick: still {rep.StarsEarned} star(s) until closing");
+            Check(fits, $"...its title inside its plate (the title {Box(title)} at {titleSize * UiSkin.UiScale:0.#} px, the plate {Box(plate)})");
+            Kept("the next star's rung with the mark");
+            yield return Shot("10e-the-next-stars-rung-with-the-mark-from-the-roof");
+            if (view != null && view.SetFirstPerson(true))
+            {
+                yield return Seconds(.7f);
+                Check(quest.ChipShowing && quest.StarMarked && quest.BarShowing && quest.ChipWords == nextRung.words && quest.ChipUnder.Trim() == Quests.CountWords(nextRung),
+                    $"the same in first person: \"{quest.ChipWords}\" {quest.ChipUnder.Trim()}, the mark on its badge");
+                Kept("the next star's rung with the mark, in first person");
+                yield return Shot("10f-the-next-stars-rung-with-the-mark-in-first-person");
+                view.SetFirstPerson(false);
+                yield return Seconds(.5f);
+            }
+            else Note("first person could not be entered here: the next star's rung is photographed from the roof only");
+
+            // ---- a later review lands on a bar that moves ----
+            jumps = quest.CountJumps;
+            CustomerBrain later = Reviewer("Tomas", spot - side * 1.8f);
+            moved = LeaveReview(rep, target + 4, later, new ReviewFacts { happy = true, served = true, accepted = true, patienceAtExit = 1f });
+            bool laterPill = Juice.ReviewPointsOver(later.transform, out string laterSaid, out _, out _, out _, out _, out _);
+            Check(moved == 2 && rep.ReputationNow == target + 6 && laterPill && laterSaid == "+2",
+                $"a later \"Loved it\", the first star's bar long full, still moves the reputation by {ReputationRecap.Signed(moved)} to {rep.ReputationNow}; its pill says \"{laterSaid}\" (+2 wanted)");
+            yield return Until(() => quest.CountJumps > jumps, 2f, "...and its points land on a bar that moves: the chip jumps");
+            bool gold = false;
+            photographed = false;
+            from = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - from < 1.2f && (quest.CountHeld || Time.realtimeSinceStartup - from < .15f))
+            {
+                if (quest.CountHeld && quest.WordsColour == UiSkin.Gold) gold = true;
+                if (!photographed && Juice.ReviewPointsOver(later.transform, out _, out _, out _, out _, out _, out bool up) && up)
+                {
+                    photographed = true;
+                    yield return Shot("10g-a-later-review-moves-the-next-bar");
+                }
+                yield return null;
+            }
+            yield return Frames(2);
+            Check(quest.ChipWords == nextRung.words && quest.ChipUnder.Trim() == Quests.CountWords(nextRung) && quest.StarMarked && gold && quest.CountJumps > jumps,
+                $"...\"{quest.ChipWords}\" {quest.ChipUnder.Trim()} (the ledger's {Quests.CountWords(nextRung)}), {quest.CountJumps - jumps} jump, its row lit gold, the mark still on");
+            if (!photographed) yield return Shot("10g-a-later-review-moves-the-next-bar");
+        }
+
+        // ---- "Never again", -2, the same day: back under the waiting star: its own bar returns and the mark goes, without ceremony ----
         jumps = quest.CountJumps;
         said = quest.StarWaitsSaid;
         CustomerBrain never = Reviewer("Nina", spot - side * .9f);
@@ -494,11 +552,12 @@ public sealed class HudLabCheck : PlayLab
         bool neverPill = Juice.ReviewPointsOver(never.transform, out string neverSaid, out _, out _, out _, out _, out _);
         Check(moved == -2 && rep.ReputationNow == target - 2 && neverPill && neverSaid == "-2",
             $"a stand-in's \"Never again\" the same day moves the reputation by {ReputationRecap.Signed(moved)}, from {target} to {rep.ReputationNow}: under the star again; its pill says \"{neverSaid}\" (-2 wanted)");
-        yield return Until(() => !quest.StarWaitsShowing && quest.BarShowing, 2f, "...and the chip's bar returns");
+        yield return Until(() => !quest.StarWaitsShowing && quest.BarShowing && !quest.StarMarked && quest.ChipWords == starName, 2f,
+            "...and the chip goes back to that star's own rung: its bar returns, the mark goes");
         yield return Frames(3);
         Check(quest.ChipUnder.Trim() == Quests.CountWords(rung) && quest.WordsColour == UiSkin.BandText && quest.CountJumps == jumps && !quest.CountHeld && quest.StarWaitsSaid == said,
             $"...without ceremony: \"{quest.ChipWords}\" {quest.ChipUnder.Trim()} (the ledger's {Quests.CountWords(rung)}), no jump ({quest.CountJumps - jumps}) and no lit row");
-        yield return Shot("10f-the-bar-returns");
+        yield return Shot("10h-back-under-the-bar-returns-the-mark-goes");
 
         // ---- "Let down", -1: the count goes down: one jump, the row lit in the sign's plum-pink ----
         jumps = quest.CountJumps;
@@ -517,14 +576,14 @@ public sealed class HudLabCheck : PlayLab
             if (!photographed && Juice.ReviewPointsOver(letDown.transform, out _, out _, out _, out _, out _, out bool up) && up)
             {
                 photographed = true;
-                yield return Shot("10g-a-bad-review-on-the-chip");
+                yield return Shot("10i-a-bad-review-on-the-chip");
             }
             yield return null;
         }
         yield return Frames(2);
         Check(quest.ChipUnder.Trim() == Quests.CountWords(rung) && plum && quest.CountJumps > jumps && quest.CountColour == UiSkin.Gold,
             $"...\"{quest.ChipWords}\" {quest.ChipUnder.Trim()} (the ledger's {Quests.CountWords(rung)}), {quest.CountJumps - jumps} jump, its row lit in the sign's plum-pink for its half second, then its count gold again");
-        if (!photographed) yield return Shot("10g-a-bad-review-on-the-chip");
+        if (!photographed) yield return Shot("10i-a-bad-review-on-the-chip");
 
         // The lab takes its points back out: the day closes without a star of the lab's making (it opened this at countWas).
         int took = labPoints;
@@ -533,6 +592,27 @@ public sealed class HudLabCheck : PlayLab
             $"the lab's {ReputationRecap.Signed(took)} taken back out: the chip reads the ledger again (it read {countWas} before; a walk-in's own review since is theirs to keep)");
         ClearReviewers();
         yield return Seconds(Juice.ReviewLifeOverhead);   // the last pill has gone before the next photo
+
+        // ---- round 2 (the photo review's old line: "Neighbourhood favourite" ran 23 px past its plate): every star's name on the plate ----
+        var told = new List<string>();
+        int inside = 0;
+        Rect ladderPlate = Rect.zero;
+        for (int star = 1; star <= ReputationRules.MaxStars; star++)
+        {
+            quest.LabShowRung(star, 1.2f);
+            yield return Frames(3);
+            bool fitsHere = quest.TitleInsidePlate(out Rect title, out ladderPlate, out float size) && quest.ChipWords == ReputationRules.NameOf(star);
+            if (fitsHere) inside++;
+            told.Add($"\"{quest.ChipWords}\" {title.xMin:0}-{title.xMax:0} at {size * UiSkin.UiScale:0.#} px{(fitsHere ? "" : " PAST IT")}");
+            if (star == 3)
+            {
+                Kept("the longest star name on the chip");
+                yield return Shot("10j-the-longest-star-name-on-its-plate");
+            }
+        }
+        Check(inside == ReputationRules.MaxStars,
+            $"each of the five star names lies inside the chip's plate ({inside} of {ReputationRules.MaxStars}; the plate {Box(ladderPlate)}, the screen {Screen.width} wide): " + string.Join("; ", told));
+        yield return Until(() => !quest.CheckpointShowing && quest.ChipWords == rung.words && quest.ChipUnder.Trim() == Quests.CountWords(rung), 4f, "the chip is back on its own step after the lab's look at the names");
     }
 
     // What the lab's own hand and its stand-ins' reviews have added to today's reputation (taken back out at the end).

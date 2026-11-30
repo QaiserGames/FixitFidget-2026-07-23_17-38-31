@@ -49,8 +49,12 @@ using UnityEngine;
 //      leave their reviews and pay through the game's own calls (SaveManager.RecordReview, Juice.Money as CustomerBrain calls it):
 //      a review's points rise over that customer as a pill, the star and "+2", "+1", "-1" or "-2" (gold for a gain, the sign's
 //      plum for a loss), and nothing for a review worth 0; bigger and longer-lived from the roof; nobody behind Ace's back gets
-//      one in first person; the pay pill wears that customer's patience ring beside the tip, filled to what they had left at the
-//      hand-over (an empty ring with no tip, no ring for a payer who is no customer); and the points wait for the money to go;
+//      one in first person; the pay pill wears that customer's patience ring, filled to what they had left at the hand-over
+//      (round 2: a ring with no face, between the money and the tip, clear of the heart over their head, photographed with the
+//      heart and a spoken line up as at a real hand-back; no ring with no tip, none for a payer who is no customer); the
+//      points wait for the money to go; and (round 3: in this lab's own run a real customer sitting where the stand-in stood
+//      left his "+2" that second, and it lay on the pay pill) a review's pill never lies on a pay pill or a badge, a
+//      neighbour's or its own person's: the heart, the pay pill and the points pill are three things apart;
 // and nothing logs an error the whole time (the table's two trips are the Clear the tables lab's). A photo for each and report.txt go to Logs/Juice/juice-check-<time>/. Nothing is
 // saved in the scene; the lab save is the only file written (by the game). The view goes back where it was at the end.
 // ---------------------------------------------------------------------------
@@ -927,9 +931,9 @@ public sealed class JuiceCheck : MonoBehaviour
         // The pay pill over a real head where someone sits in view (the stand-in's head point is put on theirs).
         Vector3 headA = sitting.Count > 0 && sitting[0] != null ? Barks.HeadPointOf(sitting[0].transform) : Aside(cam, middle, -200f * sf);
         Vector3 headB = sitting.Count > 1 && sitting[1] != null ? Barks.HeadPointOf(sitting[1].transform) : Aside(cam, headA, 420f * sf);
-        yield return TheTipsRing(cam, headA, headB, .62f, "from the roof", "96-the-tip-and-its-ring-from-the-roof", "97-the-points-follow-the-money-from-the-roof", "98-no-tip-an-empty-ring-from-the-roof");
+        yield return TheTipsRing(cam, headA, headB, .62f, "from the roof", "96-the-tip-and-its-ring-from-the-roof", "97-the-points-follow-the-money-from-the-roof", "98-no-tip-no-ring-from-the-roof");
         Juice.Money(ace.transform, 6, 3);
-        Check(Juice.LastPayRing < 0f && !Juice.PayRingOver(ace.transform, out _, out _, out _, out _, out _),
+        Check(Juice.LastPayRing < 0f && !Juice.PayRingOver(ace.transform, out _, out _, out _, out _, out _, out _, out _),
             "a payer who is no customer (the lab's own hand, over Ace) gets the pay pill as before, with no ring");
         yield return Seconds(1.9f);   // that pill has gone
         ClearPointStandIns();
@@ -957,7 +961,7 @@ public sealed class JuiceCheck : MonoBehaviour
                   && !Juice.ReviewPointsOver(behind.transform, out _, out _, out _, out _, out _, out _),
                 $"in first person: a customer behind Ace's back gets no pill ({Juice.ReviewPops - made} made, {Juice.ReviewPopsUnseen - unseen} left out); their review still counts ({rep.ReviewCount - reviews} more in the ledger)");
             yield return TheTipsRing(cam, front - eye.right * .7f, front + eye.right * .9f, .3f, "in first person", "96b-the-tip-and-its-ring-in-first-person",
-                "97b-the-points-follow-the-money-in-first-person", "98b-no-tip-an-empty-ring-in-first-person");
+                "97b-the-points-follow-the-money-in-first-person", "98b-no-tip-no-ring-in-first-person");
         }
         else Note("in first person: no camera on it: the points and the ring are judged from the roof only");
         ClearPointStandIns();
@@ -1007,14 +1011,17 @@ public sealed class JuiceCheck : MonoBehaviour
             judged++;
             bool gain = wanted[0] == '+';
             Vector3 head = cam.WorldToScreenPoint(Barks.HeadPointOf(who[i].transform));
-            bool beside = pill.xMin >= head.x - 2f && pill.xMin <= head.x + 70f * sf && pill.yMin >= head.y + 25f * sf && pill.yMin <= head.y + 95f * sf;
+            // (Lifted, it stands that much higher: the café's own customers pay and leave beside the lab's while this runs.)
+            float lifted = Juice.ReviewPillLift(who[i].transform) * sf;
+            string liftedNote = lifted > .5f ? ", lifted " + lifted.ToString("0") + " px clear of another's pill" : "";
+            bool beside = pill.xMin >= head.x - 2f && pill.xMin <= head.x + 70f * sf && pill.yMin >= head.y + 25f * sf && pill.yMin <= head.y + 95f * sf + lifted;
             bool whole = pill.width > 0f && pill.xMin >= 0f && pill.yMin >= 0f && pill.xMax <= Screen.width && pill.yMax <= Screen.height;
             bool starIn = star.width > 0f && star.xMin >= pill.xMin - 1f && star.xMax <= pill.center.x + 1f && star.yMin >= pill.yMin - 1f && star.yMax <= pill.yMax + 1f;
             Juice.ReviewPillColours(who[i].transform, out Color chip, out Color ink);
             bool colours = gain ? ink == UiSkin.Gold && chip != HudMoney.Plum : ink == HudMoney.PlumPink && chip == HudMoney.Plum;
             Check(up && drawn && said == wanted && beside && whole && starIn && colours,
                 $"{how}: \"{verdict}\" pops \"{said}\" ({wanted} wanted) beside their head, the star before the number, {(gain ? "in gold" : "in the sign's plum")}" +
-                (up ? $" (the pill {pill.xMin:0}-{pill.xMax:0} x {pill.yMin:0}-{pill.yMax:0}, {pill.xMin - head.x:0} px right of the head's point and {pill.yMin - head.y:0} px over it" +
+                (up ? $" (the pill {pill.xMin:0}-{pill.xMax:0} x {pill.yMin:0}-{pill.yMax:0}, {pill.xMin - head.x:0} px right of the head's point and {pill.yMin - head.y:0} px over it{liftedNote}" +
                       $"{(whole ? "" : "; NOT whole on the screen")}{(starIn ? "" : "; the star NOT in the pill's left half")}{(colours ? "" : "; NOT in its colours")})" : " (nothing up)"));
             if (up) { smallest = Mathf.Min(smallest, px / sf); shortest = Mathf.Min(shortest, life); }
         }
@@ -1026,30 +1033,71 @@ public sealed class JuiceCheck : MonoBehaviour
         yield return Photo(photo);
     }
 
-    // The pay pill over a customer with <patience> of their wait left: the ring beside the tip is filled to it, in the ticket's
-    // own colour, inside the pill at its right; the review left in the same frame (as a guest who stays for their drink does)
-    // waits for the money to go; and with no tip the ring is empty.
+    // The pay pill over a customer with <patience> of their wait left, as at a real hand-back (a heart over their head and a
+    // spoken line up: round 2, the photo review: "photographed on pays with no heart and no spoken line"): the ring is filled to
+    // their patience, in the colour of the bar over their head; it is a ring, the pill's own green in its middle; it stands
+    // between the money and the tip, inside the pill and clear of the heart; the review left in the same frame (as a guest who
+    // stays for their drink does) waits for the money to go; and with no tip there is no ring.
     IEnumerator TheTipsRing(Camera cam, Vector3 headA, Vector3 headB, float patience, string how, string photoRing, string photoFollow, string photoEmpty)
     {
         float sf = Screen.height / 1080f;
         CustomerBrain payer = StandIn("Tipper", headA, patience);
         float left = payer.PatienceFraction;
+        Juice.Emote(payer.transform, Juice.Icon.Heart);                   // the badge lands first, as a perfect repair's does
+        bool spoke = Barks.Say(payer.transform, "Grace", "Oh, thank you, dear!", 3f);
         Juice.Money(payer.transform, 45, 9);                              // as CustomerBrain.ServeDrink and CompleteRepair call it
         float lastRing = Juice.LastPayRing;                               // read in the same frame: the café's own customers pay too
         SaveManager.Instance.RecordReview(payer, Verdicts[0].facts);      // their visit closed in the same frame
-        yield return Until(() => Juice.PayRingOver(payer.transform, out _, out _, out _, out _, out bool up) && up, 2f,
+        // Round 3: and someone at the same place leaves happy that second (the failed run's Tomas, a real customer sitting where
+        // the lab's stood): their "+2" comes up while the pay pill is up, in the pay pill's own place.
+        CustomerBrain neighbour = StandIn("Neighbour", headA, .8f);
+        SaveManager.Instance.RecordReview(neighbour, Verdicts[0].facts);
+        yield return Until(() => Juice.PayRingOver(payer.transform, out _, out _, out _, out _, out _, out _, out bool up) && up, 2f,
             $"{how}: the pay pill comes up over the customer wearing their patience ring");
         yield return Seconds(.35f);
-        bool ringed = Juice.PayRingOver(payer.transform, out float fill, out Color colour, out Rect ring, out Rect pill, out _);
-        Check(ringed && Mathf.Abs(left - patience) < .01f && Mathf.Abs(fill - left) < .01f && Mathf.Abs(lastRing - left) < .01f && colour == Juice.PatienceColour(left),
-            $"{how}: the ring beside the tip is filled to the patience they had left at the hand-over: {fill:P0} drawn, {left:P0} left, " +
-            $"in the ticket's own colour for it (#{ColorUtility.ToHtmlStringRGB(colour)}; #{ColorUtility.ToHtmlStringRGB(Juice.PatienceColour(left))} wanted)");
-        Check(ringed && ring.width >= 28f * sf && ring.xMin >= pill.center.x && ring.xMax <= pill.xMax + 1f && ring.yMin >= pill.yMin - 1f && ring.yMax <= pill.yMax + 1f
+        bool ringed = Juice.PayRingOver(payer.transform, out float fill, out Color colour, out Rect ring, out Rect pill, out float moneyRight, out float tipLeft, out _);
+        Check(ringed && Mathf.Abs(left - patience) < .01f && Mathf.Abs(fill - left) < .01f && Mathf.Abs(lastRing - left) < .01f && colour == Juice.PayRingColour(left),
+            $"{how}: the tip's ring is filled to the patience they had left at the hand-over: {fill:P0} drawn, {left:P0} left, " +
+            $"in the colour of the patience bar over a head for it (#{ColorUtility.ToHtmlStringRGB(colour)}; #{ColorUtility.ToHtmlStringRGB(Juice.PayRingColour(left))} wanted)");
+        Check(ringed && ring.width >= 24f * sf && ring.xMin >= moneyRight - 1f && ring.xMax <= tipLeft + 1f && tipLeft > moneyRight
+              && ring.yMin >= pill.yMin - 1f && ring.yMax <= pill.yMax + 1f && ring.xMin >= pill.xMin && ring.xMax <= pill.xMax
               && pill.xMin >= 0f && pill.yMin >= 0f && pill.xMax <= Screen.width && pill.yMax <= Screen.height,
-            $"{how}: ...inside the pill at its right end, {ring.width / sf:0} px across at 1080p (the bench chip's ring is {JobTicket.ChipRingSize:0}); " +
-            $"the ring {ring.xMin:0}-{ring.xMax:0} x {ring.yMin:0}-{ring.yMax:0}, the pill {pill.xMin:0}-{pill.xMax:0} x {pill.yMin:0}-{pill.yMax:0}");
+            $"{how}: ...between the money and the tip, inside the pill: the money ends at {moneyRight:0}, the ring is {ring.xMin:0}-{ring.xMax:0} x {ring.yMin:0}-{ring.yMax:0} " +
+            $"({ring.width / sf:0} px across at 1080p), the tip begins at {tipLeft:0}; the pill {pill.xMin:0}-{pill.xMax:0} x {pill.yMin:0}-{pill.yMax:0}");
+        // A ring, not a disc: in the frame as drawn, the pixel at the ring's middle is the pill's green, not paper.
+        yield return new WaitForEndOfFrame();
+        Texture2D frame = ScreenCapture.CaptureScreenshotAsTexture();
+        Juice.PayRingOver(payer.transform, out _, out _, out Rect ringNow, out _, out _, out _, out _);
+        Color middle = frame.GetPixel(Mathf.Clamp(Mathf.RoundToInt(ringNow.center.x * frame.width / (float)Mathf.Max(1, Screen.width)), 0, frame.width - 1),
+                                      Mathf.Clamp(Mathf.RoundToInt(ringNow.center.y * frame.height / (float)Mathf.Max(1, Screen.height)), 0, frame.height - 1));
+        Destroy(frame);
+        float toGreen = Mathf.Abs(middle.r - UiSkin.BrandDeep.r) + Mathf.Abs(middle.g - UiSkin.BrandDeep.g) + Mathf.Abs(middle.b - UiSkin.BrandDeep.b);
+        float toPaper = Mathf.Abs(middle.r - UiSkin.Paper.r) + Mathf.Abs(middle.g - UiSkin.Paper.g) + Mathf.Abs(middle.b - UiSkin.Paper.b);
+        Check(ringNow.width > 0f && toGreen < toPaper,
+            $"{how}: ...and it is a ring, not a disc: in the frame the pixel at its middle is #{ColorUtility.ToHtmlStringRGB(middle)} " +
+            $"(the pill's green is #{ColorUtility.ToHtmlStringRGB(UiSkin.BrandDeep)}, paper #{ColorUtility.ToHtmlStringRGB(UiSkin.Paper)})");
+        bool hearted = Juice.BadgeOver(payer.transform, out Rect heart);
+        Juice.PayRingOver(payer.transform, out _, out _, out ringNow, out _, out _, out _, out _);
+        Check(hearted && ringNow.width > 0f && !ringNow.Overlaps(heart),
+            $"{how}: ...clear of the heart over their head (the heart {heart.xMin:0}-{heart.xMax:0} x {heart.yMin:0}-{heart.yMax:0}, the ring {ringNow.xMin:0}-{ringNow.xMax:0} x {ringNow.yMin:0}-{ringNow.yMax:0})" +
+            (hearted ? "" : ": NO heart was up to judge it against"));
+        // Round 3: the heart, the pay pill and a points pill up at one head are three things apart (the neighbour's points: the
+        // customer's own wait for the money, below).
+        bool payUp = Juice.PayPillOver(payer.transform, out Rect payNow, out float paySolid) && paySolid > .5f;
+        bool pointsUp = Juice.ReviewPointsOver(neighbour.transform, out string neighbourSaid, out Rect pointsNow, out _, out _, out _, out bool pointsDrawnNow) && pointsDrawnNow;
+        Juice.BadgeOver(payer.transform, out heart);
+        Check(hearted && payUp && pointsUp && !payNow.Overlaps(pointsNow) && !heart.Overlaps(payNow) && !heart.Overlaps(pointsNow),
+            $"{how}: with a heart, a pay pill and a points pill (\"{neighbourSaid}\", a neighbour's) up at one head, no one lies on another: the heart {Box(heart)}, " +
+            $"the pay pill {Box(payNow)}, the points pill {Box(pointsNow)} (lifted {Juice.ReviewPillLift(neighbour.transform) * sf:0} px over the money)" +
+            (payUp && pointsUp ? "" : $": NOT all up to judge (pay pill {(payUp ? "up" : "not up")}, points pill {(pointsUp ? "up" : "not up")})"));
+        // The spoken line's plate is drawn over the juice (the barks' canvas is above it): said, not judged here (the plate and
+        // the pay pill meeting is older than the ring).
+        if (spoke && Barks.TryGetShown(payer.transform, out Barks.Shown line))
+            Note($"{how}: the spoken line's plate is {line.band.xMin:0}-{line.band.xMax:0} x {line.band.yMin:0}-{line.band.yMax:0}: " +
+                 (line.band.Overlaps(ringNow) ? "it lies over the ring in this photo" : "the ring is clear of it in this photo"));
+        else Note($"{how}: no spoken line came up over the stand-in (it has no body to be heard): the photo has the heart only");
         bool said = Juice.ShowingOver(payer.transform, out _, out string words);
-        Check(said && words.Contains("+$45") && words.Contains("+$9 tip"), $"{how}: ...and the pill's words are as they were: \"{OneLine(words)}\"");
+        Check(said && words.StartsWith("+$45", StringComparison.Ordinal) && words.Contains("+$9 tip"), $"{how}: ...and the pill says the money, then the tip: \"{OneLine(words)}\"");
         yield return Photo(photoRing);
         // The points wait for the money: watched every frame until the points are drawn.
         int watched = 0, together = 0;
@@ -1071,17 +1119,27 @@ public sealed class JuiceCheck : MonoBehaviour
         yield return Seconds(.4f);
         yield return Photo(photoFollow);
 
+        // Round 3: this customer's review is left first and the pay comes in the same frame, so their own two pills are up
+        // together (in play a customer's points wait for their money; here they cannot: the pay pill is made after).
         CustomerBrain plain = StandIn("No tip", headB, patience);
+        SaveManager.Instance.RecordReview(plain, Verdicts[1].facts);
         Juice.Money(plain.transform, 6, 0);
         lastRing = Juice.LastPayRing;
-        yield return Until(() => Juice.PayRingOver(plain.transform, out _, out _, out _, out _, out bool up) && up, 2f, $"{how}: a pay with no tip comes up over its customer");
+        yield return Until(() => Juice.PayPillOver(plain.transform, out _, out float solid) && solid > .5f, 2f, $"{how}: a pay with no tip comes up over its customer");
         yield return Seconds(.35f);
-        bool emptyUp = Juice.PayRingOver(plain.transform, out float none, out _, out Rect emptyRing, out _, out _);
-        Check(emptyUp && none == 0f && lastRing == 0f && emptyRing.width >= 28f * sf,
-            $"{how}: no tip, an empty ring: {none:P0} drawn (the customer had {plain.PatienceFraction:P0} left; no tip, so nothing of it is shown)");
+        bool plainUp = Juice.ShowingOver(plain.transform, out _, out string plainWords);
+        Check(plainUp && plainWords == "+$6" && lastRing < 0f && !Juice.PayRingOver(plain.transform, out _, out _, out _, out _, out _, out _, out _),
+            $"{how}: no tip, no ring: the pill says \"{OneLine(plainWords)}\" and nothing else (the customer had {plain.PatienceFraction:P0} left: with no tip there is nothing for a ring to explain)");
+        bool ownPay = Juice.PayPillOver(plain.transform, out Rect ownPayBox, out float ownSolid) && ownSolid > .5f;
+        bool ownPoints = Juice.ReviewPointsOver(plain.transform, out string ownSaid, out Rect ownPointsBox, out _, out _, out _, out bool ownDrawn) && ownDrawn;
+        Check(ownPay && ownPoints && ownSaid == "+1" && !ownPayBox.Overlaps(ownPointsBox),
+            $"{how}: with a pay pill and a points pill up over the same person, their boxes do not overlap: the pay pill {Box(ownPayBox)}, the points pill \"{ownSaid}\" {Box(ownPointsBox)} " +
+            $"(lifted {Juice.ReviewPillLift(plain.transform) * sf:0} px over the money)" + (ownPay && ownPoints ? "" : ": NOT both up to judge"));
         yield return Photo(photoEmpty);
         yield return Seconds(1f);
     }
+
+    static string Box(Rect r) => $"{r.xMin:0}-{r.xMax:0} x {r.yMin:0}-{r.yMax:0}";
 
     // The point <pixels> to the right of <point> on the screen, at the same depth.
     static Vector3 Aside(Camera cam, Vector3 point, float pixels)

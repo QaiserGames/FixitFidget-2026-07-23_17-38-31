@@ -15,9 +15,11 @@ using UnityEngine;
 // and a purchase on the Arrange screen's till, measuring every word. Keep the Game view in front (1920 x 1080) and leave
 // the mouse and keyboard alone until it reports. The report and its photos go to Logs/HUD/hud-<time>/.
 //
-// 29 Nov 2026: and the quest's chip saying progress as it happens (photos 10c to 10g): a review moves its count with a jump and
-// a lit row, a full bar turns it to the star's name over "Star at closing" (from the roof and in first person), a bad review
-// the same day brings the bar back. The lab's own reviews are taken back out, so its day closes as it opened (reputation 12).
+// 29 Nov 2026: and the quest's chip saying progress as it happens (photos 10c to 10j): a review moves its count with a jump and
+// a lit row; a full bar turns it to the star's name over "Star at closing" for about four seconds, then it moves on to the next
+// star's rung with a gold badge that says a star is waiting (from the roof and in first person) and a later review moves that
+// bar; a bad review the same day brings the first bar back; every star's name lies inside the plate. The lab's own reviews are
+// taken back out, so its day closes as it opened (reputation 12).
 // ---------------------------------------------------------------------------
 static class HudLabSteps
 {

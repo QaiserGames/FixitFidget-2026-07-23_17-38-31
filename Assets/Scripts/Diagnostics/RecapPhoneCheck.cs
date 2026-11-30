@@ -110,8 +110,10 @@ using UnityEngine.UI;
 //   * THE EVENING'S PROMISE (PromiseRight): Tonight's stars card names the morning's delivery on the evening a star lands (the
 //     evening's own), the next star's prize on a plain evening (no star yet), and nothing at five stars; six words at most.
 //   * THE CAFÉ THEN AND NOW (AlbumRight): with two pictures given (the check's own, drawn here; the album's are set aside)
-//     Tonight shows both side by side with their days, between the stars and the reviews; with one, that one in the middle;
-//     with none, no card; and the pictures are still whole after the phone has built itself again (never destroyed).
+//     Tonight shows both side by side with their days, between the stars and the reviews, both cut alike to the café
+//     (RecapPhone.AlbumCrop) in frames of the cut's own shape (nothing stretched); with one picture, or none, there is no card
+//     and Tonight is one screen (the photo review's items 3 and 4); and the pictures are still whole after the phone has built
+//     itself again (never destroyed).
 // ---------------------------------------------------------------------------
 public sealed class RecapPhoneCheck : MonoBehaviour
 {
@@ -425,8 +427,8 @@ public sealed class RecapPhoneCheck : MonoBehaviour
             $"on a plain evening, what the next star brings: {plainSay}; it begins \"{FirstWords(promiseOnPlainEvening, 2)}\", " +
             $"the star evening's \"{FirstWords(promiseOnStarEvening, 2)}\"");
         yield return Photo("01b-tonight-before-the-first-star");
-        // 29 Nov 2026 (the café then and now): the same plain evening with the first picture alone, then the evening's own
-        // (a star evening) with two, then none.
+        // 29 Nov 2026 (the café then and now): the same plain evening with one picture only (no card: it takes two), then the
+        // evening's own (a star evening) with two, then none.
         yield return ThenAndNow(noStarYet, day);
         Check(phone.Current == RecapPhone.App.Tonight && phone.ContentText().Contains("New star!"), "...and back to the evening's own");
 
@@ -2267,21 +2269,22 @@ public sealed class RecapPhoneCheck : MonoBehaviour
             "...and the evening's own Quests page again");
     }
 
-    // A picture for the then-and-now card, the album's size (960 x 540), drawn here: a room from above (a wall, a floor) with
-    // this many tables. The check's own; let go at its end (DropPictures).
+    // A picture for the then-and-now card, the album's size (960 x 540), drawn here: a street from above with a room where the
+    // café stands in the album's own pictures (columns 283 to 678, rows 110 to 420 from the bottom) and this many tables in it,
+    // so the card's cut to the café shows the room whole and the street's edge round it. The check's own; let go at its end.
     static Texture2D RoomPicture(string name, int tables)
     {
         const int width = 960, height = 540;
         var pixels = new Color32[width * height];
-        Color32 wall = new Color32(58, 52, 46, 255), floor = new Color32(196, 170, 132, 255), table = new Color32(92, 62, 40, 255);
+        Color32 street = new Color32(58, 56, 54, 255), floor = new Color32(196, 170, 132, 255), table = new Color32(92, 62, 40, 255);
         for (int y = 0; y < height; y++)
             for (int x = 0; x < width; x++)
-                pixels[y * width + x] = x > 80 && x < width - 80 && y > 60 && y < height - 60 ? floor : wall;
+                pixels[y * width + x] = x >= 283 && x <= 678 && y >= 110 && y <= 420 ? floor : street;
         for (int i = 0; i < tables; i++)
         {
-            int cx = 180 + i % 5 * 150, cy = 170 + i / 5 * 200;
-            for (int y = cy - 40; y < cy + 40; y++)
-                for (int x = cx - 40; x < cx + 40; x++)
+            int cx = 330 + i % 4 * 95, cy = 190 + i / 4 * 130;
+            for (int y = cy - 22; y < cy + 22; y++)
+                for (int x = cx - 22; x < cx + 22; x++)
                     pixels[y * width + x] = table;
         }
         var picture = new Texture2D(width, height, TextureFormat.RGBA32, false) { name = name };
@@ -2298,21 +2301,25 @@ public sealed class RecapPhoneCheck : MonoBehaviour
     }
 
     // THE CAFÉ THEN AND NOW on Tonight, with the check's own pictures in the album's place (RecapPhone.PreviewAlbum): on a plain
-    // evening (this made-up ledger, no star yet) the first picture alone; on the evening's own (a star evening) two; then none.
-    // Ends on the evening's own with no card, as the rest of the check reads it.
+    // evening (this made-up ledger, no star yet) with one picture only, no card and one screen (it takes two: the photo review's
+    // item 4); on the evening's own (a star evening) two, cut alike; then none. Ends on the evening's own with no card, as the
+    // rest of the check reads it.
     IEnumerator ThenAndNow(ReputationLedger plain, int day)
     {
         albumThen = RoomPicture("Recap phone check - then", 3);
         albumNow = RoomPicture("Recap phone check - now", 8);
 
-        // 1. The first evening's: one picture, on the plain evening already up.
-        phone.PreviewAlbum(albumThen, 1, null, 0);
+        // 1. The first evening's: one picture only, on the plain evening already up (given as the album gives it while only one
+        // exists: its newest is its first). No card, and one screen.
+        phone.PreviewAlbum(albumThen, 1, albumThen, 1);
         yield return null;
         yield return Settle();
-        bool oneFine = AlbumRight(albumThen, 1, null, 0, out string oneSay);
-        Check(oneFine, "with one picture the then-and-now card shows that one: " + oneSay);
+        bool oneFine = AlbumRight(albumThen, 1, albumThen, 1, out string oneSay);
+        Looking("Tonight's scroll range with one picture");
+        Check(oneFine && phone.ScrollRange <= .5f,
+            $"with only one picture (Day 1's) there is no then-and-now card ({oneSay}), and Tonight is one screen ({phone.ScrollRange:0} over)");
         Check(WithinBudget(out string oneBudget) && Fits(), "...within the budget, every line fitting: " + oneBudget);
-        yield return Photo("01g-tonight-plain-evening-first-picture");
+        yield return Photo("01g-tonight-plain-evening-one-picture-no-card");
 
         // 2. The evening's own (a star landed) with two.
         phone.Preview(null);
@@ -2320,7 +2327,7 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         yield return null;
         yield return Settle();
         bool twoFine = AlbumRight(albumThen, 1, albumNow, day, out string twoSay);
-        Check(twoFine, "with two pictures it shows the first morning beside this one: " + twoSay);
+        Check(twoFine, "with two pictures it shows the first morning beside this one, both cut to the café alike: " + twoSay);
         Transform card = phone.Viewport.GetComponentsInChildren<Transform>(false).FirstOrDefault(x => x.name == RecapPhone.AlbumName);
         Looking("the then-and-now card in the window");
         Check(card != null && phone.IsFullyVisible((RectTransform)card) && phone.ScrollOffset <= .5f,
@@ -2340,19 +2347,21 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         Check(phone.ScrollRange <= .5f, $"...and Tonight is one screen again ({phone.ScrollRange:0} over)");
     }
 
-    // The then-and-now card as drawn against the pictures and days given (null for none): no card with none; with one, one frame
-    // ("Picture: then") showing that very picture, in the card's middle; with two, "then" left of "now", the same size, each
-    // showing its own picture; every frame in the picture's shape (16 to 9), inside the card, its day ("Day 3") right under it
-    // and nothing else written on the card; the card after the stars card and before the first review line. What it found goes in what.
+    // The then-and-now card as drawn against the pictures and days given (null for none): no card unless there are two pictures
+    // of two days; with two, "then" left of "now", the same size, each showing its own picture through the same cut (the
+    // RawImage's uvRect, inside the picture and smaller than it), its frame in the cut's own shape (the cut's width over its
+    // height in the picture's pixels against the frame's as drawn: within 2 in 100, so nothing is stretched), inside the card,
+    // its day ("Day 3") right under it and nothing else written on the card; the card after the stars card and before the first
+    // review line. What it found goes in what.
     bool AlbumRight(Texture first, int firstDay, Texture latest, int latestDay, out string what)
     {
         Looking("the then-and-now card");
         Transform[] all = phone.Viewport.GetComponentsInChildren<Transform>(false);
         Transform card = all.FirstOrDefault(x => x.name == RecapPhone.AlbumName);
-        int want = first == null && latest == null ? 0 : latest == null || first == null ? 1 : 2;
+        int want = first != null && latest != null && first != latest && firstDay != latestDay ? 2 : 0;
         if (want == 0)
         {
-            what = card == null ? "no card" : "WRONG: a card with no picture to show";
+            what = card == null ? "no card" : "WRONG: a card without two pictures to show";
             return card == null && phone.AlbumPictures == 0;
         }
         if (card == null)
@@ -2366,18 +2375,26 @@ public sealed class RecapPhoneCheck : MonoBehaviour
         Rect c = ScreenRect((RectTransform)card);
         float px = phone.Root.transform.lossyScale.x;
         var said = new List<string>();
+        var cuts = new List<Rect>();
         void Judge(Transform frame, Texture picture, int day, string which)
         {
             if (frame == null) { problems.Add($"no \"{which}\" picture"); return; }
             RawImage shown = frame.GetComponentInChildren<RawImage>(false);
             Rect f = ScreenRect((RectTransform)frame);
+            string shapes = "";
             if (shown == null || shown.texture != picture) problems.Add($"\"{which}\" doesn't show its own picture");
             else if (shown.raycastTarget) problems.Add($"\"{which}\" catches clicks");
             else
             {
-                Rect photo = ScreenRect(shown.rectTransform);
-                float shape = photo.width / Mathf.Max(1f, photo.height);
-                if (Mathf.Abs(shape - 16f / 9f) > .03f) problems.Add($"\"{which}\" is drawn {shape:0.00} to 1 (16 to 9 is 1.78)");
+                // The cut, and the frame against it: the part shown is cut.width x cut.height of the picture's own pixels.
+                Rect cut = shown.uvRect, photo = ScreenRect(shown.rectTransform);
+                cuts.Add(cut);
+                float drawn = photo.width / Mathf.Max(1f, photo.height);
+                float cutShape = cut.width * picture.width / Mathf.Max(1f, cut.height * picture.height);
+                shapes = $", its cut {cut.width * picture.width:0} x {cut.height * picture.height:0} px of the picture ({cutShape:0.000} to 1) drawn {drawn:0.000} to 1";
+                if (cut.xMin < -.001f || cut.yMin < -.001f || cut.xMax > 1.001f || cut.yMax > 1.001f) problems.Add($"\"{which}\"'s cut runs outside its picture");
+                if (cut.width > .9f || cut.height > .9f) problems.Add($"\"{which}\" shows the whole picture ({cut.width:0.00} of its width): the café is small in it");
+                if (Mathf.Abs(drawn / cutShape - 1f) > .02f) problems.Add($"\"{which}\" is stretched: its cut is {cutShape:0.000} to 1, drawn {drawn:0.000} to 1");
             }
             if (f.xMin < c.xMin - .5f || f.xMax > c.xMax + .5f || f.yMin < c.yMin - .5f || f.yMax > c.yMax + .5f) problems.Add($"\"{which}\" outside the card");
             TMP_Text when = words.FirstOrDefault(x => x.name == RecapPhone.AlbumDayName && x.text == "Day " + day);
@@ -2387,32 +2404,25 @@ public sealed class RecapPhoneCheck : MonoBehaviour
                 Rect w = ScreenRect(when.rectTransform);
                 if (w.yMax > f.yMin + .5f || f.yMin - w.yMax > 10f * px || Mathf.Abs(w.center.x - f.center.x) > 2f) problems.Add($"\"Day {day}\" isn't right under \"{which}\"");
             }
-            said.Add($"{which} {f.width / px:0} x {f.height / px:0}, \"Day {day}\"");
+            said.Add($"{which} {f.width / px:0} x {f.height / px:0}, \"Day {day}\"{shapes}");
         }
         Transform starsCard = all.FirstOrDefault(x => x.name == "Stars"), review = all.FirstOrDefault(x => x.name == "Review line");
         if (starsCard == null || c.yMax > ScreenRect((RectTransform)starsCard).yMin + .5f) problems.Add("the card isn't under the stars card");
         if (review != null && c.yMin < ScreenRect((RectTransform)review).yMax - .5f) problems.Add("the card isn't over the reviews");
-        if (want == 1)
+        Judge(then, first, firstDay, "then");
+        Judge(now, latest, latestDay, "now");
+        if (then != null && now != null)
         {
-            Texture only = first != null ? first : latest;
-            Judge(then, only, first != null ? firstDay : latestDay, "then");
-            if (now != null) problems.Add("a second picture with only one to show");
-            if (then != null && Mathf.Abs(ScreenRect((RectTransform)then).center.x - c.center.x) > 2f) problems.Add("the one picture isn't in the card's middle");
+            Rect a = ScreenRect((RectTransform)then), b = ScreenRect((RectTransform)now);
+            if (a.xMax > b.xMin + .5f) problems.Add("\"then\" isn't left of \"now\"");
+            if (Mathf.Abs(a.width - b.width) > .5f || Mathf.Abs(a.height - b.height) > .5f || Mathf.Abs(a.yMax - b.yMax) > .5f) problems.Add("the two pictures aren't one size, side by side");
         }
-        else
-        {
-            Judge(then, first, firstDay, "then");
-            Judge(now, latest, latestDay, "now");
-            if (then != null && now != null)
-            {
-                Rect a = ScreenRect((RectTransform)then), b = ScreenRect((RectTransform)now);
-                if (a.xMax > b.xMin + .5f) problems.Add("\"then\" isn't left of \"now\"");
-                if (Mathf.Abs(a.width - b.width) > .5f || Mathf.Abs(a.height - b.height) > .5f || Mathf.Abs(a.yMax - b.yMax) > .5f) problems.Add("the two pictures aren't one size, side by side");
-            }
-        }
+        if (cuts.Count != 2) problems.Add($"{cuts.Count} cuts read (two pictures)");
+        else if (cuts[0] != cuts[1]) problems.Add($"the two pictures are cut differently ({cuts[0]} and {cuts[1]})");
+        else if (cuts[0] != RecapPhone.AlbumCrop) problems.Add($"the cut drawn ({cuts[0]}) isn't the phone's named one ({RecapPhone.AlbumCrop})");
         if (words.Length != want) problems.Add($"{words.Length} labels on the card (only the {want} day(s))");
         if (phone.AlbumPictures != want) problems.Add($"the phone counts {phone.AlbumPictures} picture(s)");
-        what = string.Join("; ", said) + (problems.Count > 0 ? "; WRONG: " + string.Join("; ", problems) : "; under the stars card, over the reviews, nothing else written");
+        what = string.Join("; ", said) + (problems.Count > 0 ? "; WRONG: " + string.Join("; ", problems) : "; both cut alike, under the stars card, over the reviews, nothing else written");
         return problems.Count == 0;
     }
 

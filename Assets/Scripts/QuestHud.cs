@@ -40,6 +40,21 @@ using UnityEngine.UI;
 //     plum-pink (HudMoney.PlumPink: the till's figure when money leaves it) when it went down. With the pop over the
 //     customer's head (Juice.ReviewPoints) it is one fact seen moving: the cause over the head, the total in the corner.
 //     (The count has always been drawn in gold, so "its count in gold" alone would have shown nothing: the words join it.)
+//
+// ROUND 2, THE SAME NIGHT (the photo review's item 5: on Day 1 the first star's bar is full after about three customers, the chip
+// then read "Star at closing" for the rest of the day, and the points of the other four or five customers popped with nowhere to
+// land: "I have my star. Do the rest count?"). "Star at closing" is now A MOMENT (StarMomentSeconds, about four seconds, with its
+// jump and its tick), and then THE CHIP MOVES ON TO THE NEXT STAR'S RUNG, with its own bar and count (the reputation carries
+// over: "Known on the street 7 / 30"), so every later review lands on a bar that moves. While a star waits for closing the
+// chip's round badge is gold with a dark star in it (the mark: a picture, no word; one mark however many stars wait). If a bad
+// review takes the count back under the waiting star's target, the chip goes back to that rung's bar and the mark goes. The
+// fifth star has no next rung: its "Star at closing" stays. Nothing in Quests changes: a later rung already counts the
+// reputation as it stands (Quests.Count), and the star still lands at closing, its checkpoint the next morning as before.
+//
+// AND THE PLATE FITS ITS TITLE (the same review's "old" line: "Neighbourhood favourite" ran 23 px past the plate to the screen's
+// edge; the title shrinks to 18 px at Medium and no further). While the chip shows a star's rung its plate is as wide as the
+// longest of the five star names needs at the title's smallest size (one width for the whole ladder, grown to the left); any
+// other title that needs more than the column's width gets it too.
 // ---------------------------------------------------------------------------
 [DisallowMultipleComponent]
 public sealed class QuestHud : MonoBehaviour
@@ -65,6 +80,8 @@ public sealed class QuestHud : MonoBehaviour
     public const string StarAtClosingWords = "Star at closing";
     /// <summary>29 Nov 2026: how long the chip's row stays lit after its count moved (seconds of the UI's clock).</summary>
     public const float CountHoldSeconds = .5f;
+    /// <summary>29 Nov 2026 (round 2): how long "Star at closing" stands before the chip moves on to the next star's rung.</summary>
+    public const float StarMomentSeconds = 4f;
     const float CardWidth = 620f, CardHeight = 118f, CardTop = 196f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -134,6 +151,37 @@ public sealed class QuestHud : MonoBehaviour
     public int CheckpointsPlayed { get; private set; }
     /// <summary>29 Nov 2026 (labs): the chip is saying that a star's bar is full and the star comes at closing.</summary>
     public bool StarWaitsShowing => ChipShowing && saying == Say.Step && stepFull && ReferenceEquals(shownKey, stepKey);
+    /// <summary>29 Nov 2026, round 2 (labs): the chip wears the mark that a star is waiting for closing (its badge gold, a dark star in it).</summary>
+    public bool StarMarked => ChipShowing && markOn;
+    /// <summary>29 Nov 2026, round 2 (labs): the title as TextMesh Pro drew it lies inside the plate; both on the screen (pixels), and
+    /// the size it was drawn at (the canvas's units).</summary>
+    public bool TitleInsidePlate(out Rect title, out Rect plate, out float size)
+    {
+        title = plate = Rect.zero;
+        size = 0f;
+        if (words == null || chip == null) return false;
+        words.ForceMeshUpdate();
+        Bounds drawn = words.textBounds;
+        Vector3 a = words.transform.TransformPoint(drawn.min), b = words.transform.TransformPoint(drawn.max);
+        title = Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
+        plate = ChipRect;
+        size = words.fontSize;
+        return title.width > 0f && title.xMin >= plate.xMin && title.xMax <= plate.xMax - 1f && title.yMin >= plate.yMin && title.yMax <= plate.yMax;
+    }
+    /// <summary>
+    /// 29 Nov 2026, round 2 (a lab only): the chip drawn as star <paramref name="star"/>'s rung at its start, for
+    /// <paramref name="seconds"/> (held as a new quest's words are; the real step comes back after), so a lab can read every star
+    /// name on its plate without playing to it.
+    /// </summary>
+    public void LabShowRung(int star, float seconds)
+    {
+        if (!CafeLab.Active) return;
+        QuestStep rung = Quests.FindStep(Quests.StepStar(star), out _);
+        if (rung == null) return;
+        saying = Say.NewQuest;
+        until = UiClock.Now + Mathf.Max(0f, seconds);
+        Draw("lab:" + rung.id, rung.icon, rung.words, "", "0 / " + rung.target, 0f, UiSkin.BandText, false, UiSkin.BandFaint, UiSkin.Gold, false);
+    }
     /// <summary>29 Nov 2026 (labs): how many times the chip turned to "Star at closing" this session (each with its one jump and tick).</summary>
     public int StarWaitsSaid { get; private set; }
     /// <summary>29 Nov 2026 (labs): how many times the chip jumped because its count moved (no checkpoint), and whether its row is lit for that now.</summary>
@@ -346,7 +394,10 @@ public sealed class QuestHud : MonoBehaviour
 
         // What the chip says: a moment's words for their seconds, then the next waiting moment, then the next step.
         if (saying != Say.Step && now >= until) saying = Say.Step;
-        if (saying == Say.Step && waiting.Count > 0 && cardUntil < 0f) Play(waiting.Dequeue(), now);
+        // 29 Nov 2026 (the café's stage; Q1's first finding): a checkpoint waits while the morning's opening or its title card has
+        // the screen (DayIntro.HasTheScreen), as the star's toast (HudCorners.UpdateStars) and the star's things (CafeStage) do, so
+        // the tick, HQ's word and the delivery come together once the card has gone.
+        if (saying == Say.Step && waiting.Count > 0 && cardUntil < 0f && !DayIntro.HasTheScreen) Play(waiting.Dequeue(), now);
         if (saying == Say.Step) ShowStep(main, now);
 
         // The one jump: a checkpoint's, a count that moved, a star's bar that filled (29 Nov 2026).
@@ -365,7 +416,7 @@ public sealed class QuestHud : MonoBehaviour
         {
             saying = Say.NewQuest;
             until = now + NewQuestSeconds;
-            Draw("new:" + m.quest.id, m.quest.icon, "New quest", m.quest.title, "", -1f, UiSkin.Gold, false, UiSkin.BandFaint, UiSkin.Gold);
+            Draw("new:" + m.quest.id, m.quest.icon, "New quest", m.quest.title, "", -1f, UiSkin.Gold, false, UiSkin.BandFaint, UiSkin.Gold, false);
             Sfx.Play2D("ticket.new", .7f);
             return;
         }
@@ -374,7 +425,7 @@ public sealed class QuestHud : MonoBehaviour
         punchAt = now;
         CheckpointsPlayed++;
         int done = Quests.StepsDone(m.quest);
-        Draw("done:" + m.step.id, m.step.icon, m.step.words, m.quest.title, done + " / " + m.quest.steps.Length, -1f, UiSkin.Gold, true, UiSkin.BandFaint, UiSkin.Gold);
+        Draw("done:" + m.step.id, m.step.icon, m.step.words, m.quest.title, done + " / " + m.quest.steps.Length, -1f, UiSkin.Gold, true, UiSkin.BandFaint, UiSkin.Gold, false);
         Sfx.Play2D("hud.star.land", .9f);
     }
 
@@ -385,26 +436,54 @@ public sealed class QuestHud : MonoBehaviour
     QuestStep stepShown;
     int stepCount = int.MinValue, stepDone = int.MinValue;
     bool stepOnCart;
-    // 29 Nov 2026 (the header): the step was drawn as a star whose bar is full; how its row was lit (1 up, -1 down, 0 not);
-    // until when the row is lit and which way the count went; and the rung whose "Star at closing" has had its jump and tick.
-    bool stepFull;
-    int stepHeld;
-    float heldUntil = -10f;
-    bool heldUp;
-    string fullSaidFor = "";
+    // 29 Nov 2026 (the header): the step was drawn as a star whose bar is full ("Star at closing"); how its row was lit (1 up,
+    // -1 down, 0 not); until when the row is lit and which way the count went. Round 2: the step was drawn wearing the mark of
+    // a star waiting; how many stars were waiting at the last look; and until when "Star at closing" stands before the chip
+    // moves on to the next rung.
+    bool stepFull, stepMarked;
+    int stepHeld, saidWaiting;
+    float heldUntil = -10f, momentUntil = -10f;
+    bool heldUp, markOn;
 
     // A star's rung whose bar the day's reviews have filled. Only a rung has a `done` rule of its own (Quests.Rung): it lands
     // with its star at closing (ReputationLedger.Settle), while its count follows the day's reviews as they come. (A step done
     // by hand, the deposit or the lease, has none: a full count there is not a star and says nothing about closing.)
     static bool StarWaits(QuestStep step, int count) => step != null && step.done != null && step.target > 1 && count >= step.target;
 
+    // Round 2: from the quest's next step on, the last of the rungs in a row whose bars are full (null: the next step is not
+    // one); how many they are (two stars can fill in one day); and the rung after them, the one still to fill (null: there is
+    // none, the fifth star's bar is full; what follows it is the lease, not a star).
+    static QuestStep LastFullRung(Quest main, QuestStep next, out QuestStep after, out int waiting)
+    {
+        after = null;
+        waiting = 0;
+        if (main == null || next == null) return null;
+        QuestStep last = null;
+        bool reached = false;
+        foreach (QuestStep s in main.steps)
+        {
+            if (!reached) { if (s != next) continue; reached = true; }
+            if (StarWaits(s, Quests.Count(s))) { last = s; waiting++; continue; }
+            if (last != null && s.done != null && s.target > 1 && !Quests.Done(s)) after = s;
+            break;
+        }
+        return last;
+    }
+
     void ShowStep(Quest main, float now)
     {
         if (main == null) return;
-        QuestStep step = Quests.Next(main);
+        QuestStep next = Quests.Next(main);
+        // Round 2: a star's bar that has just filled has its moment ("Star at closing"), then the chip moves on to the next rung.
+        QuestStep full = LastFullRung(main, next, out QuestStep after, out int waitingNow);
+        bool turned = waitingNow > saidWaiting;
+        if (turned) momentUntil = now + StarMomentSeconds;
+        saidWaiting = waitingNow;   // (fewer than before, a bad review took one back: no ceremony, and it can be said again)
+        bool fullNow = full != null && (after == null || now < momentUntil);
+        bool marked = full != null;
+        QuestStep step = full == null ? next : fullNow ? full : after;
         int countNow = step != null ? Quests.Count(step) : -1, doneNow = Quests.StepsDone(main);
         bool onCart = Spine.OnCart;
-        bool fullNow = StarWaits(step, countNow);
         // The chip still shows what this drew last (no checkpoint or new quest has drawn over it), for the same step.
         bool same = stepKey.Length > 0 && ReferenceEquals(shownKey, stepKey) && main == stepMain && step == stepShown;
         // 29 Nov 2026: the count moved under his eyes, bar to bar (the same step, the chip up): one jump, and the row lit for
@@ -418,73 +497,107 @@ public sealed class QuestHud : MonoBehaviour
         }
         if (step != stepShown || main != stepMain) heldUntil = -10f;   // a lit row is one step's own
         int heldNow = !fullNow && now < heldUntil ? (heldUp ? 1 : -1) : 0;
-        if (same && countNow == stepCount && doneNow == stepDone && onCart == stepOnCart && heldNow == stepHeld) return;
+        if (same && countNow == stepCount && doneNow == stepDone && onCart == stepOnCart && heldNow == stepHeld
+            && fullNow == stepFull && marked == stepMarked) return;
         stepMain = main; stepShown = step; stepCount = countNow; stepDone = doneNow; stepOnCart = onCart;
-        stepFull = fullNow; stepHeld = heldNow;
-        DrawStep(main, step, fullNow, heldNow);
+        stepFull = fullNow; stepHeld = heldNow; stepMarked = marked;
+        DrawStep(main, step, fullNow, heldNow, marked);
         stepKey = shownKey;
         // 29 Nov 2026: the bar has just filled (or the chip has come back up to find it full): its one jump and the Now line's
-        // soft tick (DayOneGuideUI.ChangeCue, as the refill's card plays it), once for this rung until its bar is under again.
-        if (!fullNow) fullSaidFor = "";
-        else if (fullSaidFor != step.id)
+        // soft tick (DayOneGuideUI.ChangeCue, as the refill's card plays it), once for this star until its bar is under again.
+        if (turned)
         {
-            fullSaidFor = step.id;
             punchAt = now;
             StarWaitsSaid++;
             Sfx.Play2D(DayOneGuideUI.ChangeCue, .7f);
         }
     }
 
-    void DrawStep(Quest main, QuestStep step, bool full, int held)
+    void DrawStep(Quest main, QuestStep step, bool full, int held, bool marked)
     {
         if (step == null)
         {
             // Every step is in: the quest's name and its prize until the chapter moves on. (On the cart the keys come with the
             // evening's phone, and the deposit can land mid-morning: the line under the name says what is left, the morning.)
-            Draw("all:" + main.id, main.icon, main.title, Spine.OnCart ? CartChapter.FinishWords : main.prize, "", -1f, UiSkin.BandText, true, UiSkin.BandFaint, UiSkin.Gold);
+            Draw("all:" + main.id, main.icon, main.title, Spine.OnCart ? CartChapter.FinishWords : main.prize, "", -1f, UiSkin.BandText, true, UiSkin.BandFaint, UiSkin.Gold, false);
             return;
         }
         if (full)
         {
             // 29 Nov 2026: the star's name in gold over "Star at closing", in place of the bar and the count. No tick: not landed.
-            Draw("full:" + step.id, step.icon, step.words, StarAtClosingWords, "", -1f, UiSkin.Gold, false, UiSkin.Gold, UiSkin.Gold);
+            Draw("full:" + step.id, step.icon, step.words, StarAtClosingWords, "", -1f, UiSkin.Gold, false, UiSkin.Gold, UiSkin.Gold, true);
             return;
         }
         string counted = Quests.CountWords(step);
         if (counted.Length > 0)
         {
             // 29 Nov 2026: lit for half a second after the count moved: gold up, the sign's plum-pink down (the key says which,
-            // so the row is drawn again when the half second is over).
+            // so the row is drawn again when the half second is over). Round 2: the next star's rung while one waits wears the mark.
             Color lit = held > 0 ? UiSkin.Gold : held < 0 ? HudMoney.PlumPink : UiSkin.BandText;
-            Draw("step:" + step.id + ":" + counted + (held > 0 ? ":up" : held < 0 ? ":down" : ""), step.icon, step.words, "", counted, Quests.Share(step),
-                lit, false, UiSkin.BandFaint, held < 0 ? HudMoney.PlumPink : UiSkin.Gold);
+            Draw("step:" + step.id + ":" + counted + (held > 0 ? ":up" : held < 0 ? ":down" : "") + (marked ? ":waits" : ""), step.icon, step.words, "", counted, Quests.Share(step),
+                lit, false, UiSkin.BandFaint, held < 0 ? HudMoney.PlumPink : UiSkin.Gold, marked);
         }
         else
         {
             string steps = Quests.StepsDone(main) + " / " + main.steps.Length;
-            Draw("step:" + step.id + ":" + steps, step.icon, step.words, main.title, steps, -1f, UiSkin.BandText, false, UiSkin.BandFaint, UiSkin.Gold);
+            Draw("step:" + step.id + ":" + steps, step.icon, step.words, main.title, steps, -1f, UiSkin.BandText, false, UiSkin.BandFaint, UiSkin.Gold, false);
         }
     }
+
+    // The plate's width for a title: the column's (ChipWidth), or as much more as the title needs at its smallest size (it shrinks
+    // to fontSizeMin and no further). A star's name is given the room the longest of the five needs, so the plate keeps one width
+    // up the whole ladder (measured once for the font in use: the Reading font is wider). TextMesh Pro measures at the largest
+    // size; a line's width goes with its size.
+    TMP_FontAsset ladderFont;
+    float ladderAt = -1f, ladderWidth;
+
+    float PlateWidth(float left, string line, out bool measuredOthers)
+    {
+        measuredOthers = false;
+        bool starName = false;
+        for (int star = 1; star <= ReputationRules.MaxStars && !starName; star++) starName = line == ReputationRules.NameOf(star);
+        if (starName && (ladderFont != words.font || !Mathf.Approximately(ladderAt, words.fontSizeMax)))
+        {
+            ladderWidth = 0f;
+            for (int star = 1; star <= ReputationRules.MaxStars; star++) ladderWidth = Mathf.Max(ladderWidth, TitleWidth(ReputationRules.NameOf(star)));
+            ladderFont = words.font;
+            ladderAt = words.fontSizeMax;
+            measuredOthers = true;
+        }
+        float widest = Mathf.Max(TitleWidth(line), starName ? ladderWidth : 0f);
+        return Mathf.Max(ChipWidth, Mathf.Ceil(left + widest + 8f + 4f));
+    }
+
+    float TitleWidth(string line) =>
+        string.IsNullOrEmpty(line) ? 0f : words.GetPreferredValues(line, 4000f, 0f).x * words.fontSizeMin / Mathf.Max(1f, words.fontSizeMax);
 
     // One drawing of the chip: its picture, its words, the line under them (a name, or nothing under a bar), the count at the
     // right, the bar's share (under 0: no bar), and the gold tick on the picture's corner. Written only when something changed.
     // 29 Nov 2026: the line under the words and the count have their own inks (a star's "Star at closing" in gold; a count that
     // went down in the sign's plum-pink for its half second).
-    void Draw(string key, string picture, string line, string underLine, string counted, float share, Color ink, bool ticked, Color underInk, Color countInk)
+    // Round 2: a star waiting for closing is said by the picture's badge: the disc gold, a dark star in it (the HUD's own star).
+    void Draw(string key, string picture, string line, string underLine, string counted, float share, Color ink, bool ticked, Color underInk, Color countInk, bool starWaits)
     {
         if (key == shownKey) return;
         shownKey = key;
-        Sprite drawn = NoteIcons.SpriteOf(picture);
+        Sprite drawn = starWaits ? HudArt.Star() : NoteIcons.SpriteOf(picture);
         icon.sprite = drawn;
         icon.enabled = drawn != null;
+        icon.color = starWaits ? UiSkin.Ink : Color.white;
         paper.enabled = drawn != null;
+        paper.color = starWaits ? UiSkin.Gold : UiSkin.Paper;
+        markOn = starWaits && drawn != null;
         tickDisc.gameObject.SetActive(ticked);
         // With no picture the tick stands where the picture would (the words begin after it).
         tickDisc.rectTransform.anchoredPosition = drawn != null ? new Vector2(TickLeft, TickTop) : new Vector2(20f, -22f);
         float left = drawn != null ? WordsLeft : ticked ? 52f : 22f;
+        // Round 2: the plate as wide as its title needs (grown to the left: the chip hangs from its top right).
+        float plate = PlateWidth(left, line, out bool measuredOthers);
+        if (!Mathf.Approximately(chip.sizeDelta.x, plate)) chip.sizeDelta = new Vector2(plate, ChipHeight);
         words.rectTransform.anchoredPosition = new Vector2(left, -6f);
-        words.rectTransform.sizeDelta = new Vector2(ChipWidth - left - 8f, 30f);
+        words.rectTransform.sizeDelta = new Vector2(plate - left - 8f, 30f);
         words.text = line;
+        if (measuredOthers) words.SetAllDirty();   // other lines were measured on this label: it is laid out again from its own words
         words.color = ink;
         count.gameObject.SetActive(counted.Length > 0);
         count.text = counted;
@@ -492,7 +605,7 @@ public sealed class QuestHud : MonoBehaviour
         // The count keeps its own width at the right; the bar, or the quest's name, has what is left of the row, so a long
         // count ("$140 / $150") never has the bar's gold run under it.
         float countWidth = counted.Length > 0 ? Mathf.Ceil(count.GetPreferredValues(counted, 4000f, 0f).x) : 0f;
-        float room = ChipWidth - left - (counted.Length > 0 ? CountRight + countWidth + BarGap : 8f);
+        float room = plate - left - (counted.Length > 0 ? CountRight + countWidth + BarGap : 8f);
         bool barOn = share >= 0f;
         bar.gameObject.SetActive(barOn);
         if (barOn)
