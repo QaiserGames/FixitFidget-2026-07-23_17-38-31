@@ -921,6 +921,8 @@ public sealed class TitleScreen : MonoBehaviour
         leaving = true;
         ui.Lock();
         FloorMarker.ForgetTaught();   // 8 Nov 2026: a new game is a new tutorial; the floor marker's "once, ever" starts again
+        RefillGuide.ForgetTaught();   // 29 Nov 2026: and the two other one-time lessons, the refill's card and the aim help's line
+        AimHelpNotice.ForgetTaught();
         FadeMusic(0f, CutSeconds * .8f);   // playtest 6 Nov (M01): silent on the black before Day 1
         ui.HideMenu();
         yield return ui.FadeToBlack(CutSeconds);

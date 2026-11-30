@@ -44,6 +44,13 @@ using UnityEngine;
 //  11. a device lands on the intake tray (Round 4): a hop as it lands, a ding, settled exactly where it landed;
 //  12. the grammar (D9 A, "no two rows alike"): every moment by name, no two alike in shape or sound, this lab's moments counted,
 //      and each moment's own sound in the bank (Fixit Fidget › Sound › Juice sounds), never another's file at the same pitch;
+//  13. progress shown as it is earned (29 Nov 2026; his words that night: "It still lacks in feeling like a game or something that
+//      you can hold and see that you are progressing towards"), from the roof and in first person, on stand-in customers who
+//      leave their reviews and pay through the game's own calls (SaveManager.RecordReview, Juice.Money as CustomerBrain calls it):
+//      a review's points rise over that customer as a pill, the star and "+2", "+1", "-1" or "-2" (gold for a gain, the sign's
+//      plum for a loss), and nothing for a review worth 0; bigger and longer-lived from the roof; nobody behind Ace's back gets
+//      one in first person; the pay pill wears that customer's patience ring beside the tip, filled to what they had left at the
+//      hand-over (an empty ring with no tip, no ring for a payer who is no customer); and the points wait for the money to go;
 // and nothing logs an error the whole time (the table's two trips are the Clear the tables lab's). A photo for each and report.txt go to Logs/Juice/juice-check-<time>/. Nothing is
 // saved in the scene; the lab save is the only file written (by the game). The view goes back where it was at the end.
 // ---------------------------------------------------------------------------
@@ -352,6 +359,10 @@ public sealed class JuiceCheck : MonoBehaviour
         Juice.Unmark(mark);
         yield return null;
         Check(!Juice.MarkShowing(mark, out _) && Juice.MarksUp == upBefore, "...and gone when it's taken down");
+
+        // ---------- 13. 29 Nov 2026: progress shown as it is earned: a review's points, the tip's ring ----------
+        // (Here, before the bench's four repairs, which can take minutes: a review can only be left while the day is open.)
+        yield return PointsAndTheRing(ace);
 
         // ---------- 8. the bench's endings, the four repairs by the check's hand (the forgiving bench, §6) ----------
         yield return BenchEndings(ace);
@@ -874,6 +885,246 @@ public sealed class JuiceCheck : MonoBehaviour
         yield return null;
     }
 
+    // 13. PROGRESS SHOWN AS IT IS EARNED (29 Nov 2026; the reviewer's items 2 and 5: "a review is worth points, and no screen ever
+    // shows them"; "the tip is a number with no reason"). Stand-in customers (a customer's brain on a switched-off object: nothing
+    // of it runs; its head's point is put where the lab wants the pill) leave their reviews through SaveManager.RecordReview, the
+    // one place every review passes, and pay through Juice.Money as CustomerBrain's two hand-overs call it. What is judged is what
+    // Juice drew: each pill's words, colours and place on the screen, the ring's fill against the customer's own patience.
+    // From the roof first, then the same in first person.
+    readonly List<GameObject> pointStandIns = new List<GameObject>();
+    GameObject pointFixture;
+
+    static readonly (string verdict, ReviewFacts facts, string wanted)[] Verdicts =
+    {
+        ("Loved it", new ReviewFacts { happy = true, served = true, accepted = true, patienceAtExit = 1f }, "+2"),
+        ("Liked it", new ReviewFacts { happy = true, served = true, accepted = true, patienceAtExit = .1f }, "+1"),
+        ("Fine", new ReviewFacts { happy = true, served = true, accepted = true, repairVisit = true, repairReturned = true, grade = JobGrade.Passable, patienceAtExit = .1f }, ""),
+        ("Let down", new ReviewFacts { served = true, accepted = true }, "-1"),
+        ("Never again", new ReviewFacts { served = true, accepted = true, repairVisit = true, repairReturned = true, grade = JobGrade.Rejected }, "-2"),
+    };
+
+    IEnumerator PointsAndTheRing(PlayerMovement ace)
+    {
+        Camera cam = Camera.main;
+        ReputationLedger rep = SaveManager.Instance != null ? SaveManager.Instance.Reputation : null;
+        bool open = cam != null && rep != null && !rep.Settled && !Spine.OnCart && DayClock.Instance != null && !DayClock.Instance.DayOver;
+        Check(open, "the café's day is still open, so a review can be left and judged (a review's points, the tip's ring)");
+        if (!open) yield break;
+        for (int i = 0; i < Verdicts.Length; i++)
+        {
+            Review judged = ReputationRules.Judge(Verdicts[i].facts).review;
+            int points = ReputationRules.Points(judged);
+            string wanted = points == 0 ? "" : (points > 0 ? "+" : "-") + Mathf.Abs(points);
+            Check(ReputationRules.Label(judged) == Verdicts[i].verdict && wanted == Verdicts[i].wanted,
+                $"the rules judge the lab's {Verdicts[i].verdict} visit as \"{ReputationRules.Label(judged)}\", worth {ReputationRecap.Signed(points)}");
+        }
+
+        // ---- from the roof ----
+        List<NpcSeating> sitting = SittingInView(cam);
+        float sf = Screen.height / 1080f;
+        Vector3 middle = ace.transform.position + Vector3.up * 1.7f;
+        yield return PointsInARow(cam, rep, middle, "from the roof", "95-review-points-from-the-roof", Juice.ReviewTextOverhead, Juice.ReviewLifeOverhead);
+        // The pay pill over a real head where someone sits in view (the stand-in's head point is put on theirs).
+        Vector3 headA = sitting.Count > 0 && sitting[0] != null ? Barks.HeadPointOf(sitting[0].transform) : Aside(cam, middle, -200f * sf);
+        Vector3 headB = sitting.Count > 1 && sitting[1] != null ? Barks.HeadPointOf(sitting[1].transform) : Aside(cam, headA, 420f * sf);
+        yield return TheTipsRing(cam, headA, headB, .62f, "from the roof", "96-the-tip-and-its-ring-from-the-roof", "97-the-points-follow-the-money-from-the-roof", "98-no-tip-an-empty-ring-from-the-roof");
+        Juice.Money(ace.transform, 6, 3);
+        Check(Juice.LastPayRing < 0f && !Juice.PayRingOver(ace.transform, out _, out _, out _, out _, out _),
+            "a payer who is no customer (the lab's own hand, over Ace) gets the pay pill as before, with no ring");
+        yield return Seconds(1.9f);   // that pill has gone
+        ClearPointStandIns();
+
+        // ---- in first person ----
+        if (view == null) yield break;
+        Vector3 overhead = view.OverheadAngle;
+        if (!view.SetFirstPerson(true))
+        {
+            Note("in first person: the view wouldn't turn to first person here: the points and the ring are judged from the roof only");
+            yield break;
+        }
+        yield return AfterBlend();
+        cam = Camera.main;
+        if (cam != null && view.FirstPersonSelected)
+        {
+            Transform eye = cam.transform;
+            Vector3 front = eye.position + eye.forward * 3f + eye.up * .15f;
+            yield return PointsInARow(cam, rep, front, "in first person", "95b-review-points-in-first-person", Juice.ReviewTextFirstPerson, Juice.ReviewLifeFirstPerson);
+            // Behind Ace's back: the review counts, and nothing is made to pop where he cannot see it.
+            int unseen = Juice.ReviewPopsUnseen, made = Juice.ReviewPops, reviews = rep.ReviewCount;
+            CustomerBrain behind = StandIn("Behind", eye.position - eye.forward * 2.5f, .8f);
+            SaveManager.Instance.RecordReview(behind, Verdicts[0].facts);
+            Check(Juice.ReviewPopsUnseen == unseen + 1 && Juice.ReviewPops == made && rep.ReviewCount == reviews + 1
+                  && !Juice.ReviewPointsOver(behind.transform, out _, out _, out _, out _, out _, out _),
+                $"in first person: a customer behind Ace's back gets no pill ({Juice.ReviewPops - made} made, {Juice.ReviewPopsUnseen - unseen} left out); their review still counts ({rep.ReviewCount - reviews} more in the ledger)");
+            yield return TheTipsRing(cam, front - eye.right * .7f, front + eye.right * .9f, .3f, "in first person", "96b-the-tip-and-its-ring-in-first-person",
+                "97b-the-points-follow-the-money-in-first-person", "98b-no-tip-an-empty-ring-in-first-person");
+        }
+        else Note("in first person: no camera on it: the points and the ring are judged from the roof only");
+        ClearPointStandIns();
+        view.SetFirstPerson(false);
+        yield return AfterBlend();
+        view.OrbitTo(overhead.x, overhead.y, overhead.z);
+        yield return Seconds(1f);
+    }
+
+    // Five customers in a row across the view at <anchor>'s height and depth, one of each verdict, each leaving their review in the
+    // same frame: four pills (none for "Fine"), each beside its own head, saying its points in its own colours, at this view's size.
+    IEnumerator PointsInARow(Camera cam, ReputationLedger rep, Vector3 anchor, string how, string photo, float textWanted, float lifeWanted)
+    {
+        float sf = Screen.height / 1080f;
+        Vector3 a = cam.WorldToScreenPoint(anchor);
+        float y = Mathf.Clamp(a.y, Screen.height * .3f, Screen.height * .6f);
+        // (Counted in the frame each review is left: the café's own customers leave reviews too while this lab runs.)
+        int taken = 0, net = 0, made = 0;
+        var who = new CustomerBrain[Verdicts.Length];
+        for (int i = 0; i < Verdicts.Length; i++)
+        {
+            who[i] = StandIn(Verdicts[i].verdict, cam.ScreenToWorldPoint(new Vector3(Screen.width * (.2f + .14f * i), y, a.z)), .8f);
+            int reviews = rep.ReviewCount, change = rep.TodayChange, pills = Juice.ReviewPops;
+            SaveManager.Instance.RecordReview(who[i], Verdicts[i].facts);
+            taken += rep.ReviewCount - reviews;
+            net += rep.TodayChange - change;
+            made += Juice.ReviewPops - pills;
+        }
+        yield return Until(() =>
+        {
+            for (int i = 0; i < who.Length; i++)
+                if (Verdicts[i].wanted.Length > 0 && !(Juice.ReviewPointsOver(who[i].transform, out _, out _, out _, out _, out _, out bool up) && up)) return false;
+            return true;
+        }, 2f, $"{how}: a pill rises over each customer whose review is worth points ({Juice.ReviewLead:0.0} s after it is left)");
+        yield return Seconds(.5f);   // its spring has all but settled (0.6 s), and its fade is still far off (from 1.1 s in first person)
+        float smallest = float.MaxValue, shortest = float.MaxValue;
+        int judged = 0;
+        for (int i = 0; i < who.Length; i++)
+        {
+            string verdict = Verdicts[i].verdict, wanted = Verdicts[i].wanted;
+            bool up = Juice.ReviewPointsOver(who[i].transform, out string said, out Rect pill, out Rect star, out float px, out float life, out bool drawn);
+            if (wanted.Length == 0)
+            {
+                Check(!up, $"{how}: \"{verdict}\" is worth 0 and pops nothing" + (up ? $" (but \"{said}\" is up)" : ""));
+                continue;
+            }
+            judged++;
+            bool gain = wanted[0] == '+';
+            Vector3 head = cam.WorldToScreenPoint(Barks.HeadPointOf(who[i].transform));
+            bool beside = pill.xMin >= head.x - 2f && pill.xMin <= head.x + 70f * sf && pill.yMin >= head.y + 25f * sf && pill.yMin <= head.y + 95f * sf;
+            bool whole = pill.width > 0f && pill.xMin >= 0f && pill.yMin >= 0f && pill.xMax <= Screen.width && pill.yMax <= Screen.height;
+            bool starIn = star.width > 0f && star.xMin >= pill.xMin - 1f && star.xMax <= pill.center.x + 1f && star.yMin >= pill.yMin - 1f && star.yMax <= pill.yMax + 1f;
+            Juice.ReviewPillColours(who[i].transform, out Color chip, out Color ink);
+            bool colours = gain ? ink == UiSkin.Gold && chip != HudMoney.Plum : ink == HudMoney.PlumPink && chip == HudMoney.Plum;
+            Check(up && drawn && said == wanted && beside && whole && starIn && colours,
+                $"{how}: \"{verdict}\" pops \"{said}\" ({wanted} wanted) beside their head, the star before the number, {(gain ? "in gold" : "in the sign's plum")}" +
+                (up ? $" (the pill {pill.xMin:0}-{pill.xMax:0} x {pill.yMin:0}-{pill.yMax:0}, {pill.xMin - head.x:0} px right of the head's point and {pill.yMin - head.y:0} px over it" +
+                      $"{(whole ? "" : "; NOT whole on the screen")}{(starIn ? "" : "; the star NOT in the pill's left half")}{(colours ? "" : "; NOT in its colours")})" : " (nothing up)"));
+            if (up) { smallest = Mathf.Min(smallest, px / sf); shortest = Mathf.Min(shortest, life); }
+        }
+        Check(judged > 0 && Mathf.Abs(smallest - textWanted) <= 2f && Mathf.Abs(shortest - lifeWanted) < .01f,
+            $"{how}: its number is {(judged > 0 ? smallest : 0f):0} px at 1080p and it is given {(judged > 0 ? shortest : 0f):0.0} s (the rule {how}: {textWanted:0} px, {lifeWanted:0.0} s; " +
+            $"the other view's {(Mathf.Approximately(textWanted, Juice.ReviewTextOverhead) ? Juice.ReviewTextFirstPerson : Juice.ReviewTextOverhead):0} px; {judged} pill(s) judged)");
+        Check(made == 4 && taken == Verdicts.Length && net == 0,
+            $"{how}: four pills for five reviews ({made} made); the ledger took all five ({taken}) and they come to {ReputationRecap.Signed(net)} (+2 +1 0 -1 -2)");
+        yield return Photo(photo);
+    }
+
+    // The pay pill over a customer with <patience> of their wait left: the ring beside the tip is filled to it, in the ticket's
+    // own colour, inside the pill at its right; the review left in the same frame (as a guest who stays for their drink does)
+    // waits for the money to go; and with no tip the ring is empty.
+    IEnumerator TheTipsRing(Camera cam, Vector3 headA, Vector3 headB, float patience, string how, string photoRing, string photoFollow, string photoEmpty)
+    {
+        float sf = Screen.height / 1080f;
+        CustomerBrain payer = StandIn("Tipper", headA, patience);
+        float left = payer.PatienceFraction;
+        Juice.Money(payer.transform, 45, 9);                              // as CustomerBrain.ServeDrink and CompleteRepair call it
+        float lastRing = Juice.LastPayRing;                               // read in the same frame: the café's own customers pay too
+        SaveManager.Instance.RecordReview(payer, Verdicts[0].facts);      // their visit closed in the same frame
+        yield return Until(() => Juice.PayRingOver(payer.transform, out _, out _, out _, out _, out bool up) && up, 2f,
+            $"{how}: the pay pill comes up over the customer wearing their patience ring");
+        yield return Seconds(.35f);
+        bool ringed = Juice.PayRingOver(payer.transform, out float fill, out Color colour, out Rect ring, out Rect pill, out _);
+        Check(ringed && Mathf.Abs(left - patience) < .01f && Mathf.Abs(fill - left) < .01f && Mathf.Abs(lastRing - left) < .01f && colour == Juice.PatienceColour(left),
+            $"{how}: the ring beside the tip is filled to the patience they had left at the hand-over: {fill:P0} drawn, {left:P0} left, " +
+            $"in the ticket's own colour for it (#{ColorUtility.ToHtmlStringRGB(colour)}; #{ColorUtility.ToHtmlStringRGB(Juice.PatienceColour(left))} wanted)");
+        Check(ringed && ring.width >= 28f * sf && ring.xMin >= pill.center.x && ring.xMax <= pill.xMax + 1f && ring.yMin >= pill.yMin - 1f && ring.yMax <= pill.yMax + 1f
+              && pill.xMin >= 0f && pill.yMin >= 0f && pill.xMax <= Screen.width && pill.yMax <= Screen.height,
+            $"{how}: ...inside the pill at its right end, {ring.width / sf:0} px across at 1080p (the bench chip's ring is {JobTicket.ChipRingSize:0}); " +
+            $"the ring {ring.xMin:0}-{ring.xMax:0} x {ring.yMin:0}-{ring.yMax:0}, the pill {pill.xMin:0}-{pill.xMax:0} x {pill.yMin:0}-{pill.yMax:0}");
+        bool said = Juice.ShowingOver(payer.transform, out _, out string words);
+        Check(said && words.Contains("+$45") && words.Contains("+$9 tip"), $"{how}: ...and the pill's words are as they were: \"{OneLine(words)}\"");
+        yield return Photo(photoRing);
+        // The points wait for the money: watched every frame until the points are drawn.
+        int watched = 0, together = 0;
+        float goneAt = -1f, cameAt = -1f, until = Time.realtimeSinceStartup + 5f;
+        string pointsSaid = "";
+        while (Time.realtimeSinceStartup < until)
+        {
+            bool pay = Juice.PayPillOver(payer.transform, out Rect payBox, out float payAlpha) && payAlpha > .02f;
+            bool points = Juice.ReviewPointsOver(payer.transform, out pointsSaid, out Rect pointsBox, out _, out _, out _, out bool pointsDrawn) && pointsDrawn;
+            watched++;
+            if (pay && points && payBox.Overlaps(pointsBox)) together++;
+            if (!pay && goneAt < 0f) goneAt = Time.realtimeSinceStartup;
+            if (points) { cameAt = Time.realtimeSinceStartup; break; }
+            yield return null;
+        }
+        Check(cameAt >= 0f && goneAt >= 0f && together == 0 && watched > 1 && pointsSaid == "+2",
+            $"{how}: the points follow the money and never sit on it: \"{pointsSaid}\" was drawn {(cameAt >= 0f && goneAt >= 0f ? cameAt - goneAt : 0f):0.00} s after the pay pill had gone " +
+            $"({watched} frame(s) watched, {together} with one over the other; the beat is {Juice.ReviewBeat:0.0} s)");
+        yield return Seconds(.4f);
+        yield return Photo(photoFollow);
+
+        CustomerBrain plain = StandIn("No tip", headB, patience);
+        Juice.Money(plain.transform, 6, 0);
+        lastRing = Juice.LastPayRing;
+        yield return Until(() => Juice.PayRingOver(plain.transform, out _, out _, out _, out _, out bool up) && up, 2f, $"{how}: a pay with no tip comes up over its customer");
+        yield return Seconds(.35f);
+        bool emptyUp = Juice.PayRingOver(plain.transform, out float none, out _, out Rect emptyRing, out _, out _);
+        Check(emptyUp && none == 0f && lastRing == 0f && emptyRing.width >= 28f * sf,
+            $"{how}: no tip, an empty ring: {none:P0} drawn (the customer had {plain.PatienceFraction:P0} left; no tip, so nothing of it is shown)");
+        yield return Photo(photoEmpty);
+        yield return Seconds(1f);
+    }
+
+    // The point <pixels> to the right of <point> on the screen, at the same depth.
+    static Vector3 Aside(Camera cam, Vector3 point, float pixels)
+    {
+        Vector3 s = cam.WorldToScreenPoint(point);
+        return cam.ScreenToWorldPoint(new Vector3(s.x + pixels, s.y, s.z));
+    }
+
+    // A stand-in customer: a brain on a switched-off object (the HUD lab's own way: nothing of it runs), its head's point at
+    // <head> (a body with nothing drawn has its head's point 2.15 m over it: Barks.HeadPoint), <patience> of its wait left.
+    CustomerBrain StandIn(string name, Vector3 head, float patience)
+    {
+        if (pointFixture == null) { pointFixture = new GameObject("Juice check stand-ins"); pointFixture.SetActive(false); }
+        var go = new GameObject("Stand-in " + name);
+        go.transform.SetParent(pointFixture.transform, false);
+        go.transform.position = head - Vector3.up * 2.15f;
+        var brain = go.AddComponent<CustomerBrain>();
+        var identity = go.AddComponent<CustomerIdentity>();
+        identity.SetupWalkIn(null, name);
+        SetField(brain, "identity", identity);
+        SetField(brain, "state", CustomerBrain.State.Waiting);
+        SetField(brain, "serviceMax", 100f);
+        SetField(brain, "patienceLeft", Mathf.Clamp01(patience) * 100f);
+        SetField(brain, "record", new Job { kind = JobKind.Repair, deviceName = "Phone", faultDescription = "Cracked Screen" });
+        pointStandIns.Add(go);
+        return brain;
+    }
+
+    void ClearPointStandIns()
+    {
+        foreach (GameObject go in pointStandIns) if (go != null) Destroy(go);
+        pointStandIns.Clear();
+    }
+
+    static void SetField(object owner, string name, object value)
+    {
+        for (Type type = owner.GetType(); type != null; type = type.BaseType)
+        {
+            FieldInfo field = type.GetField(name, Any);
+            if (field != null) { field.SetValue(owner, value); return; }
+        }
+    }
+
     // 12. THE GRAMMAR (D9 A: "one shape and one sound per event", "no two rows alike"): every moment by name, no two alike in shape or
     // in sound; this lab's moments happened by name; and each moment's sound is its own in the bank (Fixit Fidget › Sound › Juice
     // sounds): its own cue with a file, never the same file at the same pitch as another moment's or as the cue it borrowed from.
@@ -1056,7 +1307,9 @@ public sealed class JuiceCheck : MonoBehaviour
     void Finish()
     {
         Juice.LabSteamOff = false;
-        if (view != null && view.FirstPersonSelected) view.SetFirstPerson(false);   // §9 looks in first person for a moment
+        ClearPointStandIns();   // §13's stand-in customers
+        if (pointFixture != null) Destroy(pointFixture);
+        if (view != null && view.FirstPersonSelected) view.SetFirstPerson(false);   // §9 and §13 look in first person for a moment
         if (viewMoved && view != null) view.OrbitTo(viewWas.x, viewWas.y, viewWas.z);
         report.AppendLine();
         report.AppendLine($"{checks} checks, {failures} failed; {photos} photos; {Time.realtimeSinceStartup - started:0} s.");

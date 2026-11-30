@@ -103,6 +103,25 @@ using UnityEngine.UI;
 //   * A DEVICE LANDS ON THE TRAY: it hops once on the intake tray as it arrives, and a ding (Hop; N083: "a 5 cm watch on a
 //     counter seen from the overhead camera is still 5 cm": a hop is seen where a size isn't).
 // The sounds are JuiceSounds' (each borrowed from Audio's CC0 bank at its own pitch). Built in code, as before: no asset added.
+//
+// 29 NOV 2026: PROGRESS SHOWN AS IT IS EARNED (his words that night: "I want more attention to detail to be honest, not with the
+// assets but with the mechanics of the overall game. It still lacks in feeling like a game or something that you can hold and see
+// that you are progressing towards"; the reviewer's items 2 and 5). The game counted both things and showed neither. No rule
+// changes: a review's points and a tip are what they were; only what is drawn.
+//   * A REVIEW'S POINTS (Juice.ReviewPoints; SaveManager.RecordReview, the one place every customer's review passes, the guest
+//     who stays on to drink included). "Loved it" is +2, "Liked it" +1, "Let down" -1, "Never again" -2 (ReputationRules.Points)
+//     and no screen ever said so: the quest chip's "12 / 30" became "14 / 30" by itself. Now a small pill rises over that person,
+//     in the pay pop's own shape: the HUD's star (HudArt.Star, the star row's own picture) and the signed points; the chip's dark
+//     band with gold for a gain (the quest chip's own colours: the count it moves is in that gold), the sign's plum with plum-pink
+//     for a loss (HudMoney: the till's colours when money leaves it). A picture and a number, no word. A review worth 0 pops
+//     nothing. It takes the pay pop's place beside the head and never sits on it: while a pay pill is up over that person it
+//     waits for it to go and follows by a short beat (ReviewBeat). From the roof it is drawn bigger and stays longer, as a badge
+//     is (the 2 Nov rule above: 80 px to first person's 58); in first person someone behind the camera gets none.
+//   * THE TIP'S REASON (Money). "+$45 +$9 tip" on one customer and "+$45 +$2 tip" on the next, with nothing to say why. The tip
+//     is the pay times the patience the customer had left (CustomerBrain.ServeDrink, CompleteRepair: speedFraction), so the
+//     pay pill now carries that customer's own patience ring at its right: the ticket's ring (HudArt.PatienceRing on its paper,
+//     in the ticket's own colours: green, then gold, then red) filled to what was left at the hand-over. A picture, no word.
+//     No tip: an empty ring. A payer who is not a customer (a lab's hand, the till check) has no patience and gets no ring.
 // ---------------------------------------------------------------------------
 [DefaultExecutionOrder(910)]
 public sealed class Juice : MonoBehaviour
@@ -114,6 +133,19 @@ public sealed class Juice : MonoBehaviour
     const float MarkerSize = 46f;
     const float EmoteLife = 1.9f, MoneyLife = 1.35f, WordsLife = 1.4f, SparkLife = .55f, BigSparkLife = .85f;
     const float IconSize = 58f, Rise = 46f;
+    // 29 Nov 2026: a review's points pill, in first person (reference pixels): its height (the pay pill's own 46), its star, its
+    // number, its pads. From the roof all of it is drawn bigger by the badges' own ratio (ReviewScaleOverhead: 80 to 58).
+    const float ReviewHeight = 46f, ReviewStar = 30f, ReviewText = 32f, ReviewPad = 12f, ReviewGap = 6f;
+    /// <summary>29 Nov 2026: how much bigger a review's pill is from the roof, and how long it stays there and in first person.</summary>
+    public const float ReviewScaleOverhead = EmoteSizeOverhead / EmoteSizeFirstPerson, ReviewLifeOverhead = 2f, ReviewLifeFirstPerson = 1.5f;
+    /// <summary>29 Nov 2026 (labs): a review's number as written, in first person and from the roof (reference pixels).</summary>
+    public const float ReviewTextFirstPerson = ReviewText, ReviewTextOverhead = ReviewText * ReviewScaleOverhead;
+    /// <summary>29 Nov 2026: a review's pill comes this long after the review (with nothing to wait for), and this long after a pay
+    /// pill over the same person has gone (it never sits on the money).</summary>
+    public const float ReviewLead = .3f, ReviewBeat = .1f;
+    /// <summary>29 Nov 2026: the patience ring on the pay pill: the bench chip's ring size on the rail (JobTicket.ChipRingSize, 36),
+    /// the space between the words and it, and its margin at the pill's right end.</summary>
+    public const float PayRingSize = JobTicket.ChipRingSize, PayRingGap = 8f, PayRingRight = 6f;
     /// <summary>From above (2 Nov 2026, a4): a badge over a head is this big and stays this long; the lasting badge this big.</summary>
     public const float EmoteSizeOverhead = 80f, EmoteLifeOverhead = 2.4f, MarkerSizeOverhead = 64f;
     /// <summary>In first person: as they were (the head fills the screen), the badge a little longer-lived than before (1.5 s).</summary>
@@ -161,6 +193,10 @@ public sealed class Juice : MonoBehaviour
         BigSparkles = 0;
         WordsSaid = 0;
         LastWakeAt = LastEndingAt = -1f;
+        ReviewPops = 0;
+        ReviewPopsUnseen = 0;
+        LastReviewPoints = 0;
+        LastPayRing = -1f;
     }
 
     /// <summary>
@@ -186,6 +222,10 @@ public sealed class Juice : MonoBehaviour
         public float born, life;
         public bool clamp;             // words: kept inside the screen (a device zoomed in fills it)
         public bool bench;             // popped at a point while the close-up was up: it goes when the close-up does (1 Nov)
+        // 29 Nov 2026: a picture ON the chip (a review's star; the pay pill's patience ring: its paper, its track and its fill).
+        public Image mark, ringTrack, ringFill;
+        public int points;             // a review's pill: its signed points (0: not one)
+        public float ring = -1f;       // a pay pill's patience ring: its fill, 0 to 1 (under 0: no ring)
     }
 
     sealed class Spark
@@ -423,13 +463,25 @@ public sealed class Juice : MonoBehaviour
         // when the repair was handed back below Perfect, what Perfect would have paid (19 Oct; the header).
         string more = PerfectPays(who, amount, repair);
         LastMoneySecondLine = more;
-        pop.text.text = (tip > 0 ? $"+${amount}  <size=72%><color={TipColour}>+${tip} tip</color></size>" : $"+${amount}")
-            + (more.Length > 0 ? $"\n<size=75%><color={TipColour}>{more}</color></size>" : "");
+        string first = tip > 0 ? $"+${amount}  <size=72%><color={TipColour}>+${tip} tip</color></size>" : $"+${amount}";
+        pop.text.text = first + (more.Length > 0 ? $"\n<size=75%><color={TipColour}>{more}</color></size>" : "");
         pop.text.fontSize = 32f;
         pop.text.color = UiSkin.Paper;
         pop.text.alignment = TextAlignmentOptions.Center;
         Vector2 words = pop.text.GetPreferredValues(pop.text.text, 999f, 999f);
-        pop.root.sizeDelta = new Vector2(Mathf.Ceil(words.x) + 30f, more.Length > 0 ? Mathf.Ceil(words.y) + 16f : 46f);
+        float tall = more.Length > 0 ? Mathf.Ceil(words.y) + 16f : 46f;
+        pop.root.sizeDelta = new Vector2(Mathf.Ceil(words.x) + 30f, tall);
+        // 29 Nov 2026 (the header: the tip's reason): the payer's own patience ring at the right of the pay's row, filled to what
+        // they had left as they pay (read here, before the hand-over's own bump: at both hand-overs PatienceFraction is the
+        // tip rule's speedFraction, patienceLeft over serviceMax). No tip: an empty ring. Not a customer: no ring.
+        CustomerBrain payer = who.GetComponent<CustomerBrain>();
+        LastPayRing = payer != null ? (tip > 0 ? Mathf.Clamp01(payer.PatienceFraction) : 0f) : -1f;
+        if (payer != null)
+        {
+            // The middle of the pay's row from the pill's top: the pill's middle, or the first line's when a second is under it.
+            float row = more.Length > 0 ? (tall - words.y) * .5f + pop.text.GetPreferredValues(first, 999f, 999f).y * .5f : tall * .5f;
+            RingOn(pop, LastPayRing, row);
+        }
         pop.chip.enabled = true;
         // 26 Oct 2026 (HUD 3): the deep green, not the brand green: M2 measured "+$3 tip" in gold on the brand green at 4.28:1
         // (a fail under 26 px); on the deep green it is 6.9:1, and "+$12" goes from 4.53 to 7.3:1.
@@ -469,6 +521,195 @@ public sealed class Juice : MonoBehaviour
 
     static readonly string TipColour = UiSkin.HexOf(UiSkin.GoldSoft);
     static readonly Color HeartColour = new Color(.91f, .31f, .36f), StarColour = UiSkin.Gold;
+
+    // ================================================================== 29 Nov 2026: the tip's ring, a review's points (the header)
+
+    /// <summary>The ticket's ring's own colour for this much patience (JobTicket.Refresh: green, then gold, then red), and its
+    /// track's (the skin's track; red-tinted under a quarter, as the ticket's is).</summary>
+    public static Color PatienceColour(float patience) =>
+        patience < .5f ? Color.Lerp(UiSkin.Red, UiSkin.Gold, patience * 2f) : Color.Lerp(UiSkin.Gold, UiSkin.Brand, (patience - .5f) * 2f);
+    public static Color PatienceTrack(float patience) =>
+        patience <= .25f ? new Color(UiSkin.Red.r, UiSkin.Red.g, UiSkin.Red.b, .35f) : UiSkin.Track;
+
+    // The patience ring on a pay pill: a disc of the ticket's paper at the right of the pay's row (the ticket's ring stands on
+    // paper; straight on the pill's deep green its own green was lost), the ring's track and its fill on it, emptying clockwise
+    // from the top as the ticket's does. The pill grows by the ring's width and its words keep their place.
+    static void RingOn(Pop pop, float left, float rowFromTop)
+    {
+        float extra = PayRingGap + PayRingSize + PayRingRight - 15f;   // the words kept 15 px at the pill's right: the ring's gap takes it
+        Vector2 size = pop.root.sizeDelta;
+        pop.root.sizeDelta = new Vector2(size.x + extra, size.y);
+        pop.text.rectTransform.offsetMax = new Vector2(-extra, 0f);
+        RectTransform disc = pop.mark.rectTransform;
+        disc.anchorMin = disc.anchorMax = new Vector2(1f, 1f);
+        disc.pivot = new Vector2(1f, .5f);
+        disc.sizeDelta = new Vector2(PayRingSize, PayRingSize);
+        disc.anchoredPosition = new Vector2(-PayRingRight, -rowFromTop);
+        pop.mark.sprite = UiSkin.Circle;
+        pop.mark.color = UiSkin.Paper;
+        pop.mark.enabled = true;
+        pop.ringTrack.sprite = HudArt.PatienceRing();
+        pop.ringTrack.color = PatienceTrack(left);
+        pop.ringTrack.enabled = true;
+        pop.ringFill.sprite = HudArt.PatienceRing();
+        pop.ringFill.fillAmount = left;
+        pop.ringFill.color = PatienceColour(left);
+        pop.ringFill.enabled = left > 0f;
+        pop.ring = left;
+    }
+
+    /// <summary>The last pay pill's patience ring: its fill, 0 to 1; under 0 when it had none (the payer was no customer). Labs.</summary>
+    public static float LastPayRing { get; private set; } = -1f;
+
+    /// <summary>
+    /// The newest pay pill over <paramref name="who"/> that wears a patience ring (labs): the ring's fill as drawn (0: empty), its
+    /// fill's colour, its disc on the screen (pixels from the bottom left) and the whole pill's, and whether it is drawn yet (a pay
+    /// pill comes a beat after the call). False: no such pill is up.
+    /// </summary>
+    public static bool PayRingOver(Transform who, out float fill, out Color colour, out Rect ringOnScreen, out Rect pillOnScreen, out bool drawn)
+    {
+        fill = 0f;
+        colour = Color.clear;
+        ringOnScreen = pillOnScreen = Rect.zero;
+        drawn = false;
+        if (instance == null || who == null) return false;
+        Pop newest = null;
+        foreach (Pop p in instance.pops)
+            if (p != null && p.active && p.who == who && p.ring >= 0f && (newest == null || p.born > newest.born)) newest = p;
+        if (newest == null) return false;
+        fill = newest.ringFill.enabled ? newest.ringFill.fillAmount : 0f;
+        colour = newest.ringFill.color;
+        ringOnScreen = HudCorners.ScreenRectOf(newest.mark.rectTransform);
+        pillOnScreen = HudCorners.ScreenRectOf(newest.root);
+        drawn = UiClock.Now >= newest.born && newest.group.alpha > .5f;
+        return true;
+    }
+
+    /// <summary>
+    /// A review's points pop over <paramref name="who"/> as it is recorded (the header): the HUD's star and "+2", "+1", "−1" or
+    /// "−2". Nothing for 0. It waits for a pay pill over the same person to go, and follows it by a short beat. In first person,
+    /// nothing for someone behind the camera.
+    /// </summary>
+    public static void ReviewPoints(Transform who, int points)
+    {
+        if (who == null || points == 0 || !Application.isPlaying) return;
+        Juice j = Ensure();
+        if (j == null) return;
+        bool overhead = Overhead;
+        if (!overhead && j.BehindTheCamera(who)) { ReviewPopsUnseen++; return; }
+        // After the money: while a pay pill is up (or about to come) over this person, the points wait for it to go. An older
+        // points pill over the same head gives way to this one.
+        float at = UiClock.Now + ReviewLead;
+        foreach (Pop p in j.pops)
+        {
+            if (!p.active || p.who != who) continue;
+            if (p.points != 0) p.active = false;
+            else if (p.chip.enabled) at = Mathf.Max(at, p.born + p.life + ReviewBeat);
+        }
+        Pop pop = j.Take();
+        float k = overhead ? ReviewScaleOverhead : 1f;
+        bool gain = points > 0;
+        Color ink = gain ? UiSkin.Gold : HudMoney.PlumPink;
+        pop.image.enabled = false;
+        pop.text.enabled = true;
+        pop.text.text = (gain ? "+" : "\u2212") + Mathf.Abs(points);   // a true minus, as the sign's receipt prints one (HudMoney)
+        pop.text.fontSize = ReviewText * k;
+        pop.text.color = ink;
+        pop.text.alignment = TextAlignmentOptions.Left;
+        float wide = Mathf.Ceil(pop.text.GetPreferredValues(pop.text.text, 999f, 999f).x);
+        float star = ReviewStar * k, lead = ReviewPad * k + star + ReviewGap * k;
+        pop.root.sizeDelta = new Vector2(lead + wide + (ReviewPad + 2f) * k, ReviewHeight * k);
+        pop.text.rectTransform.offsetMin = new Vector2(lead, 0f);
+        pop.chip.enabled = true;
+        pop.chip.color = gain ? Plate : HudMoney.Plum;
+        RectTransform picture = pop.mark.rectTransform;
+        picture.anchorMin = picture.anchorMax = new Vector2(0f, .5f);
+        picture.pivot = new Vector2(0f, .5f);
+        picture.sizeDelta = new Vector2(star, star);
+        picture.anchoredPosition = new Vector2(ReviewPad * k, 0f);
+        pop.mark.sprite = HudArt.Star();
+        pop.mark.color = ink;
+        pop.mark.enabled = true;
+        // Beside the head, clear of the badge over it at either size (the pay pill's own side and height).
+        j.Show(pop, who, Vector3.zero, new Vector2(EmoteSizeNow * .5f + 6f + pop.root.sizeDelta.x * .5f, 34f), overhead ? ReviewLifeOverhead : ReviewLifeFirstPerson);
+        pop.born = at;
+        pop.points = points;
+        ReviewPops++;
+        LastReviewPoints = points;
+    }
+
+    // The head of <who> is behind the camera on the screen now (first person: Ace has his back to them).
+    bool BehindTheCamera(Transform who)
+    {
+        if (cam == null || !cam.isActiveAndEnabled) cam = Camera.main;
+        return cam != null && cam.WorldToScreenPoint(Barks.HeadPointOf(who)).z <= 0f;
+    }
+
+    /// <summary>Review pills made this session; those not made because their person was behind the first-person camera; and the
+    /// last one's points (labs).</summary>
+    public static int ReviewPops { get; private set; }
+    public static int ReviewPopsUnseen { get; private set; }
+    public static int LastReviewPoints { get; private set; }
+
+    /// <summary>
+    /// The review's points pill over <paramref name="who"/> (labs): what it says, plainly ("+2", "-1": a hyphen for the minus),
+    /// the pill and its star on the screen (pixels from the bottom left), its number's size as drawn (pixels), how long it was
+    /// given (seconds), and whether it is drawn yet (it follows a pay pill). False: none is up or waiting over them.
+    /// </summary>
+    public static bool ReviewPointsOver(Transform who, out string said, out Rect pillOnScreen, out Rect starOnScreen, out float textPixels, out float life, out bool drawn)
+    {
+        said = "";
+        pillOnScreen = starOnScreen = Rect.zero;
+        textPixels = life = 0f;
+        drawn = false;
+        if (instance == null || who == null) return false;
+        foreach (Pop p in instance.pops)
+        {
+            if (p == null || !p.active || p.who != who || p.points == 0) continue;
+            float scale = instance.canvas.scaleFactor > 0f ? instance.canvas.scaleFactor : 1f;
+            said = (p.points > 0 ? "+" : "-") + Mathf.Abs(p.points);
+            pillOnScreen = HudCorners.ScreenRectOf(p.root);
+            starOnScreen = HudCorners.ScreenRectOf(p.mark.rectTransform);
+            textPixels = p.text.fontSize * p.root.localScale.x * scale;
+            life = p.life;
+            drawn = UiClock.Now >= p.born && p.group.alpha > .5f;
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>The colours of the review's points pill over <paramref name="who"/> as drawn (labs): its chip's, and its star's and
+    /// number's (one ink). False: none is up or waiting over them.</summary>
+    public static bool ReviewPillColours(Transform who, out Color chip, out Color ink)
+    {
+        chip = ink = Color.clear;
+        if (instance == null || who == null) return false;
+        foreach (Pop p in instance.pops)
+        {
+            if (p == null || !p.active || p.who != who || p.points == 0) continue;
+            chip = p.chip.color;
+            ink = p.text.color == p.mark.color ? p.text.color : Color.clear;   // the star and the number are to be one colour
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>The pay pill over <paramref name="who"/> on the screen and how solid it is drawn now, 0 to 1 (labs: a review's
+    /// pill never sits on it). False: none is up over them.</summary>
+    public static bool PayPillOver(Transform who, out Rect onScreen, out float alpha)
+    {
+        onScreen = Rect.zero;
+        alpha = 0f;
+        if (instance == null || who == null) return false;
+        foreach (Pop p in instance.pops)
+        {
+            if (p == null || !p.active || p.who != who || p.points != 0 || !p.chip.enabled) continue;
+            onScreen = HudCorners.ScreenRectOf(p.root);
+            alpha = UiClock.Now >= p.born ? p.group.alpha : 0f;
+            return true;
+        }
+        return false;
+    }
 
     /// <summary>A word pops at <paramref name="point"/> and floats up ("New part"), on the dark plate.</summary>
     public static void Words(Vector3 point, string words, Color colour)
@@ -950,8 +1191,10 @@ public sealed class Juice : MonoBehaviour
         if (instance == null || who == null) return false;
         float scale = instance.canvas.scaleFactor > 0f ? instance.canvas.scaleFactor : 1f;
         Pop newest = null;
+        // (29 Nov 2026: not a review's points pill, which has its own reader, ReviewPointsOver. It comes by itself as a visit
+        // closes, and the labs that ask this ask about the badge or the pay they just made.)
         foreach (Pop p in instance.pops)
-            if (p != null && p.active && p.who == who && (newest == null || p.born > newest.born)) newest = p;
+            if (p != null && p.active && p.who == who && p.points == 0 && (newest == null || p.born > newest.born)) newest = p;
         if (newest == null) return false;
         screen = newest.root.anchoredPosition * scale;
         what = newest.image.enabled ? IconName(newest.image.sprite) : newest.text.text;
@@ -1102,8 +1345,30 @@ public sealed class Juice : MonoBehaviour
             text.fontStyle = FontStyles.Bold;
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.richText = true;
+            // 29 Nov 2026: a picture on the chip, over its colour (a review's star; the pay pill's patience ring: a paper disc
+            // with the ring's track and its fill on it). Off for everything else (Take).
+            var mark = new GameObject("Mark", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            mark.rectTransform.SetParent(root, false);
+            mark.raycastTarget = false;
+            mark.preserveAspect = true;
+            mark.enabled = false;
+            var ringTrack = new GameObject("Ring track", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            ringTrack.rectTransform.SetParent(mark.rectTransform, false);
+            Stretch(ringTrack.rectTransform);
+            ringTrack.raycastTarget = false;
+            ringTrack.enabled = false;
+            var ringFill = new GameObject("Ring fill", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            ringFill.rectTransform.SetParent(mark.rectTransform, false);
+            Stretch(ringFill.rectTransform);
+            ringFill.raycastTarget = false;
+            ringFill.sprite = HudArt.PatienceRing();   // as the ticket's: radial, emptying clockwise from the top (JobTicket.EnsureBuilt)
+            ringFill.type = Image.Type.Filled;
+            ringFill.fillMethod = Image.FillMethod.Radial360;
+            ringFill.fillOrigin = (int)Image.Origin360.Top;
+            ringFill.fillClockwise = true;
+            ringFill.enabled = false;
             root.gameObject.SetActive(false);
-            pops[i] = new Pop { root = root, image = image, chip = chip, text = text, group = root.GetComponent<CanvasGroup>() };
+            pops[i] = new Pop { root = root, image = image, chip = chip, text = text, group = root.GetComponent<CanvasGroup>(), mark = mark, ringTrack = ringTrack, ringFill = ringFill };
             pops[i].group.blocksRaycasts = false;
             pops[i].group.interactable = false;
         }
@@ -1128,13 +1393,19 @@ public sealed class Juice : MonoBehaviour
 
     Pop Take()
     {
-        Pop oldest = pops[0];
+        Pop taken = null, oldest = pops[0];
         foreach (Pop p in pops)
         {
-            if (!p.active) return p;
+            if (!p.active) { taken = p; break; }
             if (p.born < oldest.born) oldest = p;
         }
-        return oldest;
+        if (taken == null) taken = oldest;
+        // 29 Nov 2026: plain again, whatever it was last: no picture on its chip, its words across the whole of it.
+        taken.mark.enabled = taken.ringTrack.enabled = taken.ringFill.enabled = false;
+        taken.points = 0;
+        taken.ring = -1f;
+        Stretch(taken.text.rectTransform);
+        return taken;
     }
 
     Spark TakeSpark()

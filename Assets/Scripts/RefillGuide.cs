@@ -68,6 +68,20 @@ public sealed class RefillGuide : MonoBehaviour
         if (instance != null) instance.Restart();
     }
 
+    /// <summary>
+    /// A new game forgets the refill's one lesson (29 Nov 2026; the reviewer's "tripped over": New Game forgot the floor markers,
+    /// FloorMarker.ForgetTaught, but not this card, so a machine that had ever shown it never showed it to a new game again). New
+    /// Game is the one moment "once" starts again; Continue keeps the memory. Never in a lab (a lab session's memory is its own,
+    /// and his settings are never touched from one).
+    /// </summary>
+    public static void ForgetTaught()
+    {
+        if (CafeLab.Active) return;
+        PlayerPrefs.DeleteKey(TaughtKey);
+        PlayerPrefs.Save();
+        if (instance != null) instance.Restart();
+    }
+
     /// <summary>The card is on the screen now (faded in), and its words as read (tags dropped, lines joined by " / ").</summary>
     public static bool Showing => instance != null && instance.group != null && instance.group.alpha > .5f && instance.panel.gameObject.activeSelf;
     public static string Text => Showing ? Plain(instance.words.text) : "";

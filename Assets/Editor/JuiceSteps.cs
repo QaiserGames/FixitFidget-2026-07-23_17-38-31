@@ -11,6 +11,8 @@ using UnityEngine;
 //   playtest save is not used), the lab's autopilot keeping the café busy. The check (JuiceCheck) shows every kind of
 //   feedback over the people sitting in view (the badges, a served drink's reactions, paying, the money counting up, a cup
 //   handed over, a repair's sparkle), photographs each, and reports to Logs/Juice/juice-check-<time>/.
+//   29 Nov 2026: and progress shown as it is earned (photos 95 to 98b): a review's points over the customer's head, the tip's
+//   patience ring on the pay pill, the points following the money; from the roof and in first person.
 // ---------------------------------------------------------------------------
 static class JuiceSteps
 {

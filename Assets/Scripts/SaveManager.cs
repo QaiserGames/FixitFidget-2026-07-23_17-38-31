@@ -347,7 +347,11 @@ public class SaveManager : MonoBehaviour
         if (customer == null || !reviewedToday.Add(customer)) return;
         Judgement judgement = ReputationRules.Judge(facts);
         // Written now as well as at closing (the same line both times): the phone by day shows today's reviews live.
-        if (judgement.review != Review.None) reputation.Record(ReviewOf(customer, judgement), WriteCard);
+        // 29 Nov 2026: and its points are shown over that person as they are earned (Juice.ReviewPoints: the star and "+2";
+        // nothing for a review worth 0, nothing for one the ledger did not take). The reviews of those still waiting at closing
+        // (SettleReputation, below) pop nothing: the day is over and the phone has the screen.
+        if (judgement.review != Review.None && reputation.Record(ReviewOf(customer, judgement), WriteCard))
+            Juice.ReviewPoints(customer.transform, ReputationRules.Points(judgement.review));
     }
 
     /// <summary>Reviews are posted at closing. Counts today's reviews into the

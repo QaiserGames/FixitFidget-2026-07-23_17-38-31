@@ -50,6 +50,18 @@ public sealed class AimHelpNotice : MonoBehaviour
         if (instance != null) instance.Hide();
     }
 
+    /// <summary>
+    /// A new game forgets that the line was said (29 Nov 2026; as FloorMarker.ForgetTaught and RefillGuide.ForgetTaught: New Game
+    /// is the one moment a one-time lesson starts again, Continue keeps the memory). The line is then said again the first time
+    /// a pad is in use while a day runs. Never in a lab (a lab session's memory is its own; his settings are never touched).
+    /// </summary>
+    public static void ForgetTaught()
+    {
+        if (CafeLab.Active) return;
+        PlayerPrefs.DeleteKey(ToldKey);
+        PlayerPrefs.Save();
+    }
+
     /// <summary>The line is on the screen now (labs), and its words.</summary>
     public static bool Showing => instance != null && instance.shownAt >= 0f;
     public static string Text => Showing ? instance.words.text : "";
