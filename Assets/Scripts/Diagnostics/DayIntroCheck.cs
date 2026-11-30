@@ -233,6 +233,9 @@ public sealed class DayIntroCheck : PlayLab
         SimulateThirtyMornings();
         ForceEachTie();
 
+        // ---------- 5b. the morning a star's things arrive (30 Nov 2026: the café's stage on film) ----------
+        yield return TheDeliveryOnFilm();
+
         // ---------- 6. the skip from the first frame ----------
         Watched skipped = NewWatch("6-skipped");
         yield return SkipMorning(skipped);
@@ -622,6 +625,305 @@ public sealed class DayIntroCheck : PlayLab
         Check(graceDoor == null || ready.Any(s => s.Id == "house.grace"), "Grace's front can still be framed by name in this scene (her door is found; no morning picks it)");
     }
 
+    // ---------- 30 Nov 2026: the morning's film shows the delivery (the café's stage; DayIntro: front.delivery, street.front) ----------
+    //
+    // The lab's own hand makes "a star counted at closing whose things have not arrived" (the ledger's stars and the stage's
+    // counter, in memory only: this lab never saves), plays the morning the game would play, and puts everything back.
+    //   a. nothing waiting: no delivery in the plan, the order from the pool; each of the five stars waiting: the plan's slot 2
+    //      is front.delivery, slot 3 street.front, the delivery's length inside its bounds;
+    //   b. the one framing, with five stars' things standing: every group inside the picture with a margin (a photo);
+    //   c. star 1's morning, played in Full and left alone: three photos, the things arrive in front.delivery, the brass star
+    //      lands in street.front, all at their scale when the pull-out lands, the counter written, nothing again after the title;
+    //   d. the same morning skipped on its first frame: the things arrive after the title by the stage's own path, once.
+
+    const int DeliveryDay = 6;            // the day on the delivery mornings' title (any day after Day 1, whose order is fixed)
+    const float PictureMargin = .04f;     // "inside the picture with a margin": this share of the screen from its sides and from the film's bars
+    bool deliveryStaged;
+    int repBefore, starsBefore, repDayBefore, arrivedCountBefore, shownBefore;
+
+    // As the morning after a closing: this star counted, none of its things arrived, the front as the stars before it have it.
+    void StageAStarWaiting(CafeStage stage, ReputationLedger rep, int star)
+    {
+        stage.Apply(star - 1, true);
+        Quests.Add(CafeStage.CountArrived, star - Quests.Counter(CafeStage.CountArrived));   // the counter holds "arrived" plus one
+        rep.Restore(ReputationRules.StarThresholds[star - 1], star, clock.Day, false, null);
+    }
+
+    void PutTheStarsBack()
+    {
+        if (!deliveryStaged) return;
+        deliveryStaged = false;
+        ReputationLedger rep = SaveManager.Instance != null ? SaveManager.Instance.Reputation : null;
+        if (rep != null) rep.Restore(repBefore, starsBefore, repDayBefore, false, null);
+        Quests.Add(CafeStage.CountArrived, arrivedCountBefore - Quests.Counter(CafeStage.CountArrived));
+        if (CafeStage.Instance != null) CafeStage.Instance.Apply(shownBefore, true);
+    }
+
+    // How far inside the picture a box is, as a share of the screen: the least distance of its eight corners from the left and
+    // right edges and from the film's two bars (negative: some of it is outside; -1: some of it is behind the camera).
+    float InsideThePicture(Bounds box, out string edge)
+    {
+        edge = "";
+        float least = float.MaxValue;
+        Vector3 c = box.center, e = box.extents;
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 v = main.WorldToViewportPoint(c + new Vector3((i & 1) == 0 ? -e.x : e.x, (i & 2) == 0 ? -e.y : e.y, (i & 4) == 0 ? -e.z : e.z));
+            if (v.z <= 0f) { edge = "behind the camera"; return -1f; }
+            float left = v.x, right = 1f - v.x, bottom = v.y - DayIntro.BarShare, top = 1f - DayIntro.BarShare - v.y;
+            if (left < least) { least = left; edge = "the left edge"; }
+            if (right < least) { least = right; edge = "the right edge"; }
+            if (bottom < least) { least = bottom; edge = "the bottom bar"; }
+            if (top < least) { least = top; edge = "the top bar"; }
+        }
+        return least;
+    }
+
+    // The tightest of the standing groups of these stars (all of them when `only` is 0), as the camera has it now.
+    float TightestInThePicture(CafeStage stage, int only, bool brassToo, out string which, out int judged)
+    {
+        which = "";
+        judged = 0;
+        float tightest = float.MaxValue;
+        foreach (string id in stage.Ids)
+        {
+            if (only > 0 && stage.StarOf(id) != only) continue;
+            if (!brassToo && id.StartsWith("rail.star", StringComparison.Ordinal)) continue;
+            if (!stage.Stands(id) || !stage.BoxOf(id, out Bounds box)) continue;
+            judged++;
+            float inside = InsideThePicture(box, out string edge);
+            if (inside < tightest) { tightest = inside; which = $"{id}, {inside * 100f:0.0}% from {edge}"; }
+        }
+        return judged > 0 ? tightest : -1f;
+    }
+
+    // The intro put away, its title shortened to its minimum (a second skip: nobody is reading it here).
+    IEnumerator PutTheMorningAway()
+    {
+        float until = Time.realtimeSinceStartup + 12f;
+        while (DayIntro.Instance != null && Time.realtimeSinceStartup < until)
+        {
+            DayIntro.RequestSkip();
+            yield return null;
+        }
+        yield return null;
+        yield return null;
+    }
+
+    IEnumerator TheDeliveryOnFilm()
+    {
+        CafeStage stage = CafeStage.Instance;
+        ReputationLedger rep = SaveManager.Instance != null ? SaveManager.Instance.Reputation : null;
+        if (stage == null || rep == null)
+        {
+            Check(false, $"the delivery on film: the stage and the save's reputation are there (stage {(stage != null ? "found" : "MISSING")})");
+            yield break;
+        }
+        yield return Until(() => DayIntro.Instance == null, 12f, "the delivery on film: the morning before has put everything away");
+        deliveryStaged = true;
+        repBefore = rep.Reputation;
+        starsBefore = rep.StarsEarned;
+        repDayBefore = rep.Day;
+        arrivedCountBefore = Quests.Counter(CafeStage.CountArrived);
+        shownBefore = stage.StarsShown;
+        if (!CafeStage.FilmNow)
+        {
+            // The stage's switch OnFilm is off in its table: the film must then know nothing of a waiting star.
+            StageAStarWaiting(stage, rep, 1);
+            DayIntro.TieToday off = DayIntro.TodaysTie(DeliveryDay);
+            Check(CafeStage.StarForTheFilm == 0 && off.kind != DayIntro.Tie.Delivery,
+                $"The stage's switch OnFilm is off: with star 1's things waiting the morning's own is not the delivery ({off.kind}); the film's checks are not run");
+            PutTheStarsBack();
+            yield break;
+        }
+
+        // ---- a. the plan, with nothing waiting and with each star waiting (no morning played: all in this one frame) ----
+        var notes = new List<string>();
+        List<DayIntro.Shot> ready = DayIntro.PreparedNow(notes);
+        StageAStarWaiting(stage, rep, 1);
+        Quests.Add(CafeStage.CountArrived, 1);   // ...and its things arrived: nothing waits
+        DayIntro.TieToday quiet = DayIntro.TodaysTie(DeliveryDay);
+        List<DayIntro.Shot> ordinary = DayIntro.Plan(DeliveryDay, quiet, ready, new List<DayIntro.Morning>(), new System.Random(11), notes);
+        string ordinaryOrder = string.Join("|", ordinary.Select(x => x.Id));
+        Check(CafeStage.StarForTheFilm == 0 && quiet.kind != DayIntro.Tie.Delivery && ordinary.Count >= 2 && !ordinary.Any(x => x.Id == DayIntro.DeliveryId)
+              && ordinary.All(x => DayIntro.PoolIds.Contains(x.Id)),
+            $"A morning with nothing waiting (1 star counted, 1 arrived) has no {DayIntro.DeliveryId}: its tie is {quiet.kind} and its order comes from the pool as before ({ordinaryOrder})");
+        var lengths = new List<string>();
+        int planned = 0;
+        for (int star = 1; star <= ReputationRules.MaxStars; star++)
+        {
+            StageAStarWaiting(stage, rep, star);
+            ready = DayIntro.PreparedNow(notes);   // fresh shots: a shot carries its morning's star
+            DayIntro.TieToday tie = DayIntro.TodaysTie(DeliveryDay);
+            List<DayIntro.Shot> plan = DayIntro.Plan(DeliveryDay, tie, ready, new List<DayIntro.Morning>(), new System.Random(11 + star), notes);
+            DayIntro.Shot second = plan.Count > 2 ? plan[2] : null, last = plan.Count > 3 ? plan[3] : null;
+            bool ok = tie.kind == DayIntro.Tie.Delivery && tie.star == star && plan.Count == 4 && second != null && second.Id == DayIntro.DeliveryId && last != null && last.Id == DayIntro.OpenId
+                      && second.Length >= DayIntro.FrontDelivery.LengthLeast - .001f && second.Length <= DayIntro.FrontDelivery.LengthMost + .001f;
+            if (ok) planned++;
+            lengths.Add($"star {star}: {(second != null ? second.Id : "nothing")} {(second != null ? second.Length : 0f):0.00} s, then {(last != null ? last.Id : "nothing")} (its things need {CafeStage.FilmNeeds(star):0.00} s){(ok ? "" : " NOT SO")}");
+        }
+        Check(planned == ReputationRules.MaxStars,
+            $"With a star's things waiting the plan's slot 2 is {DayIntro.DeliveryId} and slot 3 {DayIntro.OpenId}, for each of the five stars ({planned} of 5), the delivery's length inside " +
+            $"{DayIntro.FrontDelivery.LengthLeast:0.0} to {DayIntro.FrontDelivery.LengthMost:0.0} s ({string.Join("; ", lengths)})");
+
+        // ---- b. the one framing, five stars' things standing (the shot asked for by name: nothing waits, nothing arrives) ----
+        StageAStarWaiting(stage, rep, 1);
+        Quests.Add(CafeStage.CountArrived, 1);
+        stage.Apply(ReputationRules.MaxStars, true);
+        bool began = DayIntro.BeginForCheck(DayIntro.Mode.Full, DeliveryDay, new[] { "street.row", "counter.ready", DayIntro.DeliveryId, DayIntro.OpenId });
+        Check(began, $"the framing: a Full morning with {DayIntro.DeliveryId} asked for by name began");
+        if (began)
+        {
+            yield return Await(() => DayIntro.Instance == null || DayIntro.Playing && DayIntro.Instance.ShotId == DayIntro.DeliveryId && DayIntro.Instance.ShotTime >= .9f * DayIntro.Instance.ShotLength, 12f);
+            bool inTheShot = DayIntro.Instance != null && DayIntro.Playing && DayIntro.Instance.ShotId == DayIntro.DeliveryId;
+            string which = "";
+            int judged = 0;
+            float tightest = -1f;
+            if (inTheShot) tightest = TightestInThePicture(stage, 0, true, out which, out judged);
+            Check(inTheShot && judged > 0 && tightest >= PictureMargin && !stage.Arriving,
+                $"The one framing holds every place a star puts something: with five stars' things standing, each of the {judged} groups is inside {DayIntro.DeliveryId}'s picture at the end of " +
+                $"its push, {PictureMargin * 100f:0}% or more from the sides and the bars (the tightest: {(judged > 0 ? which : "none judged")}); nothing arrives in a shot asked for by name");
+            if (inTheShot) yield return Photo1080("8-delivery-0-the-framing-with-five-stars-things");
+            yield return PutTheMorningAway();
+        }
+
+        // ---- c. star 1's morning, in Full, left alone ----
+        string[] things = { "star1.board", "star1.planters" };
+        const string brass = "rail.star1";
+        StageAStarWaiting(stage, rep, 1);
+        int played = stage.ArrivalsPlayed, onFilm = stage.ArrivalsOnFilm;
+        int swish = Sfx.Requested("cloth.lift"), knock = Sfx.Requested("intro.sign"), bell = Sfx.Requested("day.open");
+        began = DayIntro.BeginForCheck(DayIntro.Mode.Full, DeliveryDay, null);
+        string order = DayIntro.Instance != null ? DayIntro.Instance.Order : "";
+        string[] slots = order.Split('|');
+        Check(began && slots.Length == 4 && slots[2] == DayIntro.DeliveryId && slots[3] == DayIntro.OpenId,
+            $"Star 1 counted and nothing of it arrived: the morning's order has {DayIntro.DeliveryId} in slot 2 and {DayIntro.OpenId} in slot 3 ({order})");
+        if (!began) { PutTheStarsBack(); yield break; }
+        bool cutPhoto = false, bestPhoto = false, starPhoto = false, landed = false;
+        bool bareAtTheCut = false, standingAtBest = false, starAtRestInOpen = false, atRestAtLanding = false, busyAtLanding = true;
+        int deliveryFrames = 0, openFrames = 0, starTooSoon = 0, arrivedAtLanding = -1, judgedAtBest = 0;
+        float deliveryLength = -1f, firstGroupAt = -1f, starStoodAt = -1f, tightestAtBest = -1f, starInside = -1f, startedAt = Time.realtimeSinceStartup;
+        string tightestWhich = "", starEdge = "";
+        while (DayIntro.Instance != null && Time.realtimeSinceStartup - startedAt < 40f)
+        {
+            DayIntro intro = DayIntro.Instance;
+            string id = DayIntro.Playing && !intro.PullingOut ? intro.ShotId : "";
+            if (id == DayIntro.DeliveryId)
+            {
+                deliveryFrames++;
+                deliveryLength = intro.ShotLength;
+                if (stage.Stands(brass)) starTooSoon++;
+                if (firstGroupAt < 0f && stage.Arriving && stage.GroupsBegun > 0) firstGroupAt = intro.ShotTime;
+                if (!cutPhoto)
+                {
+                    cutPhoto = true;
+                    bareAtTheCut = !stage.Stands(things[0]) && !stage.Stands(things[1]) && !stage.Arriving;
+                    yield return Photo1080("8-delivery-1-front-delivery-before-the-first-group");
+                    continue;
+                }
+                if (!bestPhoto && intro.ShotTime >= .9f * intro.ShotLength)
+                {
+                    bestPhoto = true;
+                    standingAtBest = stage.AtRest(things[0]) && stage.AtRest(things[1]);
+                    tightestAtBest = TightestInThePicture(stage, 1, false, out tightestWhich, out judgedAtBest);
+                    yield return Photo1080("8-delivery-2-front-delivery-the-things-have-arrived");
+                    continue;
+                }
+            }
+            else if (id == DayIntro.OpenId)
+            {
+                openFrames++;
+                if (starStoodAt < 0f && stage.Stands(brass)) starStoodAt = intro.ShotTime;
+                if (!starPhoto && intro.ShotTime >= .6f * intro.ShotLength)
+                {
+                    starPhoto = true;
+                    starAtRestInOpen = stage.AtRest(brass);
+                    starInside = stage.BoxOf(brass, out Bounds starBox) ? InsideThePicture(starBox, out starEdge) : -1f;
+                    yield return Photo1080("8-delivery-3-street-front-the-star-has-landed");
+                    continue;
+                }
+            }
+            if (!landed && !DayIntro.Playing)
+            {
+                // The pull-out has landed: the controls are back, the title card is still up.
+                landed = true;
+                atRestAtLanding = stage.AtRest(things[0]) && stage.AtRest(things[1]) && stage.AtRest(brass);
+                arrivedAtLanding = CafeStage.Arrived;
+                busyAtLanding = StarPrizes.DeliveryBusy || stage.Arriving;
+            }
+            yield return null;
+        }
+        float morningSeconds = DayIntro.LastRunSeconds;
+        Check(cutPhoto && bareAtTheCut && firstGroupAt >= DayIntro.FrontDelivery.LeadIn - .11f,
+            $"{DayIntro.DeliveryId} opens on the front as it was: at its cut neither the board nor the planters stand and nothing is arriving; the first group comes in " +
+            $"{firstGroupAt:0.00} s into the shot (a beat of {DayIntro.FrontDelivery.LeadIn:0.0} s first)");
+        Check(deliveryFrames > 0 && deliveryLength >= DayIntro.FrontDelivery.LengthLeast - .001f && deliveryLength <= DayIntro.FrontDelivery.LengthMost + .001f,
+            $"The delivery's length is inside its bounds: {deliveryLength:0.00} s ({DayIntro.FrontDelivery.LengthLeast:0.0} to {DayIntro.FrontDelivery.LengthMost:0.0}; {deliveryFrames} frames of it watched); " +
+            $"the whole morning held the controls {morningSeconds:0.0} s");
+        Check(bestPhoto && standingAtBest && judgedAtBest == things.Length && tightestAtBest >= PictureMargin,
+            $"In {DayIntro.DeliveryId} star 1's things arrive in the picture: at nine tenths of the shot the board and the planters stand at exactly their scale, each of the {judgedAtBest} " +
+            $"groups {PictureMargin * 100f:0}% or more inside the picture (the tightest: {(judgedAtBest > 0 ? tightestWhich : "none judged")})");
+        Check(openFrames > 0 && starTooSoon == 0 && starStoodAt >= 0f && starStoodAt <= .5f && starPhoto && starAtRestInOpen && starInside >= PictureMargin,
+            $"The brass star lands inside {DayIntro.OpenId}, at its sign beat: not standing in any of {DayIntro.DeliveryId}'s {deliveryFrames} frames ({starTooSoon} with it), standing {starStoodAt:0.00} s into " +
+            $"{DayIntro.OpenId} ({openFrames} frames watched), at its scale by the photo and {starInside * 100f:0.0}% inside the picture from {starEdge} ({PictureMargin * 100f:0}% at least; the look raised " +
+            $"{DayIntro.LastOpenRaise:0.00} m for it)");
+        Check(landed && atRestAtLanding && arrivedAtLanding == 1 && !busyAtLanding && stage.ArrivalsPlayed == played + 1 && stage.ArrivalsOnFilm == onFilm + 1,
+            $"When the pull-out lands every group of star 1 stands at exactly its rest scale, the counter says {arrivedAtLanding} arrived, the delivery is {(busyAtLanding ? "STILL busy" : "no longer busy")}, " +
+            $"and the arrival was played once, on the film ({stage.ArrivalsPlayed - played} arrival(s), {stage.ArrivalsOnFilm - onFilm} of them on film)");
+        Check(Sfx.Requested("cloth.lift") == swish + 2 && Sfx.Requested("intro.sign") == knock + 1 && Sfx.Requested("day.open") == bell + 1,
+            $"Its sounds are the arrival's own and no more: the swish asked for {Sfx.Requested("cloth.lift") - swish} times (2: the board, the planters), the sign's knock " +
+            $"{Sfx.Requested("intro.sign") - knock} time (1: the shot's sign beat is the star's knock), the bell {Sfx.Requested("day.open") - bell} time (1)");
+        // The title has gone: for three seconds nothing arrives again.
+        float goneAt = Time.realtimeSinceStartup;
+        int after = 0, again = 0;
+        while (Time.realtimeSinceStartup - goneAt < 3f)
+        {
+            after++;
+            if (stage.Arriving || stage.ArrivalsPlayed != played + 1 || stage.Waiting != 0) again++;
+            yield return null;
+        }
+        Check(after > 0 && again == 0 && stage.StarsShown == 1,
+            $"Nothing arrives again: in the 3 s after the title card went ({after} frames) no arrival began and none waited ({again} frames with one); {stage.ArrivalsPlayed - played} arrival in all");
+
+        // ---- d. the same morning, skipped on its first frame ----
+        StageAStarWaiting(stage, rep, 1);
+        played = stage.ArrivalsPlayed;
+        onFilm = stage.ArrivalsOnFilm;
+        began = DayIntro.BeginForCheck(DayIntro.Mode.Full, DeliveryDay, null);
+        string skippedOrder = DayIntro.Instance != null ? DayIntro.Instance.Order : "";
+        Check(began && skippedOrder.Contains(DayIntro.DeliveryId), $"the same morning again, to be skipped: it began with the delivery planned ({skippedOrder})");
+        if (!began) { PutTheStarsBack(); yield break; }
+        yield return null;   // the frame it began in never counts a press
+        DayIntro.RequestSkip();
+        int cardFrames = 0, early = 0;
+        float cardGoneAt = -1f, firstPieceAt = -1f, doneAt = -1f;
+        startedAt = Time.realtimeSinceStartup;
+        while (Time.realtimeSinceStartup - startedAt < 30f && (doneAt < 0f || Time.realtimeSinceStartup - doneAt < 2f))
+        {
+            float t = Time.realtimeSinceStartup;
+            if (DayIntro.HasTheScreen)
+            {
+                cardFrames++;
+                if (stage.Arriving || stage.Stands(things[0]) || stage.Stands(things[1]) || stage.Stands(brass)) early++;
+                if (!DayIntro.Playing) DayIntro.RequestSkip();   // the title card, sent on its way (it keeps its minimum)
+            }
+            else if (cardGoneAt < 0f) cardGoneAt = t;
+            if (firstPieceAt < 0f && stage.Arriving && stage.GroupsBegun > 0) firstPieceAt = t;
+            if (doneAt < 0f && cardGoneAt >= 0f && !stage.Arriving && stage.ArrivalsPlayed > played) doneAt = t;
+            yield return null;
+        }
+        Check(DayIntro.LastSkipped && cardFrames > 0 && early == 0 && cardGoneAt >= 0f && firstPieceAt >= cardGoneAt + CafeStage.ArriveAfter - .05f,
+            $"Skipped on its first frame, the film shows no delivery: while the intro and its title card had the screen ({cardFrames} frames) none of star 1's things stood or moved " +
+            $"({early} frames otherwise); the first of them came in {(firstPieceAt >= 0f && cardGoneAt >= 0f ? firstPieceAt - cardGoneAt : -1f):0.00} s after the card went " +
+            $"({CafeStage.ArriveAfter:0.00} s of clear morning at least), by the stage's own path");
+        Check(doneAt >= 0f && stage.ArrivalsPlayed == played + 1 && stage.ArrivalsOnFilm == onFilm && stage.AtRest(things[0]) && stage.AtRest(things[1]) && stage.AtRest(brass)
+              && CafeStage.Arrived == 1 && stage.Waiting == 0,
+            $"...and they arrive once: {stage.ArrivalsPlayed - played} arrival ({stage.ArrivalsOnFilm - onFilm} on film), every group of star 1 at its scale, the counter at {CafeStage.Arrived} arrived, " +
+            $"nothing waiting, and nothing more in the 2 s after");
+        PutTheStarsBack();
+        yield return Frames(2);
+    }
+
     // ---------- the skip ----------
 
     IEnumerator SkipMorning(Watched w)
@@ -815,6 +1117,7 @@ public sealed class DayIntroCheck : PlayLab
     {
         DayIntro.ShotBegan -= Began;
         if (DayIntro.Instance != null) DayIntro.RequestSkip();
+        PutTheStarsBack();
         if (stageBefore >= 0 && CafeStage.Instance != null) CafeStage.Instance.Apply(stageBefore, true);   // the shop front as the save has it
         DayIntro.ForceOn = false;
         DayIntro.ModeOverride = null;

@@ -44,6 +44,12 @@ using UnityEngine.Rendering;
 // ceiling): there the things wait their 20 s and then arrive anyway, and if he steps out of the door inside those 20 s he
 // sees them arrive, each as he looks at it.
 //
+// ON THE MORNING'S FILM (30 Nov 2026; the switch OnFilm in the table). When that morning's opening plays in Full, the film
+// shows the delivery instead: its slot 2 is the whole shop front from across the street (DayIntro: front.delivery), where the
+// star's groups come in with their pop and swish, and its last shot is the name over the door (street.front), where the brass
+// star lands on the rail at the sign beat. It is the same arrival, begun by the film instead of by the clear morning; what the
+// film does not get to (a skip, Short, Off, a dropped shot, an error) arrives after the title card by the rules above.
+//
 // THE SAVE ALONE DECIDES, AND LOADING IS ALWAYS AT ONCE. A save with three stars opens with three stars' things standing.
 // "Stars whose things have arrived" rides in the save as one of the quests' own counters (Quests.Add / Quests.Counter, the
 // way Spine.CartTaught reads the cart's: no new field), kept as the count plus one so that "never said" (a save from before
@@ -167,6 +173,11 @@ public sealed class CafeStage : MonoBehaviour
     const float BannerLowest = 2.3f;                                       // no part of a banner may hang lower than this (the labs check it)
     const float SwayDegrees = 2.5f, SwaySpeed = .9f;                       // the cloth swings this far, this fast (radians a second), on the world's own clock
 
+    // ---- the morning's film shows the delivery (30 Nov 2026) ----
+    const bool OnFilm = true;                                              // THE SWITCH. true: on a Full morning with a star's things waiting, the film's slot 2 shows them arrive
+                                                                           // (DayIntro: front.delivery) and the brass star lands in street.front. false: the arrival is always after the title
+                                                                           // card, with no camera moved, exactly as before the film (29 Nov)
+
     // ---- the arrival (seconds of real time) ----
     public const float ArriveAfter = .75f;                                 // after the morning is clear (the HUD's own star toast waits the same)
     const float PopSeconds = .32f;                                         // one piece's pop
@@ -226,11 +237,16 @@ public sealed class CafeStage : MonoBehaviour
     /// <summary>First person: a group not looked at arrives anyway after this long (a lab shortens it for one check).</summary>
     public static float EyesWaitMost = EyesWaitGame;
 
+    /// <summary>The table's switch OnFilm as this Play session has it (a lab lowers it for one check; it is the table's again at
+    /// the next session).</summary>
+    public static bool FilmNow = OnFilm;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
         Instance = null;
         EyesWaitMost = EyesWaitGame;
+        FilmNow = OnFilm;
     }
 
     // Made as the scene comes in, and again after a reload (TitleScreen runs these hooks again: each finds its own first).
@@ -282,7 +298,8 @@ public sealed class CafeStage : MonoBehaviour
     Camera eye;
     int arrivingStar;
     bool ownDelivery, groupsDone, wasNight;
-    float arrivalBegan, lastGroupAt, othersDoneAt, clearFor;
+    bool filming, starReleased, heldForClear;   // the morning's film has this arrival; its brass star may land; what is left waits for a clear morning
+    float arrivalBegan, eyesSince, lastGroupAt, othersDoneAt, clearFor;
 
     // ------------------------------------------------------------------ what other code and the labs read
 
@@ -307,6 +324,8 @@ public sealed class CafeStage : MonoBehaviour
     public int GroupsBegun { get; private set; }
     /// <summary>Arrivals played to their end in this Play session, and how long the last one took (real seconds).</summary>
     public int ArrivalsPlayed { get; private set; }
+    /// <summary>Of those, how many ended while the morning's film still had them (labs).</summary>
+    public int ArrivalsOnFilm { get; private set; }
     public float LastArrivalSeconds { get; private set; }
     /// <summary>While a night runs: how many of the night's solids are switched off because their piece is still away.</summary>
     public int NightSolidsOff { get; private set; }
@@ -970,15 +989,109 @@ public sealed class CafeStage : MonoBehaviour
         ownDelivery = own;
         groupsDone = false;
         GroupsBegun = 0;
-        arrivalBegan = Time.realtimeSinceStartup;
+        arrivalBegan = eyesSince = Time.realtimeSinceStartup;
         lastGroupAt = othersDoneAt = -1f;
+        filming = starReleased = heldForClear = false;
         return true;
     }
 
+    // ------------------------------------------------------------------ the morning's film (DayIntro: front.delivery, street.front)
+    //
+    // 30 Nov 2026. From the roof the arrival was two things appearing at the bottom of the frame; in first person, behind the
+    // till, it was nothing at all. The morning's film is the one camera that is the same in both views, so on a Full morning
+    // with a star's things waiting the film shows them: its slot 2 is the whole shop front from across the street
+    // (front.delivery), during which the star's groups come in at the arrival's own pace, and its last shot is the name over the
+    // door (street.front), where the brass star lands on the rail at the sign beat. The film is his eyes: no wait for a clear
+    // morning, no EyesOn. It is THE SAME ARRIVAL (Begin, TickArrival, the same pops, the same swish, the counter written when
+    // it ends): the film only says when it begins and when the star may land. Whatever the film did not get to (a skip, a shot
+    // dropped at its cut, an error) goes back to the rules of every other morning: it waits for the title card to go, then for
+    // ArriveAfter of clear morning, then for his eyes. Nothing is lost and nothing plays twice: a group that stands is never
+    // begun again. Short, Off, or a lab without the intro never come here at all.
+
+    /// <summary>The star whose things the morning's film may show arriving now (0: none waits, the switch is off, an arrival is
+    /// already playing, or there is no stage).</summary>
+    public static int StarForTheFilm
+    {
+        get
+        {
+            CafeStage stage = Instance;
+            if (stage == null || !FilmNow || stage.Arriving) return 0;
+            int arrived = Arrived;
+            return StarsEarned() > arrived ? arrived + 1 : 0;
+        }
+    }
+
+    /// <summary>How long a star's groups other than its brass star take to come in at the arrival's own pace, from the first
+    /// group's beginning to the last piece standing at its scale (seconds; 0: it brings no such group, or there is no stage).</summary>
+    public static float FilmNeeds(int star)
+    {
+        CafeStage stage = Instance;
+        if (stage == null) return 0f;
+        float needs = 0f;
+        int n = 0;
+        foreach (Group g in stage.groups)
+        {
+            if (g.star != star || g.brassStar || g.pieces.Count == 0 || Stands(g)) continue;
+            int last = 0;
+            for (int k = 0; k < g.pieces.Count; k++) if (g.pieces[k].t != null && g.pieces[k].wasOn) last = k;
+            needs = Mathf.Max(needs, n * GroupGap + last * PieceGap + PopSeconds);
+            n++;
+        }
+        return needs;
+    }
+
+    /// <summary>The film begins this star's arrival now (front.delivery, a beat into the shot). False when it is not the star
+    /// that waits, or it has nothing to bring in (then it counts as arrived at once, as on any morning).</summary>
+    public static bool FilmBegins(int star)
+    {
+        CafeStage stage = Instance;
+        if (stage == null || star <= 0 || star != StarForTheFilm) return false;
+        if (stage.StarsShown < Arrived) stage.Apply(Arrived, true);   // (a lab left the front barer than the save)
+        if (!stage.Begin(star, true)) return false;
+        stage.filming = true;
+        StarPrizes.DeliveryBusy = true;
+        return true;
+    }
+
+    /// <summary>The film is at its sign beat (street.front begins): the brass star may land on the rail. Its knock is the shot's
+    /// own (intro.sign), so the stage plays none. False when the film does not have this star's arrival (then the star arrives
+    /// after the title card, as on any other morning).</summary>
+    public static bool FilmStarLands(int star)
+    {
+        CafeStage stage = Instance;
+        if (stage == null || !stage.filming || stage.arrivingStar != star) return false;
+        stage.starReleased = true;
+        return true;
+    }
+
+    /// <summary>The film is over, however it ended (its pull-out, a skip, an error). Whatever of the arrival has not begun goes
+    /// back to the rules of every other morning. Safe to call at any time, any number of times.</summary>
+    public static void FilmEnds()
+    {
+        CafeStage stage = Instance;
+        if (stage == null || !stage.filming) return;
+        stage.filming = false;
+        if (!stage.Arriving || stage.toCome.Count == 0) return;
+        stage.heldForClear = true;
+        stage.clearFor = 0f;
+    }
+
+    /// <summary>The morning's film has the arrival that is playing (labs).</summary>
+    public bool OnFilmNow => filming && Arriving;
+
     void TickArrival(float now)
     {
-        // 1. The next group to come in. From the roof, in the table's order; in first person, whichever he is looking at.
-        if (toCome.Count > 0 && (lastGroupAt < 0f || now - lastGroupAt >= GroupGap))
+        // 0. The film ended before everything had begun: what is left waits for the title card to go and ArriveAfter of clear
+        // morning, as an arrival does on any other morning, and then for his eyes.
+        if (heldForClear)
+        {
+            clearFor = MorningIsClear() ? clearFor + Mathf.Min(Time.unscaledDeltaTime, .1f) : 0f;
+            if (clearFor >= ArriveAfter) { heldForClear = false; eyesSince = now; }
+        }
+
+        // 1. The next group to come in. From the roof, in the table's order; in first person, whichever he is looking at; on
+        // the morning's film, in the table's order (the film is his eyes).
+        if (!heldForClear && toCome.Count > 0 && (lastGroupAt < 0f || now - lastGroupAt >= GroupGap))
         {
             Group next = null;
             bool othersLeft = false;
@@ -990,9 +1103,10 @@ public sealed class CafeStage : MonoBehaviour
             }
             if (next == null && !othersLeft && popping.Count == 0)
             {
-                // Only the brass star is left: last, a beat after the others have settled.
+                // Only the brass star is left: last, a beat after the others have settled. On film it lands when the film says
+                // (the sign beat of street.front), with no beat of its own: the cut is the beat.
                 if (!groupsDone) { groupsDone = true; othersDoneAt = GroupsBegun > 0 ? now : now - StarGap; }
-                if (now - othersDoneAt >= StarGap)
+                if (filming ? starReleased : now - othersDoneAt >= StarGap)
                     foreach (Group g in toCome)
                         if (g.brassStar && Ready(g, now)) { next = g; break; }
             }
@@ -1004,7 +1118,8 @@ public sealed class CafeStage : MonoBehaviour
                 GroupsBegun++;
                 popping.Add(next);
                 // Flat, as the dust sheet's is: the roof camera is 34 m up, too far for a soft sound placed on the pavement.
-                Sfx.Play2D(next.brassStar ? StarSound : GroupSound);
+                // (On film the brass star's knock is the shot's own sign beat: the same cue, played once, by the film.)
+                if (!(filming && next.brassStar)) Sfx.Play2D(next.brassStar ? StarSound : GroupSound);
             }
         }
 
@@ -1040,14 +1155,17 @@ public sealed class CafeStage : MonoBehaviour
         // 3. The end.
         if (toCome.Count > 0 || popping.Count > 0) return;
         int star = arrivingStar;
+        bool filmed = filming;
         arrivingStar = 0;
+        filming = starReleased = heldForClear = false;
         StarsShown = Mathf.Max(StarsShown, star);
         if (ownDelivery) SetArrived(star);
         ownDelivery = false;
+        if (filmed) ArrivalsOnFilm++;
         LastArrivalSeconds = now - arrivalBegan;
         ArrivalsPlayed++;
         AfterAChange();
-        Debug.Log($"[Stage] Star {star}'s things have arrived ({LastArrivalSeconds:0.0} s): " + string.Join(", ", IdsOf(star)) + ".");
+        Debug.Log($"[Stage] Star {star}'s things have arrived ({LastArrivalSeconds:0.0} s{(filmed ? ", on the morning's film" : "")}): " + string.Join(", ", IdsOf(star)) + ".");
         while (showUpTo > StarsShown && !Begin(StarsShown + 1, false)) { }
         if (!Arriving) showUpTo = 0;
     }
@@ -1068,6 +1186,7 @@ public sealed class CafeStage : MonoBehaviour
         toCome.Clear();
         arrivingStar = 0;
         ownDelivery = false;
+        filming = starReleased = heldForClear = false;
         showUpTo = 0;
     }
 
@@ -1082,9 +1201,10 @@ public sealed class CafeStage : MonoBehaviour
     // A group may come in: from the roof always; in first person when his eyes are on it, or when it has waited long enough.
     bool Ready(Group g, float now)
     {
+        if (filming) return true;   // the morning's film is his eyes
         if (view == null) view = FindAnyObjectByType<CafeViewMode>();
         if (view == null || view.OverheadShown) return true;
-        if (now - arrivalBegan >= EyesWaitMost) return true;
+        if (now - eyesSince >= EyesWaitMost) return true;
         if (eye == null) eye = Camera.main;
         if (eye == null || !g.boxKnown) return true;
         return EyesOn(g, out _);

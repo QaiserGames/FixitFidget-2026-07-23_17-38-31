@@ -27,7 +27,9 @@ using UnityEngine;
 //   3. THE ARRIVAL, AS THE GAME PLAYS IT. The day gets its loved reviews and closes: the star is counted, its things wait, the
 //      evening's checkpoint holds the count. Tomorrow opens with its opening on (the Short form): nothing arrives, and HQ's
 //      star toast does not show, while the opening plays or its title card is up; 0.75 s after the card has gone the things
-//      arrive by themselves, the toast with them.
+//      arrive by themselves, the toast with them. (30 Nov 2026: this morning is played with the stage's switch OnFilm lowered,
+//      so it stays the arrival from before the film; one check says the morning's own would be the delivery with the switch
+//      on and is not with it off. The film itself is the day intro lab's: its section 5b.)
 //
 // The checks are sentences with their numbers. Report and photos: Logs/CafeStage/stage-<time>/. Its last line is
 // "[Café stage] All N checks passed." or "[Café stage] N of M checks FAILED.", then the folder.
@@ -90,12 +92,14 @@ public sealed class CafeStageLab : PlayLab
     Vector3 homePosition, homeAngle;
     string savePath = "";
     int looks, arrivals;
+    bool filmWas, filmLowered;   // the stage's switch OnFilm as this session had it, lowered for the lab's morning
     Color32[] frameBare, frameOneStar;   // the roof view at no stars and at one, as the screen drew them
     int frameW, frameH;
 
     protected override void Restore()
     {
         CafeStage.EyesWaitMost = CafeStage.EyesWaitGame;
+        if (filmLowered) { CafeStage.FilmNow = filmWas; filmLowered = false; }
         DayIntro.ForceOn = false;
         DayIntro.ModeOverride = null;
         if (nightLit && daylight != null) daylight.SetNight(hourBefore, moonBefore, lampsBefore);
@@ -766,6 +770,19 @@ public sealed class CafeStageLab : PlayLab
         Check(evening.starsEarned == SaveStars + 1 && CounterIn(evening) == SaveStars + 1,
             $"The count of arrivals rides in the save: the evening's checkpoint holds {evening.starsEarned} stars and the counter \"{CafeStage.CountArrived}\" at {CounterIn(evening)} " +
             $"({SaveStars} arrived, kept plus one), so a game quit at this phone brings star 2's things on the next morning played");
+        // 30 Nov 2026 (the morning's film shows the delivery; DayIntro: front.delivery): with a star's things waiting the morning's
+        // own would be their delivery on film. Switched off (the stage's OnFilm), it is not, and the arrival is the one from before
+        // the film: after the title card, no camera moved. This lab's morning below is that one, and stays so.
+        filmWas = CafeStage.FilmNow;
+        filmLowered = true;
+        int onFilmBefore = stage.ArrivalsOnFilm;
+        DayIntro.TieToday filmed = DayIntro.TodaysTie(clock.Day + 1);
+        CafeStage.FilmNow = false;
+        DayIntro.TieToday unfilmed = DayIntro.TodaysTie(clock.Day + 1);
+        Check((!filmWas || filmed.kind == DayIntro.Tie.Delivery && filmed.star == SaveStars + 1) && unfilmed.kind != DayIntro.Tie.Delivery && CafeStage.StarForTheFilm == 0,
+            $"With the film switched off the arrival is the one from before the film: with star {SaveStars + 1}'s things waiting, the morning's own is " +
+            $"{(filmWas ? $"the delivery with the switch on ({filmed.kind}, star {filmed.star})" : "not asked with the switch on (OnFilm is off in the table)")} and is not with it off " +
+            $"({unfilmed.kind}); the morning below is played with it off, and its checks are the ones of 29 Nov");
         yield return Photo("morning-1-the-evening-before-star-2-counted");
 
         RecapUI recap = FindAnyObjectByType<RecapUI>();
@@ -811,9 +828,9 @@ public sealed class CafeStageLab : PlayLab
         yield return Until(() => !stage.Arriving && stage.StarsShown == SaveStars + 1, 10f, "...and the arrival ends");
         yield return Frames(3);
         Check(stage.ArrivalsPlayed == played + 1 && StarTwoStands() && StarTwoAtRest()
-              && CafeStage.Arrived == SaveStars + 1 && stage.Waiting == 0 && !StarPrizes.DeliveryBusy,
+              && CafeStage.Arrived == SaveStars + 1 && stage.Waiting == 0 && !StarPrizes.DeliveryBusy && stage.ArrivalsOnFilm == onFilmBefore,
             $"...wordless, under the HUD's own toast, done in {stage.LastArrivalSeconds:0.0} s; star 2's things stand at their scale, the count of arrivals is {CafeStage.Arrived}, " +
-            "nothing waits and the delivery is no longer busy");
+            $"nothing waits, the delivery is no longer busy, and none of it was on the morning's film ({stage.ArrivalsOnFilm - onFilmBefore} arrivals on film; the switch was off)");
         Check(File.GetLastWriteTimeUtc(savePath) == morningWrite,
             $"...and the arrival wrote nothing to disk: the save is as Open Tomorrow's checkpoint left it ({morningWrite:HH:mm:ss}); the new count is written by the next checkpoint");
         yield return Photo("morning-3-the-morning-after-star-2-stands");

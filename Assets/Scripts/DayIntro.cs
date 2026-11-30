@@ -57,6 +57,17 @@ using UnityEngine.UI;
 // morning's title says so under its line, once: a small green "Saved". With the morning Off, the same word comes up alone for a
 // moment as the day opens (SavedNote). After Continue nothing was saved, so nothing says it was.
 //
+// THE MORNING A STAR'S THINGS ARRIVE (30 Nov 2026; the café's stage, CafeStage). A star is counted at closing and what it brings to
+// the shop front arrives the next morning. Until tonight that was after the title card, with no camera moved: two things appearing
+// at the bottom of the roof's picture, and nothing at all in first person. The film is the one camera both views share, so on such
+// a morning in Full the day's own (slot 2) is the delivery, tied before anyone's morning (Tie.Delivery): front.delivery, the whole
+// shop front from across the street, where the star's groups come in with their pop and swish; and the open (slot 3) is always
+// street.front, where the brass star lands on the rail over the name at the sign beat (its knock is that shot's own intro.sign),
+// then the bell. One framing for all five stars. The arrival is the stage's own (the same pops, the counter written when it ends);
+// the film only says when. A skip, Short, Off, a shot dropped at its cut, an error: the stage is told (FilmEnds) and whatever has
+// not arrived arrives after the title card, as before. Every other morning, and Day 1, are untouched. The stage's switch OnFilm
+// turns it off.
+//
 // Never a hostage: any key, mouse button or pad button from the first frame skips to a shortened pull-out (0.5 s); the
 // title still shows for its 1.2 s minimum (it carries the day's one line), over a game that is already yours. Short: the
 // sting and the title over the player's own camera. 19 Oct 2026 (playtest 7): the title holds 6 s by itself (TitleHoldSeconds:
@@ -175,6 +186,9 @@ public sealed class DayIntro : MonoBehaviour
     public bool TitleShowing => titleShown && titleGroup != null && titleGroup.alpha > .01f;
     public float TitleShownFor => titleShown ? elapsed - titleShownAt : 0f;
     public bool PullingOut => phase == Phase.PullOut;
+    /// <summary>30 Nov 2026 (the stage on film): how far street.front's look was raised the last time a star landed in it (metres;
+    /// 0: not at all, or no star has landed in it this session). Labs.</summary>
+    public static float LastOpenRaise { get; private set; }
     /// <summary>The root canvases faded out right now (checks).</summary>
     public int ScreensHidden => hidden.Count;
 
@@ -185,6 +199,7 @@ public sealed class DayIntro : MonoBehaviour
         ForceOn = false;
         ModeOverride = null;
         MorningsPlayed = 0;
+        LastOpenRaise = 0f;
         LastMode = Mode.Full;
         LastOrder = "";
         LastRunSeconds = 0f;
@@ -602,6 +617,7 @@ public sealed class DayIntro : MonoBehaviour
     void BeginPullOut(bool skipped)
     {
         EndShot();
+        CafeStage.FilmEnds();   // 30 Nov 2026: whatever of a star's delivery the film did not show goes back to the stage's own rules
         if (mode == Mode.Full && shots.Count > 0) RememberMorning(day, OrderOf(shots), shots.Exists(s => s.IsGrace));   // as played (a drop may have changed it)
         phase = Phase.PullOut;
         pullOutSeconds = skipped ? SkipPullOutSeconds : PullOutSeconds;
@@ -730,6 +746,7 @@ public sealed class DayIntro : MonoBehaviour
     /// <summary>Everything back and every prop gone, whatever state the morning was in (an error, Play mode ending, a scene unload).</summary>
     void EndNow()
     {
+        try { CafeStage.FilmEnds(); } catch (Exception) { }   // (an error or a scene going: the delivery is the stage's again)
         if (!released)
         {
             if (!bellRang) { try { RingTheBell(); } catch (Exception) { } }
@@ -1173,7 +1190,10 @@ public sealed class DayIntro : MonoBehaviour
     /// and Rain are parked (the Producer's call 12: no police car until the night has that consequence; no weather until the
     /// scope freeze lifts): TodaysTie never returns them; their stubs stay for the day they're built.
     /// </summary>
-    public enum Tie { None, Caught, Regular, Rush, Rain }
+    // 30 Nov 2026 (the café's stage on film): Delivery comes before them all. A star was counted at closing and its things wait
+    // for this morning (CafeStage.StarForTheFilm): slot 2 shows them arrive (front.delivery) and slot 3 is street.front, where
+    // the brass star lands on the rail.
+    public enum Tie { None, Caught, Regular, Rush, Rain, Delivery }
 
     /// <summary>Day 1's fixed order (spec §4.1.7 rule 1): what the place is. The street, the bench, the drinks, the café's name.</summary>
     public static readonly string[] Day1Order = { "street.row", "bench.ready", "drinks.pour", "street.front" };
@@ -1192,6 +1212,9 @@ public sealed class DayIntro : MonoBehaviour
     /// morning's own any more: a regular's morning is a walk-up on the street once there is one, else the street's B-roll).</summary>
     public static readonly string[] TiedIds = { "regular.walkup", "queue.door", "police.car", "rain.window" };
 
+    /// <summary>30 Nov 2026: the one tied shot that does frame: the morning a star's things arrive (Tie.Delivery; CafeStage).</summary>
+    public const string DeliveryId = "front.delivery", OpenId = "street.front";
+
     /// <summary>
     /// Parked (spec §4.1.6): the bench close-ups, out of the pool until the new mat and the one scale exist and Art Direction
     /// passes their lab photos. Their code is kept below, compiled out (DAYINTRO_BENCH_CLOSEUPS): it was written for the old
@@ -1208,7 +1231,7 @@ public sealed class DayIntro : MonoBehaviour
         new StreetRow(), new StreetStorefront(),
         new BenchReady(), new CounterReady(), new CafeLights(), new DrinksPour(),
         new NeighbourFront(), new NeighboursRow(), new PatioFlower(),
-        new GraceHouseShot(), new RegularWalkUp(), new QueueAtDoor(), new PoliceCar(), new RainOnGlass(),
+        new GraceHouseShot(), new RegularWalkUp(), new QueueAtDoor(), new PoliceCar(), new RainOnGlass(), new FrontDelivery(),
         new StreetFront(), new StreetSign(),
     };
 
@@ -1297,6 +1320,13 @@ public sealed class DayIntro : MonoBehaviour
             for (int slot = 0; slot < 4; slot++)
             {
                 Shot s = slot == 2 && tied != null ? tied : Draw(framable, slot, yesterday, twoAgo, rng, plan);
+                // 30 Nov 2026: a delivery morning always ends on the name over the door, where the brass star lands on the rail
+                // (never the corner's round sign). The open is not under the yesterday rule, so nothing else in the draw moves.
+                if (slot == 3 && tied != null && tied.Tie == Tie.Delivery && Find(framable, OpenId) is StreetFront open && !plan.Contains(open))
+                {
+                    open.DeliveryStar = tie.star;
+                    s = open;
+                }
                 if (s != null) plan.Add(s);
             }
             if (!recent.Contains(OrderOf(plan))) break;
@@ -1363,6 +1393,18 @@ public sealed class DayIntro : MonoBehaviour
             notes?.Add($"Grace is today's regular{why}: her mornings show the street, never her (N074), so B-roll");
             return null;
         }
+        // 30 Nov 2026 (the café's stage on film): a star's things wait for this morning: the day's own is their arrival.
+        if (tie.kind == Tie.Delivery)
+        {
+            if (Find(framable, DeliveryId) is FrontDelivery delivery)
+            {
+                delivery.Star = tie.star;
+                notes?.Add($"today's own: {DeliveryId}{why}");
+                return delivery;
+            }
+            notes?.Add($"star {tie.star}'s things wait but {DeliveryId} can't be framed: the normal draw (they arrive after the title, as before the film)");
+            return null;
+        }
         // A regular's morning wants a walk-up on the street (not built yet: the normal draw).
         string[] wanted = tie.kind == Tie.Regular ? new[] { "regular.walkup" }
                         : tie.kind == Tie.Caught ? new[] { "police.car" }
@@ -1420,6 +1462,8 @@ public sealed class DayIntro : MonoBehaviour
         public CustomerProfile who;
         public bool grace;
         public string how;
+        /// <summary>Delivery: the star (1 to 5) whose things arrive this morning.</summary>
+        public int star;
         public static TieToday None => new TieToday { kind = Tie.None, how = "" };
     }
 
@@ -1433,6 +1477,10 @@ public sealed class DayIntro : MonoBehaviour
     public static TieToday TodaysTie(int day)
     {
         if (day <= 1) return TieToday.None;
+        // 30 Nov 2026 (the café's stage on film): before anyone's morning, the morning a star's things arrive. Asked of the stage
+        // as it stands now (a star counted whose things have not arrived; 0 with the stage's switch OnFilm off).
+        int delivery = CafeStage.StarForTheFilm;
+        if (delivery > 0) return new TieToday { kind = Tie.Delivery, star = delivery, how = $"star {delivery}'s things are waiting" };
         CustomerProfile who = TodaysRegular(day, out string how);
         if (who != null) return new TieToday { kind = Tie.Regular, who = who, grace = who.PersistentId == GraceId, how = how };
         DayDefinition definition = DefinitionFor(day);
@@ -2443,6 +2491,14 @@ public sealed class DayIntro : MonoBehaviour
         public override float Weight => 2f;
         public override IReadOnlyList<float> Moments => new[] { .45f };
         Transform fascia;
+        /// <summary>30 Nov 2026 (the café's stage on film): on a delivery morning, the star (1 to 5) that lands on the rail over
+        /// the name at this shot's sign beat; 0 on every other morning, when the shot is exactly as it was.</summary>
+        public int DeliveryStar { get; set; }
+        /// <summary>How far the look was raised this morning to keep the landing star inside the picture (metres; 0: not at all).</summary>
+        public float Raised { get; private set; }
+        /// <summary>The landing star's top is kept under this share of the frame's height (the bars take the top 5.5%), by raising
+        /// the look in steps of RaiseStep, RaiseMost at most.</summary>
+        const float StarTopUnder = .88f, RaiseStep = .02f, RaiseMost = .6f;
 
         public override bool Prepare(SceneThings things)
         {
@@ -2453,11 +2509,33 @@ public sealed class DayIntro : MonoBehaviour
             return true;
         }
 
-        public override void Begin(DayIntro intro) => SubjectRoot = fascia;
-
-        public override void Frame(DayIntro intro, float t, float dt)
+        public override void Begin(DayIntro intro)
         {
-            float k = Ease(t / Duration);
+            SubjectRoot = fascia;
+            Raised = 0f;
+            // The sign beat is this shot's first frame (its knock, intro.sign, then the bell): the brass star lands with it. Only
+            // when the film really has that star's arrival (front.delivery played before this): otherwise nothing changes here.
+            if (DeliveryStar <= 0 || !CafeStage.FilmStarLands(DeliveryStar)) return;
+            CafeStage stage = CafeStage.Instance;
+            if (stage == null || !stage.BoxOf("rail.star" + DeliveryStar, out Bounds star)) return;
+            Vector3 top = new Vector3(star.center.x, star.max.y, star.center.z);
+            // The least raise of the look that keeps the star's top inside the picture from the shot's first frame to its last
+            // (stars 1 to 3 need none; the fourth and fifth stand nearer the camera's side and higher in the frame).
+            while (Raised < RaiseMost)
+            {
+                Stand(0f, out Vector3 at0, out Vector3 look0);
+                Stand(1f, out Vector3 at1, out Vector3 look1);
+                if (Mathf.Max(HeightInFrame(at0, look0, Lens, top), HeightInFrame(at1, look1, Lens, top)) <= StarTopUnder) break;
+                Raised += RaiseStep;
+            }
+            LastOpenRaise = Raised;
+        }
+
+        const float Lens = 30f;
+
+        // Where the camera stands and looks, k from 0 (the shot's first frame) to 1 (its last).
+        void Stand(float k, out Vector3 at, out Vector3 look)
+        {
             Vector3 outward = fascia.forward;    // placed turned to the street: its front is outward
             outward.y = 0f;
             if (outward.sqrMagnitude < 1e-6f) outward = Vector3.back;
@@ -2465,11 +2543,98 @@ public sealed class DayIntro : MonoBehaviour
             Vector3 along = Vector3.Cross(outward, Vector3.up);   // along the facade, to the right of someone on the street facing it
             // From the pavement to the right of the door, 5 m out, eye height, walking a little toward the door; the A-frame in
             // the near corner of the picture, the gilded windows and the open door under the name.
-            Vector3 look = fascia.position + Vector3.up * .1f - outward * .1f - along * .2f;
-            Vector3 at = fascia.position + outward * Mathf.Lerp(4.8f, 4.2f, k) + along * Mathf.Lerp(3.1f, 2.5f, k);
+            look = fascia.position + Vector3.up * (.1f + Raised) - outward * .1f - along * .2f;
+            at = fascia.position + outward * Mathf.Lerp(4.8f, 4.2f, k) + along * Mathf.Lerp(3.1f, 2.5f, k);
             at.y = 1.55f - .05f * k;
-            Film(intro, at, look, 30f, look);
         }
+
+        public override void Frame(DayIntro intro, float t, float dt)
+        {
+            Stand(Ease(t / Duration), out Vector3 at, out Vector3 look);
+            Film(intro, at, look, Lens, look);
+        }
+    }
+
+    /// <summary>
+    /// 30 Nov 2026 (the café's stage on film; his line: "the cafe itself should be the baby, and seeing it grow and become a
+    /// franchise should be sooo aparent"). THE DELIVERY: the whole shop front from across the street, at the far kerb's
+    /// distance and eye height, square on, a push of 0.4 m toward the door. One framing for all five stars, so the same picture
+    /// grows from star to star: inside it, with a margin, are the pavement both sides of the door (the board, the planters, both
+    /// tables out to the east end), both front corners up to the banners' tops and out to the round signs, and the rail over
+    /// the name. A beat into the shot the waiting star's things begin to arrive (CafeStage.FilmBegins: its groups other than the
+    /// brass star, in the table's order, with their pop and their swish, at the arrival's own pace); the shot lasts what they
+    /// need and a beat to look at them standing, never under LengthLeast nor over LengthMost. The brass star lands in the next
+    /// shot (street.front). Tied (Tie.Delivery): no ordinary morning draws it. Asked for by name with nothing waiting (a lab),
+    /// it is the same look at the front, and nothing arrives.
+    /// </summary>
+    public sealed class FrontDelivery : Shot
+    {
+        public override string Id => DeliveryId;
+        public override int Slot => 2;
+        public override float Length => length;
+        public override Framing Framing => Framing.Wide;
+        public override Tie Tie => Tie.Delivery;
+        public override bool SubjectIsComposition => true;
+        public override IReadOnlyList<float> Moments => new[] { .9f };
+        /// <summary>The shot's length: never under the first, never over the second (seconds).</summary>
+        public const float LengthLeast = 1.8f, LengthMost = 3.2f;
+        /// <summary>The bare front is looked at this long before the first group comes in; the things are looked at this long standing.</summary>
+        public const float LeadIn = .4f, Beat = .7f;
+        // The stage lab's own "across the street" spot, where its photos of the front were judged, with the lens widened from the
+        // walking view's until the east table's far chair (the widest thing, and nearer the camera than the wall) keeps 7% of
+        // the frame to its right at the end of the push.
+        static readonly Vector3 From = new Vector3(0f, 1.65f, -11.5f), Look = new Vector3(0f, 2.3f, 0f);
+        const float Lens = 58f, PushMetres = .4f;
+        float length = LengthLeast;
+        int star;
+        bool begun;
+
+        /// <summary>The star (1 to 5) whose things arrive in this shot; 0: none (a lab asked for the shot by name).</summary>
+        public int Star
+        {
+            get => star;
+            set
+            {
+                star = value;
+                length = value > 0 ? Mathf.Clamp(LeadIn + CafeStage.FilmNeeds(value) + Beat, LengthLeast, LengthMost) : LengthLeast;
+            }
+        }
+        /// <summary>The stage took the arrival from this shot (false: nothing waited, or the stage said no).</summary>
+        public bool Delivering { get; private set; }
+
+        public override bool Prepare(SceneThings things) => things.fascia != null;   // the café is in this scene, its name over its door
+
+        public override void Begin(DayIntro intro)
+        {
+            begun = false;
+            Delivering = false;
+        }
+
+        public override void Frame(DayIntro intro, float t, float dt)
+        {
+            // (Framed and still at t = 0, also under the night's curtain: the arrival begins only once the shot's own clock runs.)
+            if (star > 0 && !begun && t >= LeadIn)
+            {
+                begun = true;
+                Delivering = CafeStage.FilmBegins(star);
+            }
+            Vector3 at = Push(From, Look, PushMetres * Ease(t / Duration));
+            Film(intro, at, Look, Lens, Look);
+        }
+    }
+
+    /// <summary>
+    /// How high a point stands in the frame of a camera at <paramref name="at"/> looking at <paramref name="look"/> with this
+    /// lens (vertical degrees): 0 the bottom edge, 1 the top; 2 for a point behind the camera. The intro's own arithmetic (Place
+    /// uses the same look rotation), so a shot can be framed before a camera is there to ask.
+    /// </summary>
+    public static float HeightInFrame(Vector3 at, Vector3 look, float fov, Vector3 point)
+    {
+        Vector3 forward = look - at;
+        if (forward.sqrMagnitude < 1e-8f) return .5f;
+        Vector3 local = Quaternion.Inverse(Quaternion.LookRotation(forward.normalized, Vector3.up)) * (point - at);
+        if (local.z <= .01f) return 2f;
+        return .5f + local.y / local.z / (2f * Mathf.Tan(fov * .5f * Mathf.Deg2Rad));
     }
 
     /// <summary>The round blade sign at the corner, close, with the front street waking beyond it; the bell.</summary>
