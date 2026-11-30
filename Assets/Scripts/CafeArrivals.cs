@@ -239,6 +239,8 @@ public sealed class CafeArrivals : MonoBehaviour
     private float nextLaunchAt;
     private int lastDay = int.MinValue;
     private bool closedHandled;
+    // 30 Nov 2026 (closing time): the café's guests on the street have been turned back for today's closing time (once).
+    private bool guestsTurnedBack;
     private float nextPlayerScan;
     private bool lanesResolved;
     private readonly List<Comings> today = new List<Comings>();
@@ -389,6 +391,14 @@ public sealed class CafeArrivals : MonoBehaviour
         SkipLot = !open;
         if (!open && !closedHandled) { closedHandled = true; Closing(); }
         if (open) closedHandled = false;
+        // 30 Nov 2026 (closing time; DayClock's header): closing time is called a few seconds before the clock closes, and the café
+        // takes no more guests from then (DayClock.TakingGuests, the reading PatronSpawner stops by). A guest still walking over
+        // turns round now, exactly as everyone does at 8 PM (Closing, below); a customer on the street keeps walking, by their
+        // own rules, until the clock itself closes. With DayClock.GuestsGoHome off TakingGuests is IsOpen and Closing has just
+        // turned everyone already, so this finds nobody.
+        bool takingGuests = clock == null || clock.TakingGuests;
+        if (!takingGuests && !guestsTurnedBack) { guestsTurnedBack = true; TurnBack(Kind.Patron); }
+        if (takingGuests) guestsTurnedBack = false;
         foreach (CafeCar car in cars)
         {
             if (car == null || car.State != CafeCar.Phase.Parked) continue;
@@ -964,13 +974,19 @@ public sealed class CafeArrivals : MonoBehaviour
     // ------------------------------------------------------------ the day
 
     // Last orders: anyone still walking over turns round, waiting cars go home.
-    private void Closing()
+    private void Closing() => TurnBack(null);
+
+    // Whoever is still walking over turns round: everyone at 8 PM (Closing), or only one kind (30 Nov 2026, closing time: the
+    // café's guests, a few seconds before 8 PM; the customers still on the street then are left to walk). Someone already turned,
+    // inside or on the way home is passed over, so being asked twice turns nobody twice.
+    private void TurnBack(Kind? only)
     {
         scratch.Clear();
         foreach (var pair in visits) scratch.Add(pair.Key);
         foreach (GameObject npc in scratch)
         {
             if (npc == null || !visits.TryGetValue(npc, out Visit visit)) continue;
+            if (only.HasValue && visit.kind != only.Value) continue;
             if (visit.inside || visit.leaving || visit.journey == null || !visit.journey.isActiveAndEnabled) continue;
             if (visit.journey.Unseen)
             {
@@ -1010,6 +1026,7 @@ public sealed class CafeArrivals : MonoBehaviour
         Array.Clear(stallCar, 0, stallCar.Length);
         lotUser = exitUser = announced = null;
         closedHandled = false;
+        guestsTurnedBack = false;
         nextLaunchAt = Time.time + 2f;
         ArrivedByCar = ArrivedOnFoot = LeftByCar = LeftOnFoot = TurnedBack = CarsParked = CarsLeft = WalksCutShort = 0;
         today.Clear();

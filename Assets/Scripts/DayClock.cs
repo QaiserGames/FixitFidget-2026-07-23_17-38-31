@@ -42,6 +42,25 @@ public enum LostReason
 //
 // A lab session runs it only when the lab asks (LabEndWhenDone: the Day labs, DayShapeCheck): the HUD lab and the pause lab stage
 // "last orders" and "closing" in an empty café by setting the clock, and must not see it close under them.
+//
+// CLOSING TIME: THE GUESTS GO HOME (30 Nov 2026; the ledger's hole 13, open since 8 Nov: "the day does not end in the picture.
+// At 8 PM guests sit on until the screen goes dark"). The café's guests (PatronBrain) were in none of the above: the work being
+// done and the closed café count customers only, so guests sat on, frozen under the evening's phone, until the night cleared the
+// shop. Now closing time is CALLED once a day (ClosingCalled): when the clock begins its run to closing, or at 8 PM without one.
+// Not when the work is first seen done: the settle is the clock's own test of "is the work really done?", and a done that lasts a
+// moment (the last job handed over, then a table's cups picked up inside the settle) must not send the room home for the rest of
+// the day. Called at the run, closing time is what the player already sees as closing: the sun going down, the sign turning. It
+// stays called until the next morning (StartDay), also when somebody needs Ace again and the run stops: the guests who left do
+// not come back. Never on the cart. From that moment:
+//   * every guest in the room goes home, each after a small delay of their own, cup in hand: no cup is left on a table and nobody
+//     stops at the bins (PatronBrain reads ClosingCalled itself, so a guest made after it, a customer who stays for their drink,
+//     goes too);
+//   * nobody new is sent or let in: PatronSpawner and CafeArrivals read TakingGuests, the one reading of "the café takes guests";
+//   * the evening's phone waits for the room, briefly: closed, with no customer left, the day does not end while a guest is still
+//     in the room, but never longer than GuestsOutWithin after the clock closed. A guest still walking then is left as they are
+//     (the night clears the shop, as before).
+// Nothing else moves: the settle, the run, last orders, customers, Time.timeScale, what a guest pays (at the door, on the way
+// in), the save and the recap are as they were. One switch: GuestsGoHome. False is the day's end of 29 Nov exactly.
 // ---------------------------------------------------------------------------
 public class DayClock : MonoBehaviour
 {
@@ -57,6 +76,13 @@ public class DayClock : MonoBehaviour
     public const float CartHoldSeconds = 20f;
     // (10 Nov 2026, the spine: and always on the cart, lab or not: a cart's morning is a number of people, CartChapter.Quota.)
     private static bool EndWhenDoneHere => !CafeLab.Active || LabEndWhenDone || Spine.OnCart;
+
+    /// <summary>30 Nov 2026 (closing time, the header): the one switch. True: when closing time is called the guests go home, nobody
+    /// new comes in and the evening's phone waits for the room. False: closing time is never called (the day's end of 29 Nov).</summary>
+    public static readonly bool GuestsGoHome = true;
+    /// <summary>Closed, with no customer left, the evening's phone waits for a guest still in the room at most until this long after
+    /// the clock closed, real seconds. (With the run's 3 s before it, a guest has about 8 s to reach the door.)</summary>
+    public const float GuestsOutWithin = 5f;
 
     // When the work was first seen done (Time.time; -1 while it isn't), whether the clock is running to closing, and how fast.
     private float doneSince = -1f;
@@ -74,6 +100,22 @@ public class DayClock : MonoBehaviour
     public int FastForwardStops { get; private set; }
     /// <summary>Seconds into the day when closing came (the clock at 8 PM: last orders' bell, nobody new), -1 until it does.</summary>
     public float ClosedAtSeconds { get; private set; } = -1f;
+
+    /// <summary>30 Nov 2026: closing time has been called today (the header): the guests in the room go home and nobody new comes in.
+    /// From the clock beginning its run to closing, or from 8 PM without one, until the next morning. Never with GuestsGoHome off,
+    /// never on the cart.</summary>
+    public bool ClosingCalled { get; private set; }
+    /// <summary>Seconds into the day when closing time was called (-1 until it is), and how many guests were in the room then.</summary>
+    public float ClosingCalledAt { get; private set; } = -1f;
+    public int GuestsAtClosingTime { get; private set; }
+    /// <summary>The café takes guests: open, and closing time not called. The one reading for whoever sends a guest or lets one in
+    /// (PatronSpawner, CafeArrivals). With GuestsGoHome off it is IsOpen.</summary>
+    public bool TakingGuests => IsOpen && !ClosingCalled;
+    /// <summary>How long the evening's phone waited for the room today, the café closed and no customer left: real seconds, 0 when
+    /// the room was already empty (never more than GuestsOutWithin after the clock closed).</summary>
+    public float WaitedForGuests { get; private set; }
+    // When the clock closed (Time.time; -1 while it hasn't). closedAt below is the deadlock grace's and moves; this one doesn't.
+    private float clockClosedAt = -1f;
 
     // 7 minutes, every day (14 Oct 2026, specs/days-1-3.md §7; was 180 s, "3 min for testing, 7 for ship"). Playtest 5: "i stayed
     // all day on the repair" was three minutes; at 420 s the first repair is about a sixth of Day 1. The scene holds its own
@@ -215,6 +257,7 @@ public class DayClock : MonoBehaviour
         stoppedAt = -1f;
         dayStartedAt += stopped;
         closedAt += stopped;
+        if (clockClosedAt >= 0f) clockClosedAt += stopped;
     }
 
     /// <summary>
@@ -275,6 +318,12 @@ public class DayClock : MonoBehaviour
         FastForwarded = false;
         WorkDoneAt = WorkDoneHour = ClosedAtSeconds = -1f;
         FastForwardStops = 0;
+        // 30 Nov 2026 (closing time): called once a day, and the day's own.
+        ClosingCalled = false;
+        ClosingCalledAt = -1f;
+        GuestsAtClosingTime = 0;
+        WaitedForGuests = 0f;
+        clockClosedAt = -1f;
         Served = 0;
         Visitors = 0;
         PatronIncome = 0;
@@ -351,11 +400,13 @@ public class DayClock : MonoBehaviour
             if (TimeRemaining <= 0f)
             {
                 TimeRemaining = 0f;
+                CallClosingTime();   // 30 Nov 2026: 8 PM without a run to it (the work never settled done): closing time is called now
                 IsOpen = false;      // last orders — stop accepting new arrivals
                 ClosedAtSeconds = SecondsIntoDay;   // 7 Nov 2026 (D4 A): when closing came, for the Day labs
                 fastForwarding = false;
                 Sfx.Play2D("day.lastorders");
                 closedAt = Time.time;
+                clockClosedAt = Time.time;
             }
             return;
         }
@@ -364,7 +415,19 @@ public class DayClock : MonoBehaviour
         CustomerBrain[] remaining = FindObjectsByType<CustomerBrain>(
             FindObjectsInactive.Exclude);
 
-        if (remaining.Length == 0) { EndDay(); return; }
+        if (remaining.Length == 0)
+        {
+            // 30 Nov 2026 (closing time): the evening's phone waits for the room, briefly. A guest still in the room holds the day's
+            // end, but never past GuestsOutWithin after the clock closed; whoever is still walking then is left as they are (the
+            // night clears the shop). With nobody in the room, or closing time never called, the day ends on this frame, as before.
+            if (ClosingCalled && clockClosedAt >= 0f && Time.time - clockClosedAt < GuestsOutWithin && GuestsInTheRoom() > 0)
+            {
+                WaitedForGuests += Time.deltaTime;
+                return;
+            }
+            EndDay();
+            return;
+        }
 
         // THE BUG THIS FIXES: the grace used to count wall-clock time from
         // closing, so it fired on customers who were perfectly fine — just
@@ -416,6 +479,9 @@ public class DayClock : MonoBehaviour
         WorkDoneAt = SecondsIntoDay;
         WorkDoneHour = CurrentHour;
         fastRate = Mathf.Max(1f, TimeRemaining / FastForwardSeconds);
+        // 30 Nov 2026 (closing time, the header): the run to closing begins, so closing time is called (once a day; a second run
+        // after a stop calls nothing new). After the settle, never before it: only work that has stayed done sends the room home.
+        CallClosingTime();
         Debug.Log($"[Day {Day}] the day's work is done at {HourWords(CurrentHour)} ({SecondsIntoDay:0} s in): everyone served, nobody on " +
                   $"the way, last orders called. The clock runs to closing in {FastForwardSeconds:0} s.");
     }
@@ -428,6 +494,28 @@ public class DayClock : MonoBehaviour
         doneSince = -1f;
         FastForwardStops++;
         Debug.Log($"[Day {Day}] somebody needs Ace again at {HourWords(CurrentHour)}: the clock goes on at its own pace.");
+    }
+
+    // 30 Nov 2026 (closing time, the header): called once a day, when the clock begins its run to closing or at 8 PM without one. Only the
+    // flag is set here: each guest reads it and goes (PatronBrain), the spawner and the street read TakingGuests.
+    private void CallClosingTime()
+    {
+        if (!GuestsGoHome || ClosingCalled || Spine.OnCart) return;
+        ClosingCalled = true;
+        ClosingCalledAt = SecondsIntoDay;
+        GuestsAtClosingTime = GuestsInTheRoom();
+        Debug.Log($"[Day {Day}] closing time is called at {HourWords(CurrentHour)} ({SecondsIntoDay:0} s in): {GuestsAtClosingTime} guest(s) " +
+                  "in the room go home, and nobody new comes in.");
+    }
+
+    /// <summary>30 Nov 2026: the café's guests in the room now: through the door (or made at their seat) and not yet out of it again.
+    /// One walking to the door still counts; one on the street, either way, doesn't (their brain is off or gone there).</summary>
+    public static int GuestsInTheRoom()
+    {
+        int n = 0;
+        foreach (PatronBrain p in FindObjectsByType<PatronBrain>(FindObjectsInactive.Exclude))
+            if (p != null && p.isActiveAndEnabled && p.HasComeIn) n++;
+        return n;
     }
 
     /// <summary>A café hour as the window's sill says it: 18.5 is "6:30 PM".</summary>

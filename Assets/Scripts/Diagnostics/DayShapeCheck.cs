@@ -131,6 +131,25 @@ using UnityEngine;
 // median); Days 1-2 keep 0. The dead-air file gains five columns at its end (after the result: older rows read as before): the
 // nothing after closing, the café empty after last orders, when the work was done, when closing came, and whether the clock ran;
 // the report sets the runs before the change (19 columns) against the runs since, for "the idle meter's totals fall".
+//
+// CLOSING TIME: THE GUESTS GO HOME (30 Nov 2026; the ledger's hole 13, "At 8 PM guests sit on until the screen goes dark";
+// DayClock's header). Every run of this lab now follows the day's last seconds frame by frame (LateUpdate, so a photo never
+// costs a measurement) and judges, with the numbers in each sentence:
+//   * closing time was called at the frame the clock began its run to closing, or at 8 PM on a day that never ran;
+//   * every guest in a chair then was out of it within Out Of The Chair Within (the slowest is named);
+//   * when the evening's phone came up nobody was in a chair, and how many were still on their feet inside (a note);
+//   * the phone came up no later than DayClock.GuestsOutWithin after the clock closed, and at once when the room was empty;
+//   * no cup was left on a table at a seat of a guest who went at closing; nobody new came in or took a seat after the call.
+// A check that had nothing to judge fails and says so. Should the room hold no guest with a seat from half a minute before the
+// walk-ins' last orders, the lab sends a pair in through the spawner's own door (PatronSpawner.SendPairNow: they pay as any guest
+// does) and says that it did. With DayClock.GuestsGoHome off it makes one check (the guests sit on, as before) and stops.
+// Photos: the room from the roof as the work is seen done (the settle: closing time is about to be called); then first person,
+// asked for during the settle so its blend is over by the call, and the guests rising about a second into the run; then, the
+// clock closed and the phone waiting for the room (time scale still 1), the guests going, from the roof. Not in first person at
+// 8 PM: the view cannot change once the day has ended (CafeViewMode.CanChangeView is false at time scale 0, and the camera's
+// blend stands still with it), and the day can end the frame after the clock closes, so the lab is back on the roof, the blend
+// over, before the clock closes. When first person cannot be had in time the lab says so in a note and stays on the roof;
+// "closing-time" and "the-day-ends" are from the roof, as they always were.
 // ---------------------------------------------------------------------------
 public sealed class DayShapeCheck : PlayLab
 {
@@ -258,8 +277,65 @@ public sealed class DayShapeCheck : PlayLab
     readonly List<Sitting> sittings = new List<Sitting>();
     readonly List<Sitting> patronSittings = new List<Sitting>();
 
+    // ---------- closing time: the guests go home (30 Nov 2026; the header) ----------
+
+    /// <summary>Every guest in a chair when closing time is called is out of it within this, seconds (they get up 0.2 to 1.4 s
+    /// after the call, a pair's second by 2.0 s: PatronBrain's Closing Stand Min / Max and Closing Pair Within).</summary>
+    public const float OutOfTheChairWithin = 2.5f;
+    /// <summary>From this long before the walk-ins' last orders the lab keeps a guest in the room for closing time to send home
+    /// (seconds), sending at most Staged Pairs At Most pairs, and only into a room with Staged Pair Needs Free seats free (two for
+    /// them, and more than the three the spawner keeps for customers).</summary>
+    public const float StageGuestsBeforeLastOrders = 30f;
+    public const int StagedPairsAtMost = 3, StagedPairNeedsFree = 6;
+    // The camera's blend into first person and back to the roof (seconds of the game; CafeStageLab waits the same), and how long
+    // before the clock closes the lab must have asked for the roof again: the blend, and a moment to spare.
+    const float BlendToFirstPerson = 1.2f, BlendToTheRoof = 1f, RoofAskedBefore = BlendToTheRoof + .6f;
+    // First person is asked for when the work is seen done (the settle), photographs the guests rising this long after closing time
+    // is called, and gives the view back when the call has not come this long after it was asked (the work came undone); it is
+    // tried at most this many times a day.
+    const float RisingPhotoAt = .8f, WaitForTheCall = DayClock.WorkDoneSettleSeconds + 1.5f;
+    const int FirstPersonTriesAtMost = 3;
+    // One frame's worth of slack on a time read once a frame (a frame after a photo is a long one: Unity lets it be a third of a second).
+    const float FrameSlack = .4f;
+
+    DayClock watching;        // the clock the last seconds are read from, once the day is open (LateUpdate)
+    CafeViewMode view;
+    bool viewLent;            // the lab has the view in first person now
+    int pictureStep;          // 0: on the roof, waiting for the settle or the call; 1: in first person, waiting for the call; 2: called, the guests about to rise; 3: done
+    float firstPersonAsked = -1f, roofAskedAt = -1f;
+    int firstPersonTries;
+    bool callNoted;
+    string noFirstPerson = "";   // why first person is not tried (any more) today; empty while it may be
+    bool eightPmPhoto;
+    int stagedPairs;
+    bool stagingRefused;
+    float nextStageAt;
+
+    // What LateUpdate saw. Times are the game's (Time.time), which stands still once the day has ended.
+    bool closingSeen;
+    float calledAt = -1f, calledInDay = -1f, calledHour = -1f;
+    float runAtCall = -1f;    // when the clock's run began, as the clock had it in the frame of the call (-1: no run by then)
+    int inChairAtCall, walkingAtCall, standingAtCall, leavingAtCall, withCupAtCall;
+    readonly Dictionary<PatronBrain, float> outOfChair = new Dictionary<PatronBrain, float>();   // in a chair at the call: seconds until out (-1: still in it)
+    readonly Dictionary<PatronBrain, WaitingSpot> seatThen = new Dictionary<PatronBrain, WaitingSpot>();
+    readonly HashSet<TableSeat> guestSeats = new HashSet<TableSeat>();
+    readonly HashSet<DirtyCup> cupsKnown = new HashSet<DirtyCup>();
+    int cupsAtCall, cupsAtEnd = -1, cupsLeftByGuests, cupsLeftByOthers;
+    int cameInAfter, newSeatsAfter, stayedOnAfter;
+    float nearestToAce = float.PositiveInfinity;
+    float closeSeenAt = -1f, customersLastSeenAt = -1f, endSeenAt = -1f;
+    int guestsAtClose = -1, inChairAtClose = -1, guestsWhenCustomersGone = -1, guestsAtEnd = -1, inChairAtEnd = -1;
+
     // 7 Nov 2026 (Round 5, D4 A): this lab's day ends when its work ends, as his does; put back however the check ends.
-    protected override void Restore() => DayClock.LabEndWhenDone = false;
+    // (30 Nov 2026: and the view, should the lab still hold it in first person; it cannot once the day has ended, and says so.)
+    protected override void Restore()
+    {
+        DayClock.LabEndWhenDone = false;
+        watching = null;
+        if (viewLent && view != null && view.FirstPersonSelected && !view.SetFirstPerson(false))
+            Note("the view was left in first person: it cannot change once the day has ended (press V after the recap).");
+        viewLent = false;
+    }
 
     protected override IEnumerator Run()
     {
@@ -270,6 +346,14 @@ public sealed class DayShapeCheck : PlayLab
         DayClock clock = DayClock.Instance;
         Note($"The day ends when the work ends (7 Nov 2026, his D4 A): on in this lab; once the work is done and has stayed done " +
              $"{DayClock.WorkDoneSettleSeconds:0} s, the clock runs to 8 PM in {DayClock.FastForwardSeconds:0} s.");
+        // 30 Nov 2026 (closing time): the day's last seconds are followed from here, frame by frame (LateUpdate).
+        watching = clock;
+        view = FindAnyObjectByType<CafeViewMode>();
+        Note(DayClock.GuestsGoHome
+            ? $"Closing time (30 Nov 2026, the ledger's hole 13): on. When the clock begins its run to closing, or at 8 PM without one, the guests in the room go home " +
+              $"({PatronBrain.ClosingStandMin:0.0} to {PatronBrain.ClosingStandMax:0.0} s apart, cup in hand), nobody new comes in, and the evening's phone " +
+              $"waits for the room at most {DayClock.GuestsOutWithin:0} s after the clock closes."
+            : "Closing time (30 Nov 2026): OFF (DayClock.GuestsGoHome is false): the guests sit on until the night clears the shop, as before.");
         CustomerSpawner spawner = FindAnyObjectByType<CustomerSpawner>();
         CounterQueue queue = FindAnyObjectByType<CounterQueue>();
 
@@ -327,6 +411,11 @@ public sealed class DayShapeCheck : PlayLab
             float now = clock.SecondsIntoDay;
             // 7 Nov 2026 (D4 A): the storm-outs so far when the clock began to run to 8 PM (nobody may storm out after it).
             if (clock.FastForwarding && lostAtWorkDone < 0) lostAtWorkDone = clock.Lost;
+            // 30 Nov 2026 (closing time): a guest in the room for it to send home (only when the room has none), and its photos, one
+            // short step a pass (from the settle on), so this loop never stops watching the till while the camera blends.
+            StageGuests(clock, spawner, day);
+            yield return ClosingPictures(clock, today.phases.Length + 1);
+            if (clock.FastForwarding && lostAtWorkDone < 0) lostAtWorkDone = clock.Lost;   // (a photo's frame may be the run's first)
             yield return Watch(now);
             if (queue != null)
             {
@@ -335,6 +424,7 @@ public sealed class DayShapeCheck : PlayLab
             }
             for (int i = photoAt.Count - 1; i >= 0; i--)
             {
+                if (viewLent) break;   // 30 Nov 2026: a phase's photo is from the roof; it waits the second or two the view is lent
                 if (now < photoAt[i].at) continue;
                 string name = photoAt[i].name;
                 photoAt.RemoveAt(i);
@@ -344,6 +434,16 @@ public sealed class DayShapeCheck : PlayLab
         }
         Check(clock != null && !clock.IsOpen, "the café reached closing time (last orders) while the check watched");
         if (clock == null) yield break;
+        // 30 Nov 2026 (closing time): the roof for the photos that follow, as they always were. (The lab asks for it well before
+        // the clock closes; this is the backstop, and says so, since a blend cut short by the day's end would show in them.)
+        if (viewLent) BackToTheRoof("the clock closed with the view still in first person: the roof was asked for late, so \"closing-time\" may show the blend");
+        pictureStep = 3;
+        if (closingSeen && !callNoted)
+        {
+            NoteTheCall();
+            Note((runAtCall < 0f ? "Closing time was called as the clock closed (it never ran: the work was not done before 8 PM)" : "The clock closed before the lab's next look at closing time") +
+                 ": \"closing-time\" below is its photo from the roof. No first-person photo: the day can end on the next frame, and the view cannot change after that.");
+        }
 
         // Closing time (12 Oct): who is inside, and how they are. Then watch on until the day ends.
         // 7 Nov 2026 (D4 A): when the clock says closing came (its run to 8 PM can bring it before the day's 420 s).
@@ -367,8 +467,16 @@ public sealed class DayShapeCheck : PlayLab
         while (!clock.DayOver && Time.realtimeSinceStartup - closingReal < ServiceAfterClosingAtMost)
         {
             yield return Watch(clock.SecondsIntoDay);
+            // 30 Nov 2026 (closing time): a second after 8 PM, the phone waiting for the room: the last guests on their way out.
+            if (!eightPmPhoto && closingSeen && closeSeenAt >= 0f && Time.time - closeSeenAt >= 1f && !clock.DayOver && DayClock.GuestsInTheRoom() > 0)
+            {
+                eightPmPhoto = true;
+                yield return Photo($"{today.phases.Length + 2:00}b-8pm-the-guests-go-from-the-roof");
+            }
             yield return Seconds(.1f);
         }
+        if (closingSeen && !eightPmPhoto)
+            Note("No \"8pm-the-guests-go\" photo: within a second of 8 PM the room was empty or the day had ended, so \"closing-time\" is the picture of 8 PM.");
         endedAt = clock.SecondsIntoDay;
         lostAtEnd = clock.Lost;
         int stillInside = FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude).Count(c => c != null && c.isActiveAndEnabled && !c.IsLeaving);
@@ -531,6 +639,9 @@ public sealed class DayShapeCheck : PlayLab
         // 7 Nov 2026 (Round 5, D4 A): the day ends when the work ends.
         EndWhenDone(day);
 
+        // 30 Nov 2026 (the ledger's hole 13): at closing time the guests go home.
+        ClosingTime();
+
         // Seat variety (23 Oct): this run's sittings and numbers (two Checks on Days 1-3); their medians in DaysBars.
         SeatVariety();
 
@@ -648,6 +759,366 @@ public sealed class DayShapeCheck : PlayLab
             "the clock's settle and its run to 8 PM; Day 2's last minute stood empty before, observer B)");
         Note($"After last orders: nothing to do {t.nothingAfterLastOrders:0.0} s before closing (of it {t.emptyAfterLastOrders:0.0} s with the café empty), " +
              $"and {t.nothingAfterClosing:0.0} s after it while the last guests went.");
+    }
+
+    // ---------- closing time: the guests go home (30 Nov 2026; the header; DayClock's header) ----------
+
+    // The café's guests in the room: through the door (or made at their seat), their brain running. One on the street has it off.
+    static List<PatronBrain> GuestsInside()
+    {
+        var inside = new List<PatronBrain>();
+        foreach (PatronBrain p in FindObjectsByType<PatronBrain>(FindObjectsInactive.Exclude))
+            if (p != null && p.isActiveAndEnabled && p.HasComeIn) inside.Add(p);
+        return inside;
+    }
+
+    // In a chair: sitting down or seated (NpcSeating's own word for it; walking up to the chair or getting out of it is not).
+    static bool InAChair(PatronBrain p)
+    {
+        if (p == null) return false;
+        NpcSeating seating = p.GetComponent<NpcSeating>();
+        return seating != null && seating.IsSeated;
+    }
+
+    static int CupsOnTables()
+    {
+        int n = 0;
+        foreach (DirtyCup cup in DirtyCup.Live) if (cup != null && cup.OnTheTable) n++;
+        return n;
+    }
+
+    // Once a frame, after every brain and the clock have had theirs: the day's last seconds as they really went.
+    void LateUpdate()
+    {
+        DayClock clock = watching;
+        if (clock == null || endSeenAt >= 0f) return;
+        bool closed = !clock.IsOpen;
+        if (!closingSeen && clock.ClosingCalled) ClosingIsCalled(clock);
+        if (!closingSeen && !closed) return;   // nothing to follow yet (and nothing is searched for until there is)
+
+        List<PatronBrain> inside = GuestsInside();
+        if (closingSeen) FollowTheGuests(inside);
+        if (closed && closeSeenAt < 0f)
+        {
+            closeSeenAt = Time.time;
+            guestsAtClose = inside.Count;
+            inChairAtClose = inside.Count(InAChair);
+        }
+        if (clock.DayOver)
+        {
+            endSeenAt = Time.time;
+            guestsAtEnd = inside.Count;
+            inChairAtEnd = inside.Count(InAChair);
+            cupsAtEnd = CupsOnTables();
+            if (guestsWhenCustomersGone < 0) guestsWhenCustomersGone = inside.Count;
+            return;
+        }
+        if (closed)
+        {
+            // The closed café waits for its customers first, as it always did; only then for the room.
+            if (FindObjectsByType<CustomerBrain>(FindObjectsInactive.Exclude).Length > 0) customersLastSeenAt = Time.time;
+            else if (guestsWhenCustomersGone < 0) guestsWhenCustomersGone = inside.Count;
+        }
+    }
+
+    // The frame closing time is called: who is in the room and how, where they sit, and the cups already on tables.
+    void ClosingIsCalled(DayClock clock)
+    {
+        closingSeen = true;
+        calledAt = Time.time;
+        calledInDay = clock.ClosingCalledAt;
+        calledHour = clock.CurrentHour;
+        runAtCall = clock.FastForwarded ? clock.WorkDoneAt : -1f;
+        foreach (PatronBrain p in GuestsInside())
+        {
+            seatThen[p] = p.Seat;
+            if (p.IsLeaving) { leavingAtCall++; continue; }
+            if (InAChair(p)) { inChairAtCall++; outOfChair[p] = -1f; }
+            else if (p.Seat != null) walkingAtCall++;
+            else standingAtCall++;
+            if (p.Seat is TableSeat theirs) guestSeats.Add(theirs);
+            NpcCup cup = NpcCup.Of(p.gameObject);
+            if (cup != null && cup.Held) withCupAtCall++;
+        }
+        foreach (DirtyCup cup in DirtyCup.Live) if (cup != null && cup.OnTheTable) cupsKnown.Add(cup);
+        cupsAtCall = cupsKnown.Count;
+    }
+
+    // Every frame from the call to the phone: who has left their chair, who is new, which cups are new, how near anyone came to Ace.
+    void FollowTheGuests(List<PatronBrain> inside)
+    {
+        float since = Time.time - calledAt;
+        foreach (PatronBrain p in outOfChair.Keys.ToList())
+        {
+            if (outOfChair[p] >= 0f) continue;
+            if (p == null || !p.isActiveAndEnabled || !InAChair(p)) outOfChair[p] = since;
+        }
+        Vector3 ace = view != null ? view.transform.position : Vector3.zero;
+        foreach (PatronBrain p in inside)
+        {
+            if (!seatThen.TryGetValue(p, out WaitingSpot was))
+            {
+                // Not a guest of the room when closing time was called: a customer who has just been served and stays at their
+                // own table (PatronBrain.StayOnFrom; they go home with the rest), or somebody new, who should not be here.
+                seatThen[p] = p.Seat;
+                if (p.StayedForDrink)
+                {
+                    stayedOnAfter++;
+                    if (p.Seat is TableSeat own) guestSeats.Add(own);
+                }
+                else
+                {
+                    cameInAfter++;
+                    if (p.Seat != null) newSeatsAfter++;
+                }
+            }
+            else if (p.Seat != null && p.Seat != was)
+            {
+                seatThen[p] = p.Seat;
+                newSeatsAfter++;
+            }
+            if (view != null && p.GoingHomeAtClosing)
+            {
+                Vector3 d = p.transform.position - ace;
+                d.y = 0f;
+                nearestToAce = Mathf.Min(nearestToAce, d.magnitude);
+            }
+        }
+        foreach (DirtyCup cup in DirtyCup.Live)
+        {
+            if (cup == null || !cup.OnTheTable || !cupsKnown.Add(cup)) continue;
+            if (cup.seat != null && guestSeats.Contains(cup.seat)) cupsLeftByGuests++;
+            else cupsLeftByOthers++;
+        }
+    }
+
+    // Closing time needs a guest in the room to send home, or its checks judge nothing. A day at human speed normally has some;
+    // from half a minute before the walk-ins' last orders, whenever the room has no guest in a seat or on the way to one, the lab
+    // sends a pair in at the door, the spawner's own way for the checks (they pay as any guest does), and says so.
+    void StageGuests(DayClock clock, CustomerSpawner spawner, float day)
+    {
+        if (clock == null || spawner == null || clock.ClosingCalled || !clock.IsOpen || stagedPairs >= StagedPairsAtMost) return;
+        if (clock.SecondsIntoDay < day - spawner.LastOrdersLead - StageGuestsBeforeLastOrders || Time.time < nextStageAt) return;
+        foreach (PatronBrain p in GuestsInside())
+            if (!p.IsLeaving && p.Seat != null) return;
+        nextStageAt = Time.time + 3f;
+        if (WaitingArea.FreeSeats < StagedPairNeedsFree)
+        {
+            if (!stagingRefused)
+                Note($"No guest is in the room {Clock(clock.SecondsIntoDay)} into the day, and only {WaitingArea.FreeSeats} seat(s) are free " +
+                     $"(a pair is sent with {StagedPairNeedsFree} or more): the lab sends nobody for closing time.");
+            stagingRefused = true;
+            return;
+        }
+        PatronSpawner door = FindAnyObjectByType<PatronSpawner>();
+        PatronBrain first = door != null ? door.SendPairNow() : null;
+        if (first == null)
+        {
+            Note("No guest is in the room and the spawner could not send a pair (no spawner, or no patron body): closing time may find nobody to send home.");
+            stagedPairs = StagedPairsAtMost;
+            return;
+        }
+        stagedPairs++;
+        Note($"No guest was in the room {Clock(clock.SecondsIntoDay)} into the day ({DayClock.HourWords(clock.CurrentHour)}), so the lab sent a pair in at the door " +
+             $"for closing time to send home (pair {stagedPairs} of at most {StagedPairsAtMost}; they pay ${door.PayPerPatron} each, as any guest does).");
+    }
+
+    // The photos of closing time, one short step each pass of the day's loop (the header says why not in first person at 8 PM).
+    // The work seen done is the settle counting: two seconds in which the view can go to Ace's eyes, its blend over by the call.
+    IEnumerator ClosingPictures(DayClock clock, int number)
+    {
+        if (pictureStep >= 3 || clock == null) yield break;
+        switch (pictureStep)
+        {
+            case 0:
+                // On the roof. Closing time already called (first person was not had in time): its photo from here, and why.
+                if (closingSeen)
+                {
+                    pictureStep = 3;
+                    NoteTheCall();
+                    if (viewLent) BackToTheRoof(null);   // (a view that could not be given back earlier: asked once more)
+                    yield return Photo($"{number:00}c-closing-is-called-{(viewLent ? "the-view-still-in-first-person" : "from-the-roof")}");
+                    Note("No first-person photo of closing time: " + (noFirstPerson.Length > 0 ? noFirstPerson : "the lab had not seen the work done before the clock began its run") + ".");
+                    break;
+                }
+                if (noFirstPerson.Length > 0 || !Downtime.WorkDone) break;
+                if (roofAskedAt >= 0f && Time.time - roofAskedAt < BlendToTheRoof) break;   // (a blend back to the roof still running)
+                // The work is seen done: the room as closing time is about to be called, from the roof; then to Ace's own eyes.
+                yield return Photo($"{number:00}b-the-work-is-done-from-the-roof");
+                if (closingSeen) break;   // (called during the photo's frame: the next pass takes it from here, on the roof)
+                if (view == null) noFirstPerson = "the view was not found";
+                else if (TooLateForFirstPerson(clock)) noFirstPerson = "the clock closes too soon for the camera to go to Ace's eyes and be back on the roof";
+                else if (!view.SetFirstPerson(true)) noFirstPerson = "the view could not change when the work was done (Ace at a station, or a panel up)";
+                if (noFirstPerson.Length > 0) break;
+                viewLent = true;
+                firstPersonTries++;
+                firstPersonAsked = Time.time;
+                pictureStep = 1;
+                LookAtTheGuests();
+                break;
+            case 1:
+                // In first person, the settle counting. The call takes it on; the work undone, or the clock about to close, gives
+                // the view back (and the next settle may try again).
+                if (closingSeen)
+                {
+                    NoteTheCall();
+                    pictureStep = 2;
+                    break;
+                }
+                if (TooLateForFirstPerson(clock)) { GiveTheViewBack("the clock was about to close with closing time not called"); break; }
+                if (!Downtime.WorkDone) { GiveTheViewBack("the work came undone during the settle"); break; }
+                if (Time.time - firstPersonAsked > WaitForTheCall) { GiveTheViewBack($"closing time was not called within {WaitForTheCall:0.0} s of the work being seen done"); break; }
+                LookAtTheGuests();
+                break;
+            case 2:
+                // Closing time is called, the clock running: the guests rising, in first person; then the roof, in good time for 8 PM.
+                if (TooLateForFirstPerson(clock)) { BackToTheRoof("the clock was about to close before the first-person photo could be taken: none"); break; }
+                LookAtTheGuests();
+                if (Time.time - calledAt < RisingPhotoAt || Time.time - firstPersonAsked < BlendToFirstPerson) break;
+                yield return null;
+                yield return Photo($"{number:00}c-closing-is-called-in-first-person");
+                Note($"The first-person photo was taken {Time.time - calledAt:0.0} s after closing time was called; then the roof was asked for again.");
+                BackToTheRoof(null);
+                break;
+        }
+    }
+
+    // Who was in the room when closing time was called, as LateUpdate counted them in that frame (once).
+    void NoteTheCall()
+    {
+        if (callNoted) return;
+        callNoted = true;
+        Note($"Closing time is called at {DayClock.HourWords(calledHour)} ({calledInDay:0.0} s into the day): {inChairAtCall + walkingAtCall + standingAtCall + leavingAtCall} guest(s) in the room: " +
+             $"{inChairAtCall} in a chair, {walkingAtCall} walking to one, {standingAtCall} standing without one, {leavingAtCall} already on the way out; " +
+             $"{withCupAtCall} of those not yet leaving have a cup. {cupsAtCall} used cup(s) stand on tables.");
+    }
+
+    // First person given back before closing time was called (the work came undone): the roof again, and the next settle may try
+    // once more, First Person Tries At Most times in all.
+    void GiveTheViewBack(string why)
+    {
+        pictureStep = 0;
+        roofAskedAt = Time.time;
+        if (viewLent && view != null && (!view.FirstPersonSelected || view.SetFirstPerson(false))) viewLent = false;
+        bool last = firstPersonTries >= FirstPersonTriesAtMost || viewLent;
+        if (last) noFirstPerson = viewLent ? "the view could not go back to the roof and is not asked to move again" : $"first person was tried {firstPersonTries} times and closing time was not called";
+        Note($"The view went back to the roof: {why}{(last ? "; first person is not tried again today" : "")}.");
+    }
+
+    // The clock would close before the camera could be back on the roof with its blend over (the day can end the frame after).
+    bool TooLateForFirstPerson(DayClock clock)
+    {
+        if (clock == null || !clock.IsOpen) return true;
+        float left = clock.FastForwarding ? DayClock.FastForwardSeconds - (clock.SecondsIntoDay - clock.WorkDoneAt) : clock.TimeRemaining;
+        return left < RoofAskedBefore;
+    }
+
+    void BackToTheRoof(string why)
+    {
+        pictureStep = 3;
+        if (!string.IsNullOrEmpty(why)) Note(why + ".");
+        if (!viewLent || view == null) return;
+        if (!view.FirstPersonSelected || view.SetFirstPerson(false)) viewLent = false;
+        else Note("the view could not go back to the roof here; it is asked again when the check ends.");
+    }
+
+    // First person looks at the middle of the guests in the room, at chest height (CafeAlbumLab's way of turning the view).
+    void LookAtTheGuests()
+    {
+        if (view == null || !view.FirstPersonSelected) return;
+        Vector3 sum = Vector3.zero;
+        int n = 0;
+        foreach (PatronBrain p in GuestsInside()) { sum += p.transform.position; n++; }
+        if (n == 0) return;
+        Vector3 to = sum / n + Vector3.up - view.EyePoint;
+        view.LookTo(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, -Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg);
+    }
+
+    void ClosingTime()
+    {
+        DayClock clock = DayClock.Instance;
+        report.AppendLine();
+        report.AppendLine("Closing time: the guests go home (30 Nov 2026; the ledger's hole 13: \"At 8 PM guests sit on until the screen goes dark\"):");
+        if (clock == null) { Check(false, "the day's clock is there"); return; }
+        bool ended = endSeenAt >= 0f && closeSeenAt >= 0f;
+
+        // The switch off: one check, the day's end as it was.
+        if (!DayClock.GuestsGoHome)
+        {
+            Check(!clock.ClosingCalled && !closingSeen && ended && inChairAtClose > 0 && inChairAtEnd >= inChairAtClose,
+                $"DayClock.GuestsGoHome is off, so closing time was never called and the guests sat on, as before: {Mathf.Max(0, inChairAtClose)} in a chair when the clock closed, " +
+                $"{Mathf.Max(0, inChairAtEnd)} when the evening's phone came up" + (inChairAtClose <= 0 ? " (nobody was in a chair at 8 PM, so nothing was judged)" : ""));
+            return;
+        }
+
+        // Called, and when: at the frame the clock began its run to closing, or at 8 PM on a day that never ran.
+        float closing = clock.ClosedAtSeconds;
+        const float aFrame = .1f;
+        bool atTheRun = runAtCall >= 0f && Mathf.Abs(calledInDay - runAtCall) <= aFrame;
+        bool atEight = runAtCall < 0f && closing >= 0f && Mathf.Abs(calledInDay - closing) <= aFrame;
+        Check(closingSeen && (atTheRun || atEight),
+            !closingSeen ? "closing time was called (it never was: DayClock.ClosingCalled stayed false all day)"
+            : runAtCall >= 0f
+                ? $"closing time was called at the frame the clock began its run to closing: called {calledInDay:0.00} s into the day ({DayClock.HourWords(calledHour)}), the run began at {runAtCall:0.00} s; " +
+                  $"the clock closed {closing - calledInDay:0.0} s later" + (clock.FastForwardStops > 0 ? $" (the run stopped {clock.FastForwardStops} time(s): closing time stayed called)" : "")
+                : $"the clock never ran to closing today (the work was not done before 8 PM), and closing time was called as it closed: called {calledInDay:0.00} s into the day, closed {closing:0.00} s");
+        if (!closingSeen) return;
+
+        int room = inChairAtCall + walkingAtCall + standingAtCall;
+        if (stagedPairs > 0) Note($"The lab sent {stagedPairs} pair(s) in before last orders, because the room had no guest then.");
+
+        // Out of their chairs.
+        var slow = outOfChair.Where(o => o.Value < 0f || o.Value > OutOfTheChairWithin).ToList();
+        float slowest = outOfChair.Count > 0 && outOfChair.Values.All(v => v >= 0f) ? outOfChair.Values.Max() : -1f;
+        float quickest = outOfChair.Count > 0 && outOfChair.Values.Any(v => v >= 0f) ? outOfChair.Values.Where(v => v >= 0f).Min() : -1f;
+        Check(inChairAtCall > 0 && slow.Count == 0,
+            inChairAtCall == 0
+                ? $"the guests in a chair when closing time was called got out of it within {OutOfTheChairWithin:0.0} s: NOBODY was in a chair then ({walkingAtCall} walking to one, " +
+                  $"{standingAtCall} standing, {leavingAtCall} already leaving; the lab sent {stagedPairs} pair(s)), so nothing was judged"
+                : $"all {inChairAtCall} guest(s) in a chair when closing time was called were out of it within {OutOfTheChairWithin:0.0} s: the first after {quickest:0.00} s, " +
+                  (slowest >= 0f ? $"the slowest after {slowest:0.00} s" : $"{outOfChair.Values.Count(v => v < 0f)} still in it when the evening's phone came up") +
+                  (slow.Count > 0 ? $" ({slow.Count} took longer)" : ""));
+
+        // The phone: nobody in a chair under it; and how long it waited.
+        Check(ended && inChairAtEnd == 0 && room + leavingAtCall + stayedOnAfter > 0,
+            !ended ? "when the evening's phone came up no guest was in a chair (the day's end was not seen)"
+            : $"when the evening's phone came up no guest was in a chair: {inChairAtEnd} in a chair, {guestsAtEnd - inChairAtEnd} still on their feet inside " +
+              $"(of {room + leavingAtCall} in the room when closing time was called" + (stayedOnAfter > 0 ? $" and {stayedOnAfter} customer(s) who stayed on with a drink after it" : "") + ")" +
+              (room + leavingAtCall + stayedOnAfter == 0 ? "; NOBODY was in the room at closing time, so nothing was judged" : ""));
+        if (ended)
+        {
+            Note($"Still on their feet inside when the phone came up: {guestsAtEnd - inChairAtEnd} guest(s), left as they are (the night clears the shop); " +
+                 $"{guestsAtClose} were in the room when the clock closed, {inChairAtClose} of them in a chair.");
+            float phoneAfter = endSeenAt - closeSeenAt;
+            float customersHeld = customersLastSeenAt >= 0f ? customersLastSeenAt - closeSeenAt : 0f;
+            float forGuests = Mathf.Max(0f, phoneAfter - customersHeld);
+            bool roomWasEmpty = guestsWhenCustomersGone == 0;
+            bool inTime = roomWasEmpty ? forGuests <= FrameSlack
+                        : phoneAfter <= DayClock.GuestsOutWithin + FrameSlack || forGuests <= FrameSlack;
+            Check(inTime && clock.WaitedForGuests <= DayClock.GuestsOutWithin + FrameSlack,
+                $"the evening's phone came up {phoneAfter:0.00} s after the clock closed: " +
+                (customersLastSeenAt >= 0f ? $"the last customer was out after {customersHeld:0.00} s, then " : "no customer was left, and ") +
+                (roomWasEmpty ? $"the room was already empty of guests, so it waited {forGuests:0.00} s (a frame)"
+                              : $"it waited {forGuests:0.00} s for the {guestsWhenCustomersGone} guest(s) still in the room") +
+                $" (it never waits for guests past {DayClock.GuestsOutWithin:0.0} s after the clock closed; the clock's own count of that wait: {clock.WaitedForGuests:0.00} s)");
+        }
+        else Check(false, "the evening's phone came up after the clock closed (the day's end was not seen, so its wait was not measured)");
+
+        // The cups.
+        Check(withCupAtCall > 0 && cupsLeftByGuests == 0,
+            $"no cup was left on a table by a guest who went at closing: {cupsAtCall} used cup(s) stood on tables when it was called, {cupsLeftByGuests} were added at those guests' seats " +
+            $"({cupsLeftByOthers} elsewhere, a customer's), {Mathf.Max(0, cupsAtEnd)} stood when the phone came up; {withCupAtCall} guest(s) had a cup to take home" +
+            (withCupAtCall == 0 ? ": NO guest had a cup yet at closing time (it comes a few seconds after they sit), so nothing was judged" : ""));
+
+        // Nobody new.
+        CafeArrivals street = CafeArrivals.Instance;
+        Check(cameInAfter == 0 && newSeatsAfter == 0 && ended,
+            $"after closing time was called nobody new came in or took a seat, in the {(ended ? endSeenAt - calledAt : 0f):0.0} s until the phone: {cameInAfter} through the door, {newSeatsAfter} new seat(s) taken" +
+            (stayedOnAfter > 0 ? $"; {stayedOnAfter} customer(s) just served stayed at their own table with their drink and went home with the rest" : "") +
+            (street != null ? $"; {street.TurnedBack} walker(s) turned back on the street today, guests at closing time and anyone left at 8 PM" : ""));
+
+        if (!float.IsPositiveInfinity(nearestToAce))
+            Note($"The nearest a guest going home came to Ace: {nearestToAce:0.00} m between their middles (PersonalSpace keeps people off him; nothing new was added).");
     }
 
     static string Slug(string name) => string.IsNullOrEmpty(name) ? "phase" : name.ToLowerInvariant().Replace(' ', '-');

@@ -134,6 +134,11 @@ public class PatronSpawner : MonoBehaviour
     public int PairsSent { get; private set; }
     public int LaptopPatronsSent { get; private set; }
 
+    // (30 Nov 2026, closing time: the gap averages Spawn Interval whatever the jitter, and a pair waits a gap longer, so guests
+    // reach the door one every 12 s at the very most, the scene's value, with the valve open and the room under its cap. Closing
+    // time is called as the clock begins its run, 3 s before it closes: at most 3 / 12 = 0.25 of a guest a day, $1.25 at $5 a
+    // head. At his Day 1's real pace, 7 guests in 420 s, it is 0.05 of a guest, $0.25. Only a run that stops costs more: somebody
+    // needs Ace inside those 3 s, the clock goes on at its own pace, and no guest comes for what is left of the day.)
     private float NextGap =>
         spawnInterval * Random.Range(1f - spawnJitter, 1f + spawnJitter);
 
@@ -153,7 +158,11 @@ public class PatronSpawner : MonoBehaviour
         // Last orders stops patrons too. The end of the day is supposed to be
         // "take care of everyone still here" — a stream of new faces arriving
         // after close would flatten that entirely.
-        if (clock != null && !clock.IsOpen) return;
+        // 30 Nov 2026 (closing time; DayClock's header): and from the moment closing time is called, as the clock begins its run to
+        // closing, 3 s before it closes: the guests in the room are going home then, so nobody new is sent. TakingGuests is the
+        // one reading (IsOpen and closing time not called); with DayClock.GuestsGoHome off it is IsOpen, as before. On an
+        // average day this costs a quarter of a guest at the very most: see the note at NextGap.
+        if (clock != null && !clock.TakingGuests) return;
 
         if (clock != null && clock.Day != lastSeenDay)
         {
@@ -263,7 +272,8 @@ public class PatronSpawner : MonoBehaviour
             var (leader, second, by) = pending[i];
             if (second == null) { pending.RemoveAt(i); continue; }
             // After closing nobody new comes in (13 Oct 2026, QA): a second still waiting unseen is let go, not sent in.
-            if (DayClock.Instance != null && !DayClock.Instance.IsOpen) { Destroy(second.gameObject); pending.RemoveAt(i); continue; }
+            // (30 Nov 2026: from closing time being called, the same reading as Update's: DayClock.TakingGuests.)
+            if (DayClock.Instance != null && !DayClock.Instance.TakingGuests) { Destroy(second.gameObject); pending.RemoveAt(i); continue; }
             bool go = leader == null || leader.HasComeIn || Time.time >= by;
             if (!go)
             {

@@ -39,6 +39,14 @@ using UnityEngine.AI;
 //     (NpcAttentionDirector.Companions) and leave together;
 //   * their coffee: a cup appears on the table a few seconds after they sit (the one the café charged them for at the
 //     door), goes with them when they get up, and into the three-bin station by the door (LI_BinStation) on the way out.
+//
+// CLOSING TIME (30 Nov 2026; the ledger's hole 13; DayClock's header): when the day's clock calls closing time
+// (DayClock.ClosingCalled) every guest in the room goes home: in a chair, walking to one, or standing for want of one, each
+// gets up after a small delay of their own (Closing Stand Min to Max, so the room doesn't rise as one body; a pair's second
+// still follows the first by the rule above, within Closing Pair Within), by the one way out there is (Leave). At closing the cup
+// goes home with them: none is left on a table and nobody stops at the bins (the bins take about ten seconds; the cup "goes
+// home" as it already did when the bins were busy). Each guest reads the clock itself, so one made after the call (a customer
+// who stays for their drink, StayOnFrom) goes too.
 // ---------------------------------------------------------------------------
 
 [RequireComponent(typeof(NavMeshAgent))]
@@ -179,6 +187,22 @@ public class PatronBrain : MonoBehaviour
     // When they set off for the door (Leave), and how long someone who stayed until a share of the day may take to get out.
     private float leftAt = -1f;
     private const float StayUntilWayOut = 60f;
+
+    // ---------- closing time (30 Nov 2026; the header) ----------
+
+    /// <summary>At closing time a guest gets up this long after it is called, seconds, each at random between the two.</summary>
+    public const float ClosingStandMin = .2f, ClosingStandMax = 1.4f;
+    /// <summary>A pair's second, seated beside the first, waits for the first to get up (they follow .4 to 1.4 s behind, the pair's
+    /// own rule), but never longer than this after closing time is called, seconds.</summary>
+    public const float ClosingPairWithin = 2f;
+    // Closing time has reached this guest (once), and when they get up for it (Time.time; -1: not waiting to).
+    private bool heardClosing;
+    private float closingAt = -1f;
+
+    /// <summary>For the checks: closing time has reached this guest, so they are going home (or already on the way out).</summary>
+    public bool GoingHomeAtClosing => heardClosing;
+
+    private static bool ClosingCalled => DayClock.Instance != null && DayClock.Instance.ClosingCalled;
 
     private void Awake()
     {
@@ -399,6 +423,14 @@ public class PatronBrain : MonoBehaviour
 
     private void Update()
     {
+        // 30 Nov 2026 (closing time): the clock has called it: whoever is in the room goes home, a moment apart (the header).
+        if (!heardClosing && exitPoint != null && ClosingCalled) HearClosingTime();
+        if (closingAt >= 0f && state != State.Leaving && Time.time >= closingAt)
+        {
+            Leave();
+            return;
+        }
+
         // The lifetime cap, except for someone who stays until a share of the day (StayUntil): the day's length decides
         // their stay, and the cap's backstop takes over once they leave.
         if (untilDay < 0f && Time.time - bornAt > maxLifetime && state != State.Leaving)
@@ -498,6 +530,26 @@ public class PatronBrain : MonoBehaviour
         }
     }
 
+    // 30 Nov 2026 (closing time): it has just been called (or this guest was made after it was). Seated, walking to a seat or
+    // standing for want of one, they go in a moment of their own; a pair's second seated with the first lets the first get up
+    // (the follow rule in Update's Sitting case then brings them a step behind), for Closing Pair Within at most. Someone already
+    // on the way out carries on, only without the stop at the bins: at closing nobody queues there.
+    private void HearClosingTime()
+    {
+        heardClosing = true;
+        if (state == State.Leaving)
+        {
+            if (binStop)
+            {
+                binStop = false;
+                WalkToExit();
+            }
+            return;
+        }
+        bool afterTheFirst = companion != null && !pairLeader && state == State.Sitting && companion.state == State.Sitting;
+        closingAt = Time.time + (afterTheFirst ? ClosingPairWithin : Random.Range(ClosingStandMin, ClosingStandMax));
+    }
+
     // In the chair from now: how long they stay, and the laptop open in front of them when they have one.
     private void Sat()
     {
@@ -549,12 +601,15 @@ public class PatronBrain : MonoBehaviour
         walkOutAt = -1f;
         // 24 Oct 2026 (Days): about one guest in three leaves the cup on the table (Designer P's §2.3, clearing tables; their
         // movement profile's chance, Day 1's settled guests always): a used cup there, the seat out of play until Ace clears it.
-        if (held != null && held.OnTable && NpcCup.LeavesItBehind(gameObject, SettledGuest) && held.LeaveOnTable()) held = null;
+        // 30 Nov 2026 (closing time): going home at closing, the cup goes with them: none is left on a table (a table to clear
+        // would be work found after the day's work was done) and nobody stops at the bins (ten seconds, with the phone waiting).
+        bool closing = ClosingCalled;
+        if (!closing && held != null && held.OnTable && NpcCup.LeavesItBehind(gameObject, SettledGuest) && held.LeaveOnTable()) held = null;
         if (held != null && held.Held)
         {
             held.TakeInHand();
             // Not when two people are already at the bins (a burst of patrons leaving at once: the cup goes home).
-            if (NpcLifeProps.TryGetBin(out Vector3 drop, out Vector3 mouth) && !NpcLifeProps.BinBusy(locomotion) && Reachable(transform.position, drop))
+            if (!closing && NpcLifeProps.TryGetBin(out Vector3 drop, out Vector3 mouth) && !NpcLifeProps.BinBusy(locomotion) && Reachable(transform.position, drop))
             {
                 binStop = true;
                 binMouth = mouth;
