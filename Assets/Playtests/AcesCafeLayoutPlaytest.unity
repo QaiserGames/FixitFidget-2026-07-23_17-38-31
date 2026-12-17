@@ -153400,6 +153400,34 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -3887185075125053422, guid: a69b010b1fad8424383db6a16a940d42, type: 3}
+      propertyPath: m_DirtyAABB
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3887185075125053422, guid: a69b010b1fad8424383db6a16a940d42, type: 3}
+      propertyPath: m_AABB.m_Center.x
+      value: -0.0029758066
+      objectReference: {fileID: 0}
+    - target: {fileID: -3887185075125053422, guid: a69b010b1fad8424383db6a16a940d42, type: 3}
+      propertyPath: m_AABB.m_Center.y
+      value: 0.012197528
+      objectReference: {fileID: 0}
+    - target: {fileID: -3887185075125053422, guid: a69b010b1fad8424383db6a16a940d42, type: 3}
+      propertyPath: m_AABB.m_Center.z
+      value: 0.0010797307
+      objectReference: {fileID: 0}
+    - target: {fileID: -3887185075125053422, guid: a69b010b1fad8424383db6a16a940d42, type: 3}
+      propertyPath: m_AABB.m_Extent.x
+      value: 0.038313303
+      objectReference: {fileID: 0}
+    - target: {fileID: -3887185075125053422, guid: a69b010b1fad8424383db6a16a940d42, type: 3}
+      propertyPath: m_AABB.m_Extent.y
+      value: 0.012197528
+      objectReference: {fileID: 0}
+    - target: {fileID: -3887185075125053422, guid: a69b010b1fad8424383db6a16a940d42, type: 3}
+      propertyPath: m_AABB.m_Extent.z
+      value: 0.03665826
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: a69b010b1fad8424383db6a16a940d42, type: 3}
       propertyPath: m_Name
       value: BT_ClothHeld

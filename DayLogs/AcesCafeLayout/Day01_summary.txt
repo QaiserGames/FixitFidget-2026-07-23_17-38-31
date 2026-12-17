@@ -1,11 +1,11 @@
 ﻿===== DAY 1 =====
 
-Arrived                6
-Accepted               6
-People helped          6    <- received service; may still leave unhappy
-Left satisfied         6
+Arrived                7
+Accepted               7
+People helped          7    <- received service; may still leave unhappy
+Left satisfied         7
 Helped but unhappy     0    <- also included in departures below
-Orders completed       6   (2 repairs, 4 drinks)
+Orders completed       7   (2 repairs, 5 drinks)
 
 WHY PEOPLE LEFT UNSATISFIED (includes partial service)
   Stormed out (queue)  0    <- never even heard them
@@ -16,25 +16,25 @@ WHY PEOPLE LEFT UNSATISFIED (includes partial service)
   Shelf was full       0
 
 GRADES
-  Perfect              2
-  Good                 0
+  Perfect              1
+  Good                 1
   Passable             0
 
 REVIEWS                (reputation-spec.md)
-  Loved it             6
+  Loved it             7
   Liked it             0
   Fine                 0
   Let down             0
   Never again          0
-  Reputation today     +12
-  Café reputation      12 (1 of 5 stars)
+  Reputation today     +14
+  Café reputation      14 (1 of 5 stars)
 
 MONEY
-  Earned               $245   ($50 of it tips)
+  Earned               $241   ($55 of it tips)
   of which cafe walk-ins $70
 
-Average helped visit   90.4s
-Lowest helped patience 44% (includes unhappy exits)
+Average helped visit   66.3s
+Lowest helped patience 64% (includes unhappy exits)
 
 Per-customer detail is in the CSV beside this file.
 service_s measures acceptance to departure, including waiting; it is not hands-on repair time.
